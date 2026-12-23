@@ -1,4 +1,4 @@
-/** The site's only server code: stores a brief, and shows the stored ones to Nachi. Pages are static files. */
+/** The site's only server code: stores a brief, and shows the stored ones to Nachiket. Pages are static files. */
 interface Env {
   ASSETS: Fetcher;
   DB: D1Database;

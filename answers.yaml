@@ -8,6 +8,6 @@
 - words: [code, source, github, repository]
   text: The source is private. The back of each project page explains how it is built.
   links: [{ label: All work, href: /work }]
-- words: [who are you, about you, who is nachi, about nachi]
-  text: I am Nachi. I build AI and data systems, and games because I like them.
+- words: [who are you, about you, who is nachiket, about nachiket]
+  text: I am Nachiket. I build AI and data systems, and games because I like them.
   links: [{ label: Working with me, href: /with-me }]

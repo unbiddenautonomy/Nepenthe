@@ -1,0 +1,10 @@
+node_modules
+dist
+.astro
+.wrangler
+.scratch
+.dev.vars
+public/media
+public/fonts
+public/play
+src/styles/tokens.css

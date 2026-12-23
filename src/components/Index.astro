@@ -1,0 +1,39 @@
+---
+import { data } from '../lib/data.ts';
+const { sections, archive, planned, floors } = data;
+const used = floors.filter((f) => sections.some((s) => s.projects.some((p) => p.floor === f.id)));
+const state = { live: '', building: 'Being built', retired: 'Retired', planned: 'Planned' };
+---
+<form role="search" data-filter hidden>
+  <label>Search <input type="search" name="q" autocomplete="off" /></label>
+  <label>Section <select name="s"><option value="">All sections</option>{sections.map((s) => <option value={s.id}>{s.name}</option>)}</select></label>
+  <label>Floor <select name="f"><option value="">All floors</option>{used.map((f) => <option value={f.id}>{f.name}</option>)}</select></label>
+  <p role="status" data-count></p>
+</form>
+{[...sections, ...(archive.length ? [{ id: 'archive', name: 'Archive', projects: archive }] : [])].map((s) => (
+  <section id={s.id} data-group>
+    <h2>{s.name}</h2>
+    <ul>{s.projects.map((p) => (
+      <li data-item data-section={s.id} data-floor={p.floor} data-text={`${p.title} ${p.plain ?? ''} ${p.try}`.toLowerCase()}>
+        <a href={`/p/${p.id}`}>{p.title}</a>. {p.plain}. {state[p.status]}
+      </li>))}
+    </ul>
+  </section>
+))}
+{planned.length > 0 && <section><h2>In the works</h2><ul>{planned.map((p) => <li>{p.title}. {p.plain}</li>)}</ul></section>}
+<script>
+  const form = document.querySelector<HTMLFormElement>('[data-filter]')!;
+  const items = [...document.querySelectorAll<HTMLElement>('[data-item]')];
+  form.hidden = false;
+  const run = () => {
+    const f = new FormData(form);
+    const words = String(f.get('q')).toLowerCase().split(/\s+/).filter(Boolean);
+    for (const i of items) i.hidden = !((!f.get('s') || i.dataset.section === f.get('s')) && (!f.get('f') || i.dataset.floor === f.get('f')) && words.every((w) => i.dataset.text!.includes(w)));
+    for (const g of document.querySelectorAll<HTMLElement>('[data-group]')) g.hidden = !g.querySelector('[data-item]:not([hidden])');
+    const n = items.filter((i) => !i.hidden).length;
+    form.querySelector('[data-count]')!.textContent = n === 1 ? '1 project' : `${n || 'No'} projects`;
+  };
+  form.addEventListener('input', run);
+  form.addEventListener('submit', (e) => e.preventDefault());
+  run();
+</script>

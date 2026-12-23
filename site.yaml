@@ -1,0 +1,15 @@
+# One place for everything that belongs to the whole site.
+name: Nachi
+trade: I build AI and data systems that businesses run on, and games because I like them.
+description: AI and data systems for businesses, and a few games. Every project here runs live on the page.
+
+# The mode switch to the House. Stays off until the House shell exists.
+house: false
+
+# The workers.dev name of the site's own Cloudflare account. Empty until the account exists.
+# It resolves "{account}" in room files, and the deploy stops if the key belongs to another account.
+workers_dev: ""
+
+# Off: the first screen shows only live projects. On (REVIEW=1 does this for one build):
+# projects still being built also appear there, marked as such and without an Open button.
+tuner_shows_building: false

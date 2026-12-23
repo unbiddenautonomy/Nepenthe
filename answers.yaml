@@ -1,0 +1,13 @@
+# What the guide says before a model is connected. The first entry whose words match wins.
+- words: [hire, work with, available, freelance, consult, brief, contact, email, reach, talk]
+  text: Send me a brief. It takes one sentence and a way to reply.
+  links: [{ label: Start a brief, href: /with-me#brief }]
+- words: [price, cost, rate, budget, charge]
+  text: It depends on the job, so there is no price list. Tell me what you need and I will answer with a number.
+  links: [{ label: Start a brief, href: /with-me#brief }]
+- words: [code, source, github, repository]
+  text: The source is private. The back of each project page explains how it is built.
+  links: [{ label: All work, href: /work }]
+- words: [who are you, about you, who is nachi, about nachi]
+  text: I am Nachi. I build AI and data systems, and games because I like them.
+  links: [{ label: Working with me, href: /with-me }]

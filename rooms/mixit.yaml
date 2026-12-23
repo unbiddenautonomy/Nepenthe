@@ -1,0 +1,20 @@
+id: mixit
+title: MixIt
+plain: DJ mixing software for beginners and pros
+room: Club
+floor: play
+order: 3
+theme: music
+size: l
+status: building
+level: 0
+way: copy
+pin: { repo: unbiddenautonomy/MixIt, commit: 1a6980434bd9377727dc873714ffd5bd9d923f70 }
+poster: mixit.webp
+paint: [mulberry, lime]
+face: [100, 800]
+try: Press one button and hear two tracks become one.
+why: A Rust engine that plays live and renders offline with the same code.
+back:
+  runs_on: Desktop app. The engine also compiles for the browser
+  monthly_cost_usd: 0

@@ -1,0 +1,92 @@
+---
+import Page from '../../components/Page.astro';
+import Stage from '../../components/Stage.astro';
+import Flow from '../../components/Flow.astro';
+import { data } from '../../lib/data.ts';
+export function getStaticPaths() {
+  return data.paged.map((project) => {
+    const same = data.paged.filter((p) => p.sectionId === project.sectionId && p.status !== 'retired');
+    const pool = same.length > 1 ? same : data.paged;
+    const next = pool[(pool.indexOf(project) + 1) % pool.length]!;
+    return { params: { id: project.id }, props: { project, next: next.id === project.id ? undefined : next } };
+  });
+}
+const { project: p, next } = Astro.props;
+const state = { live: 'Live', building: 'Being built', retired: 'Retired, still open', planned: 'Planned' }[p.status];
+const back = p.back ?? {};
+const facts = [
+  ['Runs on', back.runs_on],
+  ['Costs a month', back.monthly_cost_usd === undefined ? undefined : back.monthly_cost_usd === 0 ? 'Nothing. It fits a free plan' : `$${back.monthly_cost_usd}`],
+  ['Tests', back.tests ? `${back.tests} automated checks` : back.proof],
+].filter((f): f is [string, string] => !!f[1]);
+---
+<Page title={`${p.title}: ${p.plain ?? p.why}`} description={`${p.plain ?? p.title}. ${p.why}`} paint={p.id} house={`/house/${p.id}`}>
+  <div class="card">
+    <input class="sr" type="radio" name="side" id="front" checked />
+    <input class="sr" type="radio" name="side" id="back" />
+    <header>
+      <div><a class="up" href="/work">All work</a><h1>{p.title}</h1></div>
+      <div class="under">
+        <p>{p.plain}</p>
+        <p class="lamp" data-status={p.status}>{state}</p>
+        <div class="turn" role="group" aria-label="Side of the page"><label for="front">Front</label><label for="back">Back</label></div>
+      </div>
+    </header>
+    <div class="side front">
+      <Stage project={p}><h2 class="try">{p.try}</h2></Stage>
+    </div>
+    <section class="side reverse" aria-label={`How ${p.title} is built`}>
+      <p class="why">{p.why}</p>
+      {back.flow && <Flow flow={back.flow} title={p.title} />}
+      <div class="cols">
+        {back.notes && <p class="notes">{back.notes}</p>}
+        <dl>{facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      </div>
+    </section>
+  </div>
+  <section class="client">
+    {p.client_line && <p>{p.client_line}</p>}
+    <a class="btn" href={`/with-me?like=${p.id}#brief`}>Something like this for you?</a>
+  </section>
+  {next && <a class="next" data-paint={next.id} href={`/p/${next.id}`}><small>Next</small><span>{next.title}</span><small>{next.plain}</small></a>}
+</Page>
+<script>
+  const show = () => { if (location.hash === '#back') document.querySelector<HTMLInputElement>('#back')!.checked = true; };
+  addEventListener('hashchange', show);
+  show();
+</script>
+<style>
+  .card { background: var(--wall); color: var(--on-wall); padding: 4px var(--gutter) clamp(32px, 5vw, 64px); }
+  .up { display: inline-flex; align-items: center; min-height: 44px; }
+  h1 { font-size: clamp(2.75rem, min(11vw, 17svh), 9rem); font-stretch: var(--face-width); font-weight: var(--face-weight); letter-spacing: -0.04em; line-height: 0.86; margin: 0 0 0 -0.04em; padding-bottom: 0.1em; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px 40px; margin-bottom: clamp(18px, 2.2vw, 28px); }
+  .under { display: grid; grid-template-columns: auto auto; justify-content: space-between; align-items: center; gap: 12px 28px; font-size: 1.125rem; }
+  .under > p:first-child { grid-column: 1 / -1; }
+  .turn { display: flex; border: var(--line) solid var(--on-wall); }
+  .turn label { display: grid; place-items: center; min-width: 92px; min-height: 44px; font: 700 1rem/1 var(--sign); cursor: pointer; }
+  .turn label:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+  #front:checked ~ header [for='front'], #back:checked ~ header [for='back'] { background: var(--on-wall); color: var(--wall); }
+  .card:has(#front:focus-visible) [for='front'], .card:has(#back:focus-visible) [for='back'] { outline: 3px solid var(--on-wall); outline-offset: 4px; }
+  #front:checked ~ .reverse, #back:checked ~ .front { display: none; }
+  #back:checked ~ .reverse, :global(html.js) #front:checked ~ .front { animation: turn 220ms ease-out; }
+  @keyframes turn { from { transform: perspective(1600px) rotateY(-55deg); } }
+  .try { font-size: clamp(1.625rem, 2.5vw, 2.5rem); font-weight: 650; }
+
+  /* The back of a paint card: bare, with everything drawn in one ink. */
+  .reverse { background: var(--fixed-plaster); color: var(--fixed-ink); border: var(--line) solid var(--on-wall); padding: clamp(20px, 4vw, 56px); display: grid; gap: clamp(28px, 4vw, 52px); }
+  .why { font: 600 clamp(1.5rem, 2.6vw, 2.375rem)/1.12 var(--sign); letter-spacing: -0.015em; max-width: 24em; text-wrap: balance; }
+  .cols { display: grid; gap: 28px clamp(28px, 5vw, 80px); }
+  .notes { max-width: 62ch; }
+  dl > div { padding: 12px 0; border-top: 1.5px solid currentColor; }
+  dt { font-size: 0.9375rem; } dd { font: 500 1rem/1.4 var(--data); }
+
+  .client { padding: clamp(40px, 7vw, 96px) var(--gutter); display: grid; gap: 24px; justify-items: start; }
+  .client p { font: 500 clamp(1.5rem, 3.2vw, 2.75rem)/1.12 var(--sign); letter-spacing: -0.02em; max-width: 22em; text-wrap: balance; }
+  .client .btn { --on-wall: var(--ink); --wall: var(--plaster); }
+  .next { display: grid; gap: 6px; padding: 28px var(--gutter) 36px; background: var(--wall); color: var(--on-wall); text-decoration: none; }
+  .next span { font: var(--face-weight) clamp(2.5rem, 9vw, 7.5rem)/0.92 var(--sign); font-stretch: var(--face-width); letter-spacing: -0.035em; }
+  .next small { font-size: 1.0625rem; }
+  .next:hover span { text-decoration: underline; text-decoration-thickness: 0.05em; text-underline-offset: 0.1em; }
+  @media (min-width: 720px) { .cols { grid-template-columns: 1.3fr 1fr; } }
+  @media (max-width: 719px) { .under { width: 100%; font-size: 1.0625rem; } }
+</style>

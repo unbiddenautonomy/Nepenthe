@@ -1,0 +1,8 @@
+# Roof to basement. Read by the House.
+- { id: roof, name: Roof, kind: roof }
+- { id: office, name: Office floor, kind: upper }
+- { id: money, name: Money floor, kind: upper }
+- { id: play, name: Play floor, kind: upper }
+- { id: street, name: Street, kind: street }
+- { id: basement-1, name: Basement 1, kind: basement }
+- { id: basement-2, name: Basement 2, kind: basement }

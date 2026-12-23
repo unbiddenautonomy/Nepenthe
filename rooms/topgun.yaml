@@ -1,0 +1,19 @@
+id: topgun
+title: TopGun
+plain: A palm-sized drone flown from a phone
+room: Drone deck
+floor: roof
+theme: machines
+size: m
+status: building
+level: 0
+way: standin
+pin: { repo: unbiddenautonomy/TopGun, commit: cf1e9baaae6516a7224ddb3989bc0b45b5688798 }
+poster: topgun.webp
+paint: [pad-concrete, signal-orange]
+face: [85, 750]
+try: Hold it steady in a gust.
+why: The flight logic is tested on a computer before any propeller goes on.
+back:
+  runs_on: ESP32-S3 firmware and an iPhone app
+  notes: It has not flown yet. Every figure that needs real hardware is marked and waits for its test.

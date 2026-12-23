@@ -1,0 +1,89 @@
+---
+import type { Project } from '../lib/load.ts';
+interface Props { channels: Project[] }
+const { channels } = Astro.props;
+const n = channels.length;
+---
+<section class="tuner" data-tuner aria-label="Projects, running">
+  <div class="strip" data-strip tabindex="0" aria-label="Turn the tuner with the arrow keys">
+    {channels.map((p, i) => (
+      <article class="slide" style={`--len:${p.title.length}`} data-paint={p.id} id={`on-${p.id}`} aria-label={`${p.title}, ${i + 1} of ${n}`}>
+        <div class="words">
+          <h2><a href={`/p/${p.id}`}>{p.title}</a></h2>
+          <p class="what">{p.plain}</p>
+          <p class="try">{p.status === 'live' ? p.try : <span class="lamp" data-status="building">Being built</span>}</p>
+          <a class="btn go" href={`/p/${p.id}`} aria-label={p.status === 'live' ? `Open ${p.title}` : `See ${p.title}`}>{p.status === 'live' ? 'Open' : 'See it'}</a>
+        </div>
+        <a class="mat" href={`/p/${p.id}`} tabindex="-1" aria-hidden="true"><div class="pane">
+          <img src={`/media/${p.id}-800.webp`} srcset={[480, 800, 1280].map((w) => `/media/${p.id}-${w}.webp ${w}w`).join(', ')} sizes="(max-width: 719px) 92vw, (orientation: portrait) 92vw, 58vw" width="1280" height="960" alt="" loading={i ? 'lazy' : 'eager'} />
+          <video data-loop data-src={`/media/${p.id}${p.loop!.slice(p.loop!.lastIndexOf('.'))}`} muted loop playsinline preload="none"></video>
+        </div></a>
+      </article>
+    ))}
+  </div>
+  <div class="dial" data-dial style={`--n:${n}`}>
+    <div class="scale">
+      <ol>{channels.map((p, i) => <li><a href={`#on-${p.id}`} data-station={i}>{p.title}</a></li>)}</ol>
+      <i class="needle" data-needle aria-hidden="true"></i>
+    </div>
+    <button class="knob" type="button" data-knob aria-label="Next project"><i aria-hidden="true"></i></button>
+  </div>
+</section>
+<script>import '../client/tuner.ts';</script>
+<script is:inline define:vars={{ n }}>
+  // The starting channel changes by the day. Set before the first paint, so nothing moves.
+  (() => {
+    const s = document.querySelector('[data-strip]');
+    const i = Math.floor(Date.now() / 864e5) % n;
+    if (s && !location.hash) s.scrollTo({ left: s.children[i].offsetLeft, behavior: 'instant' });
+    document.body.dataset.paint = s.children[i].dataset.paint;
+  })();
+</script>
+<style>
+  .tuner { display: contents; }
+  /* The gap is a seam of plaster between two walls, seen while the tuner turns. */
+  .strip { grid-area: 1 / 1; display: flex; gap: 10px; background: var(--fixed-plaster); overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .strip::-webkit-scrollbar { display: none; }
+  .strip:focus-visible { outline-offset: -8px; outline-color: var(--brass); }
+  .slide { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; min-width: 0; background: var(--wall); color: var(--on-wall); padding: var(--top) var(--gutter) 28px; display: grid; }
+  .go { background: transparent; color: var(--on-wall); }
+  .slide h2 { font-stretch: var(--face-width); font-weight: var(--face-weight); letter-spacing: -0.035em; line-height: 0.88; }
+  .slide h2 a { text-decoration: none; }
+  .what { font-size: 1.125rem; }
+  .try { font-weight: 700; }
+  a.mat { display: block; text-decoration: none; }
+
+  .dial { grid-row: 2; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: clamp(16px, 3vw, 40px); background: var(--plaster); color: var(--ink); padding: 0 var(--gutter); min-height: 84px; }
+  .scale { position: relative; height: 100%; }
+  .scale::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 16px; background: repeating-linear-gradient(90deg, currentColor 0 1.5px, transparent 1.5px calc(100% / (var(--n) * 10))); opacity: 0.55; }
+  .scale ol { list-style: none; display: grid; grid-template-columns: repeat(var(--n), 1fr); height: 100%; }
+  .scale li { display: grid; min-width: 0; }
+  .scale li a { display: grid; place-items: center; min-height: 44px; padding-bottom: 14px; font: 500 0.875rem/1.1 var(--data); text-align: center; text-decoration: none; }
+  .scale li a:hover { text-decoration: underline; }
+  .scale li a[aria-current] { font-weight: 800; }
+  .needle { position: absolute; bottom: 0; left: calc((var(--at, 0) + 0.5) / var(--n) * 100%); width: 5px; margin-left: -2.5px; height: 34px; background: var(--brass); }
+  .knob { width: 60px; height: 60px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); cursor: grab; touch-action: none; rotate: calc((var(--at, 0) - (var(--n) - 1) / 2) * 42deg); }
+  .knob:active { cursor: grabbing; }
+  .knob i { display: block; width: 5px; height: 20px; margin: -26px auto 0; background: var(--brass); }
+  :global(html:not(.js)) .knob, :global(html:not(.js)) .needle { display: none; }
+
+  @media (max-width: 719px), (orientation: portrait) {
+    .slide { grid-template-rows: auto 1fr; align-content: start; gap: 12px; padding-bottom: 16px; }
+    .slide h2 { font-size: min(13vw, 6.5rem, calc((100vw - 32px) / (var(--len) * 0.5))); white-space: nowrap; }
+    .words { order: 2; display: grid; gap: 5px; align-content: start; }
+    .what, .try { font-size: 1rem; line-height: 1.3; }
+    .go { display: none; }
+    a.mat { width: min(100%, calc((100svh - var(--top) - 196px) * 1.3333)); min-width: 220px; }
+    .dial { min-height: 60px; }
+    .knob { width: 44px; height: 44px; } .knob i { height: 14px; margin-top: -18px; width: 4px; }
+    .scale li a { font-size: 0; } /* The title sits right above; the links stay for touch and screen readers. */
+    .scale li a[aria-current] { font-size: 0; }
+    .needle { height: 24px; } .scale::before { height: 10px; }
+  }
+  @media (min-width: 720px) and (orientation: landscape) {
+    .slide { grid-template-columns: minmax(0, 4.5fr) minmax(0, 7.5fr); gap: clamp(24px, 3.4vw, 56px); align-items: end; }
+    .words { display: grid; gap: 12px; justify-items: start; }
+    .slide h2 { font-size: clamp(3rem, min(7.6vw, 13.5svh), 8.5rem); margin-bottom: 6px; }
+    a.mat { width: 100%; max-width: calc((100svh - 214px) * 1.3333); justify-self: end; margin-top: calc(72px - var(--top)); }
+  }
+</style>

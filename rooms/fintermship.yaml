@@ -1,0 +1,19 @@
+id: fintermship
+title: FinTermShip
+plain: Lessons and games for learning market language
+room: Classroom
+floor: money
+theme: money
+size: m
+status: building
+level: 0
+way: demo
+pin: { repo: unbiddenautonomy/FinTermShip, commit: b74f944befbe48a666c0f9fe87c66f179cfcb710 }
+poster: fintermship.webp
+paint: [mustard, slate]
+face: [100, 600]
+try: Quote a price while someone at the table knows more than you.
+why: You learn a term by using it, the way a desk does.
+back:
+  runs_on: Cloudflare Worker
+  monthly_cost_usd: 0

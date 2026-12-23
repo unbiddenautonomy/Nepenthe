@@ -1,0 +1,32 @@
+---
+import '../styles/tokens.css';
+import '../styles/base.css';
+import { data } from '../lib/data.ts';
+interface Props { title: string; description?: string; paint?: string | undefined; house?: string; noindex?: boolean; here?: string }
+const { title, description = data.site.description, paint, house = '/house', noindex, here } = Astro.props;
+const nav = [['/work', 'Work'], ['/with-me', 'With me']] as const;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin />
+    <script is:inline>document.documentElement.classList.add('js')</script>
+  </head>
+  <body data-paint={paint}>
+    <a class="skip" href="#main">Skip to the page</a>
+    <header class="top">
+      <a class="name" href="/" aria-current={here === '/' ? 'page' : undefined}>{data.site.name}</a>
+      <nav aria-label="Site">
+        {nav.map(([href, label]) => <a href={href} aria-current={here === href ? 'page' : undefined}>{label}</a>)}
+        {data.site.house && <a class="lever" href={house}>House</a>}
+      </nav>
+    </header>
+    <main id="main"><slot /></main>
+  </body>
+</html>

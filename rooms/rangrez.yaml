@@ -1,0 +1,36 @@
+id: rangrez
+title: Rangrez
+plain: A dice-drafting game for one to six
+room: Atelier
+floor: play
+theme: games
+featured: 2
+size: m
+status: live
+level: 0
+way: demo
+entry: https://rangrez.{account}.workers.dev/
+pin: { repo: unbiddenautonomy/Rangrez, commit: 044d177bf666723a40ff7da47241eaac10c1844e }
+poster: rangrez.webp
+loop: rangrez.mp4
+paint: [violet, amber]   # two of the five Atelier glass colours. Whitewash vanished into the plaster page
+face: [100, 700]
+try: Draft a die and drop it into the window.
+why: One room per game, live sync, timed turns.
+client_line: Several people act on one shared screen at once, and nobody loses their place when they leave.
+back:
+  runs_on: Cloudflare Worker with Durable Objects
+  monthly_cost_usd: 0
+  notes: >-
+    Each game is its own small server with a four-letter code. It holds the players' live connections, saves after
+    every move and wakes itself when a timed turn runs out. A guest's seat is kept in their browser, so they can
+    leave and come back.
+  proof: A script plays whole games against a running server and checks every placement against the rules.
+  flow:
+    nodes:
+      - { id: you, label: Players, note: any browser }
+      - { id: door, label: Worker, note: checks who you are }
+      - { id: game, label: Game room, note: one per code }
+      - { id: names, label: Accounts, note: guests and seats }
+      - { id: store, label: Saved game, note: after every move }
+    links: [[you, door, live connection], [door, game], [door, names], [game, store]]

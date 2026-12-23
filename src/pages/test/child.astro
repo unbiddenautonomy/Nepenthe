@@ -1,0 +1,19 @@
+---
+---
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="robots" content="noindex" /><title>Test project</title></head>
+<body><p>Heard from the site</p><ol id="heard"></ol></body></html>
+<script>
+  import { joinSite } from '../../lib/messages.ts';
+  const send = joinSite({
+    id: 'child', siteOrigin: location.origin,
+    onMessage(m) {
+      document.querySelector('#heard')!.append(Object.assign(document.createElement('li'), { textContent: JSON.stringify(m) }));
+      if (m.type !== 'resume') return;
+      send({ v: 1, type: 'signal', id: 'child', name: 'lap', value: 2 });
+      send({ v: 1, type: 'signal', id: 'child', name: 'not-declared' });
+      send({ v: 1, type: 'score', id: 'child', value: 41.2, label: 'seconds' });
+      window.parent.postMessage({ v: 2, type: 'future' }, location.origin);
+    },
+  });
+</script>

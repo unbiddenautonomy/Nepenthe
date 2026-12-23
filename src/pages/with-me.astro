@@ -1,0 +1,17 @@
+---
+import Page from '../components/Page.astro';
+import Brief from '../components/Brief.astro';
+import { data } from '../lib/data.ts';
+const { office, projects } = data;
+---
+<Page title="Working with me" here="/with-me">
+  <div class="plain">
+    <h1>Working with me</h1>
+    {office.body.map((t) => <p>{t}</p>)}
+    <h2>What I take on</h2>
+    <ul>{office.offers.map((o) => { const p = projects.find((x) => x.id === o.proof); return <li><b>{o.title}.</b> {o.line} {p && <a href={`/p/${p.id}`}>See {p.title}</a>}</li>; })}</ul>
+    {office.results.length > 0 && <><h2>Results</h2><ul>{office.results.map((r) => <li>{r}</li>)}</ul></>}
+    <Brief />
+    {office.contact.length > 0 && <><h2>Or directly</h2><ul>{office.contact.map((c) => <li><a href={c.href}>{c.label}</a></li>)}</ul></>}
+  </div>
+</Page>

@@ -1,0 +1,6 @@
+# The site's sections, in order. A new kind of work is one new line.
+- { id: business, name: Business systems }
+- { id: money, name: Money and markets }
+- { id: games, name: Games }
+- { id: music, name: Music }
+- { id: machines, name: Machines }

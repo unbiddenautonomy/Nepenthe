@@ -1,0 +1,42 @@
+---
+import Page from '../components/Page.astro';
+import Tuner from '../components/Tuner.astro';
+import Brief from '../components/Brief.astro';
+import { data } from '../lib/data.ts';
+const { site, office, sections, planned, tuner, projects } = data;
+---
+<Page title={`${site.name}. AI and data systems`} paint={tuner[0]?.id} here="/">
+  <div class="first">
+    <div class="mast">
+      <h1>{site.trade}</h1>
+      <a class="btn" href="#brief">Start a brief</a>
+    </div>
+    {tuner.length > 0 && <Tuner channels={tuner} />}
+  </div>
+  <div class="plain">
+    <h2>What I take on</h2>
+    <ul>{office.offers.map((o) => { const p = projects.find((x) => x.id === o.proof); return <li><b>{o.title}.</b> {o.line} {p && <a href={`/p/${p.id}`}>See {p.title}</a>}</li>; })}</ul>
+    <Brief />
+    <h2>All work</h2>
+    {sections.map((s) => <><h3>{s.name}</h3><ul>{s.projects.map((p) => <li><a href={`/p/${p.id}`}>{p.title}</a>. {p.plain}{p.status === 'building' && ' (being built)'}</li>)}</ul></>)}
+    {planned.length > 0 && <><h2>In the works</h2><ul>{planned.map((p) => <li>{p.title}. {p.plain}</li>)}</ul></>}
+  </div>
+</Page>
+<style is:global>
+  /* Home's header and first line float over the wall, and take the colour of the channel behind them. */
+  html.js body:has(.first) .top { position: absolute; inset: 0 0 auto; z-index: 3; background: none; transition: color 200ms; }
+  .first { --top: 226px; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); position: relative; }
+  html.js .first { height: 100svh; min-height: 600px; max-height: 1200px; }
+  .mast { padding: 8px var(--gutter) 24px; background: var(--wall); color: var(--on-wall); }
+  .mast h1 { font-size: 1.5rem; font-weight: 500; line-height: 1.14; max-width: 21em; }
+  .mast .btn { margin-top: 14px; }
+  html.js .mast { position: absolute; z-index: 2; top: 60px; left: 0; background: none; transition: color 200ms; pointer-events: none; }
+  html.js .mast .btn { pointer-events: auto; }
+  html:not(.js) .first { --top: 28px; display: block; }
+  @media (min-width: 720px) and (orientation: landscape) {
+    .first { --top: min(330px, 38svh); }
+    .mast h1 { font-size: clamp(1.625rem, min(2.7vw, 4.6svh), 2.75rem); max-width: none; }
+    html.js .mast { top: 76px; width: calc((100% - 2 * var(--gutter)) * 4.5 / 12 + var(--gutter)); padding-right: 0; }
+    .mast .btn { margin-top: min(24px, 2.4svh); }
+  }
+</style>

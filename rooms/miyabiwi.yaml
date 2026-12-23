@@ -1,0 +1,27 @@
+id: miyabiwi
+title: MiyaBiwi Wallet
+plain: A shared expense ledger for two people
+room: The Flat
+floor: office
+order: 2
+theme: money
+featured: 4
+size: m
+status: building
+level: 0
+way: demo
+pin: { repo: unbiddenautonomy/MiyaBiwiWallet, commit: cc4f34d64ba3743dfc2329bae4452ea8dbed1d50 }
+poster: miyabiwi.webp
+loop: miyabiwi.mp4
+paint: [dusty-rose, sage]
+face: [100, 600]
+try: Type "Swiggy dinner 480" and see where it lands.
+why: One line of plain words becomes an amount, a category and a date.
+client_line: People log things when it takes one line. The software does the filing.
+back:
+  runs_on: Cloudflare Worker with a D1 database
+  monthly_cost_usd: 0
+  tests: 306
+  notes: >-
+    A weighted list of about 1,500 words picks the category, so no model is called. Entries made offline wait on the
+    phone and are sent once, never twice.

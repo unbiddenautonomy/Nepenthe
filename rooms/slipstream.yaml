@@ -1,0 +1,34 @@
+id: slipstream
+title: SlipStream
+plain: A 3D racing game that runs in the browser
+room: Garage
+floor: basement-1
+theme: games
+featured: 3
+size: l
+status: live
+level: 0
+way: copy
+entry: /play/slipstream/?track=solar_ruins-pro-02
+pin: { repo: unbiddenautonomy/slipstream, commit: a14f074eff813362f9427d6d4117fad4289576ce }
+poster: slipstream.webp
+loop: slipstream.mp4
+paint: [racing-blue, signal-yellow]   # the Garage pair without its concrete, which read as an unpainted page
+face: [75, 800]
+try: Beat the bronze time on Solar Ruins.
+why: A fixed physics step, so the same inputs always give the same race.
+client_line: Heavy 3D can load from a plain link, with nothing to install.
+back:
+  runs_on: Static files. Everything runs in your browser
+  monthly_cost_usd: 0
+  tests: 480
+  notes: >-
+    Tracks are not drawn by hand. A generator builds each one from a seed, then a solver drives it to set fair times.
+    The physics runs at 120 steps a second, apart from the picture, so a slow screen never changes a result.
+  flow:
+    nodes:
+      - { id: seed, label: Seed, note: a number or a word }
+      - { id: track, label: Track builder, note: "always repeats" }
+      - { id: race, label: Race engine, note: 120 steps a second }
+      - { id: view, label: 3D view, note: only draws }
+    links: [[seed, track], [track, race], [race, view, events]]

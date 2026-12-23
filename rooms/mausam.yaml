@@ -1,0 +1,25 @@
+id: mausam
+title: Mausam
+plain: Restaurant point-of-sale and admin system
+room: Restaurant
+floor: office
+theme: business
+featured: 1
+size: m
+status: building
+level: 0
+way: demo
+pin: { repo: unbiddenautonomy/Mausam, commit: 127e36cfb3b115f1531535f710f5d14b89395ecf }
+poster: mausam.webp
+loop: mausam.mp4
+paint: [terracotta, mint]
+face: [100, 650]
+try: Ring up a table and watch the total.
+why: Billing keeps working when the internet does not.
+client_line: The till, the shopping, the staff and the month-end live in one place instead of four notebooks.
+back:
+  runs_on: Cloudflare Worker with a D1 database
+  monthly_cost_usd: 0
+  notes: >-
+    Bills are saved on the till first and sent when the connection is back. Managers log shopping and the nightly
+    closing on their phones, and the app checks that the drawer adds up. It speaks English, Hindi and Kannada.

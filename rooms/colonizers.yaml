@@ -1,0 +1,20 @@
+id: colonizers
+title: Colonizers
+plain: A hex-and-resources trading game for friends
+room: Parlour
+floor: play
+order: 2
+theme: games
+size: m
+status: building
+level: 0
+way: demo
+pin: { repo: unbiddenautonomy/colonizers, commit: 42efa556a396684251c0608a7275d7feb5241888 }
+poster: colonizers.webp
+paint: [baize, ivory]
+face: [100, 700]
+try: Trade with a computer player that wants what you have.
+why: The rules run on the server, not on a player's phone.
+back:
+  runs_on: Cloudflare Worker with Durable Objects
+  monthly_cost_usd: 0

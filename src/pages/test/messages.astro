@@ -1,0 +1,24 @@
+---
+import Page from '../../components/Page.astro';
+---
+<Page title="Frame messages" noindex>
+  <div class="plain"><h1>Frame messages</h1><p>The frame below sends every message a project can send, and lists what it hears.</p>
+    <iframe id="child" src="/test/child" title="Test project" width="600" height="220"></iframe><h2>Heard from the project</h2><ol id="heard"></ol></div>
+</Page>
+<script>
+  import { connect } from '../../lib/messages.ts';
+  const frame = document.querySelector<HTMLIFrameElement>('#child')!;
+  const log = (m: unknown) => document.querySelector('#heard')!.append(Object.assign(document.createElement('li'), { textContent: JSON.stringify(m) }));
+  const line = connect({
+    frame: frame.contentWindow!, origin: location.origin, id: 'child', signals: ['lap'], controls: ['fader'],
+    onMessage(m) {
+      log(m);
+      if (m.type !== 'ready') return;
+      line.send({ v: 1, type: 'hello', theme: 'light', muted: true, reducedMotion: false });
+      line.send({ v: 1, type: 'control', name: 'fader', value: 0.5 });
+      line.send({ v: 1, type: 'control', name: 'not-declared' });
+      line.send({ v: 1, type: 'pause' });
+      line.send({ v: 1, type: 'resume' });
+    },
+  });
+</script>

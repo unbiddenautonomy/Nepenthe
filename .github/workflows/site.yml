@@ -1,0 +1,33 @@
+name: Site
+on:
+  push:
+  workflow_dispatch:
+concurrency: { group: "site-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      READY: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - name: Build the copies from their pinned commits
+        run: npm run copies
+        env: { PROJECTS_READ_TOKEN: "${{ secrets.PROJECTS_READ_TOKEN }}" }
+      - run: npm run build
+      # Skipped until both secrets exist. The first step stops when the key opens another account.
+      - name: Check the account, then deploy the demo editions and the site
+        if: env.READY == 'true' && github.ref == 'refs/heads/main'
+        run: |
+          node scripts/account.ts
+          node scripts/deploy-demos.ts
+          npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECTS_READ_TOKEN: ${{ secrets.PROJECTS_READ_TOKEN }}

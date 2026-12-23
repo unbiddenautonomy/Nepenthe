@@ -1,0 +1,45 @@
+---
+import { data } from '../lib/data.ts';
+const { who, need, when } = data.brief;
+const like = data.projects.filter((p) => p.status === 'live' || p.status === 'building');
+---
+<form id="brief" action="/api/contact" method="post" data-brief>
+  <h2>Start a brief</h2>
+  <label>I run <select name="who">{who.map((o) => <option>{o}</option>)}</select></label>
+  <label>and I need <select name="need">{need.map((o) => <option>{o}</option>)}</select></label>
+  <label>something like <select name="like"><option value="">nothing here in particular</option>{like.map((p) => <option value={p.title} data-id={p.id}>{p.title}</option>)}</select></label>
+  <label>I would like it <select name="when">{when.map((o) => <option>{o}</option>)}</select></label>
+  <label>Your name <input name="name" required maxlength="120" autocomplete="name" /></label>
+  <label>A way to reply to you <input name="reply" required maxlength="200" placeholder="Email, phone or a link" /></label>
+  <label>Anything else (optional) <textarea name="note" rows="4" maxlength="4000"></textarea></label>
+  <p class="trap" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off" /></label></p>
+  <input type="hidden" name="open_ms" value="" />
+  <button class="btn" type="submit">Send the brief</button>
+  <p role="status" data-receipt></p>
+</form>
+<script>
+  const form = document.querySelector<HTMLFormElement>('[data-brief]')!;
+  const receipt = form.querySelector<HTMLElement>('[data-receipt]')!;
+  const opened = performance.now();
+  const wanted = new URLSearchParams(location.search).get('like');
+  const like = form.elements.namedItem('like') as HTMLSelectElement;
+  const match = [...like.options].find((o) => o.dataset.id === wanted);
+  if (match) match.selected = true;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    (form.elements.namedItem('open_ms') as HTMLInputElement).value = String(Math.round(performance.now() - opened));
+    const button = form.querySelector('button')!;
+    button.disabled = true;
+    receipt.textContent = 'Sending.';
+    try {
+      const r = await fetch(form.action, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+      const body = (await r.json()) as { ok?: boolean; sentence?: string; error?: string };
+      if (!body.ok) throw new Error(body.error);
+      receipt.textContent = `Sent. ${body.sentence}`;
+      form.reset();
+    } catch (err) {
+      receipt.textContent = (err instanceof Error && !(err instanceof TypeError) && err.message) || 'That did not send. Check your connection and try again.';
+    }
+    button.disabled = false;
+  });
+</script>

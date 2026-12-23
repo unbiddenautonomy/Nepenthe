@@ -1,0 +1,48 @@
+---
+import type { Project } from '../lib/load.ts';
+interface Props { project: Project }
+const { project: p } = Astro.props;
+const open = (p.status === 'live' || p.status === 'retired') && p.src;
+const media = (w: number) => `/media/${p.id}-${w}.webp`;
+---
+<section class="stage" data-stage data-id={p.id} data-title={p.title} data-src={open || undefined} data-signals={p.signals?.join(',')} data-controls={p.controls?.join(',')} aria-label={`${p.title}, live window`}>
+  <div class="mat"><div class="pane">
+    <img src={media(1280)} srcset={[480, 800, 1280].map((w) => `${media(w)} ${w}w`).join(', ')} sizes="(max-width: 719px) 100vw, 62vw" width="1280" height="960" alt={`${p.title} on screen`} fetchpriority="high" />
+    {p.loop && <video data-loop data-src={`/media/${p.id}${p.loop.slice(p.loop.lastIndexOf('.'))}`} muted loop playsinline preload="none" aria-hidden="true"></video>}
+  </div></div>
+  <button class="shut" type="button" data-close data-when="on" hidden>Close {p.title}</button>
+  <div class="panel"><slot />
+    {open ? (
+      <a class="power" data-power href={open} aria-label={`${p.title} power`}><i aria-hidden="true"></i><span data-when="off">Switch it on</span><span data-when="on" hidden>Switch it off</span></a>
+      <div class="extras"><button type="button" data-full data-when="on" hidden>Full screen</button><a href={open} target="_blank" rel="noopener" data-when="on" hidden>Open in its own tab</a></div>
+    ) : (
+      <p class="lamp" data-status="building">{p.status === 'building' ? 'Still being built. This is a recording.' : 'This copy is being put in place. For now it is a recording.'}</p>
+    )}
+  </div>
+</section>
+<script>import '../client/stage.ts'; import '../client/loops.ts';</script>
+<style>
+  .stage { display: grid; gap: 24px clamp(24px, 4vw, 64px); }
+  .panel { display: flex; flex-direction: column; gap: 24px; }
+  .power { display: inline-flex; align-items: center; gap: 18px; min-height: 64px; font: 700 1.5rem/1 var(--sign); text-decoration: none; cursor: pointer; align-self: start; }
+  .power i { position: relative; flex: none; width: 92px; height: 52px; border: var(--line) solid var(--on-wall); background: var(--on-wall); }
+  .power i::after { content: ''; position: absolute; inset: 5px auto 5px 5px; width: 38px; background: var(--wall); border-left: 10px solid var(--accent); transition: translate 160ms cubic-bezier(.3, 1.4, .5, 1); }
+  .power[aria-checked='true'] i { background: var(--accent); }
+  .power[aria-checked='true'] i::after { translate: 40px 0; border-left-color: var(--on-wall); }
+  .power:hover span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+  .extras { display: flex; flex-wrap: wrap; gap: 8px 24px; min-height: 44px; }
+  .extras button, .extras a { min-height: 44px; display: inline-flex; align-items: center; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+  .extras [hidden], .shut[hidden] { display: none; }
+  .shut { display: none; }
+  @media (min-width: 720px) {
+    .stage { --room: 290px; grid-template-columns: minmax(0, max(420px, calc((100svh - var(--room)) * 1.3333))) minmax(220px, 1fr); align-items: end; }
+    /* A running project takes the height of the screen. */
+    .stage[data-on] { --room: 90px; }
+  }
+  @media (max-width: 719px) {
+    :global(.stage-full) { overflow: hidden; }
+    .stage[data-on] .mat { position: fixed; inset: 52px 0 0; z-index: 10; padding: 0; border: 0; }
+    .stage[data-on] .pane { aspect-ratio: auto; height: 100%; }
+    .stage[data-on] .shut { display: block; position: fixed; inset: 0 0 auto; height: 52px; z-index: 11; border: 0; background: var(--accent); color: var(--on-accent); font: 700 1.0625rem/1 var(--sign); }
+  }
+</style>

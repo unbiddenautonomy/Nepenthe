@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-accent="blue">
+<head>
+<meta charset="utf-8"><title>Desk chart test</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{margin:0;background:var(--pan);color:var(--fg);font:13px var(--sans);display:grid;grid-template-rows:auto 1fr;height:100dvh}#chart{min-height:0}
+nav{display:flex;gap:6px;padding:8px;flex-wrap:wrap}
+nav button{font:500 12px var(--sans);color:var(--fg);background:var(--solid);border:1px solid var(--line);border-radius:4px;height:28px;padding:0 10px}
+nav button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
+.tag{display:flex;align-items:center;height:20px;margin-left:12px;border-radius:3px;font:500 11.5px var(--mono);cursor:ns-resize;overflow:hidden;background:var(--solid);border:1px solid var(--up);color:var(--fg)}
+.tag b{background:var(--up);color:var(--on-up);padding:0 6px;line-height:20px;font-weight:600}.tag span{padding:0 6px}
+.tag:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body><nav id="nav"></nav><div id="chart"></div><script type="module" src="./chart.ts"></script></body>
+</html>

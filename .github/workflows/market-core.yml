@@ -1,7 +1,7 @@
 name: Newsroom
 on:
   push:
-    paths: ["packages/market-core/**", "packages/newsroom/**", ".github/workflows/market-core.yml"]
+    paths: ["packages/market-core/**", "packages/newsroom/**", "packages/dtx/**", ".github/workflows/market-core.yml"]
   workflow_dispatch:
 concurrency: { group: "market-core-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
@@ -18,7 +18,10 @@ jobs:
       - run: npm test -w @nepenthe/market-core
       - run: npm run build -w @nepenthe/newsroom
       - run: npm test -w @nepenthe/newsroom
+      - run: npm run build -w @nepenthe/dtx
       - run: npx playwright-core install --with-deps chromium firefox webkit
+      - name: Orders, drawings and special bars on the chart library
+        run: npm run chart-test -w @nepenthe/dtx
       - name: The same twenty days in three browser engines
         run: npm run browsers -w @nepenthe/market-core
       - name: How fast fifty-two books run in each engine

@@ -1,0 +1,9 @@
+/* What the desk adds to the approved tokens: up and down, hairlines for a canvas, and three densities. */
+:root{
+  --up:#3ECF6E; --down:#FF6B5E; --on-up:#04101f; --on-down:#04101f; --grid:rgba(170,200,245,.06);
+  --row:24px;
+}
+:root[data-theme="light"]{ --up:#0A6F37; --down:#B3261E; --on-up:#fff; --on-down:#fff; --grid:rgba(18,50,100,.06); }
+:root{ --up-wash:color-mix(in srgb,var(--up) 16%,transparent); --down-wash:color-mix(in srgb,var(--down) 16%,transparent); }
+:root[data-density="comfortable"]{ --row:28px; }
+:root[data-density="pro"]{ --row:20px; }

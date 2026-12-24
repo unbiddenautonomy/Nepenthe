@@ -13,6 +13,8 @@ export const CROWD = {
     count: 3,
     /** Shares a one-cent move absorbs. The quotes hold this much a cent, so an order pays for the move it causes. */
     depth: 220,
+    /** Share of the distance to the visible price that the makers close each tick. */
+    heed: 0.15,
     levels: 10,
     /** Cents between one maker's prices. The makers sit on different prices, so together they fill the ladder. */
     step: 7,
@@ -42,7 +44,7 @@ export const CROWD = {
     /** Ticks between one trader's decisions. */
     every: 30 as Tick,
     /** Shares per decision for each cent between belief and price. */
-    size: 8,
+    size: 10,
     sizeLimit: 3000,
     /** How far apart they are in what they think a share is worth, as a fraction. */
     disagreement: 0.0006,

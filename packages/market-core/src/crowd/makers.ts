@@ -1,7 +1,7 @@
 import type { Order } from '../book.ts';
 import { stream } from '../random.ts';
 import { OPEN_PRICE, type Way } from '../units.ts';
-import { limit, type Desk } from './desk.ts';
+import { limit, middle, type Desk } from './desk.ts';
 import type { CrowdSettings } from './settings.ts';
 
 /**
@@ -31,7 +31,8 @@ export class Makers {
   heard(way: Way, qty: number): void { this.flow += way * qty; }
 
   act(): void {
-    this.middle += this.flow / this.depth;
+    // A resting order that soaks up trades holds the price where it is, so the makers also drift toward the price they see.
+    this.middle += (middle(this.desk.book) - this.middle) * this.s.heed + this.flow / this.depth;
     this.flow = 0;
     const { lean, leanLimit } = this.s;
     // Every maker takes down old quotes before any puts up new ones, so they do not trade with each other's stale prices.

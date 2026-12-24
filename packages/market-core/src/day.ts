@@ -9,7 +9,7 @@ import { TapeHash } from './tape-hash.ts';
 import { DAY_TICKS, OPEN_PRICE, TICKERS, type Tick, type Ticker } from './units.ts';
 
 /** Raised by any change to what a seed produces. A link from another ruleset is refused, never replayed as something else. */
-export const RULESET = 1;
+export const RULESET = 2;
 /** What the visitor starts the day with, in cents: a million, on paper. */
 export const STARTING_CASH = 100_000_000;
 const VISITOR = 0;

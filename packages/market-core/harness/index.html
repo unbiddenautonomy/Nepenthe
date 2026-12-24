@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Newsroom crowd test page</title>
+<meta name="claude:search" content="A plain test page for a simulated stock market. Watch three seeded days of a price, its order book ladder and its tape of trades, change the ticker and speed, and send small or large paper orders to see the price react.">
+<style>
+  :root { color-scheme: light; font: 16px/1.4 system-ui, sans-serif; }
+  body { margin: 0; background: #fff; color: #222; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.25rem; margin: 0 0 4px; } h2 { font-size: 1rem; margin: 0 0 6px; }
+  p { margin: 0 0 12px; max-width: 65ch; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; align-items: center; }
+  button, select { font: inherit; min-height: 44px; padding: 0 12px; border: 1px solid #777; border-radius: 4px; background: #f4f4f4; color: inherit; }
+  button[aria-pressed=true] { background: #222; color: #fff; }
+  .now { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+  canvas { display: block; width: 100%; height: 220px; }
+  #day { height: 130px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; }
+  .side { display: grid; gap: 20px; align-content: start; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  td, th { padding: 2px 4px; text-align: right; font-weight: 400; white-space: nowrap; }
+  th { font-size: .85rem; color: #555; }
+  tr.mid td { border-top: 1px solid #999; border-bottom: 1px solid #999; text-align: center; color: #555; }
+  #tape td { height: 1.4em; }
+  @media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); } .side { grid-template-columns: 1fr 1fr; gap: 12px; font-size: .85rem; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Does it move like a market?</h1>
+  <p>A test page for the simulated crowd, with no news in it yet and no design. Paper trading only.</p>
+  <div class="row" id="days" role="group" aria-label="Day"></div>
+  <div class="row" id="tickers" role="group" aria-label="Ticker"></div>
+  <div class="row" id="speeds" role="group" aria-label="Speed"></div>
+  <div class="row"><span class="now" id="price"></span><span id="facts"></span></div>
+  <div class="cols">
+    <div>
+      <h2>Last minute</h2>
+      <canvas id="minute" role="img" aria-label="Price over the last minute"></canvas>
+      <h2>Whole day</h2>
+      <canvas id="day" role="img" aria-label="Price over the day"></canvas>
+      <h2>Push it</h2>
+      <div class="row" id="orders"></div>
+      <p id="account" aria-live="polite"></p>
+    </div>
+    <div class="side">
+      <div><h2>Ladder</h2><table id="ladder"></table></div>
+      <div><h2>Tape</h2><table id="tape"></table></div>
+    </div>
+  </div>
+</main>
+<script>/*harness*/</script>
+</body>
+</html>

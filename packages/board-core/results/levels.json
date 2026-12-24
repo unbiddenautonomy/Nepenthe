@@ -1,0 +1,60 @@
+{
+  "chess": [
+    {
+      "level": "Casual",
+      "against": "Beginner",
+      "games": 200,
+      "wins": 199,
+      "draws": 0,
+      "losses": 1,
+      "score": 99.5
+    },
+    {
+      "level": "Club",
+      "against": "Casual",
+      "games": 200,
+      "wins": 198,
+      "draws": 1,
+      "losses": 1,
+      "score": 99.3
+    },
+    {
+      "level": "Strong",
+      "against": "Club",
+      "games": 200,
+      "wins": 172,
+      "draws": 21,
+      "losses": 7,
+      "score": 91.3
+    }
+  ],
+  "checkers": [
+    {
+      "level": "Casual",
+      "against": "Beginner",
+      "games": 200,
+      "wins": 153,
+      "draws": 44,
+      "losses": 3,
+      "score": 87.5
+    },
+    {
+      "level": "Club",
+      "against": "Casual",
+      "games": 200,
+      "wins": 185,
+      "draws": 15,
+      "losses": 0,
+      "score": 96.3
+    },
+    {
+      "level": "Strong",
+      "against": "Club",
+      "games": 200,
+      "wins": 109,
+      "draws": 71,
+      "losses": 20,
+      "score": 72.3
+    }
+  ]
+}

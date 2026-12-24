@@ -9,6 +9,7 @@ Needs Node 22.23 or newer.
 ```sh
 npm install
 npm run copies      # builds SlipStream from its pinned commit into /play/slipstream/
+npm run rooms       # builds the rooms in packages/ into /play/
 npm run build       # checks the files, builds the pages, checks the budgets
 npm run preview     # http://localhost:4300
 npm test            # the data files, messages, guide and enquiry rules
@@ -30,6 +31,26 @@ Add `rooms/<id>.yaml` and `posters/<poster>`. Nothing else. `src/lib/schema.ts` 
 | `themes.yaml`, `floors.yaml` | The site's sections, and the House's floors |
 | `office.md`, `brief.yaml`, `answers.yaml` | The offers, the choices in the brief, the guide's written answers |
 | `site.yaml` | Name, trade line, the House switch, the Cloudflare account name |
+
+## Board games
+
+Chess, checkers and backgammon live in this repository and need no server. The page is at `/play/board-games/`.
+
+| Folder | Holds |
+| --- | --- |
+| `packages/board-core` | Rules, search, saved backgammon players, seeded dice and the link format. No screen |
+| `packages/board-games` | The page. `themes/README.md` says how to add a look or swap in finished pieces |
+| `tools/train-backgammon` | The program that trained the backgammon players, and its results |
+
+```sh
+npm run dev -w packages/board-games              # the page alone, while working on it
+npm test --workspaces --if-present               # rules, move counts, 10,000 random games of each, theme folders
+npm run check -w packages/board-games            # plays the built page in a browser; BROWSER=firefox or webkit
+node packages/board-core/scripts/levels.ts       # plays each level against the one below it, about an hour
+node tools/train-backgammon/train.ts             # trains the backgammon players again
+```
+
+`?game=` picks the table, `?theme=` the material, `?stone=` the precious stone, and `?lift=1` replays a stored game with no bot. A shared link holds the game after the `#`. Raise `RULES` in `packages/board-core/src/link.ts` when a rule, a move order or a random stream changes, so that an old link says so.
 
 ## Rules
 

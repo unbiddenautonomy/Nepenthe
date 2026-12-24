@@ -4,6 +4,7 @@
  * 1. One day, one result: no approximated maths, no random function, no clock, nothing that varies by device.
  * 2. Public and hidden are different types: only the ghost and the day writer (and tests) may import the hidden
  *    state, and signals, models and strategies may import nothing that leads to it.
+ * 3. The rulebook is data: no hour, date or month of the market's is written in code.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -16,6 +17,8 @@ const EXACT = new Set(['abs', 'ceil', 'floor', 'round', 'trunc', 'sign', 'min', 
 const BANNED = new Set(['Date', 'performance', 'crypto', 'Temporal', 'Intl', 'globalThis', 'window', 'self', 'navigator', 'process',
   'require', 'eval', 'Function', 'setTimeout', 'setInterval', 'queueMicrotask', 'requestAnimationFrame', 'fetch']);
 const BANNED_MEMBERS = new Set(['toLocaleString', 'toLocaleUpperCase', 'toLocaleLowerCase', 'localeCompare']);
+
+const WHEN = /^(\d\d:\d\d|\d{4}-\d\d(-\d\d)?)$/;
 
 /** Files that hold or hand out hidden state, and the only files in src that may import each. */
 const HIDDEN: Record<string, string[]> = {
@@ -49,6 +52,7 @@ export function checkFile(name: string, text: string): string[] {
     if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) checkImport(node, node.argument.literal.text);
     if (ts.isBinaryExpression(node) && [ts.SyntaxKind.AsteriskAsteriskToken, ts.SyntaxKind.AsteriskAsteriskEqualsToken].includes(node.operatorToken.kind))
       say(node, 'uses **, which engines may approximate. Multiply, or use exp and ln from maths.ts');
+    if (ts.isStringLiteralLike(node) && WHEN.test(node.text)) say(node, `writes ${node.text}, and hours and dates live in rulebook/`);
     if (ts.isIdentifier(node)) {
       const parent = node.parent;
       const isMemberName = (ts.isPropertyAccessExpression(parent) && parent.name === node)

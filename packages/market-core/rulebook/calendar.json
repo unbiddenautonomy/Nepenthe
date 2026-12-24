@@ -1,0 +1,19 @@
+{
+  "note": "Days the exchange is shut, days it opens out of turn, and what is known ahead. `from` names sources in sources.json. A weekday that is on no list trades.",
+  "holidays": {
+    "2025": { "from": ["holidays2025"], "days": ["2025-02-26", "2025-03-14", "2025-03-31", "2025-04-10", "2025-04-14", "2025-04-18", "2025-05-01", "2025-08-15", "2025-08-27", "2025-10-02", "2025-10-21", "2025-10-22", "2025-11-05", "2025-12-25"] },
+    "2026": { "from": ["holidays2026"], "days": ["2026-01-15", "2026-01-26", "2026-03-03", "2026-03-26", "2026-03-31", "2026-04-03", "2026-04-14", "2026-05-01", "2026-05-28", "2026-06-26", "2026-09-14", "2026-10-02", "2026-10-20", "2026-11-10", "2026-11-24", "2026-12-25"] },
+    "2027": { "from": ["holidays2027"], "days": ["2027-01-26", "2027-03-10", "2027-03-22", "2027-03-26", "2027-04-14", "2027-04-15", "2027-04-19", "2027-05-17", "2027-06-16", "2027-10-29"] }
+  },
+  "openWeekends": { "from": ["budgetSunday"], "days": ["2026-02-01"] },
+  "diwali": {
+    "from": ["holidays2025", "diwali2026", "holidays2027"],
+    "note": "An hour's trading on a day that is otherwise shut. The simulated market does not run one yet.",
+    "days": ["2025-10-21", "2026-11-08", "2027-10-29"]
+  },
+  "policy": { "from": ["policy", "policyTime"], "at": "10:00", "days": ["2026-04-08", "2026-06-05", "2026-08-05", "2026-10-07", "2026-12-04", "2027-02-05"] },
+  "budget": { "from": ["budgetSunday", "budget"], "missing": "The hour of the speech was not found in a source.", "days": ["2026-02-01", "2027-02-01"], "expected": ["2027-02-01"] },
+  "rebalance": { "from": ["rebalance"], "lastTradingDayOf": [3, 9] },
+  "results": { "from": ["results"], "quartersEnd": [3, 6, 9, 12], "withinDays": 45, "yearEnds": 3, "yearWithinDays": 60 },
+  "autoSales": { "from": ["autoSales"], "firstDayOfMonth": true }
+}

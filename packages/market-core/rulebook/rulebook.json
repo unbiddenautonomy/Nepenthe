@@ -1,0 +1,76 @@
+{
+  "note": "The exchange's rules as data, so a rule that changes is a change here and not in code. Money is in rupees, rates are fractions, and the times are India's. `from` names sources in sources.json.",
+  "sessions": {
+    "from": ["preOpen", "closing", "broker"],
+    "preOpen": { "opens": "09:00", "limitOnly": "09:05", "closesFrom": "09:08", "closesBy": "09:10", "matches": "09:10", "ends": "09:15" },
+    "continuous": { "opens": "09:15", "closes": "15:30" },
+    "closing": { "opens": "15:31", "limitOnly": "15:36", "closesFrom": "15:38", "closesBy": "15:40", "matches": "15:40", "ends": "15:45", "band": 0.03, "referenceFrom": "15:15", "referenceTo": "15:30" },
+    "postClose": { "opens": "15:50", "closes": "16:00" },
+    "derivatives": { "opens": "09:15", "closes": "15:45", "expiringIndexCloses": "15:30" }
+  },
+  "ticks": {
+    "from": ["ticks", "ticksBulletin"],
+    "shares": [
+      { "below": 250, "tick": 0.01 }, { "below": 1000, "tick": 0.05 }, { "below": 5000, "tick": 0.10 },
+      { "below": 10000, "tick": 0.50 }, { "below": 20000, "tick": 1 }, { "below": null, "tick": 5 }
+    ],
+    "indexFutures": [{ "below": 15000, "tick": 0.05 }, { "below": 30000, "tick": 0.10 }, { "below": null, "tick": 0.20 }],
+    "options": [{ "below": null, "tick": 0.05 }]
+  },
+  "movingBand": {
+    "from": ["movingBand"],
+    "note": "A share of yesterday's close. The last step repeats.",
+    "start": 0.10, "triggerAt": 0.099, "needs": { "trades": 50, "clients": 10, "members": 3 },
+    "steps": [
+      { "widens": 0.05, "waitMinutes": 15, "waitInLastHalfHour": 5 }, { "widens": 0.05, "waitMinutes": 15, "waitInLastHalfHour": 5 },
+      { "widens": 0.03, "waitMinutes": 30, "waitInLastHalfHour": 30 }, { "widens": 0.03, "waitMinutes": 30, "waitInLastHalfHour": 30 },
+      { "widens": 0.02, "waitMinutes": 60, "waitInLastHalfHour": 60 }
+    ]
+  },
+  "breakers": {
+    "from": ["breakers"],
+    "preOpenMinutes": 15,
+    "levels": [
+      { "move": 0.10, "halts": [{ "before": "13:00", "minutes": 45 }, { "before": "14:30", "minutes": 15 }], "after": "none" },
+      { "move": 0.15, "halts": [{ "before": "13:00", "minutes": 105 }, { "before": "14:00", "minutes": 45 }], "after": "day" },
+      { "move": 0.20, "halts": [], "after": "day" }
+    ]
+  },
+  "derivatives": {
+    "from": ["expiry", "lots", "broker", "closing"],
+    "expiryWeekday": "Tuesday",
+    "weekly": ["NIFTY"],
+    "lots": { "NIFTY": { "2026-12": 65, "2027-01": 65 }, "BANKNIFTY": { "2026-12": 30, "2027-01": 30 } },
+    "settlesFrom": "15:00", "settlesTo": "15:30"
+  },
+  "freeze": {
+    "from": ["freeze", "freezeStocks"],
+    "missing": "The other forty-six companies' limits were not found, so the desk sets none for them.",
+    "most": { "NIFTY": 1755, "BANKNIFTY": 600, "RELIANCE": 20000, "SBIN": 22500, "ICICIBANK": 14000, "HDFCBANK": 30000 }
+  },
+  "charges": {
+    "from": ["charges", "tax"],
+    "note": "Rates are rupees on a crore of trade, which makes every one a whole number. GST is on the brokerage, the exchange's charge and the regulator's fee.",
+    "gstPercent": 18,
+    "products": {
+      "delivery": { "brokerage": { "perCrore": 0, "most": 0 }, "tax": { "buy": 10000, "sell": 10000 }, "exchange": 307, "regulator": 10, "stampOnBuy": 1500 },
+      "intraday": { "brokerage": { "perCrore": 3000, "most": 20 }, "tax": { "buy": 0, "sell": 2500 }, "exchange": 307, "regulator": 10, "stampOnBuy": 300 },
+      "futures": { "brokerage": { "perCrore": 3000, "most": 20 }, "tax": { "buy": 0, "sell": 5000 }, "exchange": 183, "regulator": 10, "stampOnBuy": 200 },
+      "options": { "brokerage": { "perCrore": null, "most": 20 }, "tax": { "buy": 0, "sell": 15000 }, "exchange": 3553, "regulator": 10, "stampOnBuy": 300 }
+    }
+  },
+  "intraday": {
+    "from": ["leverage", "broker"],
+    "leverage": 5, "squareOff": { "shares": "15:25", "derivatives": "15:26" }
+  },
+  "margins": {
+    "from": ["span", "scenarios", "lossMargin", "margins"],
+    "note": "The largest loss across the scenarios, and the loss margin on top. `whole` is what a broker asked for an index future in all.",
+    "scan": { "index": 0.093, "shares": 0.142 },
+    "volatility": { "shareOfItself": 0.25, "index": 0.04, "shares": 0.10 },
+    "scenarios": { "steps": [0, 0.3333333333333333, 0.6666666666666666, 1], "extreme": 2, "extremeCounts": 0.35 },
+    "calendarSpread": { "index": 0.0175, "shares": 0.022 },
+    "lossMargin": { "index": 0.02, "shares": 0.035, "deepIndexOptions": 0.03, "deepShareOptions": 0.0525, "shortIndexOptionsOnExpiry": 0.02 },
+    "whole": { "NIFTY": 0.1136, "BANKNIFTY": 0.1135 }
+  }
+}

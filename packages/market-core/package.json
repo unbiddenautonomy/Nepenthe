@@ -6,7 +6,7 @@
   "exports": { ".": "./src/index.ts" },
   "scripts": {
     "build": "npm run check",
-    "check": "node scripts/check-rules.ts && tsc -p tsconfig.json && tsc -p tsconfig.tools.json",
+    "check": "node scripts/check-rules.ts && node scripts/check-rulebook.ts && tsc -p tsconfig.json && tsc -p tsconfig.tools.json",
     "browsers": "node scripts/check-browsers.ts",
     "golden": "node scripts/golden.ts",
     "calibrate": "node scripts/calibrate.ts",

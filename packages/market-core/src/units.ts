@@ -2,6 +2,8 @@
 export type Tick = number;
 /** Whole cents. */
 export type Cents = number;
+/** Whole paise, a hundred to the rupee. */
+export type Paise = number;
 /** 1 buys, -1 sells. */
 export type Way = 1 | -1;
 

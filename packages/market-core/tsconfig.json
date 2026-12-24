@@ -1,0 +1,3 @@
+{ "extends": "astro/tsconfigs/strictest",
+  "compilerOptions": { "allowImportingTsExtensions": true, "noEmit": true, "erasableSyntaxOnly": true, "lib": ["ES2023"], "types": [] },
+  "include": ["src"] }

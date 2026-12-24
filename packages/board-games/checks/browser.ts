@@ -38,6 +38,9 @@ const solid = async (p: Page) => {
 /** Waits until the room has nothing left to draw. One drawing can take longer than a wait on a slow machine, so the count alone won't do. */
 const still = async (p: Page) => { let last = -1; for (let i = 0; i < 150; i++) { const { frames, asleep } = await p.evaluate(() => check.room()!.stats()); if (asleep && frames === last) return frames; last = asleep ? frames : -1; await p.waitForTimeout(400); } throw new Error('the board never came to rest'); };
 
+/** Waits until the page has finished sliding and has shown the result. A window behind another one can be late with both. */
+const settled = async (p: Page) => { await p.waitForTimeout(100); await p.evaluate(async () => { await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))); for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); }); };
+
 // A whole game with keys alone and the 3D board off. The bot's every answer must be the one worked out in Node, and
 // switching the theme on the way must change none of them.
 for (const [game, seed, you] of [['chess', 41, 0], ['checkers', 42, 1], ['backgammon', 43, 0]] as const)
@@ -100,7 +103,8 @@ for (const theme of THEMES) test(`${theme}: the two sides differ by 4.5 to 1 or 
   for (const view of ['flat', '3d']) await on(`?check&view=${view}&theme=${theme}&game=chess`, quick, async (p) => {
     for (const game of ['chess', 'checkers'] as const) {
       await p.evaluate((g) => check.setTable(g), game);
-      if (view === '3d') { await solid(p); await still(p); } else await p.waitForTimeout(500);
+      if (view === '3d') { await solid(p); await still(p); }
+      await settled(p);
       const ratio = await sides(p, game, view === 'flat');
       numbers[`${theme}, ${game}, ${view}`] = +ratio.toFixed(1);
       assert.ok(ratio >= 4.5, `${theme} ${game} ${view} is ${ratio.toFixed(2)} to 1`);

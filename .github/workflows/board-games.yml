@@ -23,4 +23,5 @@ jobs:
       - if: matrix.browser == 'firefox'
         run: sudo apt-get install -y xvfb libegl1 libgl1 libgl1-mesa-dri
       - run: ${{ matrix.browser == 'firefox' && 'xvfb-run -a' || '' }} npm run check -w packages/board-games
-        env: { BROWSER: "${{ matrix.browser }}", PAGES: 2 }
+        # Firefox has a real window here, and stops drawing one that is behind another.
+        env: { BROWSER: "${{ matrix.browser }}", PAGES: "${{ matrix.browser == 'firefox' && 1 || 2 }}" }

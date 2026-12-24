@@ -227,7 +227,8 @@ export function search(pos: Searchable, level: Level, seed: number, onStep?: (s:
 /** "Mate in 3", or a number of pawns with its sign. */
 export function scoreText(score: number) {
   if (Math.abs(score) > NEAR_MATE) return `${score < 0 ? '-' : ''}#${Math.ceil((MATE - Math.abs(score)) / 2)}`;
-  return `${score > 0 ? '+' : score < 0 ? '\u2212' : ''}${(Math.abs(score) / 100).toFixed(1)}`;
+  const size = (Math.abs(score) / 100).toFixed(1);
+  return `${size === '0.0' ? '' : score > 0 ? '+' : '\u2212'}${size}`;
 }
 /** Chance-like share for the bar, 0 to 100, for the side the score speaks for. Whole-number steps only. */
 export function balance(score: number) {

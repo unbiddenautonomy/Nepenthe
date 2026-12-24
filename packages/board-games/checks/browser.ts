@@ -38,8 +38,18 @@ const solid = async (p: Page) => {
 /** Waits until the room has nothing left to draw. One drawing can take longer than a wait on a slow machine, so the count alone won't do. */
 const still = async (p: Page) => { let last = -1; for (let i = 0; i < 150; i++) { const { frames, asleep } = await p.evaluate(() => check.room()!.stats()); if (asleep && frames === last) return frames; last = asleep ? frames : -1; await p.waitForTimeout(400); } throw new Error('the board never came to rest'); };
 
-/** Waits until the page has finished sliding and has shown the result. A window behind another one can be late with both. */
-const settled = async (p: Page) => { await p.waitForTimeout(100); await p.evaluate(async () => { await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))); for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); }); };
+/**
+ * Waits until the page has finished sliding and has shown the result. A window that Firefox takes to be behind another
+ * one stops drawing, and then neither ever comes, so it is brought to the front first and asked for no longer than 5 s.
+ */
+const settled = async (p: Page) => {
+  await p.bringToFront(); await p.waitForTimeout(100);
+  const shown = await p.evaluate(() => Promise.race([
+    (async () => { await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))); for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); return true; })(),
+    new Promise<boolean>((late) => setTimeout(late, 5000, false)),
+  ]));
+  if (!shown) console.log('      (the window was not drawing, so this look is of the page as it stands)');
+};
 
 // A whole game with keys alone and the 3D board off. The bot's every answer must be the one worked out in Node, and
 // switching the theme on the way must change none of them.
@@ -205,8 +215,11 @@ if (NAME === 'chromium') test('the first move is possible within 2 seconds on a 
 
 const run = async ([name, job]: (typeof jobs)[number]) => {
   const t = Date.now();
-  try { await job(); console.log(`pass  ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
+  let clock: NodeJS.Timeout | undefined;
+  const late = new Promise((_, no) => { clock = setTimeout(no, 300_000, new Error('gave up after 5 minutes')); });
+  try { await Promise.race([job(), late]); console.log(`pass  ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
   catch (e) { failed.push(name); console.log(`FAIL  ${name}\n      ${(e as Error).message.split('\n').slice(0, 8).join('\n      ')}`); }
+  finally { clearTimeout(clock); }
 };
 // The timed check runs alone at the end; the rest share the machine.
 const timed = jobs.filter(([n]) => /2 seconds|2 ms/.test(n)), rest = jobs.filter((j) => !timed.includes(j));

@@ -1,11 +1,12 @@
 /** Runs in a browser: draws each piece alone, in its theme's light, for the flat board. */
-import { ACESFilmicToneMapping, CanvasTexture, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, PCFShadowMap, PlaneGeometry, PMREMGenerator, Scene, ShadowMaterial, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, PCFShadowMap, PlaneGeometry, PMREMGenerator, Scene, ShadowMaterial, WebGLRenderer } from 'three';
 import { CELL, KINDS } from '../../src/portrait.ts';
 import { reflections } from '../../src/three/light.ts';
 import { loadPiece } from '../../src/three/pieces.ts';
 import { material } from '../../src/three/stuff.ts';
 import { withCut } from '../../src/three/tables.ts';
 import { theme as find, wearing } from '../../themes/index.ts';
+import type { Stuff } from '../../themes/types.ts';
 
 const canvas = document.createElement('canvas'), renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true }), pmrem = new PMREMGenerator(renderer);
 renderer.toneMapping = ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap; renderer.setClearColor(0, 0);
@@ -18,8 +19,11 @@ async function sheet(id: string, stone: string | undefined, side: 0 | 1, square:
   scene.environment = reflections(theme, pmrem); scene.environmentIntensity = l.room; renderer.toneMappingExposure = l.exposure;
   key.position.set(-4, 11, 5); key.castShadow = true; key.shadow.mapSize.setScalar(1024); key.shadow.normalBias = 0.012; key.shadow.radius = 4; Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2 });
   scene.add(key, new HemisphereLight(l.key, theme.page.ground2, l.fill));
-  // The lamp stands close here, and a full band of light would make a dark stone too pale beside the light side.
-  const { dark, light } = theme.solid, stuff = !side ? light : dark.sheen ? { ...dark, sheen: { ...dark.sheen, power: dark.sheen.power * 0.28 } } : dark;
+  // The lamp stands close here, so a dark stone that gives light back would come out too pale beside the light side.
+  const { dark, light } = theme.solid, calm: Stuff = !dark.sheen && !dark.soak ? dark : {
+    ...dark, polish: (dark.polish ?? 0) * 0.7, colour: `#${new Color(dark.colour ?? '#ffffff').multiplyScalar(0.6).getHexString()}`,
+    ...(dark.sheen ? { sheen: { ...dark.sheen, power: dark.sheen.power * 0.24 } } : {}), ...(dark.soak ? { soak: { ...dark.soak, deep: dark.soak.deep * 0.8 } } : {}),
+  }, stuff = side ? calm : light;
   const body = await material(theme, stuff, { small: false, sharp: 8 }), band = theme.band ? await material(theme, theme.band, { small: false, sharp: 8 }) : null, crown = await material(theme, 'crown', { small: false, sharp: 8 });
   renderer.setPixelRatio(1); renderer.setSize(W * KINDS.length, H); renderer.setScissorTest(true);
   for (const [i, kind] of KINDS.entries()) {

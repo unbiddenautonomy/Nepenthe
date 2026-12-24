@@ -1,5 +1,12 @@
 /** A plain page for looking at the crowd. It is a test tool, not the newsroom's interface. */
 import { credibility, DAY_TICKS, OPEN_PRICE, openDay, openGhost, PRESS, RULESET, STARTING_CASH, TICKERS, type Headline, type Market, type Ticker } from '@nepenthe/market-core';
+import { DOWNLOAD, Embedder } from '../reader/embedding.ts';
+import { judge, openHead } from '../reader/head.ts';
+import headFile from '../reader/head.json' with { type: 'json' };
+import { noveltyByWords, noveltyOf, RECENT } from '../reader/novelty.ts';
+import type { Verdict } from '../reader/verdict.ts';
+import { nearest, type NeighbourLines } from '../reader/why.ts';
+import { readWords } from '../reader/words.ts';
 import { TEMPLATES } from '../wire/templates.ts';
 
 const DAYS = ['monday', 'tuesday', 'wednesday'], SPEEDS = [0, 1, 5, 30], SAMPLE = 2;
@@ -11,7 +18,10 @@ let seed = DAYS[0]!, ticker: Ticker = 'CLUB', speed = 1, owed = 0, then = 0;
 type Paths = Record<Ticker, number[]>;
 let market: Market, ghost: Market, paths: Paths, ghosts: Paths;
 let marks: { tick: number; ticker: Ticker; way: number }[] = [];
-let sent: { tick: number; ticker: Ticker; way: number }[] = [];
+type Sent = { id: number; tick: number; ticker: Ticker | '*'; way: number; text: string; vector: Float32Array | undefined };
+let sent: Sent[] = [];
+const head = openHead(headFile), BUSY = 'Reading…';
+let embedder: Embedder | undefined, ready = false, last: { text: string; vector: Float32Array } | undefined;
 
 function start(day: string) {
   seed = day; owed = 0; marks = []; sent = [];
@@ -31,6 +41,7 @@ function advance(ticks: number) {
   }
 }
 
+const refresh: (() => void)[] = [];
 function choice<T>(box: string, options: readonly T[], label: (o: T) => string, chosen: () => T, choose: (o: T) => void) {
   const buttons = options.map((o) => {
     const b = document.createElement('button');
@@ -41,6 +52,7 @@ function choice<T>(box: string, options: readonly T[], label: (o: T) => string, 
   });
   const mark = () => buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(options[i] === chosen())));
   mark();
+  refresh.push(mark);
 }
 
 /** Draws samples from..to of the path across the full width. The scale never zooms in past `least` cents. */
@@ -92,7 +104,7 @@ function describe(h: Headline): string {
     case 'confirm': return `confirmed, ${news}`;
     case 'deny': return `denied, so ${news}`;
     case 'development': return `more on the ${news}`;
-    case 'rumour': return `rumour, ${news}`;
+    case 'rumour': { const mine = sent.find((x) => x.id === h.id); return mine ? `“${mine.text}”` : `rumour, ${news}`; }
     default: return news + size;
   }
 }
@@ -119,8 +131,8 @@ function draw() {
     return li;
   }));
   const wait = sent.length ? sent.at(-1)!.tick + PRESS.reset - view.tick : 0, over = view.tick >= DAY_TICKS;
-  document.querySelectorAll<HTMLButtonElement>('#press button').forEach((b) => { b.disabled = wait > 0 || over; });
-  const mine = sent.filter((x) => x.ticker === ticker).at(-1), other = ghost.view.quote(ticker), gap = ((q.bid + q.ask) / (other.bid + other.ask) - 1) * 100;
+  $<HTMLButtonElement>('print').disabled = wait > 0 || over || $('print').textContent === BUSY;
+  const mine = sent.filter((x) => x.ticker === ticker || x.ticker === '*').at(-1), other = ghost.view.quote(ticker), gap = ((q.bid + q.ask) / (other.bid + other.ask) - 1) * 100;
   $('effect').textContent = `${ticker} is ${gap >= 0 ? '+' : '−'}${Math.abs(gap).toFixed(2)}% against the day without you${mine ? `, ${Math.round((view.tick - mine.tick) / 10)} seconds after your headline` : ''}.${wait > 0 && !over ? ` The press is ready again in ${Math.ceil(wait / 10)} s.` : ''}`;
   const worth = account.cash + TICKERS.reduce((a, t) => a + account.shares[t.id] * view.quote(t.id).last, 0), gain = worth - STARTING_CASH, last = account.orders.at(-1);
   $('account').textContent = `You hold ${count(account.shares[ticker])} ${ticker}. Profit so far: ${gain < 0 ? '−' : ''}$${money(Math.abs(gain))}.${last?.state === 'refused' ? ' That last order was refused: it was more than the account can cover.' : ''}`;
@@ -149,17 +161,54 @@ for (const [side, qty] of [['buy', 500], ['sell', 500], ['buy', 5000], ['sell', 
   };
   $('orders').append(b);
 }
-for (const way of [1, -1]) {
-  const b = document.createElement('button');
-  b.textContent = way === 1 ? 'Good news ▲' : 'Bad news ▼';
-  b.onclick = () => {
-    const { tick } = market.view;
-    market.submit({ type: 'rumour', ticker, score: 80 * way, confidence: 90, credibility: credibility(sent, tick, ticker, way), novelty: 100 });
-    sent.push({ tick, ticker, way });
-    advance(1); draw();
-  };
-  $('press').append(b);
+const sure = (c: number) => (c >= 70 ? 'sure' : c >= 40 ? 'fairly sure' : c >= 15 ? 'not sure' : 'guessing');
+const inWords = (v: Verdict) => [v.ticker === null ? 'No room, so it is spiked' : room(v.ticker), v.score > 5 ? '▲ good news' : v.score < -5 ? '▼ bad news' : 'neither', `${v.score}`, `${sure(v.confidence)} (${v.confidence})`];
+function slip(words: Verdict, model: Verdict | undefined) {
+  $('slip').innerHTML = rows([['Reader', 'Room', 'Reads it as', 'Score', 'How sure']], 'th') + rows([['Word list', ...inWords(words)], ['Trained', ...(model ? inWords(model) : ['not loaded', '', '', ''])]]);
 }
+
+$<HTMLFormElement>('press').onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $<HTMLInputElement>('line').value.trim(), day = market, button = $<HTMLButtonElement>('print');
+  if (!text || button.disabled) return;
+  button.disabled = true; button.textContent = BUSY; $('near').replaceChildren();
+  const vector = ready ? await embedder!.read(text).catch(() => undefined) : undefined;
+  button.textContent = 'Print';
+  const words = readWords(text), model = vector && judge(text, vector, head), verdict = model ?? words, { tick } = market.view;
+  slip(words, model);
+  last = vector && { text, vector };
+  $('why').hidden = !vector;
+  // The visitor may have changed day while the model was reading.
+  if (verdict.ticker !== null && day === market && tick < DAY_TICKS) {
+    const way = Math.sign(verdict.score), recent = sent.filter((x) => x.ticker === verdict.ticker && tick - x.tick < RECENT);
+    const novelty = vector ? noveltyOf(vector, recent.flatMap((x) => (x.vector ? [x.vector] : []))) : noveltyByWords(text, recent.map((x) => x.text));
+    market.submit({ type: 'rumour', ticker: verdict.ticker, score: verdict.score, confidence: verdict.confidence, credibility: credibility(sent, tick, verdict.ticker, way), novelty });
+    sent.push({ id: 1000 + market.inputs().at(-1)!.id, tick, ticker: verdict.ticker, way, text, vector });
+    if (verdict.ticker !== '*' && verdict.ticker !== ticker) { ticker = verdict.ticker; refresh.forEach((f) => f()); }
+    advance(1);
+  }
+  draw();
+};
+const megabytes = (n: number) => Math.round(n / 1e6), load = $<HTMLButtonElement>('load');
+load.textContent = `Load the trained reader (${megabytes(DOWNLOAD.model + DOWNLOAD.runtime)} MB)`;
+load.onclick = async () => {
+  load.disabled = true;
+  try {
+    embedder ??= new Embedder(new Worker(new URL('reader-worker.js', document.baseURI), { type: 'module' }));
+    const at = (folder: string) => new URL(folder, document.baseURI).href;
+    await embedder.load({ runtime: at('runtime/'), models: at('models/') }, (share) => { $('loading').textContent = `Loading, ${Math.round(share * 100)}%`; });
+    ready = true; load.hidden = true;
+    $('loading').textContent = 'The trained reader is ready, and now decides what the crowd hears. Your words stay on this device.';
+  } catch (e) {
+    load.disabled = false; embedder = undefined;
+    $('loading').textContent = `The trained reader could not load (${(e as Error).message}). The word list still works.`;
+  }
+};
+$('why').onclick = async () => {
+  if (!last) return;
+  const [file, lines] = await Promise.all([fetch('neighbours.bin').then((r) => r.arrayBuffer()), fetch('neighbours.json').then((r) => r.json() as Promise<NeighbourLines>)]);
+  $('near').replaceChildren(...nearest(last.vector, new Int8Array(file), lines).map((n) => { const li = document.createElement('li'); li.textContent = `Reads like “${n.text}”, which it was taught is ${n.label === 'neutral' ? 'neither good nor bad' : `${n.label} news`}`; return li; }));
+};
 for (const source of ['notices', 'wire', 'talk'] as const) {
   const h = document.createElement('h3'), ul = document.createElement('ul');
   h.textContent = SOURCE[source];

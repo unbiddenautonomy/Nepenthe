@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Newsroom test page</title>
-<meta name="claude:search" content="A plain test page for a simulated stock market with news in it. Watch three seeded days of prices, an order book ladder, a tape of trades and a news wire, print good or bad news, send paper orders, and compare the price with the same day without you. Twenty sample headlines in three voices sit at the bottom.">
+<meta name="claude:search" content="A plain test page for a simulated stock market with news in it. Watch three seeded days of prices, an order book ladder, a tape of trades and a news wire, write a headline and see how two readers judge it, send paper orders, and compare the price with the same day without you. Twenty sample headlines in three voices sit at the bottom.">
 <style>
   :root { color-scheme: light; font: 16px/1.4 system-ui, sans-serif; }
   body { margin: 0; background: #fff; color: #222; }
@@ -12,6 +12,9 @@
   h1 { font-size: 1.25rem; margin: 0 0 4px; } h2 { font-size: 1rem; margin: 0 0 6px; }
   p { margin: 0 0 12px; max-width: 65ch; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; align-items: center; }
+  input { font: inherit; min-height: 44px; padding: 0 10px; border: 1px solid #777; border-radius: 4px; flex: 1 1 220px; min-width: 0; }
+  label { display: block; margin: 0 0 6px; }
+  #slip { margin: 0 0 12px; } #slip td, #slip th { text-align: left; white-space: normal; }
   button, select { font: inherit; min-height: 44px; padding: 0 12px; border: 1px solid #777; border-radius: 4px; background: #f4f4f4; color: inherit; }
   button[aria-pressed=true] { background: #222; color: #fff; }
   .now { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
@@ -46,13 +49,20 @@
       <h2>Whole day</h2>
       <canvas id="day" role="img" aria-label="Price over the day"></canvas>
       <h2>Print a headline</h2>
-      <div class="row" id="press"></div>
+      <form id="press">
+        <label for="line">Your headline, up to 80 characters. It has to be about one of the six rooms.</label>
+        <div class="row"><input id="line" maxlength="80" autocomplete="off" value="Club queue goes twice round the block"><button id="print">Print</button></div>
+      </form>
       <p id="effect" aria-live="polite"></p>
+      <table id="slip"></table>
+      <div class="row"><button id="load"></button><button id="why" hidden>Why did it say that?</button></div>
+      <p id="loading" aria-live="polite">The word list only counts good and bad words. The trained reader goes by meaning, and is the one to try to fool.</p>
+      <ul id="near"></ul>
       <h2>Trade</h2>
       <div class="row" id="orders"></div>
       <p id="account" aria-live="polite"></p>
       <h2>The wire</h2>
-      <p>What each line reports. The words are not written yet.</p>
+      <p>What each line reports. Only yours has words so far.</p>
       <ol id="wire"></ol>
     </div>
     <div class="side">
@@ -62,6 +72,6 @@
   </div>
   <section id="voices"><h2>Twenty sample headlines</h2><div id="samples"></div></section>
 </main>
-<script>/*harness*/</script>
+<script src="harness.js"></script>
 </body>
 </html>

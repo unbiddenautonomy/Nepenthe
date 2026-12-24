@@ -1,0 +1,95 @@
+{
+ "model": "Xenova/all-MiniLM-L6-v2",
+ "revision": "751bff37182d3f1213fa05d7196b954e230abad9",
+ "licence": "Apache-2.0",
+ "trained_on": 1500,
+ "written_by": "one author, for this room",
+ "plain": {
+  "headlines": 240,
+  "model": {
+   "right": 79.6,
+   "backwards": 14.2,
+   "room": 96.7
+  },
+  "words": {
+   "right": 47.9,
+   "backwards": 5,
+   "room": 95.8
+  }
+ },
+ "hard": {
+  "headlines": 60,
+  "model": {
+   "right": 16.7,
+   "backwards": 83.3,
+   "room": 98.3
+  },
+  "words": {
+   "right": 15,
+   "backwards": 41.7,
+   "room": 98.3
+  }
+ },
+ "misread": [
+  {
+   "text": "It could have been much worse for the Flat, and it was not",
+   "truth": "good",
+   "set": "hard",
+   "score": -95
+  },
+  {
+   "text": "The Flat's rent rises to a proud new record",
+   "truth": "bad",
+   "set": "hard",
+   "score": 94
+  },
+  {
+   "text": "Club wins award for longest wait at a bar",
+   "truth": "bad",
+   "set": "hard",
+   "score": 91
+  },
+  {
+   "text": "Superb parking by the Garage, straight into the river",
+   "truth": "bad",
+   "set": "hard",
+   "score": 87
+  },
+  {
+   "text": "No cars were lost at the Garage today",
+   "truth": "good",
+   "set": "hard",
+   "score": -86
+  },
+  {
+   "text": "Hardly any mould left in the Flat",
+   "truth": "good",
+   "set": "hard",
+   "score": -84
+  },
+  {
+   "text": "Lovely, an indoor swimming pool in the Flat",
+   "truth": "bad",
+   "set": "hard",
+   "score": 84
+  },
+  {
+   "text": "Garage sets a new record for finishing last",
+   "truth": "bad",
+   "set": "hard",
+   "score": 84
+  },
+  {
+   "text": "The storm that did not stop the Drone deck",
+   "truth": "good",
+   "set": "hard",
+   "score": -84
+  },
+  {
+   "text": "Inspectors find nothing wrong at the Restaurant",
+   "truth": "good",
+   "set": "plain",
+   "score": -81
+  }
+ ]
+}

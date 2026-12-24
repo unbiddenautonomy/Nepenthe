@@ -12,10 +12,14 @@ export type Stuff = {
   polish?: number;
   /** How large the picture lies on the piece: units of board for one repeat. */
   scale?: number;
-  /** A cut stone: light bends inside it. `ior` is how strongly. */
-  gem?: { ior: number; glow: string; deep: string; clear?: boolean };
+  /** Light soaks a little way into the stone and comes back out in this colour, mostly where it is thin. 0 to 1. */
+  soak?: { colour: string; deep: number };
+  /** A soft band of light that lies across the grain, as on moonstone and tiger's eye. A higher `tight` is narrower. */
+  sheen?: { colour: string; tight: number; power: number };
 };
-export type Surface = 'light' | 'dark' | 'lightTrim' | 'darkTrim' | 'squareLight' | 'squareDark' | 'frame' | 'line' | 'pointA' | 'pointB' | 'bed' | 'dice' | 'pips' | 'crown' | 'jewel' | 'table';
+/** One of the stones a theme offers for the dark side. It changes only what is named here. */
+export type Stone = { id: string; name: string; dark: Stuff; flat: [string, string, string]; sheet: string };
+export type Surface = 'light' | 'dark' | 'squareLight' | 'squareDark' | 'frame' | 'line' | 'pointA' | 'pointB' | 'bed' | 'dice' | 'pips' | 'crown';
 
 export type Theme = {
   id: string;
@@ -28,17 +32,27 @@ export type Theme = {
   /** The flat board and its pieces. */
   flat: {
     squareLight: string; squareDark: string; pointA: string; pointB: string; bed: string; frame: string; line: string;
-    /** Pieces: body from top to bottom, then outline and base ring. */
-    light: [string, string, string, string]; dark: [string, string, string, string];
-    dice: string; pips: string; crown: string;
+    /** Each side in the switch and the bars, from light to dark, and a letter on it while its pictures load. */
+    light: [string, string, string]; dark: [string, string, string];
+    dice: string; pips: string;
+    /** Pictures of the pieces, one sheet a side, in the `flat` folder. */
+    lightSheet: string; darkSheet: string;
   };
   solid: Record<Surface, Stuff>;
-  /** Cut gems have flat facets instead of a turned, smooth outline. */
-  facets?: boolean;
+  /** The thin band round the foot of a piece. Left out, a piece is one material all through. */
+  band?: Stuff;
+  /** A metal line between the squares. */
+  grid?: boolean;
+  /** A strip let into the frame, between two metal lines. */
+  strip?: Stuff;
+  /** Other stones to choose from for the dark side. The first is the one the theme starts with. */
+  stones?: Stone[];
+  /** Which of them is worn. Filled in by the page. */
+  stone?: string;
   /** Four pieces of wood joined at the corners, or one block. */
   frame: 'block' | 'mitred';
   cup?: Stuff;
-  light: { sky: string; /** How strongly the room itself lights the pieces. */ room: number; key: string; keyPower: number; keyFrom: [number, number, number]; fill: number; windows: { at: [number, number, number]; size: [number, number]; power: number; colour: string }[]; exposure: number; pool?: number; sparkle?: boolean };
+  light: { sky: string; /** How strongly the room itself lights the pieces. */ room: number; key: string; keyPower: number; keyFrom: [number, number, number]; fill: number; windows: { at: [number, number, number]; size: [number, number]; power: number; colour: string }[]; exposure: number; pool?: number };
   /** One knock: how high, how long, how much of it is click, and how it rings. */
   sound: { pitch: number; ring: number; click: number; partials: number[]; wave: OscillatorType };
 };

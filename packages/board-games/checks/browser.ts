@@ -17,7 +17,7 @@ import { NAME, openSite } from './open.ts';
 import { playOn, start } from './player.ts';
 
 type Token = { side: 0 | 1; place: number; kind: string };
-type Check = { here(): { now(): { tokens: Token[] }; moves(): number[]; cursor(): number; link(): string }; view(): string; room(): null | { where(p: number, high?: number): { x: number; y: number }; stats(): { frames: number; asleep: boolean; script: number; triangles: number; calls: number } }; setThemeId(id: string): void; setTable(id: GameId): void };
+type Check = { here(): { now(): { tokens: Token[] }; moves(): number[]; cursor(): number; link(): string }; view(): string; room(): null | { where(p: number, high?: number): { x: number; y: number }; stats(): { frames: number; asleep: boolean; script: number; triangles: number; calls: number } }; setThemeId(id: string): void; setStone(id: string): void; setTable(id: GameId): void };
 declare const check: Check;
 
 const site = await openSite(), only = process.argv[2] ?? '', failed: string[] = [], numbers: Record<string, unknown> = {};
@@ -29,7 +29,7 @@ const on = async (query: string, options: BrowserContextOptions, run: (p: Page) 
   try { await run(p); assert.deepEqual(p.errors, []); } finally { await p.context().close(); }
 };
 const quick = { reducedMotion: 'reduce' } as const, phone = (width: number, height: number): BrowserContextOptions => ({ viewport: { width, height }, hasTouch: true, ...(NAME === 'firefox' ? {} : { isMobile: true }) });
-const THEMES = ['marble', 'wooden', 'precious-stones'], GAMES: GameId[] = ['chess', 'checkers', 'backgammon'];
+const THEMES = ['marble', 'wooden', 'precious-stones'], STONES = ['onyx', 'ruby', 'emerald', 'amethyst', 'tiger'], GAMES: GameId[] = ['chess', 'checkers', 'backgammon'];
 /** Waits for the 3D board. A page that settled for the flat one stops the check at once, with the browser's reason. */
 const solid = async (p: Page) => {
   await p.waitForFunction(() => document.querySelector('main.solid') || check.view() === 'flat', null, { timeout: 60_000 });
@@ -77,7 +77,7 @@ test('pieces can be tapped and dragged on both boards', async () => {
 
 test('a focused square never hides the piece on it', async () => {
   for (const [game, place] of [['chess', 12], ['checkers', 9], ['backgammon', 5]] as const) await on(`?check&view=flat&game=${game}`, quick, async (p) => {
-    await p.waitForLoadState('networkidle'); await settled(p); // the pictures of stone arrive after the board
+    await p.waitForSelector('main.drawn'); await p.waitForLoadState('networkidle'); await settled(p); // the pictures arrive after the board
     const square = p.locator(`.slot:not([inert]) [data-place="${place}"]`), b = (await square.boundingBox())!;
     // The middle of the piece, well inside the ring that shows the focus.
     const piece = await p.evaluate((n) => { const all = check.here().now().tokens, r = document.querySelectorAll('.slot:not([inert]) .token')[all.findIndex((t) => t.place === n)]!.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, place);
@@ -102,13 +102,13 @@ async function sides(p: Page, game: GameId, flat: boolean) {
 }
 for (const theme of THEMES) test(`${theme}: the two sides differ by 4.5 to 1 or more`, async () => {
   for (const view of ['flat', '3d']) await on(`?check&view=${view}&theme=${theme}&game=chess`, quick, async (p) => {
-    for (const game of ['chess', 'checkers'] as const) {
-      await p.evaluate((g) => check.setTable(g), game);
-      if (view === '3d') { await solid(p); await still(p); }
+    for (const stone of theme === 'precious-stones' ? STONES : ['']) for (const game of ['chess', 'checkers'] as const) {
+      await p.evaluate(([g, s]) => { check.setTable(g); if (s) check.setStone(s); }, [game, stone] as const);
+      if (view === '3d') { await solid(p); await p.waitForLoadState('networkidle'); await still(p); } else { await p.waitForSelector('main.drawn'); await p.waitForLoadState('networkidle'); }
       await settled(p);
-      const ratio = await sides(p, game, view === 'flat');
-      numbers[`${theme}, ${game}, ${view}`] = +ratio.toFixed(1);
-      assert.ok(ratio >= 4.5, `${theme} ${game} ${view} is ${ratio.toFixed(2)} to 1`);
+      const ratio = await sides(p, game, view === 'flat'), name = [theme, stone, game, view].filter(Boolean).join(', ');
+      numbers[name] = +ratio.toFixed(1);
+      assert.ok(ratio >= 4.5, `${name} is ${ratio.toFixed(2)} to 1`);
     }
   });
 });
@@ -165,8 +165,8 @@ test('cubes can stand in for the pieces with nothing changed outside a theme fol
 
 test('it fits phones 320 and 390 wide and small windows, in every game', async () => {
   for (const [w, h] of [[320, 568], [390, 844], [844, 390], [900, 620], [1200, 657]] as const) await on('?check&view=flat', w < 860 ? phone(w, h) : { viewport: { width: w, height: h } }, async (p) => {
-    for (const game of GAMES) {
-      await p.evaluate((g) => check.setTable(g), game);
+    for (const theme of ['marble', 'precious-stones']) for (const game of GAMES) {
+      await p.evaluate(([g, t]) => { check.setThemeId(t); check.setTable(g); }, [game, theme] as const);
       await p.waitForTimeout(700);
       assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), w, `${game} at ${w}`);
       const bad = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('header button, .hands button, aside button, label, input[type=range]')].filter((b) => b.offsetParent && !b.closest('[hidden]')).map((b) => ({ b, t: b.innerText, r: b.getBoundingClientRect(), wide: b.scrollWidth > b.clientWidth + 1 })).filter(({ b, r, wide, t }) => r.x < 0 || r.right > innerWidth + 0.5 || (t && r.height < 43.5) || wide || (b.parentElement!.closest('.choice') && r.right > b.closest('.choice')!.getBoundingClientRect().right + 1)).map((x) => `${x.t} ${JSON.stringify(x.r)}`));
@@ -174,13 +174,15 @@ test('it fits phones 320 and 390 wide and small windows, in every game', async (
     }
   });
 });
-test('theme, table and an unfinished game are still there after a reload', () => on(`?check&view=flat#${start('checkers', 9, 0, 1)}`, quick, async (p) => {
+test('theme, stone, table and an unfinished game are still there after a reload', () => on(`?check&view=flat#${start('checkers', 9, 0, 1)}`, quick, async (p) => {
   await playOn(p, { game: 'checkers', seed: 9, level: 0, you: 1, most: 6 });
-  await p.getByRole('radio', { name: 'Wooden' }).click();
+  await p.getByRole('radio', { name: 'Precious stones' }).click();
+  await p.getByRole('radio', { name: 'Emerald' }).click();
   const moves = await p.evaluate(() => check.here().moves());
   await p.goto(site.root + '?check&view=flat');
   await p.waitForSelector('.board .place');
-  assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), 'wooden');
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), 'precious-stones');
+  assert.ok(await p.getByRole('radio', { name: 'Emerald' }).isChecked());
   assert.deepEqual((await p.evaluate(() => check.here().moves())).slice(0, moves.length), moves);
 }));
 test('a broken link says so and opens a fresh board', () => on(`?check&view=flat#${start('chess', 5, 1, 0).slice(0, 8)}`, {}, async (p) => {

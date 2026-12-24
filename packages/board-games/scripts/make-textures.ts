@@ -87,6 +87,38 @@ function pearl(seed: number) {
   };
 }
 
+/** Colours along a line from 0 to 1. */
+const ramp = (stops: [number, string][]) => { const list = stops.map(([at, c]) => [at, hex(c)] as const); return (v: number): Rgb => { const t = clamp(v); let i = 0; while (i < list.length - 2 && t > list[i + 1]![0]) i++; const [a, x] = list[i]!, [b, y] = list[i + 1]!; return mix(x, y, clamp((t - a) / (b - a))); }; };
+/** Agate and onyx: thin layers laid down one on another round a few centres, so cut stone shows rings of bands. */
+function banded(o: { seed: number; colours: [number, string][]; bands: number; bend: number; cells?: number; haze?: number }) {
+  const a = noise(o.seed), b = noise(o.seed + 1), c = noise(o.seed + 2), at = ramp(o.colours), k = o.cells ?? 2;
+  return (x: number, y: number): Rgb => {
+    const wx = layers(a, x, y, 4, 4) * 0.06 * o.bend, wy = layers(b, x, y, 4, 4) * 0.06 * o.bend, field = layers(c, x + wx, y + wy, k, 3, 0.42), h = field * o.bands;
+    const thick = 0.5 + 0.5 * Math.sin(h * 6.283 + 1.5 * Math.sin(h * 2.1)), thin = 0.5 + 0.5 * Math.sin(h * 6.283 * 4.3 + 0.8), fine = 0.5 + 0.5 * Math.sin(h * 6.283 * 11);
+    const v = thick * 0.6 + thin * 0.27 * (0.4 + 0.6 * thick) + fine * 0.07 + layers(b, x, y, 3, 5) * (o.haze ?? 0.25), grain = (n1(x, y) - 0.5) * 3, col = at(v);
+    return [col[0] + grain, col[1] + grain, col[2] + grain];
+  };
+}
+/** A coloured stone: clouds of deeper and paler colour, with faint veils and needles, as in a stone that was never glass. */
+function cloudy(o: { seed: number; deep: string; body: string; pale: string; veil: number; needles?: number }) {
+  const a = noise(o.seed), b = noise(o.seed + 1), c = noise(o.seed + 2), deep = hex(o.deep), body = hex(o.body), pale = hex(o.pale);
+  return (x: number, y: number): Rgb => {
+    const wx = layers(a, x, y, 3, 5) * 0.2, wy = layers(b, x, y, 3, 5) * 0.2, cloud = layers(c, x + wx, y + wy, 2, 5, 0.55), veil = Math.exp(-Math.abs(layers(a, x + wy, y + wx, 4, 4, 0.5)) / 0.03) * smooth(-0.1, 0.35, layers(b, x, y, 3, 2));
+    const needle = o.needles ? smooth(0.4, 0.8, b(x * 120, y * 8, 120) * 0.8 + 0.2 * c(x * 60, y * 60, 60)) * o.needles : 0;
+    let col = mix(body, deep, smooth(-0.3, 0.45, cloud)); col = mix(col, pale, clamp(smooth(0.05, 0.6, -cloud) * 0.3 + veil * o.veil + needle));
+    const grain = (n1(x, y) - 0.5) * 3;
+    return [col[0] + grain, col[1] + grain, col[2] + grain];
+  };
+}
+/** Tiger's eye: silky fibres in wavy layers of gold and brown. */
+function tiger(seed: number) {
+  const a = noise(seed), b = noise(seed + 1), c = noise(seed + 2), at = ramp([[0, '#1d0c04'], [0.35, '#4d260c'], [0.6, '#7d450f'], [0.82, '#b87a22'], [1, '#d9a546']]);
+  return (x: number, y: number): Rgb => {
+    const h = y * 6 + layers(a, x, y, 2, 3) * 1.3 + layers(b, x, y, 6, 2) * 0.22, layer = 0.5 + 0.5 * Math.sin(h * 6.283), thin = 0.5 + 0.5 * Math.sin(h * 6.283 * 3 + 2), silk = b(x * 200, y * 14, 200) * 0.5 + c(x * 90, y * 10, 90) * 0.5;
+    return at(layer * 0.55 + thin * 0.2 + silk * 0.16 + 0.08);
+  };
+}
+
 const PICTURES: Record<string, Record<string, (x: number, y: number) => Rgb>> = {
   marble: {
     white: marble({ seed: 11, base: '#f3f4f3', cloud: '#dfe3e5', vein: '#7f8a92', fine: '#a9b2b8', bold: 0.85, thin: 0.75, clouds: 0.8, sharp: 1 }),
@@ -104,7 +136,16 @@ const PICTURES: Record<string, Record<string, (x: number, y: number) => Rgb>> = 
   },
   'precious-stones': {
     pearl: pearl(131),
-    onyx: marble({ seed: 149, base: '#17151c', cloud: '#0b0a0f', vein: '#4a4554', fine: '#2b2833', bold: 0.4, thin: 0.5, clouds: 1, sharp: 3, cells: 1 }),
+// the pieces
+    moonstone: cloudy({ seed: 131, deep: '#bccad9', body: '#e2e8ee', pale: '#fdfaf4', veil: 0.55 }),
+    onyx: banded({ seed: 149, colours: [[0, '#141418'], [0.55, '#1c1c21'], [0.82, '#2a2a30'], [0.95, '#5a5860'], [1, '#a19da4']], bands: 1.6, bend: 1, haze: 0.2 }),
+    ruby: cloudy({ seed: 157, deep: '#38010b', body: '#7a0617', pale: '#cf4258', veil: 0.5, needles: 0.16 }),
+    emerald: cloudy({ seed: 163, deep: '#02301f', body: '#064632', pale: '#4fae84', veil: 0.6 }),
+    amethyst: banded({ seed: 173, colours: [[0, '#1f0d3d'], [0.4, '#34175f'], [0.75, '#4b2580'], [1, '#8a68b8']], bands: 1.1, bend: 1.2, haze: 0.45 }),
+    tiger: tiger(181),
+    // the board
+    ivory: banded({ seed: 191, colours: [[0, '#b79f7b'], [0.3, '#cdb995'], [0.65, '#ddcfb3'], [1, '#ece3d0']], bands: 1.5, bend: 1, haze: 0.5 }),
+    agate: banded({ seed: 199, colours: [[0, '#4b474e'], [0.35, '#5a555d'], [0.7, '#69636c'], [0.93, '#7b747d'], [1, '#968e96']], bands: 1.9, bend: 1.1, haze: 0.3 }),
   },
 };
 

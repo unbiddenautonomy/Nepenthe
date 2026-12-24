@@ -50,7 +50,7 @@ node packages/board-core/scripts/levels.ts       # plays each level against the 
 node tools/train-backgammon/train.ts             # trains the backgammon players again
 ```
 
-`?game=` picks the table, `?theme=` the material, and `?lift=1` replays a stored game with no bot. A shared link holds the game after the `#`. Raise `RULES` in `packages/board-core/src/link.ts` when a rule, a move order or a random stream changes, so that an old link says so.
+`?game=` picks the table, `?theme=` the material, `?stone=` the precious stone, and `?lift=1` replays a stored game with no bot. A shared link holds the game after the `#`. Raise `RULES` in `packages/board-core/src/link.ts` when a rule, a move order or a random stream changes, so that an old link says so.
 
 ## Rules
 

@@ -22,7 +22,7 @@ controls: [game, theme, level, dice]
 back:
   runs_on: Static files. The bots run in your browser
   monthly_cost_usd: 0
-  tests: 55
+  tests: 56
   notes: >-
     Chess and checkers bots stop after a set number of positions, never after a set time, so a slow phone gets the same move as a fast laptop.
     The backgammon player learned from 300,000 games against itself. The last 200,000 taught it little: it wins 53 in 100 against its 100,000-game self.

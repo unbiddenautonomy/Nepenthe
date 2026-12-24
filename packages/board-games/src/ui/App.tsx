@@ -1,6 +1,6 @@
 import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { LEVELS, LinkError, fromLink, type GameId, type Saved, type Side } from '@nepenthe/board-core';
-import { DEFAULT_THEME, picture, theme as findTheme, THEMES } from '../../themes/index.ts';
+import { DEFAULT_THEME, picture, sheet, theme as findTheme, THEMES, wearing } from '../../themes/index.ts';
 import { PRACTICE } from '../ask.ts';
 import { keep, kept, keptGame } from '../remember.ts';
 import { createSession, type Arrow, type Happening, type Session } from '../session.ts';
@@ -9,8 +9,8 @@ import { STORED } from '../stored.ts';
 import { joinHost } from '../host.ts';
 import type { Room } from '../three/room.ts';
 import { Board, type Drag, type Picker } from './Board.tsx';
+import { Face } from './Face.tsx';
 import { Choice, expected, Moves, SearchView, Status } from './Panel.tsx';
-import { PieceShapes } from './PieceShapes.tsx';
 import { PracticeView } from './Practice.tsx';
 
 const GAMES: { id: GameId; name: string }[] = [{ id: 'chess', name: 'Chess' }, { id: 'checkers', name: 'Checkers' }, { id: 'backgammon', name: 'Backgammon' }];
@@ -26,7 +26,8 @@ export function App() {
   if (lift) shared = fromLink(STORED[asked ?? 'chess']);
   const [table, setTable] = createSignal<GameId>(shared?.game ?? asked ?? kept.table ?? 'chess');
   const [themeId, setThemeId] = createSignal(findTheme(ask.get('theme'))?.id ?? findTheme(kept.theme)?.id ?? DEFAULT_THEME);
-  const theme = createMemo(() => findTheme(themeId())!);
+  const [stone, setStone] = createSignal(ask.get('stone') ?? kept.stone ?? '');
+  const theme = createMemo(() => wearing(findTheme(themeId())!, stone()));
   const [loud, setLoud] = createSignal(kept.sound ?? true);
   const [hush, setHush] = createSignal(false);
   const [view, setView] = createSignal<'3d' | 'flat'>(ask.get('view') === 'flat' ? 'flat' : ask.get('view') === '3d' ? '3d' : kept.view ?? '3d');
@@ -63,17 +64,25 @@ export function App() {
   }
 
   if (!lift) createEffect(on(themeId, (id) => keep({ theme: id }), { defer: true }));
+  if (!lift) createEffect(on(stone, (id) => keep({ stone: id }), { defer: true }));
   createEffect(on(table, (id) => { if (!lift) keep({ table: id }); setThreeLine([]); setDrag(null); }));
   if (!lift) for (const { id } of GAMES) createEffect(on(() => [sessions[id].moves(), sessions[id].level(), sessions[id].you()], () => keep({ games: { ...kept.games, [id]: sessions[id].link() } }), { defer: true }));
   createEffect(() => {
     const { page } = theme(), root = document.documentElement;
     for (const k of ['ground', 'ground2', 'ink', 'soft', 'hair', 'mark', 'alarm', 'good', 'key'] as const) root.style.setProperty(`--${k}`, page[k]);
     const f = theme().flat;
-    for (const [k, v] of Object.entries({ 'on-key': page.onKey, flare: page.flare, weight: page.weight, frame: f.frame, line: f.line, 'point-a': f.pointA, 'point-b': f.pointB, die: f.dice, pip: f.pips, crown: f.crown,
-      l0: f.light[0], l1: f.light[1], l2: f.light[2], l3: f.light[3], d0: f.dark[0], d1: f.dark[1], d2: f.dark[2], d3: f.dark[3] })) root.style.setProperty(`--${k}`, String(v));
+    for (const [k, v] of Object.entries({ 'on-key': page.onKey, flare: page.flare, weight: page.weight, frame: f.frame, line: f.line, 'point-a': f.pointA, 'point-b': f.pointB, die: f.dice, pip: f.pips,
+      l0: f.light[0], l1: f.light[1], l2: f.light[2], d0: f.dark[0], d1: f.dark[1], d2: f.dark[2] })) root.style.setProperty(`--${k}`, String(v));
     root.style.colorScheme = page.dark ? 'dark' : 'light';
     root.dataset.theme = theme().id;
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', page.ground);
+  });
+  // The pictures of the pieces. The last ones stay up until the next are ready to show.
+  const [drawn, setDrawn] = createSignal(false);
+  createEffect(() => {
+    const t = theme(), urls = [t.flat.lightSheet, t.flat.darkSheet].map((n) => sheet(t.id, n, narrow())!);
+    let old = false; onCleanup(() => { old = true; });
+    void Promise.all(urls.map((u) => { const i = new Image(); i.src = u; return i.decode(); })).then(() => { if (old) return; urls.forEach((u, i) => document.documentElement.style.setProperty(`--faces-${i}`, `url("${u}")`)); setDrawn(true); }, () => {});
   });
   onMount(() => {
     const watch = () => setSeen(!document.hidden);
@@ -111,16 +120,16 @@ export function App() {
     createEffect(() => { room(); tall(); table(); queueMicrotask(fit); });
     onCleanup(() => { w.disconnect(); room()?.close(); });
   });
-  const picker = (): Picker | null => { const r = room(); return r && solid() ? (x, y, boardOnly) => r.pick(x, y, boardOnly) : null; };
+  const picker = (): Picker | null => { const r = room(); return r && solid() ? (x, y) => r.pick(x, y) : null; };
 
   const share = async () => {
-    const link = `${location.origin}${location.pathname}?game=${table()}&theme=${themeId()}#${here().link()}`, n = here().moves().length;
+    const link = `${location.origin}${location.pathname}?game=${table()}&theme=${themeId()}${theme().stone ? `&stone=${theme().stone}` : ''}#${here().link()}`, n = here().moves().length;
     try { await navigator.clipboard.writeText(link); setMessage(`Link copied. It holds the whole game, ${n} ${n === 1 ? 'move' : 'moves'}.`); }
     catch { setCopy(link); }
   };
   createEffect(() => { if (!message()) return; const t = setTimeout(() => setMessage(''), 6000); onCleanup(() => clearTimeout(t)); });
   // The checks in `checks/` steer the page through this.
-  if (ask.has('check')) Object.assign(window, { check: { here, room, view, setThemeId, setTable } });
+  if (ask.has('check')) Object.assign(window, { check: { here, room, view, setThemeId, setStone, setTable } });
   const s = here;
   const onKey = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName)) return;
@@ -131,13 +140,18 @@ export function App() {
   addEventListener('keydown', onKey); onCleanup(() => removeEventListener('keydown', onKey));
 
   return (
-    <main ref={stage} classList={{ solid: solid(), lift }} style={{ '--slab-a': `url("${picture(themeId(), theme().flat.squareLight, true) ?? ''}")` }}>
-      <PieceShapes />
+    <main ref={stage} classList={{ solid: solid(), lift, drawn: drawn() }} style={{ '--slab-a': `url("${picture(themeId(), theme().flat.squareLight, true) ?? ''}")` }}>
       <canvas ref={canvas} aria-hidden="true" classList={{ on: solid() }} />
       <header>
         <h1 class="sr">Chess, checkers and backgammon</h1>
         <nav aria-label="Tables"><For each={GAMES}>{(g) => <button type="button" aria-current={table() === g.id ? 'page' : undefined} onClick={() => setTable(g.id)}>{g.name}</button>}</For></nav>
         <Choice name="theme" class="themes" label="Material" value={themeId()} pick={setThemeId} options={THEMES.map((t) => ({ value: t.id, about: t.about, label: <><i class="chip" style={{ '--a': t.flat.light[1], '--b': t.flat.dark[0], '--c': t.flat.light[0], '--e': t.flat.dark[1] }} /><em>{t.name}</em></> }))} />
+        <Show when={theme().stones}>{(all) => (
+          <div class="stones">
+            <span aria-hidden="true">{all().find((x) => x.id === theme().stone)?.name}</span>
+            <Choice name="stone" label="Stone" value={theme().stone!} pick={setStone} options={all().map((x) => ({ value: x.id, about: x.name, label: <><i class="chip" style={{ '--a': x.flat[0], '--b': x.flat[0], '--c': x.flat[0], '--e': x.flat[1] }} /><em class="sr">{x.name}</em></> }))} />
+          </div>
+        )}</Show>
       </header>
       <div class="table" ref={place}>
         <div class="track" style={{ transform: `translateX(${-100 * GAMES.findIndex((g) => g.id === table())}%)` }}>
@@ -151,7 +165,7 @@ export function App() {
         </div>
         <Show when={s().choosing()}>{(list) => (
           <div class="choose" role="dialog" aria-label="Choose a piece"><p>Make it a</p>
-            <For each={list()}>{(m, i) => { const kind = s().lookAt(s().base().ply, (t) => ('promotion' in t ? t.promotion(m) : null)); return <button type="button" ref={(b) => { if (!i()) queueMicrotask(() => b.focus()); }} onClick={() => s().commit(m)}><svg viewBox="-50 -98 100 104" data-side={s().base().side} aria-hidden="true"><use href={`#piece-${kind}`} x="-50" y="-98" width="100" height="104" /></svg>{kind}</button>; }}</For>
+            <For each={list()}>{(m, i) => { const kind = s().lookAt(s().base().ply, (t) => ('promotion' in t ? t.promotion(m) : null)); return <button type="button" ref={(b) => { if (!i()) queueMicrotask(() => b.focus()); }} onClick={() => s().commit(m)}><Face kind={kind!} side={s().base().side} />{kind}</button>; }}</For>
           </div>
         )}</Show>
       </div>

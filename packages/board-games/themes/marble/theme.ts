@@ -8,14 +8,13 @@ export default {
   },
   flat: {
     squareLight: 'pale', squareDark: 'blue', pointA: '#8d989e', pointB: '#3f6358', bed: 'pale', frame: '#eef0f0', line: '#8b969c',
-    light: ['#ffffff', '#cfd6da', '#2a343a', '#5a6770'], dark: ['#434b51', '#0d1012', '#f1f4f5', '#c7d0d5'],
-    dice: '#fbfcfc', pips: '#15191c', crown: '#7d8b94',
+    light: ['#ffffff', '#cfd6da', '#2a343a'], dark: ['#434b51', '#0d1012', '#f1f4f5'],
+    dice: '#fbfcfc', pips: '#15191c',
+    lightSheet: 'light', darkSheet: 'dark',
   },
   solid: {
     light: { map: 'white', rough: 0.16, polish: 0.9, scale: 1.5 },
     dark: { map: 'black', rough: 0.14, polish: 0.9, scale: 2.1 },
-    lightTrim: { colour: '#37434a', rough: 0.3, metal: 0.9 },
-    darkTrim: { colour: '#dfe6ea', rough: 0.2, metal: 1 },
     squareLight: { map: 'pale', colour: '#e2e6e8', rough: 0.42, scale: 5 },
     squareDark: { map: 'blue', rough: 0.42, scale: 5 },
     frame: { map: 'white', rough: 0.2, polish: 0.6, scale: 7 },
@@ -26,8 +25,6 @@ export default {
     dice: { map: 'white', rough: 0.2, polish: 0.8, scale: 3 },
     pips: { colour: '#14181b', rough: 0.5 },
     crown: { colour: '#c9d2d7', rough: 0.18, metal: 1 },
-    jewel: { colour: '#c9d2d7', rough: 0.18, metal: 1 },
-    table: { colour: '#cfd6da', rough: 0.95 },
   },
   frame: 'block',
   light: {

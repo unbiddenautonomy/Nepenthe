@@ -8,9 +8,11 @@ import { area, BARS, dieSpot, extent, placeAt, spot, TAKEN, TRAYS, type Token } 
 import type { Arrow, Session } from '../session.ts';
 import type { Theme } from '../../themes/types.ts';
 import { picture } from '../../themes/index.ts';
+import { Face } from './Face.tsx';
 
 export type Drag = { id: number; x: number; z: number };
-export type Picker = (clientX: number, clientY: number, boardOnly: boolean) => { x: number; z: number } | null;
+/** Everything under a finger, the nearest first and the board itself last. */
+export type Picker = (clientX: number, clientY: number) => { x: number; z: number }[];
 type Point = { x: number; z: number };
 
 export function placeName(s: Session, place: number) {
@@ -55,15 +57,15 @@ export function Board(p: { s: Session; theme: Theme; small: boolean; tall: boole
 
   // Pointer: a short press is a tap, a longer pull is a drag.
   let start: { x: number; y: number; place: number; id: number; lifted: boolean } | null = null;
-  const point = (e: PointerEvent, boardOnly = false): Point | null => {
-    if (p.solid && p.picker()) return p.picker()!(e.clientX, e.clientY, boardOnly);
+  const under = (e: PointerEvent): Point[] => {
+    if (p.solid && p.picker()) return p.picker()!(e.clientX, e.clientY);
     const r = root.getBoundingClientRect();
-    return back({ x: ((e.clientX - r.left) / r.width - 0.5) * w(), z: ((e.clientY - r.top) / r.height - 0.5) * d() });
+    return [back({ x: ((e.clientX - r.left) / r.width - 0.5) * w(), z: ((e.clientY - r.top) / r.height - 0.5) * d() })];
   };
   const placeOf = (e: PointerEvent, boardOnly = false) => {
-    const at = (flat: boolean) => { const q = point(e, flat); return q && placeAt(s.id, q.x, q.z); }, below = at(true);
-    // A marked square behind a tall piece can still be tapped.
-    return boardOnly || (below !== null && s.targets().some((t) => t.place === below)) ? below : at(false);
+    const all = under(e).map((q) => placeAt(s.id, q.x, q.z)), below = all.at(-1) ?? null, target = (n: number | null) => s.targets().some((t) => t.place === n);
+    // A marked square, or a piece that can move, can still be tapped behind a tall one that cannot.
+    return boardOnly || target(below) ? below : all.find((n) => n !== null && (target(n) || s.ready().includes(n))) ?? all[0] ?? null;
   };
   const onDown = (e: PointerEvent) => {
     if (e.button || start) return;
@@ -80,7 +82,7 @@ export function Board(p: { s: Session; theme: Theme; small: boolean; tall: boole
       if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 7 || !s.lift(start.place)) return;
       start.lifted = true;
     }
-    const q = point(e, true), t = s.now().tokens.filter((x) => x.place === start!.place).sort((a, b) => b.order - a.order)[0];
+    const q = under(e).at(-1), t = s.now().tokens.filter((x) => x.place === start!.place).sort((a, b) => b.order - a.order)[0];
     if (q && t) p.setDrag({ id: t.id, x: q.x, z: q.z });
   };
   const onUp = (e: PointerEvent) => {
@@ -104,7 +106,8 @@ export function Board(p: { s: Session; theme: Theme; small: boolean; tall: boole
   const shows = (t: Token) => !(s.id !== 'backgammon' && t.place >= TAKEN);
   const style = (t: Token): JSX.CSSProperties => {
     const held = p.drag?.id === t.id, at = held ? p.drag! : spot(s.id, t, counts().get(t.place) ?? 1), q = seen(at), tray = s.id === 'backgammon' && t.place >= TRAYS;
-    return { left: pct(q.x + w() / 2, w()), top: pct(q.z + d() / 2, d()), 'z-index': held ? 50 : 1 + t.order, transition: held ? 'none' : undefined, opacity: shows(t) ? 1 : 0, '--tilt': tray ? (quarter() ? 'scaleX(.34)' : 'scaleY(.34)') : 'none' } as JSX.CSSProperties;
+    return { left: pct(q.x + w() / 2, w()), top: pct(q.z + d() / 2, d()), // A standing piece reaches into the square behind it, so the nearer row lies on top.
+      'z-index': held ? 50 : s.id === 'backgammon' ? 1 + t.order : Math.round(q.z + 6) * 2 + t.order, transition: held ? 'none' : undefined, opacity: shows(t) ? 1 : 0, '--tilt': tray ? (quarter() ? 'scaleX(.34)' : 'scaleY(.34)') : 'none' } as JSX.CSSProperties;
   };
   const image = (name: string) => { const url = picture(p.theme.id, name, true); return url ? `url("${url}")` : 'none'; };
   const arrow = (a: Arrow) => {
@@ -145,10 +148,8 @@ export function Board(p: { s: Session; theme: Theme; small: boolean; tall: boole
           <For each={s.now().tokens.map((t) => t.id)}>{(id) => {
             const t = createMemo(() => s.now().tokens[id]!);
             return (
-              <div class="token" classList={{ held: p.drag?.id === id }} style={style(t())} data-side={t().side}>
-                <Show when={s.id === 'chess'} fallback={<div class="disc" classList={{ crown: t().kind === 'crown' }}><i /></div>}>
-                  <svg viewBox="-50 -98 100 104"><use href={`#piece-${t().kind}`} x="-50" y="-98" width="100" height="104" /></svg>
-                </Show>
+              <div class="token" classList={{ held: p.drag?.id === id }} style={style(t())}>
+                <Face kind={t().kind} side={t().side} />
               </div>
             );
           }}</For>

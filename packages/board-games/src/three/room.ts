@@ -3,17 +3,17 @@
  * a still board costs no frames.
  */
 import {
-  ACESFilmicToneMapping, BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
-  PlaneGeometry, PMREMGenerator, Quaternion, Raycaster, RingGeometry, Scene, ShadowMaterial, Shape, ShapeGeometry, SphereGeometry, Vector2, Vector3, WebGLRenderer, BackSide, type Material, type Texture,
+  ACESFilmicToneMapping, CanvasTexture, CircleGeometry, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
+  PlaneGeometry, PMREMGenerator, Quaternion, Raycaster, RingGeometry, Scene, ShadowMaterial, Shape, ShapeGeometry, Vector2, Vector3, WebGLRenderer, type BufferGeometry, type Material, type Texture,
 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameId, Kind, Side } from '@nepenthe/board-core/game';
 import { rng } from '@nepenthe/board-core/rng';
-import { MODEL_NAMES, type Theme } from '../../themes/types.ts';
-import { model } from '../../themes/index.ts';
+import type { Theme } from '../../themes/types.ts';
 import { area, BARS, dieSpot, extent, spot, TAKEN, TRAYS, type Token } from '../layout.ts';
 import type { Arrow, Target } from '../session.ts';
-import { build, crownBand, crownStone, cup, DIE, die, pips } from './shapes.ts';
+import { reflections } from './light.ts';
+import { loadPiece, type Piece } from './pieces.ts';
+import { cup, DIE, die, pips } from './shapes.ts';
 import { material, type Finish } from './stuff.ts';
 import { DEEP, makeTable, RIM, withCut } from './tables.ts';
 
@@ -28,7 +28,6 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 type Path = { from: Vector3[]; start: number; long: number; lift: number };
 type Body = { group: Group; token: Token; at: Vector3; size: number; tip: number; path: Path | null; goal: Vector3 };
 type Table = { group: Group; board: Group | null; pieces: Group; marks: Group; bodies: Map<number, Body>; shade: InstancedMesh; view: View | null; turn: { from: number; to: number; start: number } | null; dice: { group: Group; key: string; start: number; from: Vector3[]; to: Vector3[]; end: Quaternion[] }; cup: Group };
-type Kitted = { body: BufferGeometry; trim: BufferGeometry; height: number; own?: boolean };
 
 /** Which way up a die lies for each number. */
 const FACE: Record<number, [number, number, number]> = { 1: [0, 0, 0], 2: [-Math.PI / 2, 0, 0], 3: [0, 0, Math.PI / 2], 4: [0, 0, -Math.PI / 2], 5: [Math.PI / 2, 0, 0], 6: [Math.PI, 0, 0] };
@@ -39,12 +38,12 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap;
   renderer.setClearColor(0, 0);
-  const finish: Finish = { small: o.small, sharp: Math.min(8, renderer.capabilities.getMaxAnisotropy()), clear: false };
+  const finish: Finish = { small: o.small, sharp: Math.min(8, renderer.capabilities.getMaxAnisotropy()) };
   let ratio = Math.min(devicePixelRatio, 2);
   renderer.setPixelRatio(ratio);
 
   const scene = new Scene(), camera = new PerspectiveCamera(24, 1, 1, 200), key = new DirectionalLight(), fill = new HemisphereLight(), pmrem = new PMREMGenerator(renderer);
-  key.castShadow = true; key.shadow.mapSize.setScalar(o.small ? 1024 : 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.018; key.shadow.radius = 5;
+  key.castShadow = true; key.shadow.mapSize.setScalar(o.small ? 1024 : 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; key.shadow.radius = 5;
   Object.assign(key.shadow.camera, { left: -10.5, right: 10.5, top: 10, bottom: -10, near: 1, far: 40 });
   scene.add(key, key.target, fill);
   const ground = new Mesh(new PlaneGeometry(APART * 3 + 60, 80).rotateX(-Math.PI / 2), new ShadowMaterial({ opacity: 0.34 }));
@@ -61,50 +60,36 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
   })) as Record<GameId, Table>;
 
   // What the pieces are made of. A finished model from the theme's folder wins over the plain stand-in.
-  let kit: { theme: Theme; shapes: Map<Kind, Kitted>; light: Material; dark: Material; lightTrim: Material; darkTrim: Material; band: BufferGeometry; stone: BufferGeometry; crown: Material; jewel: Material; die: BufferGeometry; pips: BufferGeometry; diceStuff: Material; pipStuff: Material; cup: BufferGeometry; cupStuff: Material | null; mark: Color; alarm: Color; paper: Color } | null = null;
-  const bare = (g: BufferGeometry) => { const b = g.clone(); b.deleteAttribute('uv'); return b; };
-  async function finished(theme: Theme, name: string): Promise<Kitted | null> {
-    const url = model(theme.id, name, o.small);
-    if (!url) return null;
-    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { scene: root } = await new GLTFLoader().loadAsync(url);
-    const slots: Record<string, BufferGeometry[]> = { body: [], trim: [] };
-    root.updateMatrixWorld(true);
-    root.traverse((x) => { if (x instanceof Mesh) { const g = bare(x.geometry as BufferGeometry).applyMatrix4(x.matrixWorld); (slots[(x.material as Material).name] ?? slots.body!).push(g.index ? g.toNonIndexed() : g); } });
-    const body = mergeGeometries(slots.body!); body.computeBoundingBox();
-    return { body, trim: slots.trim!.length ? mergeGeometries(slots.trim!) : new BufferGeometry().setFromPoints([]), height: body.boundingBox!.max.y, own: true };
-  }
-
+  let kit: { theme: Theme; shapes: Map<Kind, Piece>; light: Material; dark: Material; band: Material | null; crown: Material; die: BufferGeometry; pips: BufferGeometry; diceStuff: Material; pipStuff: Material; cup: BufferGeometry; cupStuff: Material | null; mark: Color; alarm: Color; paper: Color } | null = null;
   function light(theme: Theme) {
-    const { light: l } = theme, room = new Scene(), wall = new Mesh(new SphereGeometry(40, 24, 12), new MeshBasicMaterial({ color: l.sky, side: BackSide }));
-    room.add(wall);
-    const floor = new Mesh(new PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: theme.page.ground2 })); floor.position.y = -4; room.add(floor);
-    for (const w of l.windows) { const m = new Mesh(new BoxGeometry(w.size[0], w.size[1], 0.1), new MeshBasicMaterial({ color: new Color(w.colour).multiplyScalar(w.power) })); m.position.set(...w.at); m.lookAt(0, 0, 0); room.add(m); }
-    const env = pmrem.fromScene(room, 0, 0.1, 100).texture;
+    const { light: l } = theme;
     (scene.environment as Texture | null)?.dispose();
-    scene.environment = env; scene.environmentIntensity = l.room;
+    scene.environment = reflections(theme, pmrem); scene.environmentIntensity = l.room;
     key.color.set(l.key); key.intensity = l.keyPower; fill.color.set(l.key); fill.groundColor.set(theme.page.ground2); fill.intensity = l.fill;
     renderer.toneMappingExposure = l.exposure;
     (ground.material as ShadowMaterial).opacity = theme.page.dark ? 0.5 : 0.3;
-    room.traverse((x) => { if (x instanceof Mesh) { x.geometry.dispose(); (x.material as Material).dispose(); } });
   }
 
   let wearing = '', asked = 0;
   async function wear(theme: Theme) {
-    if (wearing === theme.id) return;
-    wearing = theme.id;
-    const turn = ++asked, gem = !!theme.facets, kinds: Kind[] = ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn', 'man', 'crown', 'checker'];
-    const [stuff, boards, models] = await Promise.all([
-      Promise.all((['light', 'dark', 'lightTrim', 'darkTrim', 'crown', 'jewel', 'dice', 'pips'] as const).map((s) => material(theme, s, finish))),
+    const look = `${theme.id}/${theme.stone ?? ''}`;
+    if (wearing === look) return;
+    wearing = look;
+    const turn = ++asked, kinds: Kind[] = ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn', 'man', 'crown', 'checker'];
+    const [stuff, boards, models, ownDie, band, cupStuff] = await Promise.all([
+      Promise.all((['light', 'dark', 'crown', 'dice', 'pips'] as const).map((s) => material(theme, s, finish))),
       Promise.all(GAMES.map((g) => makeTable(g, theme, finish))),
-      Promise.all(kinds.map((k) => (MODEL_NAMES.includes(k) ? finished(theme, k) : null))),
+      Promise.all(kinds.map((k) => loadPiece(theme.id, k, o.small))),
+      loadPiece(theme.id, 'die', o.small),
+      theme.band ? material(theme, theme.band, finish) : null,
+      theme.cup ? material(theme, theme.cup, finish) : null,
       document.fonts?.ready,
     ]);
-    const cupStuff = theme.cup ? await material(theme, theme.cup, finish) : null, ownDie = await finished(theme, 'die');
     if (turn !== asked) return;
-    const [lightStuff, darkStuff, lightTrim, darkTrim, crown, jewel, diceStuff, pipStuff] = stuff as unknown as [Material, Material, Material, Material, Material, Material, Material, Material];
+    const [lightStuff, darkStuff, crown, diceStuff, pipStuff] = stuff as unknown as [Material, Material, Material, Material, Material];
     kit = {
-      theme, shapes: new Map(kinds.map((k, i) => [k, models[i] ?? build(k as 'king', o.small, gem)])), light: lightStuff, dark: darkStuff, lightTrim, darkTrim, band: crownBand(o.small), stone: crownStone(gem), crown, jewel,
-      die: ownDie?.body ?? die(gem), pips: ownDie ? ownDie.trim : pips(gem), diceStuff, pipStuff, cup: cup(o.small), cupStuff, mark: new Color(theme.page.mark), alarm: new Color(theme.page.alarm), paper: new Color(theme.page.dark ? '#ffffff' : '#ffffff'),
+      theme, shapes: new Map(kinds.map((k, i) => [k, models[i]!])), light: lightStuff, dark: darkStuff, band, crown,
+      die: ownDie?.body ?? die(), pips: ownDie?.trim ?? pips(), diceStuff, pipStuff, cup: cup(o.small), cupStuff, mark: new Color(theme.page.mark), alarm: new Color(theme.page.alarm), paper: new Color('#ffffff'),
     };
     light(theme);
     GAMES.forEach((id, i) => {
@@ -116,9 +101,7 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
       if (cupStuff && id === 'backgammon' && !o.small) { const c = new Mesh(kit!.cup, cupStuff); c.castShadow = c.receiveShadow = true; t.cup.add(c); setDown(c, 1); }
       if (t.view) lay(id, t.view, true);
     });
-    sparkle();
     draw();
-    void tryClear(theme);
   }
   // The cup lies in front of the board after a throw, if the page leaves room for it there.
   const CUP = { x: 3.9, z: 6.95, size: 1.2 };
@@ -131,13 +114,13 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
     const { token: t } = b, k = kit!, shape = k.shapes.get(t.kind)!, r = rng(t.id * 31 + t.side, 'cut');
     b.group.clear();
     const geo = withCut(shape.body.clone(), r.below(1000) / 70, r.below(1000) / 70, r.below(1000) / 70, (r.below(628) / 100));
-    const body = new Mesh(geo, t.side ? k.dark : k.light), trim = new Mesh(shape.trim, t.side ? k.darkTrim : k.lightTrim);
+    const body = new Mesh(geo, t.side ? k.dark : k.light), trimStuff = t.kind === 'crown' ? k.crown : k.band;
     body.castShadow = body.receiveShadow = true;
-    b.group.add(body, trim);
-    if (t.kind === 'crown' && !shape.own) { const band = new Mesh(k.band, k.crown), stone = new Mesh(withCut(k.stone.clone()), k.jewel); band.castShadow = true; b.group.add(band, stone); }
-    // Knights face the other side, turned a little so their outline can be read from behind.
-    b.group.rotation.y = t.kind === 'knight' ? (t.side ? Math.PI : 0) + 1.15 : k.theme.facets ? t.id * 0.21 : 0;
+    b.group.add(body);
+    if (shape.trim && trimStuff) { const trim = new Mesh(shape.trim, trimStuff); trim.castShadow = t.kind === 'crown'; b.group.add(trim); }
   }
+  /** Pieces face the other side. Knights turn nearly sideways, with the head a little towards whoever is looking. */
+  const face = (b: Body, turned: boolean) => { const { side, kind } = b.token, near = !side !== turned; b.group.rotation.y = (side ? Math.PI : 0) + (kind === 'knight' ? (near ? 1.8 : 1.35) : kind === 'bishop' ? -0.6 : 0); };
 
   // Markers differ in shape as well as colour, and nothing reflects over them.
   const flat = (shape: BufferGeometry) => shape.rotateX(-Math.PI / 2);
@@ -194,12 +177,12 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
       }
       b.size = size; if (!b.path) { b.group.scale.setScalar(size); tilt(b, id); }
     }
+    for (const b of t.bodies.values()) face(b, v.turned);
     const want = (v.turned ? Math.PI : 0) + (id === 'backgammon' && upright ? -Math.PI / 2 : 0);
     if (!before || jump || v.still) { t.group.rotation.y = want; t.turn = null; }
     else if (Math.abs((t.turn?.to ?? t.group.rotation.y) - want) > 0.01) t.turn = { from: t.group.rotation.y, to: want, start: now };
     throwDice(t, v, now, jump);
     mark(id, v);
-    if (before && !jump && (before.tokens !== v.tokens)) sparkle();
     draw();
   }
   const tilt = (b: Body, id: GameId) => { if (id === 'backgammon') { b.group.rotation.x = b.tip ? (b.token.side ? -1 : 1) * 1.5 : 0; if (b.tip) b.group.position.y = b.goal.y + 0.4; } };
@@ -256,12 +239,8 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
       t.shade.count = i; t.shade.instanceMatrix.needsUpdate = true;
     }
     if (pan) { const k = Math.min(1, (now - pan.start) / 750); centre.lerpVectors(pan.from, pan.to, ease(k)); shift.lerpVectors(pan.fromShift, pan.toShift, ease(k)); far = pan.fromFar + (pan.toFar - pan.fromFar) * ease(k); if (k < 1) busy = true; else { pan = null; hideOthers(); } aim(); }
-    if (now < shine) { const k = (shine - now) / 2000; scene.environmentRotation.set(0.05 * Math.sin(now / 260) * k, 0.12 * Math.sin(now / 340) * k, 0); busy = true; } else scene.environmentRotation.set(0, 0, 0);
     return busy;
   }
-  let shine = 0;
-  /** Cut stones twinkle for two seconds after a move, then rest. Never when the visitor asked for less motion. */
-  function sparkle() { if (kit?.theme.light.sparkle && !o.still()) shine = performance.now() + 2000; }
 
   let asleep = true, closed = false, lost = false, frames = 0;
   const lately: number[] = [];
@@ -278,7 +257,7 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
   let here: GameId = 'chess', upright = false, stage = new DOMRect(0, 0, 1, 1), hole = new DOMRect(0, 0, 1, 1), far = 30;
   const centre = new Vector3(), shift = new Vector2(), box = new Vector3();
   let pan: { from: Vector3; to: Vector3; fromShift: Vector2; toShift: Vector2; fromFar: number; toFar: number; start: number } | null = null;
-  const lean = () => (upright ? 1.12 : 0.93);
+  const lean = () => (upright ? 1 : 0.8);
   function aim() {
     const a = lean();
     camera.position.set(centre.x, centre.y + Math.sin(a) * far, centre.z + Math.cos(a) * far); camera.lookAt(centre);
@@ -317,19 +296,17 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
   }
 
   const ray = new Raycaster(), mouse = new Vector2();
-  /** The place under a finger, in the board's own units: the piece touched, or the board below it. */
-  function pick(x: number, y: number, boardOnly = false) {
+  /** What is under a finger, in the board's own units: every piece it touches, the nearest first, and last the board. */
+  function pick(x: number, y: number) {
     const t = tables[here], r = o.canvas.getBoundingClientRect();
     mouse.set(((x - r.x) / r.width) * 2 - 1, -((y - r.y) / r.height) * 2 + 1);
     ray.setFromCamera(mouse, camera);
-    if (!boardOnly) {
-      const hit = ray.intersectObjects(t.pieces.children, true)[0];
-      if (hit) { let g: Object3D = hit.object; while (g.parent && g.parent !== t.pieces) g = g.parent; for (const b of t.bodies.values()) if (b.group === g && (here === 'backgammon' || b.token.place < TAKEN)) return { x: b.goal.x, z: b.goal.z }; }
-    }
+    const touched = new Set<Object3D>();
+    for (const hit of ray.intersectObjects(t.pieces.children, true)) { let g: Object3D = hit.object; while (g.parent && g.parent !== t.pieces) g = g.parent; touched.add(g); }
+    const bodies = [...t.bodies.values()].filter((b) => here === 'backgammon' || b.token.place < TAKEN), all = [...touched].flatMap((g) => { const b = bodies.find((x) => x.group === g); return b ? { x: b.goal.x, z: b.goal.z } : []; });
     const { origin, direction } = ray.ray, far = -origin.y / direction.y;
-    if (far <= 0) return null;
-    const p = t.group.worldToLocal(origin.clone().addScaledVector(direction, far));
-    return { x: p.x, z: p.z };
+    if (far > 0) { const p = t.group.worldToLocal(origin.clone().addScaledVector(direction, far)); all.push({ x: p.x, z: p.z }); }
+    return all;
   }
 
   /** Where a place is on the page, for the checks. */
@@ -344,17 +321,6 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
     for (let i = 0; i < times; i++) { const t = performance.now(); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); all.push(performance.now() - t); }
     return all.sort((a, b) => a - b)[times >> 1]!;
   }
-  /** See-through diamond makes the browser draw the scene again. It stays only where that still leaves a smooth frame. */
-  async function tryClear(theme: Theme) {
-    if (o.small || !theme.solid.light.gem?.clear || finish.clear) return;
-    const plain = kit!.light, clear = await material(theme, 'light', { ...finish, clear: true });
-    if (kit?.theme !== theme) return;
-    const wear = (m: Material) => { for (const id of GAMES) for (const b of tables[id].bodies.values()) if (!b.token.side) (b.group.children[0] as Mesh).material = m; kit!.light = m; };
-    wear(clear); measure(2);
-    if (measure() > 12 && !location.search.includes('gems=clear')) wear(plain);
-    draw();
-  }
-
   o.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; });
   o.canvas.addEventListener('webglcontextrestored', () => { lost = false; asleep = true; draw(); });
   const room = {

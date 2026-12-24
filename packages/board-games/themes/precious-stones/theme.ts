@@ -1,44 +1,48 @@
-import type { Theme } from '../types.ts';
+import type { Stone, Theme } from '../types.ts';
 
+const GOLD = { colour: '#cfa35a', rough: 0.26, metal: 1 };
+/** Polished, not cut: a soft gleam on the surface, and a little light soaking into the thin parts. */
+const stones: Stone[] = [
+  { id: 'onyx', name: 'Black onyx', dark: { map: 'onyx', rough: 0.24, polish: 0.55, scale: 1.7 }, flat: ['#3a393f', '#0d0d10', '#e8dcc6'], sheet: 'onyx' },
+  { id: 'ruby', name: 'Ruby', dark: { map: 'ruby', rough: 0.3, polish: 0.45, scale: 1.6, soak: { colour: '#ff1e3c', deep: 0.2 } }, flat: ['#b01630', '#4a0310', '#f7dcd0'], sheet: 'ruby' },
+  { id: 'emerald', name: 'Emerald', dark: { map: 'emerald', rough: 0.3, polish: 0.45, scale: 1.6, soak: { colour: '#19c987', deep: 0.13 } }, flat: ['#0f7d57', '#02301f', '#d6f0e2'], sheet: 'emerald' },
+  { id: 'amethyst', name: 'Amethyst', dark: { map: 'amethyst', colour: '#d6d0e0', rough: 0.3, polish: 0.45, scale: 1.7, soak: { colour: '#9a55ff', deep: 0.14 } }, flat: ['#6a3bb0', '#22103f', '#e9dcf8'], sheet: 'amethyst' },
+  { id: 'tiger', name: "Tiger's eye", dark: { map: 'tiger', rough: 0.3, polish: 0.5, scale: 1.5, colour: '#84776c', sheen: { colour: '#e39a2e', tight: 26, power: 0.22 } }, flat: ['#8f5418', '#2f1606', '#f6e3bd'], sheet: 'tiger' },
+];
 export default {
-  id: 'precious-stones', name: 'Precious stones', order: 3, about: 'Diamond and sapphire in a dark room',
+  id: 'precious-stones', name: 'Precious stones', order: 3, about: 'Polished stones on ivory and agate, bound in gold',
   page: {
-    ground: '#14121d', ground2: '#07060b', ink: '#efedf8', soft: '#aaa5c0', hair: 'rgb(239 237 248 / .2)', mark: '#2fd694', alarm: '#ff4d6b', good: '#6fe3b4',
-    key: '#d9b566', onKey: '#17110a', flare: 100, weight: 340, dark: true,
+    ground: '#262224', ground2: '#100e0f', ink: '#f4eee4', soft: '#b9aea2', hair: 'rgb(244 238 228 / .2)', mark: '#27b8b0', alarm: '#ff5a5f', good: '#7fdcc4',
+    key: '#d9b36a', onKey: '#1a1208', flare: 100, weight: 360, dark: true,
   },
   flat: {
-    squareLight: 'pearl', squareDark: 'onyx', pointA: '#0f8a5f', pointB: '#e6e3ea', bed: 'onyx', frame: '#16131c', line: '#c9a45a',
-    light: ['#ffffff', '#b9cfe6', '#1b2233', '#c9a45a'], dark: ['#3d6bff', '#081a63', '#dfe8ff', '#e8c879'],
-    dice: '#c01236', pips: '#ffffff', crown: '#e0b75f',
+    squareLight: 'ivory', squareDark: 'agate', pointA: '#7d6a58', pointB: '#d9cbb0', bed: 'agate', frame: '#17151a', line: '#cfa35a',
+    light: ['#fbfbf9', '#ccd3da', '#23232a'], dark: stones[0]!.flat,
+    dice: '#efeae2', pips: '#1b1417', lightSheet: 'moonstone', darkSheet: 'onyx',
   },
   solid: {
-    light: { colour: '#ffffff', rough: 0.02, gem: { ior: 2.2, glow: '#ffffff', deep: '#6f86a6', clear: true } },
-    dark: { colour: '#0b2bb0', rough: 0.03, gem: { ior: 1.77, glow: '#2456e8', deep: '#020a38' } },
-    lightTrim: { colour: '#c79a45', rough: 0.22, metal: 1 },
-    darkTrim: { colour: '#f0cf86', rough: 0.18, metal: 1 },
-    squareLight: { map: 'pearl', colour: '#d8d4dc', rough: 0.24, polish: 0.5, scale: 3 },
-    squareDark: { map: 'onyx', rough: 0.14, polish: 0.8, scale: 5 },
-    frame: { map: 'onyx', rough: 0.12, polish: 0.9, scale: 7 },
-    line: { colour: '#d9b05e', rough: 0.2, metal: 1 },
-    pointA: { colour: '#0a7d55', rough: 0.05, gem: { ior: 1.58, glow: '#1fd08b', deep: '#023a26' } },
-    pointB: { map: 'pearl', rough: 0.22, polish: 0.5, scale: 3 },
-    bed: { map: 'onyx', rough: 0.2, polish: 0.5, scale: 7 },
-    dice: { colour: '#b80d30', rough: 0.03, gem: { ior: 1.77, glow: '#ff2f58', deep: '#4a0212' } },
-    pips: { colour: '#ffffff', rough: 0.05, gem: { ior: 2.2, glow: '#ffffff', deep: '#c9d8ea' } },
-    crown: { colour: '#e6bd66', rough: 0.16, metal: 1 },
-    jewel: { colour: '#b80d30', rough: 0.03, gem: { ior: 1.77, glow: '#ff2f58', deep: '#4a0212' } },
-    table: { colour: '#17141f', rough: 0.55 },
+    light: { map: 'moonstone', rough: 0.24, polish: 0.6, scale: 1.6, soak: { colour: '#a9c8ff', deep: 0.09 }, sheen: { colour: '#6fa2ff', tight: 7, power: 0.32 } },
+    dark: stones[0]!.dark,
+    squareLight: { map: 'ivory', rough: 0.34, polish: 0.25, scale: 3.4 },
+    squareDark: { map: 'agate', rough: 0.34, polish: 0.25, scale: 3.4 },
+    frame: { map: 'onyx', rough: 0.3, polish: 0.4, scale: 5 },
+    line: GOLD,
+    pointA: { map: 'ivory', colour: '#8d7a68', rough: 0.4, scale: 5 },
+    pointB: { map: 'ivory', rough: 0.4, scale: 5 },
+    bed: { map: 'agate', colour: '#8d888e', rough: 0.45, scale: 7 },
+    dice: { map: 'pearl', rough: 0.25, polish: 0.5, scale: 2 },
+    pips: { colour: '#1b1417', rough: 0.4 },
+    crown: { colour: '#e0b55e', rough: 0.22, metal: 1 },
   },
-  facets: true,
+  band: GOLD, grid: true, stones,
   frame: 'block',
-  cup: { colour: '#d9b05e', rough: 0.2, metal: 1 },
+  cup: GOLD,
   light: {
-    sky: '#1a1826', room: 1, key: '#ffffff', keyPower: 2.4, keyFrom: [-4, 12, -5], fill: 0.5, exposure: 1.05, pool: 0.8, sparkle: true,
+    sky: '#3a3432', room: 1, key: '#fff3e2', keyPower: 2.8, keyFrom: [-6, 12, -3], fill: 0.25, exposure: 1.02,
     windows: [
-      { at: [-5, 9, -4], size: [1.2, 1.2], power: 60, colour: '#ffffff' }, { at: [4, 10, -5], size: [0.8, 0.8], power: 70, colour: '#fff1da' }, { at: [7, 7, 2], size: [0.7, 0.7], power: 60, colour: '#dbe8ff' },
-      { at: [-8, 5, 3], size: [0.9, 2.4], power: 26, colour: '#cfe0ff' }, { at: [0, 11, 3], size: [1, 1], power: 50, colour: '#ffffff' }, { at: [2, 8, 8], size: [2.4, 0.8], power: 18, colour: '#ffe7c4' }, { at: [-3, 6, 9], size: [0.6, 0.6], power: 50, colour: '#ffffff' },
-      { at: [9, 3, -6], size: [0.8, 3], power: 14, colour: '#ffd9e2' },
+      { at: [-9, 8, -4], size: [5, 6], power: 9, colour: '#fff1de' }, { at: [9, 6, 2], size: [3, 6], power: 3, colour: '#dfe8ff' },
+      { at: [0, 12, 2], size: [7, 3], power: 4, colour: '#ffffff' }, { at: [2, 5, 10], size: [9, 3], power: 2.4, colour: '#ffe9d0' }, { at: [0, 3, -12], size: [16, 3], power: 3, colour: '#f2efff' },
     ],
   },
-  sound: { pitch: 2350, ring: 0.16, click: 0.25, partials: [1, 2.76, 5.4], wave: 'sine' },
+  sound: { pitch: 2050, ring: 0.09, click: 0.6, partials: [1, 2.76, 5.4], wave: 'sine' },
 } satisfies Theme as Theme;

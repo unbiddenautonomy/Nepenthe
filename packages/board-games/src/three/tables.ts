@@ -15,6 +15,7 @@ export function withCut(g: BufferGeometry, x = 0, y = 0, z = 0, turn = 0) {
   const n = g.getAttribute('position').count, a = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) { a[i * 4] = x; a[i * 4 + 1] = y; a[i * 4 + 2] = z; a[i * 4 + 3] = turn; }
   g.setAttribute('cut', new BufferAttribute(a, 4));
+  if (!g.hasAttribute('worn')) g.setAttribute('worn', new BufferAttribute(new Float32Array(n).fill(1), 1));
   return g;
 }
 const holes = (game: GameId): Rect[] => (game === 'backgammon' ? [{ x: -7.16, z: -5.36, w: 6.08, d: 10.72 }, { x: -0.16, z: -5.36, w: 6.08, d: 10.72 }, { x: 6.1, z: -5.36, w: 1.08, d: 10.72 }] : [{ x: -4.03, z: -4.03, w: 8.06, d: 8.06 }]);
@@ -68,7 +69,12 @@ export async function makeTable(game: GameId, theme: Theme, o: Finish): Promise<
   const [frame, line, bed] = await Promise.all([material(theme, 'frame', o, true), material(theme, 'line', o), material(theme, 'bed', o, true)]);
   const add = (geo: BufferGeometry, m: Material, casts = false) => { const x = new Mesh(geo, m); x.receiveShadow = true; x.castShadow = casts; g.add(x); return x; };
   add(theme.frame === 'mitred' ? rails(game, W, D, up, cuts, draw) : block(W, D, up, cuts), frame, true);
-  add(inlay(cuts, up, game === 'backgammon' ? 0.045 : 0.055, game === 'backgammon' ? 0.075 : 0.1), line);
+  if (theme.strip && game !== 'backgammon') {
+    const strip = await material(theme, theme.strip, o, true);
+    add(inlay(cuts, up, 0.022, 0.07), line); add(withCut(inlay(cuts, up, 0.085, 0.125)), strip); add(inlay(cuts, up, 0.022, 0.18), line);
+    // The outer edge of the frame is bound in metal too.
+    add(inlay([{ x: -W / 2, z: -D / 2, w: W, d: D }], up, 0.022, -0.09), line);
+  } else add(inlay(cuts, up, game === 'backgammon' ? 0.045 : 0.055, game === 'backgammon' ? 0.075 : 0.1), line);
   const floor = new BoxGeometry(W - 0.2, 0.2, D - 0.2); floor.translate(0, -0.1 - (game === 'backgammon' ? 0 : 0.03), 0); add(withCut(floor.toNonIndexed(), any(), 0, any()), bed);
 
   const spread = (geo: BufferGeometry, m: Material, at: Matrix4[]) => {
@@ -89,6 +95,7 @@ export async function makeTable(game: GameId, theme: Theme, o: Finish): Promise<
     const at: [Matrix4[], Matrix4[]] = [[], []];
     for (let s = 0; s < 64; s++) at[(s + (s >> 3)) % 2 === 0 ? 1 : 0]!.push(new Matrix4().makeTranslation((s & 7) - 3.5, 0, 3.5 - (s >> 3)));
     spread(tile(), light, at[0]); spread(tile(), dark, at[1]);
+    if (theme.grid) { const bars = Array.from({ length: 18 }, (_, i) => { const at = (i >> 1) - 4, b = i % 2 ? new BoxGeometry(8.02, 0.012, 0.022) : new BoxGeometry(0.022, 0.012, 8.02); b.translate(i % 2 ? 0 : at, -0.0035, i % 2 ? at : 0); return b; }); add(mergeGeometries(bars), line); }
     const words = new Mesh(new PlaneGeometry(9.24, 9.24).rotateX(-Math.PI / 2), new MeshStandardMaterial({ map: lettering(theme.page.dark ? theme.flat.line : '#56636b'), transparent: true, roughness: 0.4, metalness: theme.page.dark ? 0.6 : 0.1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     words.position.y = up + 0.003; words.receiveShadow = true; g.add(words);
   }

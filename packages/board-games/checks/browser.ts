@@ -17,7 +17,7 @@ import { NAME, openSite } from './open.ts';
 import { playOn, start } from './player.ts';
 
 type Token = { side: 0 | 1; place: number; kind: string };
-type Check = { here(): { now(): { tokens: Token[] }; moves(): number[]; cursor(): number; link(): string }; view(): string; room(): null | { where(p: number, high?: number): { x: number; y: number }; stats(): { frames: number; script: number; triangles: number; calls: number } }; setThemeId(id: string): void; setTable(id: GameId): void };
+type Check = { here(): { now(): { tokens: Token[] }; moves(): number[]; cursor(): number; link(): string }; view(): string; room(): null | { where(p: number, high?: number): { x: number; y: number }; stats(): { frames: number; asleep: boolean; script: number; triangles: number; calls: number } }; setThemeId(id: string): void; setTable(id: GameId): void };
 declare const check: Check;
 
 const site = await openSite(), only = process.argv[2] ?? '', failed: string[] = [], numbers: Record<string, unknown> = {};
@@ -35,7 +35,8 @@ const solid = async (p: Page) => {
   await p.waitForFunction(() => document.querySelector('main.solid') || check.view() === 'flat', null, { timeout: 60_000 });
   if (await p.evaluate(() => check.view() === 'flat')) throw new Error(`no 3D board: ${await p.evaluate(() => { const c = document.createElement('canvas'); let why = 'WebGL 2 works, so the fault is in the page'; c.addEventListener('webglcontextcreationerror', (e) => { why = (e as WebGLContextEvent).statusMessage; }); return c.getContext('webgl2') ? why : why.replace(/^WebGL 2 works.*/, 'no WebGL 2'); })}`);
 };
-const still = async (p: Page) => { let last = -1; for (let i = 0; i < 60; i++) { const n = await p.evaluate(() => check.room()!.stats().frames); if (n === last) return n; last = n; await p.waitForTimeout(400); } throw new Error('the board never came to rest'); };
+/** Waits until the room has nothing left to draw. One drawing can take longer than a wait on a slow machine, so the count alone won't do. */
+const still = async (p: Page) => { let last = -1; for (let i = 0; i < 150; i++) { const { frames, asleep } = await p.evaluate(() => check.room()!.stats()); if (asleep && frames === last) return frames; last = asleep ? frames : -1; await p.waitForTimeout(400); } throw new Error('the board never came to rest'); };
 
 // A whole game with keys alone and the 3D board off. The bot's every answer must be the one worked out in Node, and
 // switching the theme on the way must change none of them.

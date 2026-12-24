@@ -365,7 +365,7 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
       renderer.setPixelRatio(ratio); renderer.setSize(s.width, s.height, false);
       visit(here);
     },
-    measure, stats: () => ({ frames, /** The middle one of the last 90 frames, in milliseconds. */ script: lately.toSorted((a, b) => a - b)[lately.length >> 1] ?? 0, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
+    measure, stats: () => ({ frames, asleep, /** The middle one of the last 90 frames, in milliseconds. */ script: lately.toSorted((a, b) => a - b)[lately.length >> 1] ?? 0, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
     close() { closed = true; renderer.dispose(); pmrem.dispose(); },
   };
   stage = o.canvas.getBoundingClientRect(); hole = stage;

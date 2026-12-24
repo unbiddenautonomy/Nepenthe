@@ -143,5 +143,7 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
 }
 @media (max-width: 379px) { .themes label > span, .themes input:checked + span { gap: 6px; padding: 0 2px; font-size: .875rem; } .chip { width: 22px; height: 22px; } .acts button { padding: 0 2px; font-size: .9375rem; } }
 @media (max-width: 859px) and (min-aspect-ratio: 1/1) { main { grid-template-rows: auto max(300px, 100svh - 120px) auto auto; } }
+/* The lift window: only the board. */
+main.lift { grid: 'table' 100svh / minmax(0, 1fr); min-height: 0; } main.lift > :is(header, .hands, aside) { display: none; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
 @media (forced-colors: active) { .mark, .place.dark { forced-color-adjust: none; } }

@@ -60,7 +60,11 @@ export function Board(p: { s: Session; theme: Theme; small: boolean; tall: boole
     const r = root.getBoundingClientRect();
     return back({ x: ((e.clientX - r.left) / r.width - 0.5) * w(), z: ((e.clientY - r.top) / r.height - 0.5) * d() });
   };
-  const placeOf = (e: PointerEvent, boardOnly = false) => { const q = point(e, boardOnly); return q && placeAt(s.id, q.x, q.z); };
+  const placeOf = (e: PointerEvent, boardOnly = false) => {
+    const at = (flat: boolean) => { const q = point(e, flat); return q && placeAt(s.id, q.x, q.z); }, below = at(true);
+    // A marked square behind a tall piece can still be tapped.
+    return boardOnly || (below !== null && s.targets().some((t) => t.place === below)) ? below : at(false);
+  };
   const onDown = (e: PointerEvent) => {
     if (e.button || start) return;
     const place = placeOf(e);
@@ -81,10 +85,11 @@ export function Board(p: { s: Session; theme: Theme; small: boolean; tall: boole
   };
   const onUp = (e: PointerEvent) => {
     if (!start || e.pointerId !== start.id) return;
-    const { place, lifted } = start, end = e.type === 'pointerup' ? placeOf(e, lifted) : null;
+    const { place, lifted } = start, pulled = Math.hypot(e.clientX - start.x, e.clientY - start.y) >= 7, end = e.type === 'pointerup' ? placeOf(e, lifted) : null;
     start = null;
     p.setDrag(null);
-    if (!lifted) { if (end !== null && e.type === 'pointerup') s.tap(end); return; }
+    // Pulling at a piece that cannot move says why, like tapping it.
+    if (!lifted) { if (end !== null && e.type === 'pointerup') s.tap(pulled ? place : end); return; }
     if (end === null || end === place) { s.drop(); return; }
     s.tap(end); s.drop();
   };

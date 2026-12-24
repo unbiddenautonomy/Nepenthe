@@ -1,5 +1,5 @@
 /** One table: its game, whose turn it is, what the visitor has picked up, and the bot across from them. */
-import { createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js';
+import { batch, createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js';
 import { Backgammon, Checkers, Chess, LEVELS, remark, toLink, type GameId, type Hop, type Position, type Ranked, type Result, type Saved, type Side, type Step, type Thought } from '@nepenthe/board-core';
 import { hireBot, Stopped } from './bot.ts';
 import { PRACTICE, type Fortune, type Turn } from './ask.ts';
@@ -15,7 +15,7 @@ export type Shown = { ply: number; side: Side; result: Result | null; tokens: To
 export const freshSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-export function createSession(id: GameId, o: { active: () => boolean; visible: () => boolean; still: () => boolean; saved?: Saved | null; happen: (h: Happening, value?: number | string) => void }) {
+export function createSession(id: GameId, o: { active: () => boolean; visible: () => boolean; still: () => boolean; /** Never asks a bot anything. */ quiet?: boolean; saved?: Saved | null; happen: (h: Happening, value?: number | string) => void }) {
   const bot = hireBot();
   const [seed, setSeed] = createSignal(o.saved?.seed ?? freshSeed());
   const [level, setLevelRaw] = createSignal(o.saved?.level ?? (id === 'backgammon' ? 2 : 1));
@@ -152,8 +152,7 @@ export function createSession(id: GameId, o: { active: () => boolean; visible: (
   const commit = (m: number) => {
     const before = thought(), mine = you() !== 'both' && base().side === you();
     if (mine && !(table instanceof Backgammon)) lastAsked = { pos: table, move: m, before: before?.of ?? null };
-    clear();
-    setMoves([...moves(), m]); setCursor(moves().length);
+    batch(() => { clear(); setMoves([...moves(), m]); setCursor(moves().length); });
     announce();
   };
   let lastAsked: { pos: Position; move: number; before: Thought | null } | null = null;
@@ -236,7 +235,7 @@ export function createSession(id: GameId, o: { active: () => boolean; visible: (
       setThought({ ply, of: t });
       commit(t.move);
     };
-    go().catch((e: Error) => { if (!(e instanceof Stopped) && !gone) { setThinking(false); setTrouble(e.message); } });
+    go().catch((e: Error) => { if (!(e instanceof Stopped)) console.error(e); if (!(e instanceof Stopped) && !gone) { setThinking(false); setTrouble(e.message); } });
   }));
   // A roll that allows nothing passes by itself, after a moment to read the dice.
   createEffect(() => {
@@ -251,18 +250,18 @@ export function createSession(id: GameId, o: { active: () => boolean; visible: (
   const fortune = id === 'backgammon' ? hireBot() : bot;
   createEffect(on([base, fortunes, o.active], () => {
     const have = fortunes().length, key = moves();
-    if (id !== 'backgammon' || !o.active() || have >= turns.length) return;
+    if (id !== 'backgammon' || o.quiet || !o.active() || have >= turns.length) return;
     fortune.ask({ do: 'fortune', turns: turns.slice(have, have + 12) }).then((f) => { if (moves() === key && fortunes().length === have) setFortunes([...fortunes(), ...f]); }, () => {});
   }));
 
   // Replays.
   createEffect(() => {
-    if (!auto()) return;
+    if (!auto() || !o.visible()) return;
     if (live()) { setAuto(false); return; }
     const t = setTimeout(() => { setCursor(cursor() + 1); announce(); }, id === 'backgammon' ? 1200 : 900);
     onCleanup(() => clearTimeout(t));
   });
-  const cut = (list: number[]) => { bot.stop(); clear(); setThought(null); setComment(''); setSteps([]); setConsidered(null); lastAsked = null; setFortunes(fortunes().slice(0, list.length)); setMoves(list); setCursor(list.length); setRolled(Math.min(rolled(), list.length)); };
+  const cut = (list: number[]) => batch(() => { bot.stop(); clear(); setThought(null); setComment(''); setSteps([]); setConsidered(null); lastAsked = null; setFortunes(fortunes().slice(0, list.length)); setMoves(list); setCursor(list.length); setRolled(Math.min(rolled(), list.length)); });
 
   return {
     id, now, base, moves, cursor, seed, level, you, turned, picked, targets, ready, mustTake, hint, notice, said, thinking, steps, thought, comment, choosing, fortunes, dice, hops, trouble, auto, considered, rolled, live, over, yours, needsRoll, save,
@@ -283,11 +282,13 @@ export function createSession(id: GameId, o: { active: () => boolean; visible: (
     turnBoard: () => setTurned(!turned()),
     setLevel(v: number) { bot.stop(); setLevelRaw(Math.max(0, Math.min(id === 'backgammon' ? PRACTICE.length - 1 : LEVELS.length - 1, v))); },
     setYou(v: Side | 'both') { bot.stop(); clear(); setYou(v); if (v !== 'both') setTurned(v === 1); },
-    fresh() { bot.stop(); setSeed(freshSeed()); setRolls([]); begin(); setRolled(-1); setAuto(false); cut([]); setSaid('A new game.'); },
+    fresh() { batch(() => { bot.stop(); setSeed(freshSeed()); setRolls([]); begin(); setRolled(-1); setAuto(false); cut([]); setSaid('A new game.'); }); },
     load(g: Saved, replay: boolean) {
-      bot.stop(); setAuto(false); setSeed(g.seed); setRolls(g.rolls ?? []); begin(); setLevelRaw(g.level); setYou(g.you); setTurned(g.you === 1); setFortunes([]);
-      cut(g.moves); setRolled(g.moves.length - 1);
-      if (replay) setCursor(0);
+      batch(() => {
+        bot.stop(); setAuto(false); setSeed(g.seed); setRolls(g.rolls ?? []); begin(); setLevelRaw(g.level); setYou(g.you); setTurned(g.you === 1); setFortunes([]);
+        cut(g.moves); setRolled(g.moves.length - 1);
+        if (replay) setCursor(0);
+      });
     },
     takeBack() {
       setAuto(false);

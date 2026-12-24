@@ -78,7 +78,7 @@ export function SearchView(p: { s: Session; showing: boolean; show: (v: boolean)
         <p>{now() ? standing(now()!.score, 'The bot', 'You', s.id) : 'It has not thought yet.'}</p>
       </div>
       <dl>
-        <div><dt>It expects</dt><dd class="line">{now()?.text.length ? <Run moves={now()!.text} /> : '\u2013'}</dd></div>
+        <div><dt>It expects</dt><dd class="line"><Run moves={now()?.text.length ? now()!.text : ['\u2013']} /></dd></div>
         <div><dt>Positions looked at</dt><dd>{now() ? `${count(now()!.positions)} of ${count(now()!.limit)}` : '\u2013'}</dd></div>
       </dl>
       <div class="row">
@@ -111,7 +111,7 @@ function Tree(p: { s: Session }) {
   const most = () => Math.max(1, ...rows().map((r) => r.b.positions));
   return (
     <div class="tree">
-      <p class="cap">Its best first moves, and the replies it looked at. Grey ones were dropped. Scores are for the bot, in {p.s.id === 'chess' ? 'pawns' : 'men'}.</p>
+      <p class="cap">Its best first moves, and the replies it looked at. Grey ones were dropped. The last number counts the positions under each. Scores are for the bot, in {p.s.id === 'chess' ? 'pawns' : 'men'}.</p>
       <ol>
         <For each={rows()}>{(r, i) => (
           <li classList={{ dropped: r.b.bound !== 'exact' && i() > 0, played: i() === 0 }}>

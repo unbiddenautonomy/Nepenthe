@@ -13,7 +13,7 @@ export default {
   },
   solid: {
     light: { colour: '#ffffff', rough: 0.02, gem: { ior: 2.2, glow: '#ffffff', deep: '#6f86a6', clear: true } },
-    dark: { colour: '#0b2bb0', rough: 0.03, gem: { ior: 1.77, glow: '#2a62ff', deep: '#020b3d' } },
+    dark: { colour: '#0b2bb0', rough: 0.03, gem: { ior: 1.77, glow: '#2456e8', deep: '#020a38' } },
     lightTrim: { colour: '#c79a45', rough: 0.22, metal: 1 },
     darkTrim: { colour: '#f0cf86', rough: 0.18, metal: 1 },
     squareLight: { map: 'pearl', colour: '#d8d4dc', rough: 0.24, polish: 0.5, scale: 3 },

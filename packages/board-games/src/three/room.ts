@@ -12,7 +12,7 @@ import { MODEL_NAMES, type Theme } from '../../themes/types.ts';
 import { model } from '../../themes/index.ts';
 import { area, BARS, dieSpot, extent, spot, TAKEN, TRAYS, type Token } from '../layout.ts';
 import type { Arrow, Target } from '../session.ts';
-import { build, crownBand, crownStone, cup, die, pips } from './shapes.ts';
+import { build, crownBand, crownStone, cup, DIE, die, pips } from './shapes.ts';
 import { material, type Finish } from './stuff.ts';
 import { DEEP, makeTable, RIM, withCut } from './tables.ts';
 
@@ -131,7 +131,7 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
     b.group.clear();
     const geo = withCut(shape.body.clone(), r.below(1000) / 70, r.below(1000) / 70, r.below(1000) / 70, (r.below(628) / 100));
     const body = new Mesh(geo, t.side ? k.dark : k.light), trim = new Mesh(shape.trim, t.side ? k.darkTrim : k.lightTrim);
-    body.castShadow = body.receiveShadow = true; trim.castShadow = true;
+    body.castShadow = body.receiveShadow = true;
     b.group.add(body, trim);
     if (t.kind === 'crown' && !shape.own) { const band = new Mesh(k.band, k.crown), stone = new Mesh(withCut(k.stone.clone()), k.jewel); band.castShadow = true; b.group.add(band, stone); }
     // Knights face the other side, turned a little so their outline can be read from behind.
@@ -214,7 +214,7 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
         const g = new Group(), body = new Mesh(withCut(k.die.clone(), r.below(99), r.below(99), r.below(99)), k.diceStuff), dots = new Mesh(k.pips, k.pipStuff);
         body.castShadow = true; g.add(body, dots); box.group.add(g);
         const side: Side = d.opening ? (i as Side) : d.side, s = d.opening ? dieSpot(side, 0, 1) : dieSpot(side, i, 2);
-        box.to.push(new Vector3(s.x, 0.25, s.z + (r.below(30) - 15) / 100)); box.from.push(t.cup.visible && t.cup.children.length ? t.group.worldToLocal(new Vector3(GAMES.indexOf('backgammon') * APART + CUP.x - 1.2, 1.5, CUP.z - 1.4 + i * 0.3)) : new Vector3(s.x + (side ? -4 : 4), 2.6, (side ? -5 : 5) + i));
+        box.to.push(new Vector3(s.x, DIE / 2, s.z + (r.below(30) - 15) / 100)); box.from.push(t.cup.visible && t.cup.children.length ? t.group.worldToLocal(new Vector3(GAMES.indexOf('backgammon') * APART + CUP.x - 1.2, 1.5, CUP.z - 1.4 + i * 0.3)) : new Vector3(s.x + (side ? -4 : 4), 2.6, (side ? -5 : 5) + i));
         const [x, y, z] = FACE[n]!, up = new Quaternion().setFromEuler(new Object3D().rotation.set(x, y, z)); box.end.push(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (r.below(100) - 50) / 90).multiply(up));
       });
     }
@@ -246,11 +246,11 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
       if (t.cup.visible && t.cup.children[0] && tip >= 0) { setDown(t.cup.children[0], tip); if (tip < 1) busy = true; }
       box.group.children.forEach((g, n) => {
         const long = 620 + n * 110, k = Math.max(0, Math.min(1, (now - box.start) / long)), hop = Math.abs(Math.cos(k * Math.PI * 2.5)) * (1 - k) ** 1.6, spent = !!g.userData.spent, size = spent ? 0.74 : 1;
-        g.position.lerpVectors(box.from[n]!, box.to[n]!, 1 - (1 - k) ** 2.2); g.position.y = 0.25 * g.scale.x + hop * box.from[n]!.y;
+        g.position.lerpVectors(box.from[n]!, box.to[n]!, 1 - (1 - k) ** 2.2); g.position.y = (DIE / 2) * g.scale.x + hop * box.from[n]!.y;
         g.quaternion.setFromAxisAngle(SPIN, (1 - k) ** 1.7 * (9 + n * 3)).multiply(box.end[n]!);
         g.scale.setScalar(k < 1 ? 1 : g.scale.x + (size - g.scale.x) * 0.3); if (Math.abs(g.scale.x - size) > 0.01 && k === 1) busy = true;
         if (k < 1) busy = true;
-        tmpM.compose(tmpV.set(g.position.x, 0.006, g.position.z), tmpQ.identity(), tmpS.setScalar(0.8 * g.scale.x)); t.shade.setMatrixAt(i++, tmpM);
+        tmpM.compose(tmpV.set(g.position.x, 0.006, g.position.z), tmpQ.identity(), tmpS.setScalar(0.95 * g.scale.x)); t.shade.setMatrixAt(i++, tmpM);
       });
       t.shade.count = i; t.shade.instanceMatrix.needsUpdate = true;
     }
@@ -262,13 +262,14 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
   /** Cut stones twinkle for two seconds after a move, then rest. Never when the visitor asked for less motion. */
   function sparkle() { if (kit?.theme.light.sparkle && !o.still()) shine = performance.now() + 2000; }
 
-  let asleep = true, closed = false, lost = false, frames = 0, spent = 0;
+  let asleep = true, closed = false, lost = false, frames = 0;
+  const lately: number[] = [];
   function draw() { if (asleep && !closed && !lost) { asleep = false; requestAnimationFrame(frame); } }
   function frame(now: number) {
     if (closed || lost || !kit) { asleep = true; return; }
     const t0 = performance.now(), busy = step(now);
     renderer.render(scene, camera);
-    frames++; spent += performance.now() - t0;
+    frames++; lately.push(performance.now() - t0); if (lately.length > 90) lately.shift();
     if (busy) requestAnimationFrame(frame); else asleep = true;
   }
 
@@ -330,6 +331,12 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
     return { x: p.x, z: p.z };
   }
 
+  /** Where a place is on the page, for the checks. */
+  function where(place: number, high = 0) {
+    const a = area(here, place), t = tables[here], r = o.canvas.getBoundingClientRect(), p = t.group.localToWorld(new Vector3(a.x + a.w / 2, heightOf(here, place) + high, a.z + a.d / 2)).project(camera);
+    return { x: r.x + ((p.x + 1) / 2) * r.width, y: r.y + ((1 - p.y) / 2) * r.height };
+  }
+
   /** The time one full drawing takes, in milliseconds, waiting for the graphics chip to finish. */
   function measure(times = 3) {
     const gl = renderer.getContext(), px = new Uint8Array(4), all: number[] = [];
@@ -350,14 +357,14 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
   o.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; });
   o.canvas.addEventListener('webglcontextrestored', () => { lost = false; asleep = true; draw(); });
   const room = {
-    wear, visit, pick, lay,
+    wear, visit, pick, lay, where,
     fit(s: DOMRect, h: DOMRect, tall: boolean) {
       stage = s; hole = h;
       if (tall !== upright) { upright = tall; if (tables.backgammon.view) lay('backgammon', tables.backgammon.view, true); }
       renderer.setPixelRatio(ratio); renderer.setSize(s.width, s.height, false);
       visit(here);
     },
-    measure, stats: () => ({ frames, script: frames ? spent / frames : 0, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
+    measure, stats: () => ({ frames, /** The middle one of the last 90 frames, in milliseconds. */ script: lately.toSorted((a, b) => a - b)[lately.length >> 1] ?? 0, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
     close() { closed = true; renderer.dispose(); pmrem.dispose(); },
   };
   stage = o.canvas.getBoundingClientRect(); hole = stage;

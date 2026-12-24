@@ -33,7 +33,7 @@ function play({ game, level, opening: n, stronger }: Job) {
 
 if (isMainThread) {
   const games = process.argv[2] ? [process.argv[2] as Job['game']] : (['chess', 'checkers'] as const), total = +(process.argv[3] ?? 200);
-  const file = new URL('../results/levels.json', import.meta.url), all = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+  const file = new URL('../results/levels.json', import.meta.url);
   const jobs: Job[] = games.flatMap((game) => Array.from({ length: total }, (_, i) => [3, 2, 1].map((level): Job => ({ game, level, opening: i >> 1, stronger: (i & 1) as 0 | 1 }))).flat());
   const tally: Record<string, { wins: number; draws: number; losses: number }> = {};
   let next = 0;
@@ -48,6 +48,7 @@ if (isMainThread) {
     });
     give();
   })));
+  const all = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
   for (const game of games) all[game] = [1, 2, 3].map((level) => { const t = tally[`${game} ${level}`]!; return { level: LEVELS[level]!.name, against: LEVELS[level - 1]!.name, games: total, ...t, score: Math.round(((t.wins + t.draws / 2) / total) * 1000) / 10 }; });
   mkdirSync(new URL('.', file), { recursive: true });
   writeFileSync(file, JSON.stringify(all, null, 2) + '\n');

@@ -5,6 +5,7 @@ import { PRACTICE } from '../ask.ts';
 import { keep, kept, keptGame } from '../remember.ts';
 import { createSession, type Arrow, type Happening, type Session } from '../session.ts';
 import { play as sound } from '../sound.ts';
+import { STORED } from '../stored.ts';
 import { joinHost } from '../host.ts';
 import type { Room } from '../three/room.ts';
 import { Board, type Drag, type Picker } from './Board.tsx';
@@ -17,9 +18,12 @@ const media = (q: string) => { const m = matchMedia(q), [on, set] = createSignal
 
 export function App() {
   const url = new URL(location.href), ask = url.searchParams;
+  // In the lift window the board plays a stored game to itself, with no bot, no panel and no sound.
+  const lift = ask.has('lift');
   let shared: Saved | null = null, badLink = '';
   if (url.hash.length > 6) try { shared = fromLink(url.hash.slice(1)); } catch (e) { badLink = e instanceof LinkError ? e.message : 'This link could not be read.'; }
   const asked = GAMES.find((g) => g.id === ask.get('game'))?.id;
+  if (lift) shared = fromLink(STORED[asked ?? 'chess']);
   const [table, setTable] = createSignal<GameId>(shared?.game ?? asked ?? kept.table ?? 'chess');
   const [themeId, setThemeId] = createSignal(findTheme(ask.get('theme'))?.id ?? findTheme(kept.theme)?.id ?? DEFAULT_THEME);
   const theme = createMemo(() => findTheme(themeId())!);
@@ -45,16 +49,22 @@ export function App() {
     }
   });
   const happen = (h: Happening, value?: number | string) => {
-    if (loud() && !hush()) sound(theme(), h);
+    if (loud() && !hush() && !lift) sound(theme(), h);
     if (h === 'move' || h === 'capture' || h === 'check' || h === 'dice' || h === 'win') tell(h, value);
   };
-  const sessions = Object.fromEntries(GAMES.map(({ id }) => [id, createSession(id, { active: () => table() === id, visible: () => seen() && !paused(), still, saved: shared?.game === id ? null : keptGame(id), happen })])) as Record<GameId, Session>;
+  const sessions = Object.fromEntries(GAMES.map(({ id }) => [id, createSession(id, { active: () => table() === id, visible: () => seen() && !paused(), still, quiet: lift, saved: shared?.game === id || lift ? null : keptGame(id), happen })])) as Record<GameId, Session>;
   const here = () => sessions[table()];
   if (shared) { sessions[shared.game].load(shared, true); if (shared.moves.length) sessions[shared.game].play(); }
 
-  createEffect(on(themeId, (id) => keep({ theme: id }), { defer: true }));
-  createEffect(on(table, (id) => { keep({ table: id }); setThreeLine([]); setDrag(null); }));
-  for (const { id } of GAMES) createEffect(on(() => [sessions[id].moves(), sessions[id].level(), sessions[id].you()], () => keep({ games: { ...kept.games, [id]: sessions[id].link() } }), { defer: true }));
+  if (lift) {
+    // The end stays on the table for a few seconds, and then the game begins again.
+    const s = sessions[shared!.game];
+    createEffect(() => { if (!s.live() || s.auto()) return; const t = setTimeout(() => s.play(), 4500); onCleanup(() => clearTimeout(t)); });
+  }
+
+  if (!lift) createEffect(on(themeId, (id) => keep({ theme: id }), { defer: true }));
+  createEffect(on(table, (id) => { if (!lift) keep({ table: id }); setThreeLine([]); setDrag(null); }));
+  if (!lift) for (const { id } of GAMES) createEffect(on(() => [sessions[id].moves(), sessions[id].level(), sessions[id].you()], () => keep({ games: { ...kept.games, [id]: sessions[id].link() } }), { defer: true }));
   createEffect(() => {
     const { page } = theme(), root = document.documentElement;
     for (const k of ['ground', 'ground2', 'ink', 'soft', 'hair', 'mark', 'alarm', 'good', 'key'] as const) root.style.setProperty(`--${k}`, page[k]);
@@ -109,6 +119,8 @@ export function App() {
     catch { prompt('Copy this link to the game:', link); }
   };
   createEffect(() => { if (!message()) return; const t = setTimeout(() => setMessage(''), 6000); onCleanup(() => clearTimeout(t)); });
+  // The checks in `checks/` steer the page through this.
+  if (ask.has('check')) Object.assign(window, { check: { here, room, setThemeId, setTable } });
   const s = here;
   const onKey = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName)) return;
@@ -119,7 +131,7 @@ export function App() {
   addEventListener('keydown', onKey); onCleanup(() => removeEventListener('keydown', onKey));
 
   return (
-    <main ref={stage} classList={{ solid: solid() }} style={{ '--slab-a': `url("${picture(themeId(), theme().flat.squareLight, true) ?? ''}")` }}>
+    <main ref={stage} classList={{ solid: solid(), lift }} style={{ '--slab-a': `url("${picture(themeId(), theme().flat.squareLight, true) ?? ''}")` }}>
       <PieceShapes />
       <canvas ref={canvas} aria-hidden="true" classList={{ on: solid() }} />
       <header>
@@ -131,7 +143,7 @@ export function App() {
         <div class="track" style={{ transform: `translateX(${-100 * GAMES.findIndex((g) => g.id === table())}%)` }}>
           <For each={GAMES}>{(g) => (
             <div class="slot" inert={table() !== g.id}>
-              <Show when={others() || table() === g.id}>
+              <Show when={(others() && !lift) || table() === g.id}>
                 <Board s={sessions[g.id]} theme={theme()} small={narrow()} tall={tall()} solid={solid()} picker={picker} drag={table() === g.id ? drag() : null} setDrag={setDrag} cursor={cursor()} setCursor={setCursor} showLine={table() === g.id ? lines() : []} />
               </Show>
             </div>
@@ -139,7 +151,7 @@ export function App() {
         </div>
         <Show when={s().choosing()}>{(list) => (
           <div class="choose" role="dialog" aria-label="Choose a piece"><p>Make it a</p>
-            <For each={list()}>{(m) => { const kind = s().lookAt(s().base().ply, (t) => ('promotion' in t ? t.promotion(m) : null)); return <button type="button" onClick={() => s().commit(m)}><svg viewBox="-50 -98 100 104" data-side={s().base().side} aria-hidden="true"><use href={`#piece-${kind}`} x="-50" y="-98" width="100" height="104" /></svg>{kind}</button>; }}</For>
+            <For each={list()}>{(m, i) => { const kind = s().lookAt(s().base().ply, (t) => ('promotion' in t ? t.promotion(m) : null)); return <button type="button" ref={(b) => { if (!i()) queueMicrotask(() => b.focus()); }} onClick={() => s().commit(m)}><svg viewBox="-50 -98 100 104" data-side={s().base().side} aria-hidden="true"><use href={`#piece-${kind}`} x="-50" y="-98" width="100" height="104" /></svg>{kind}</button>; }}</For>
           </div>
         )}</Show>
       </div>

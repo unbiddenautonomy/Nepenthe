@@ -110,14 +110,16 @@ export function build(name: keyof typeof SHAPES, small: boolean, gem: boolean): 
 export const crownBand = (small: boolean) => { const g = lathe([[[0.21, 0.29], [0.215, 0.33], [0.232, 0.343], [0.262, 0.343], [0.279, 0.33], [0.284, 0.29]]], small ? 24 : 44, 1); return g; };
 export const crownStone = (gem: boolean) => { const g = gem ? facets([[[0.1, 0.29], [0.13, 0.325], [0.075, 0.365], [0, 0.37]]], 8) : lathe([[[0.1, 0.29], [0.115, 0.32], [0.08, 0.338], [0, 0.34]]], 24, 1); return g; };
 
-export function die(gem: boolean): BufferGeometry { const g = softBox(0.5, 0.5, 0.5, gem ? 0.06 : 0.075, gem ? 1 : 4); return gem ? flat(Array.from(plain(g).getAttribute('position').array)) : plain(g); }
+/** How wide a die is. */
+export const DIE = 0.6;
+export function die(gem: boolean): BufferGeometry { const g = softBox(DIE, DIE, DIE, gem ? 0.07 : 0.09, gem ? 1 : 4); return gem ? flat(Array.from(plain(g).getAttribute('position').array)) : plain(g); }
 /** All 21 pips. Opposite faces add to seven: 1 is up, 2 faces the near side, 3 the right. */
 export function pips(gem: boolean): BufferGeometry {
   const spots: Record<number, [number, number][]> = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [-1, 0], [-1, 1], [1, -1], [1, 0], [1, 1]] };
-  const out: BufferGeometry[] = [], r = 0.045;
+  const out: BufferGeometry[] = [], r = gem ? 0.062 : 0.054, apart = DIE / 4;
   for (let n = 1; n <= 6; n++) for (const [u, v] of spots[n]!) {
     const g = gem ? facets([[[r, 0], [r * 0.7, r * 0.45], [0, r * 0.5]]], 6) : lathe([[[r, 0], [r * 0.93, 0.004], [0, 0.005]]], 14, 1);
-    g.translate(u * 0.125, 0.249, v * 0.125);
+    g.translate(u * apart, DIE / 2 - 0.001, v * apart);
     if (n === 6) g.rotateX(Math.PI); else if (n === 2) g.rotateX(Math.PI / 2); else if (n === 5) g.rotateX(-Math.PI / 2); else if (n === 3) g.rotateZ(-Math.PI / 2); else if (n === 4) g.rotateZ(Math.PI / 2);
     out.push(plain(g));
   }

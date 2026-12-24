@@ -46,4 +46,4 @@ export function placeAt(game: GameId, x: number, z: number): number | null {
   return null;
 }
 /** Where a die rests: on the mover's right, in the middle of the board. */
-export const dieSpot = (side: Side, i: number, n: number) => ({ x: (side ? -1 : 1) * 3.52 + SHIFT + (i - (n - 1) / 2) * 0.78, z: 0 });
+export const dieSpot = (side: Side, i: number, n: number) => ({ x: (side ? -1 : 1) * 3.52 + SHIFT + (i - (n - 1) / 2) * 0.9, z: 0 });

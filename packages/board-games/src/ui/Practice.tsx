@@ -77,7 +77,7 @@ function Fortune(p: { s: Session }) {
         <Show when={lucky()}>{(l) => <i class="lucky" style={{ left: `${(100 * x(l().i)) / W}%`, top: `${(100 * y(points()[l().i] ?? 0.5)) / H}%` }} />}</Show>
         <Show when={points().length > 1}><i style={{ left: `${(100 * x(spot())) / W}%`, top: `${(100 * y(points()[spot()] ?? 0.5)) / H}%` }} /></Show>
       </div>
-      <p class="cap">{luckText() || 'The line starts with the first turn.'}</p>
+      <p class="cap">{luckText() || (points().length < 2 ? 'The line starts with the first turn.' : '')}</p>
     </figure>
   );
 }

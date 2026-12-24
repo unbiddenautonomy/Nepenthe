@@ -5,6 +5,8 @@ import type { Arrow, Session } from '../session.ts';
 import levels from '../../../board-core/results/levels.json';
 
 const count = (n: number) => n.toLocaleString('en-US');
+/** A run of moves. Each stays whole, so O-O or 11-15 never breaks across lines. */
+const Run = (p: { moves: string[]; end?: string }) => <For each={p.moves}>{(m, i) => <><span class="one">{m}{i() < p.moves.length - 1 ? p.end : ''}</span> </>}</For>;
 
 export function headline(s: Session): string {
   const b = s.base(), you = s.you(), end = s.over();
@@ -15,17 +17,21 @@ export function headline(s: Session): string {
   return b.alarm !== null ? `Check. ${who}` : who;
 }
 export function underline(s: Session): string {
-  const end = s.over();
+  const end = s.over(), b = s.base();
   if (s.trouble()) return `${s.trouble()} You can still play a friend here.`;
   if (s.notice()) return s.notice();
   if (s.live() && end) return end.reason[0]!.toUpperCase() + end.reason.slice(1) + '.';
   if (s.hint()) return s.hint()!.text;
-  if (!s.live()) return s.log().at(-1)?.words ?? 'The start of the game.';
+  const last = s.log().at(-1)?.words, told = last && last[0]!.toUpperCase() + last.slice(1) + '.';
+  if (!s.live()) return told ?? 'The start of the game.';
   if (s.mustTake()) return 'You must take. The pieces that can are marked.';
   if (s.id === 'backgammon' && s.needsRoll() && !s.moves().length) return 'One die each. The higher starts with both.';
   if (s.id !== 'backgammon' && s.comment()) return s.comment();
-  if (!s.moves().length) return 'Touch a piece to see where it can go.';
-  return s.log().at(-1)?.words ?? '';
+  if (s.id === 'backgammon' && s.yours() && !s.needsRoll()) {
+    const roll = s.dice()!.roll;
+    return s.moves().length ? `${roll.join(' and ')} to play.` : `${Math.max(...roll)} beats ${Math.min(...roll)}. ${s.you() === 'both' ? (b.side ? 'Dark starts' : 'Light starts') : 'You start'} with both.`;
+  }
+  return told ?? 'Touch a piece to see where it can go.';
 }
 
 export function Status(p: { s: Session }) {
@@ -72,7 +78,7 @@ export function SearchView(p: { s: Session; showing: boolean; show: (v: boolean)
         <p>{now() ? standing(now()!.score, 'The bot', 'You', s.id) : 'It has not thought yet.'}</p>
       </div>
       <dl>
-        <div><dt>It expects</dt><dd class="line">{now()?.text.join('  ') || '\u2013'}</dd></div>
+        <div><dt>It expects</dt><dd class="line">{now()?.text.length ? <Run moves={now()!.text} /> : '\u2013'}</dd></div>
         <div><dt>Positions looked at</dt><dd>{now() ? `${count(now()!.positions)} of ${count(now()!.limit)}` : '\u2013'}</dd></div>
       </dl>
       <div class="row">
@@ -152,7 +158,7 @@ export function Moves(p: { s: Session }) {
         <button type="button" class="quiet" disabled={s.live()} onClick={() => s.goTo(s.cursor() + 1)}>Next</button>
         <Show when={!s.live()}><button type="button" class="strong" onClick={() => s.continueHere()}>Continue from here</button></Show>
       </div>
-      <p class="score">{s.log().map((l) => l.notation).slice(-12).join(s.id === 'backgammon' ? '; ' : '  ')}<span class="sr">{first() ? 'Dark began.' : 'Light began.'}</span></p>
+      <p class="score"><Run moves={s.log().map((l) => l.notation).slice(-12)} end={s.id === 'backgammon' ? ';' : ''} /><span class="sr">{first() ? 'Dark began.' : 'Light began.'}</span></p>
     </div>
   );
 }

@@ -20,12 +20,12 @@ export function column(point: number): { x: number; up: 1 | -1 } {
   return { x: x + SHIFT, up: point < 12 ? -1 : 1 };
 }
 /** `count` is how many share the place, so a tall stack can close up. */
-export function spot(game: GameId, t: Token, count: number): Spot {
+export function spot(game: GameId, t: Token, count: number, turned = false): Spot {
   if (game !== 'backgammon') {
     if (t.place < TAKEN) return { x: (t.place & 7) - 3.5, z: 3.5 - (t.place >> 3), y: 0, flat: 1 };
-    // Taken pieces stand in two rows beside the board, on the side of whoever took them.
+    // Taken pieces stand in rows beside the far half of the board, where the view leaves the most room.
     const side = t.place - TAKEN, row = t.order >> 3, along = (t.order & 7) * 0.72;
-    return { x: (side ? 1 : -1) * (5.45 + row * 0.66), z: (side ? 1 : -1) * (3.4 - along), y: -1, flat: 0 };
+    return { x: (side ? 1 : -1) * (5.45 + row * 0.66), z: (turned ? 1 : -1) * (3.4 - along), y: -1, flat: 0 };
   }
   if (t.place >= TRAYS) return { x: 6.64, z: (t.place === TRAYS ? 1 : -1) * (4.95 - t.order * 0.29), y: 0, flat: 0 };
   if (t.place >= BARS) return { x: SHIFT, z: (t.place === BARS ? 1 : -1) * (0.75 + t.order * 0.8), y: 0, flat: 1 };

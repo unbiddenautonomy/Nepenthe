@@ -147,7 +147,7 @@ export function App() {
         <Status s={s()} />
         <div class="acts">
           <Show when={s().needsRoll() && s().yours()}><button type="button" class="strong" onClick={() => s().roll()}>Roll</button></Show>
-          <button type="button" disabled={!s().canTakeBack()} onClick={() => s().takeBack()}>Take back</button>
+          <button type="button" disabled={!s().canTakeBack()} onClick={() => s().takeBack()}>Undo</button>
           <button type="button" disabled={!s().yours() || s().needsRoll()} onClick={() => (s().hint() ? s().clearHint() : void s().askHint())}>{s().hint() ? 'Hide hint' : 'Hint'}</button>
           <button type="button" onClick={share}>Share</button>
           <button type="button" aria-expanded={menu()} aria-controls="more" onClick={() => setMenu(!menu())}>More</button>

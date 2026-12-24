@@ -54,7 +54,8 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
   const tables = Object.fromEntries(GAMES.map((id, i): [GameId, Table] => {
     const group = new Group(), pieces = new Group(), marks = new Group(), shade = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shadeMaterial, 40), dice = new Group(), bowl = new Group();
     group.position.x = i * APART; shade.frustumCulled = false; shade.renderOrder = 1;
-    group.add(shade, marks, pieces, dice, bowl); scene.add(group);
+    bowl.position.x = i * APART; bowl.visible = false;
+    group.add(shade, marks, pieces, dice); scene.add(group, bowl);
     return [id, { group, board: null, pieces, marks, bodies: new Map(), shade, view: null, turn: null, dice: { group: dice, key: '', start: 0, from: [], to: [], end: [] }, cup: bowl }];
   })) as Record<GameId, Table>;
 
@@ -111,12 +112,18 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
       t.board = boards[i]!; t.group.add(t.board);
       for (const b of t.bodies.values()) dress(b);
       t.dice.key = ''; t.cup.clear();
-      if (cupStuff && id === 'backgammon' && !o.small) { const c = new Mesh(kit!.cup, cupStuff); c.castShadow = c.receiveShadow = true; t.cup.add(c); t.cup.position.set(8.75, -DEEP, 3.4); t.cup.scale.setScalar(1.25); }
+      if (cupStuff && id === 'backgammon' && !o.small) { const c = new Mesh(kit!.cup, cupStuff); c.castShadow = c.receiveShadow = true; t.cup.add(c); setDown(c, 1); }
       if (t.view) lay(id, t.view, true);
     });
     sparkle();
     draw();
     void tryClear(theme);
+  }
+  // The cup lies in front of the board after a throw, if the page leaves room for it there.
+  const CUP = { x: 3.9, z: 6.95, size: 1.2 };
+  function setDown(c: Object3D, k: number) {
+    const up = Math.sin(Math.PI * k);
+    c.scale.setScalar(CUP.size); c.position.set(CUP.x - up * 0.5, -DEEP + CUP.size * (0.5 + up * 1.1), CUP.z - up * 0.9); c.rotation.set(0, 0.42 - up * 0.3, 1.47 - up * 0.9);
   }
   /** Gives a piece its shape and material. Each takes its own cut of the stone, fixed by its number. */
   function dress(b: Body) {
@@ -161,7 +168,7 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
     }
   }
 
-  const rest = (id: GameId, t: Token, count: number) => { const s = spot(id, t, count); return new Vector3(s.x, s.y < 0 ? -DEEP : s.y + heightOf(id, t.place), s.z); };
+  const rest = (id: GameId, t: Token, count: number, turned: boolean) => { const s = spot(id, t, count, turned); return new Vector3(s.x, s.y < 0 ? -DEEP : s.y + heightOf(id, t.place), s.z); };
   function lay(id: GameId, v: View, jump = false) {
     const t = tables[id], now = performance.now(), before = t.view, first = !t.bodies.size || t.bodies.size !== v.tokens.length;
     t.view = v;
@@ -171,7 +178,7 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
     for (const x of v.tokens) counts.set(x.place, (counts.get(x.place) ?? 0) + 1);
     for (const x of v.tokens) {
       let b = t.bodies.get(x.id);
-      const goal = rest(id, x, counts.get(x.place)!), tray = id === 'backgammon' && x.place >= TRAYS, size = x.place >= TAKEN && id !== 'backgammon' ? (o.small ? 0.001 : 0.78) : 1;
+      const goal = rest(id, x, counts.get(x.place)!, v.turned), tray = id === 'backgammon' && x.place >= TRAYS, size = x.place >= TAKEN && id !== 'backgammon' ? (o.small ? 0.001 : 0.78) : 1;
       if (!b) { b = { group: new Group(), token: x, at: goal.clone(), size, tip: +tray, path: null, goal }; t.bodies.set(x.id, b); t.pieces.add(b.group); dress(b); b.group.position.copy(goal); b.group.scale.setScalar(size); tilt(b, id); continue; }
       const old = b.token;
       b.token = x;
@@ -179,7 +186,7 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
       if (v.drag?.id === x.id) { b.path = null; b.goal = goal; b.at.set(v.drag.x, heightOf(id, x.place) + 0.42, v.drag.z); b.group.position.copy(b.at); continue; }
       b.tip = +tray;
       if (!b.goal.equals(goal) || before?.drag?.id === x.id) {
-        const stops = v.glide?.id === x.id ? v.glide.stops.slice(1, -1).map((s) => rest(id, { ...x, place: s, order: 0 }, 1)) : [], far = b.at.distanceTo(goal);
+        const stops = v.glide?.id === x.id ? v.glide.stops.slice(1, -1).map((s) => rest(id, { ...x, place: s, order: 0 }, 1, v.turned)) : [], far = b.at.distanceTo(goal);
         b.goal = goal;
         b.path = v.still || jump ? null : { from: [b.at.clone(), ...stops, goal], start: now + (x.place >= TAKEN && id !== 'backgammon' ? 120 : 0), long: (before?.drag?.id === x.id ? 130 : 240 + Math.min(260, far * 26)) * (stops.length + 1), lift: before?.drag?.id === x.id ? 0 : x.kind === 'knight' || far > 2.5 || stops.length ? 0.55 : 0.16 };
         if (!b.path) { b.at.copy(goal); b.group.position.copy(goal); }
@@ -207,7 +214,7 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
         const g = new Group(), body = new Mesh(withCut(k.die.clone(), r.below(99), r.below(99), r.below(99)), k.diceStuff), dots = new Mesh(k.pips, k.pipStuff);
         body.castShadow = true; g.add(body, dots); box.group.add(g);
         const side: Side = d.opening ? (i as Side) : d.side, s = d.opening ? dieSpot(side, 0, 1) : dieSpot(side, i, 2);
-        box.to.push(new Vector3(s.x, 0.25, s.z + (r.below(30) - 15) / 100)); box.from.push(kit!.theme.cup && !o.small ? new Vector3(8.6, 1.4, 3.2 + i * 0.3) : new Vector3(s.x + (side ? -4 : 4), 2.6, (side ? -5 : 5) + i));
+        box.to.push(new Vector3(s.x, 0.25, s.z + (r.below(30) - 15) / 100)); box.from.push(t.cup.visible && t.cup.children.length ? t.group.worldToLocal(new Vector3(GAMES.indexOf('backgammon') * APART + CUP.x - 1.2, 1.5, CUP.z - 1.4 + i * 0.3)) : new Vector3(s.x + (side ? -4 : 4), 2.6, (side ? -5 : 5) + i));
         const [x, y, z] = FACE[n]!, up = new Quaternion().setFromEuler(new Object3D().rotation.set(x, y, z)); box.end.push(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (r.below(100) - 50) / 90).multiply(up));
       });
     }
@@ -235,7 +242,8 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
         const lying = b.tip ? 0.0001 : 1;
         tmpM.compose(tmpV.set(p.x, floor + 0.005, p.z), tmpQ.identity(), tmpS.setScalar(Math.max(0.0001, wide * b.group.scale.x * lying * (1 + up * 0.5) * (up > 1.4 ? 0.0001 : 1)))); t.shade.setMatrixAt(i++, tmpM);
       }
-      const box = t.dice;
+      const box = t.dice, tip = Math.min(1, (now - box.start) / 560);
+      if (t.cup.visible && t.cup.children[0] && tip >= 0) { setDown(t.cup.children[0], tip); if (tip < 1) busy = true; }
       box.group.children.forEach((g, n) => {
         const long = 620 + n * 110, k = Math.max(0, Math.min(1, (now - box.start) / long)), hop = Math.abs(Math.cos(k * Math.PI * 2.5)) * (1 - k) ** 1.6, spent = !!g.userData.spent, size = spent ? 0.74 : 1;
         g.position.lerpVectors(box.from[n]!, box.to[n]!, 1 - (1 - k) ** 2.2); g.position.y = 0.25 * g.scale.x + hop * box.from[n]!.y;
@@ -291,7 +299,9 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
     };
     let lo = 8, hi = 140;
     for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2, s = see(m); if (s.w <= hole.width - pad && s.h <= hole.height - pad) hi = m; else lo = m; }
-    const s = see(hi), x = hole.x - stage.x + hole.width / 2 - stage.width / 2 - s.cx, y = hole.y - stage.y + hole.height / 2 - stage.height / 2 - s.cy;
+    const s = see(hi), room = stage.height / 2 / (hi - D * Math.cos(a)) / t * CUP.size * 1.35, fits = id === 'backgammon' && !upright && !!kit?.theme.cup && hole.height - pad - s.h > room;
+    if (id === 'backgammon') { tables.backgammon.cup.visible = fits; if (fits) s.cy += room / 2; }
+    const x = hole.x - stage.x + hole.width / 2 - stage.width / 2 - s.cx, y = hole.y - stage.y + hole.height / 2 - stage.height / 2 - s.cy;
     return { far: hi, shift: new Vector2(x, y) };
   }
   const hideOthers = () => { for (const id of GAMES) tables[id].group.visible = id === here; };

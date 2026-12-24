@@ -34,7 +34,7 @@ function play({ game, level, opening: n, stronger }: Job) {
 if (isMainThread) {
   const games = process.argv[2] ? [process.argv[2] as Job['game']] : (['chess', 'checkers'] as const), total = +(process.argv[3] ?? 200);
   const file = new URL('../results/levels.json', import.meta.url), all = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
-  const jobs: Job[] = games.flatMap((game) => [3, 2, 1].flatMap((level) => Array.from({ length: total }, (_, i): Job => ({ game, level, opening: i >> 1, stronger: (i & 1) as 0 | 1 }))));
+  const jobs: Job[] = games.flatMap((game) => Array.from({ length: total }, (_, i) => [3, 2, 1].map((level): Job => ({ game, level, opening: i >> 1, stronger: (i & 1) as 0 | 1 }))).flat());
   const tally: Record<string, { wins: number; draws: number; losses: number }> = {};
   let next = 0;
   await Promise.all(Array.from({ length: +(process.env.CORES ?? availableParallelism()) }, () => new Promise<void>((ok, bad) => {
@@ -43,6 +43,7 @@ if (isMainThread) {
     w.on('message', ({ job, points }: { job: Job; points: number }) => {
       const t = (tally[`${job.game} ${job.level}`] ??= { wins: 0, draws: 0, losses: 0 });
       if (points === 1) t.wins++; else if (points) t.draws++; else t.losses++;
+      if (next % 60 === 0) console.error(`${next} of ${jobs.length}`, JSON.stringify(tally));
       give();
     });
     give();

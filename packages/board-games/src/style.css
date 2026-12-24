@@ -7,7 +7,7 @@ body { font: var(--weight) 1rem/1.45 Commissioner, 'Segoe UI', system-ui, sans-s
 button, input { font: inherit; font-variation-settings: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
 
-main { position: relative; display: grid; min-height: 100svh; background: radial-gradient(120% 90% at 38% 30%, var(--ground), var(--ground2)); transition: background-color .4s; }
+main { position: relative; display: grid; min-height: 100svh; overflow-x: clip; background: radial-gradient(120% 90% at 38% 30%, var(--ground), var(--ground2)); transition: background-color .4s; }
 canvas { position: absolute; inset: 0 0 auto; width: 100%; height: 100svh; opacity: 0; transition: opacity .7s; pointer-events: none; }
 canvas.on { opacity: 1; }
 header, .table, .hands, aside { position: relative; min-width: 0; }
@@ -32,7 +32,7 @@ nav [aria-current] { color: var(--ink); font-weight: 650; border-color: var(--in
 .themes > div { border: 0; gap: 2px; }
 .themes label + label { border: 0; }
 .themes label > span, .themes input:checked + span { display: flex; align-items: center; gap: 9px; background: none; color: var(--ink); padding: 0 8px; }
-.themes em { font-style: normal; }
+.themes em { font-style: normal; white-space: nowrap; }
 .themes input:not(:checked) + span em { color: var(--soft); font-weight: 480; }
 .chip { width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, var(--c), var(--a) 49%, var(--b) 51%, var(--e)); box-shadow: 0 0 0 1px var(--hair), 0 1px 3px rgb(0 0 0 / .4); }
 .themes input:checked + span .chip { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--ink); }
@@ -112,7 +112,7 @@ aside { grid-area: side; display: grid; align-content: start; gap: 22px; padding
 .ahead .bar i { display: block; height: 100%; background: linear-gradient(var(--l0), var(--l1)); border-right: 2px solid var(--mark); transition: width .4s; }
 .ahead p { margin-top: 8px; font-size: 1.1875rem; font-weight: 600; }
 dl > div { display: grid; grid-template-columns: 9.6em 1fr; gap: 10px; padding: 8px 0; border-top: 1px solid var(--hair); } dl > div:last-child { border-bottom: 1px solid var(--hair); }
-dt { color: var(--soft); } dd { font-weight: 560; font-variant-numeric: tabular-nums; } .line { word-spacing: .12em; }
+dt { color: var(--soft); } dd { font-weight: 560; font-variant-numeric: tabular-nums; } .line { word-spacing: .12em; } .one { white-space: nowrap; }
 .tree ol { list-style: none; padding: 0; } .tree ol > li { padding: 10px 0; border-top: 1px solid var(--hair); }
 .first { display: grid; grid-template-columns: minmax(4.2em, auto) auto 1fr 4.4em; gap: 10px; align-items: baseline; font-variant-numeric: tabular-nums; } .first b { font-size: 1.125rem; font-weight: 650; }
 .first .n { text-align: right; color: var(--soft); font-size: .9063rem; } .share { align-self: center; height: 7px; } .share i { display: block; height: 100%; background: var(--soft); border-radius: 0 3px 3px 0; } .played .share i { background: var(--mark); }
@@ -141,6 +141,7 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
   aside { background: var(--ground); border-top: 1px solid var(--hair); }
   main.solid .hands { background: linear-gradient(transparent, color-mix(in srgb, var(--ground2) 60%, transparent)); }
 }
+@media (max-width: 379px) { .themes label > span, .themes input:checked + span { gap: 6px; padding: 0 2px; font-size: .875rem; } .chip { width: 22px; height: 22px; } .acts button { padding: 0 2px; font-size: .9375rem; } }
 @media (max-width: 859px) and (min-aspect-ratio: 1/1) { main { grid-template-rows: auto max(300px, 100svh - 120px) auto auto; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
 @media (forced-colors: active) { .mark, .place.dark { forced-color-adjust: none; } }

@@ -40,7 +40,7 @@ function rails(game: GameId, W: number, D: number, rim: number, cuts: Rect[], dr
     g.translate(off, 0, 0); g.rotateY((i * Math.PI) / 2);
     out.push(g);
   }
-  if (game === 'backgammon') for (const [x, w] of [[-0.62, 0.92], [6.01, 0.18]] as const) { const g = softBox(w, high, cuts[0]!.d, 0.025, 2).toNonIndexed(); g.translate(0, rim - high / 2, 0); withCut(g, any(), any(), any()); g.translate(x, 0, 0); out.push(g); }
+  if (game === 'backgammon') for (const [x, w] of [[-0.62, 0.92], [6.01, 0.18]] as const) { const g = softBox(w, high, cuts[0]!.d, 0.025, 2); g.translate(0, rim - high / 2, 0); withCut(g, any(), any(), any()); g.translate(x, 0, 0); out.push(g); }
   return mergeGeometries(out.map((g) => (g.index ? g.toNonIndexed() : g)));
 }
 /** Hollow rectangles for the inlaid metal line. */

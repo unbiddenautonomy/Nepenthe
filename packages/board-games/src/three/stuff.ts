@@ -19,11 +19,16 @@ const pictureCode = (lying: boolean) => `
   vec3 cw = pow(abs(normalize(vSolidN)), vec3(6.)); cw /= cw.x + cw.y + cw.z;
   vec3 q = vSolid * solidScale;
   diffuseColor.rgb *= (texture2D(solidMap, ${lying ? 'q.yz' : 'q.zy'}) * cw.x + texture2D(solidMap, q.xz) * cw.y + texture2D(solidMap, q.xy) * cw.z).rgb;`;
+/** Stone laid flat in a board has no facets of its own, so it is cut into small triangles, each tipped its own way. */
+const INLAY = `vec2 g = vSolid.xz * 2.1; g.x += g.y * .5; vec2 cell = floor(g), in_ = fract(g); float half_ = step(1., in_.x + in_.y);
+    vec3 odd = fract(sin(vec3(dot(cell, vec2(12.9, 78.2)), dot(cell, vec2(39.3, 11.1)), dot(cell, vec2(73.1, 52.2))) + half_ * 2.4) * 43758.5);
+    gn = normalize(gn + (odd - .5) * vec3(.9, 0., .9)); at = (odd - .5) * vec3(.8, .5, .8) + vec3(in_.x - .5, 0., in_.y - .5) * .25;`;
 /** Light inside a cut stone: it bends in, meets a few far facets, and leaves towards some part of the room. No second drawing is needed. */
-const GEM = `
+const gemCode = (lying: boolean) => `
   {
-    vec3 gv = inverseTransformDirection(-normalize(vViewPosition), viewMatrix), gn = inverseTransformDirection(normal, viewMatrix), light = vec3(0.);
-    vec3 dir = refract(gv, gn, 1. / gemIor), at = vPlace - vec3(0., gemHeart, 0.);
+    vec3 gv = inverseTransformDirection(-normalize(vViewPosition), viewMatrix), gn = inverseTransformDirection(normal, viewMatrix), light = vec3(0.), at = vPlace - vec3(0., gemHeart, 0.);
+    ${lying ? INLAY : ''}
+    vec3 dir = refract(gv, gn, 1. / gemIor);
     for (int i = 0; i < 3; i++) {
       vec3 far = normalize(at * vec3(1., .6, 1.) + dir * .5);
       float turn = (floor(atan(far.z, far.x) * 1.4324 + .5 * float(i)) + .5) / 1.4324, rise = (floor(far.y * 3.) + .5) / 3.;
@@ -71,7 +76,7 @@ export async function material(theme: Theme, what: Surface | Stuff, o: Finish, l
     if (s.gem) {
       const { ior, glow, deep, clear } = s.gem;
       Object.assign(sh.uniforms, { gemIor: { value: ior }, gemGlow: { value: new Color(glow) }, gemDeep: { value: new Color(deep) }, gemFringe: { value: clear ? 0.09 : 0.03 }, gemHeart: { value: 0.35 } });
-      code = code.replace('#include <shadowmask_pars_fragment>', '').replace('void main() {', `#include <shadowmask_pars_fragment>\n${GEM_HEAD}`).replace('#include <opaque_fragment>', GEM);
+      code = code.replace('#include <shadowmask_pars_fragment>', '').replace('void main() {', `#include <shadowmask_pars_fragment>\n${GEM_HEAD}`).replace('#include <opaque_fragment>', gemCode(lying));
     }
     sh.fragmentShader = head + code;
   };

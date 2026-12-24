@@ -102,7 +102,7 @@ export function build(name: keyof typeof SHAPES, small: boolean, gem: boolean): 
   }
   if (s.cut) {
     const g = cutOut(s.cut, small || gem);
-    body.push(gem ? flat(Array.from(g.toNonIndexed().getAttribute('position').array)) : g);
+    body.push(gem ? flat(Array.from(plain(g).getAttribute('position').array)) : g);
   }
   return { body: mergeGeometries(body.map(plain)), trim: lathe(s.ring, gem ? 18 : small ? 24 : 44, small ? 0.5 : 1), height: s.height };
 }

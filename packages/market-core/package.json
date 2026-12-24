@@ -11,6 +11,7 @@
     "golden": "node scripts/golden.ts",
     "calibrate": "node scripts/calibrate.ts",
     "check-news": "node scripts/check-news.ts",
+    "speed": "node scripts/speed.ts",
     "test": "node --test \"tests/*.test.ts\""
   },
   "devDependencies": {

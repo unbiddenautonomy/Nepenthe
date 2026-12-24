@@ -21,6 +21,8 @@ jobs:
       - run: npx playwright-core install --with-deps chromium firefox webkit
       - name: The same twenty days in three browser engines
         run: npm run browsers -w @nepenthe/market-core
+      - name: How fast fifty-two books run in each engine
+        run: npm run speed -w @nepenthe/market-core
       - name: The crowd against its calibration table, over 500 days
         run: npm run calibrate -w @nepenthe/market-core -- 500 --check
       - name: What news does to prices, against the ghost

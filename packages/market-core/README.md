@@ -17,6 +17,7 @@ market.view.quote('CLUB');
 | `npm run calibrate -- 500 --check` | Measures the crowd against the plan's table, about 40 seconds |
 | `npm run check-news -- 200 --check` | Measures what news does to prices against the ghost, about two minutes |
 | `npm run browsers` | Runs the golden days in Chromium, Firefox and WebKit |
+| `npm run speed` | Times fifty-two books in the same three engines. `-- build` writes the page that times a phone |
 | `npm run golden` | Writes the golden days after `RULESET` is raised |
 
 ## Rules

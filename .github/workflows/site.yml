@@ -16,9 +16,12 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
+      - run: npm test --workspaces --if-present
       - name: Build the copies from their pinned commits
         run: npm run copies
         env: { PROJECTS_READ_TOKEN: "${{ secrets.PROJECTS_READ_TOKEN }}" }
+      - name: Build the rooms that live in this repository
+        run: npm run rooms
       - run: npm run build
       # Skipped until both secrets exist. The first step stops when the key opens another account.
       - name: Check the account, then deploy the demo editions and the site

@@ -1,0 +1,21 @@
+id: board-games
+title: Board Games
+plain: Chess, checkers and backgammon
+room: Parlour
+floor: play
+order: 3
+theme: games
+size: m
+status: live
+level: 0
+way: native
+package: packages/board-games
+entry: /play/board-games/
+poster: board-games.webp
+paint: [slate, marble-cream]
+face: [100, 600]
+try: Make a move, then look inside the bot that answers.
+why: Bots that show their thinking, with no model behind them.
+client_line: The software shows how it reached an answer, so you can check it before you trust it.
+signals: [move, capture, check, dice, win]
+controls: [game, theme, level, dice]

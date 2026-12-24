@@ -1,0 +1,85 @@
+{
+ "ruleset": 1,
+ "days": [
+  {
+   "seed": "golden-1",
+   "hash": "a2489a53ea3d7b92"
+  },
+  {
+   "seed": "golden-2",
+   "hash": "df72ef50658d0713"
+  },
+  {
+   "seed": "golden-3",
+   "hash": "50d7f387de695200"
+  },
+  {
+   "seed": "golden-4",
+   "hash": "3697d0128294efcc"
+  },
+  {
+   "seed": "golden-5",
+   "hash": "a8bef0d17406a243"
+  },
+  {
+   "seed": "golden-6",
+   "hash": "5b1458d0189f8674"
+  },
+  {
+   "seed": "golden-7",
+   "hash": "9b1ec1c54ac3db5e"
+  },
+  {
+   "seed": "golden-8",
+   "hash": "f124c3c82682f77b"
+  },
+  {
+   "seed": "golden-9",
+   "hash": "0fb637b167d7ac6d"
+  },
+  {
+   "seed": "golden-10",
+   "hash": "8feb7a1365d87b27"
+  },
+  {
+   "seed": "golden-11",
+   "hash": "280861fd97f4c3de"
+  },
+  {
+   "seed": "golden-12",
+   "hash": "7165bdd8c5955318"
+  },
+  {
+   "seed": "golden-13",
+   "hash": "df8c55f7cf115b4a"
+  },
+  {
+   "seed": "golden-14",
+   "hash": "34416dfc67bed233"
+  },
+  {
+   "seed": "golden-15",
+   "hash": "3a14a421140c8547"
+  },
+  {
+   "seed": "golden-16",
+   "hash": "eeb4f1c4869a87c0"
+  },
+  {
+   "seed": "golden-17",
+   "hash": "1f57063684718633"
+  },
+  {
+   "seed": "golden-18",
+   "hash": "0eed43a722e289cc"
+  },
+  {
+   "seed": "golden-19",
+   "hash": "c08c823147cb048a"
+  },
+  {
+   "seed": "golden-20",
+   "hash": "d2078545d77f8a30"
+  }
+ ]
+}

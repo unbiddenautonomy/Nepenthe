@@ -1,0 +1,23 @@
+name: Market core
+on:
+  push:
+    paths: ["packages/market-core/**", ".github/workflows/market-core.yml"]
+  workflow_dispatch:
+concurrency: { group: "market-core-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build -w @nepenthe/market-core
+      - run: npm test -w @nepenthe/market-core
+      - run: npx playwright-core install --with-deps chromium firefox webkit
+      - name: The same twenty days in three browser engines
+        run: npm run browsers -w @nepenthe/market-core
+      - name: The crowd against its calibration table, over 500 days
+        run: npm run calibrate -w @nepenthe/market-core -- 500 --check

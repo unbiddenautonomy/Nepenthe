@@ -120,7 +120,7 @@ export function App() {
   };
   createEffect(() => { if (!message()) return; const t = setTimeout(() => setMessage(''), 6000); onCleanup(() => clearTimeout(t)); });
   // The checks in `checks/` steer the page through this.
-  if (ask.has('check')) Object.assign(window, { check: { here, room, setThemeId, setTable } });
+  if (ask.has('check')) Object.assign(window, { check: { here, room, view, setThemeId, setTable } });
   const s = here;
   const onKey = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName)) return;

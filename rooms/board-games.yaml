@@ -15,7 +15,23 @@ poster: board-games.webp
 paint: [slate, marble-cream]
 face: [100, 600]
 try: Make a move, then look inside the bot that answers.
-why: Bots that show their thinking, with no model behind them.
+why: Every bot shows its reasoning, and no AI service sits behind it.
 client_line: The software shows how it reached an answer, so you can check it before you trust it.
 signals: [move, capture, check, dice, win]
 controls: [game, theme, level, dice]
+back:
+  runs_on: Static files. The bots run in your browser
+  monthly_cost_usd: 0
+  tests: 55
+  notes: >-
+    Chess and checkers bots stop after a set number of positions, never after a set time, so a slow phone gets the same move as a fast laptop.
+    The backgammon player learned from 300,000 games against itself. The last 200,000 taught it little: it wins 53 in 100 against its 100,000-game self.
+    The strongest level has not been timed on a real phone yet.
+  flow:
+    nodes:
+      - { id: rules, label: Rules, note: legal moves only }
+      - { id: search, label: Look-ahead, note: counts positions }
+      - { id: net, label: Trained player, note: "300,000 games" }
+      - { id: inside, label: Look inside, note: shows its working }
+      - { id: board, label: Board, note: flat or 3D }
+    links: [[rules, search], [rules, net], [search, inside], [net, inside], [rules, board]]

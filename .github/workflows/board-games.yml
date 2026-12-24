@@ -20,5 +20,7 @@ jobs:
       - run: npm ci
       - run: npm run build -w packages/board-games
       - run: npx playwright-core install --with-deps ${{ matrix.browser }}
-      - run: npm run check -w packages/board-games
+      - if: matrix.browser == 'firefox'
+        run: sudo apt-get install -y xvfb libegl1 libgl1 libgl1-mesa-dri
+      - run: ${{ matrix.browser == 'firefox' && 'xvfb-run -a' || '' }} npm run check -w packages/board-games
         env: { BROWSER: "${{ matrix.browser }}", PAGES: 2 }

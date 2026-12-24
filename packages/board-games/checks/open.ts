@@ -22,7 +22,9 @@ export async function openSite(built = fileURLToPath(new URL('../../../public/pl
   await new Promise<void>((ok) => server.listen(0, ok));
   const root = `http://localhost:${(server.address() as { port: number }).port}/play/board-games/`;
   const own = [process.env.CHROME, '/opt/pw-browsers/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && existsSync(p));
-  const browser = NAME === 'chromium' ? await chromium.launch({ ...(own ? { executablePath: own } : {}), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }) : await (NAME === 'firefox' ? firefox : webkit).launch();
+  const browser = NAME === 'chromium' ? await chromium.launch({ ...(own ? { executablePath: own } : {}), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }) 
+    // Firefox draws 3D in software only when told to, and only with a screen, which `xvfb-run` supplies in CI.
+    : NAME === 'firefox' ? await firefox.launch({ headless: !process.env.DISPLAY, firefoxUserPrefs: { 'webgl.force-enabled': true } }) : await webkit.launch();
   return {
     root,
     /** Opens the page and collects its errors. */

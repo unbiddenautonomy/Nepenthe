@@ -6,6 +6,7 @@ import {
   ACESFilmicToneMapping, BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
   PlaneGeometry, PMREMGenerator, Quaternion, Raycaster, RingGeometry, Scene, ShadowMaterial, Shape, ShapeGeometry, SphereGeometry, Vector2, Vector3, WebGLRenderer, BackSide, type Material, type Texture,
 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameId, Kind, Side } from '@nepenthe/board-core/game';
 import { rng } from '@nepenthe/board-core/rng';
 import { MODEL_NAMES, type Theme } from '../../themes/types.ts';
@@ -65,7 +66,7 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
   async function finished(theme: Theme, name: string): Promise<Kitted | null> {
     const url = model(theme.id, name, o.small);
     if (!url) return null;
-    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { mergeGeometries } = await import('three/addons/utils/BufferGeometryUtils.js'), { scene: root } = await new GLTFLoader().loadAsync(url);
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { scene: root } = await new GLTFLoader().loadAsync(url);
     const slots: Record<string, BufferGeometry[]> = { body: [], trim: [] };
     root.updateMatrixWorld(true);
     root.traverse((x) => { if (x instanceof Mesh) { const g = bare(x.geometry as BufferGeometry).applyMatrix4(x.matrixWorld); (slots[(x.material as Material).name] ?? slots.body!).push(g.index ? g.toNonIndexed() : g); } });

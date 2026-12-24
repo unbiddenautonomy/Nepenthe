@@ -49,6 +49,8 @@ main.solid .slot[inert] { visibility: hidden; }
 .board.solid { width: 100%; height: 100%; aspect-ratio: auto; background: none; box-shadow: none; }
 .field { position: absolute; background: var(--bed) center / 60%; outline: 2px solid var(--line); outline-offset: 1px; }
 .solid :is(.field, .names) { display: none; }
+/* A layer of its own, so that a focused square never covers the piece on it. */
+.places { isolation: isolate; }
 .place { position: absolute; border: 0; padding: 0; border-radius: 0; background: none; cursor: pointer; }
 .solid .place { opacity: 0; pointer-events: none; }
 .place:focus-visible { outline: 4px solid var(--mark); outline-offset: -4px; z-index: 3; box-shadow: 0 0 0 2px var(--ground); }

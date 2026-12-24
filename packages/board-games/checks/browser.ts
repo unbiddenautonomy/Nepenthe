@@ -17,7 +17,7 @@ import { NAME, openSite } from './open.ts';
 import { playOn, start } from './player.ts';
 
 type Token = { side: 0 | 1; place: number; kind: string };
-type Check = { here(): { now(): { tokens: Token[] }; moves(): number[]; cursor(): number; link(): string }; room(): null | { where(p: number, high?: number): { x: number; y: number }; stats(): { frames: number; script: number; triangles: number; calls: number } }; setThemeId(id: string): void; setTable(id: GameId): void };
+type Check = { here(): { now(): { tokens: Token[] }; moves(): number[]; cursor(): number; link(): string }; view(): string; room(): null | { where(p: number, high?: number): { x: number; y: number }; stats(): { frames: number; script: number; triangles: number; calls: number } }; setThemeId(id: string): void; setTable(id: GameId): void };
 declare const check: Check;
 
 const site = await openSite(), only = process.argv[2] ?? '', failed: string[] = [], numbers: Record<string, unknown> = {};
@@ -30,7 +30,11 @@ const on = async (query: string, options: BrowserContextOptions, run: (p: Page) 
 };
 const quick = { reducedMotion: 'reduce' } as const, phone = (width: number, height: number): BrowserContextOptions => ({ viewport: { width, height }, hasTouch: true, ...(NAME === 'firefox' ? {} : { isMobile: true }) });
 const THEMES = ['marble', 'wooden', 'precious-stones'], GAMES: GameId[] = ['chess', 'checkers', 'backgammon'];
-const solid = (p: Page) => p.waitForSelector('main.solid', { timeout: 60_000 });
+/** Waits for the 3D board. A page that settled for the flat one stops the check at once, with the browser's reason. */
+const solid = async (p: Page) => {
+  await p.waitForFunction(() => document.querySelector('main.solid') || check.view() === 'flat', null, { timeout: 60_000 });
+  if (await p.evaluate(() => check.view() === 'flat')) throw new Error(`no 3D board: ${await p.evaluate(() => { const c = document.createElement('canvas'); let why = 'WebGL 2 works, so the fault is in the page'; c.addEventListener('webglcontextcreationerror', (e) => { why = (e as WebGLContextEvent).statusMessage; }); return c.getContext('webgl2') ? why : why.replace(/^WebGL 2 works.*/, 'no WebGL 2'); })}`);
+};
 const still = async (p: Page) => { let last = -1; for (let i = 0; i < 60; i++) { const n = await p.evaluate(() => check.room()!.stats().frames); if (n === last) return n; last = n; await p.waitForTimeout(400); } throw new Error('the board never came to rest'); };
 
 // A whole game with keys alone and the 3D board off. The bot's every answer must be the one worked out in Node, and
@@ -64,6 +68,19 @@ test('pieces can be tapped and dragged on both boards', async () => {
       assert.equal(await p.evaluate(() => check.here().moves().length), 4);
       assert.match(await p.locator('.status p').innerText(), says);
     }
+  });
+});
+
+test('a focused square never hides the piece on it', async () => {
+  for (const [game, place] of [['chess', 12], ['checkers', 9], ['backgammon', 5]] as const) await on(`?check&view=flat&game=${game}`, quick, async (p) => {
+    const square = p.locator(`.slot:not([inert]) [data-place="${place}"]`), b = (await square.boundingBox())!;
+    // The middle of the piece, well inside the ring that shows the focus.
+    const piece = await p.evaluate((n) => { const all = check.here().now().tokens, r = document.querySelectorAll('.slot:not([inert]) .token')[all.findIndex((t) => t.place === n)]!.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, place);
+    const look = async () => sharp(await p.screenshot({ clip: { x: piece.x - 5, y: piece.y - 5, width: 10, height: 10 } })).removeAlpha().raw().toBuffer();
+    const before = await look();
+    await square.focus(); await p.waitForTimeout(200);
+    assert.ok(await square.evaluate((e) => e.matches(':focus-visible')) && b.width > 20);
+    assert.deepEqual(await look(), before, game);
   });
 });
 

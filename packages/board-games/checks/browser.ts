@@ -140,13 +140,13 @@ test('cubes can stand in for the pieces with nothing changed outside a theme fol
   } finally { await cubes.close(); rmSync(work, { recursive: true }); }
 });
 
-test('it fits phones 320 and 390 wide, in every game', async () => {
-  for (const [w, h] of [[320, 568], [390, 844]] as const) await on('?check&view=flat', phone(w, h), async (p) => {
+test('it fits phones 320 and 390 wide and small windows, in every game', async () => {
+  for (const [w, h] of [[320, 568], [390, 844], [844, 390], [900, 620], [1200, 657]] as const) await on('?check&view=flat', w < 860 ? phone(w, h) : { viewport: { width: w, height: h } }, async (p) => {
     for (const game of GAMES) {
       await p.evaluate((g) => check.setTable(g), game);
       await p.waitForTimeout(700);
       assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), w, `${game} at ${w}`);
-      const bad = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('header button, .hands button, aside button, label, input[type=range]')].filter((b) => b.offsetParent && !b.closest('[hidden]')).map((b) => ({ t: b.innerText, r: b.getBoundingClientRect(), wide: b.scrollWidth > b.clientWidth + 1 })).filter(({ r, wide, t }) => r.x < 0 || r.right > innerWidth + 0.5 || (t && r.height < 43.5) || wide).map((x) => `${x.t} ${JSON.stringify(x.r)}`));
+      const bad = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('header button, .hands button, aside button, label, input[type=range]')].filter((b) => b.offsetParent && !b.closest('[hidden]')).map((b) => ({ b, t: b.innerText, r: b.getBoundingClientRect(), wide: b.scrollWidth > b.clientWidth + 1 })).filter(({ b, r, wide, t }) => r.x < 0 || r.right > innerWidth + 0.5 || (t && r.height < 43.5) || wide || (b.parentElement!.closest('.choice') && r.right > b.closest('.choice')!.getBoundingClientRect().right + 1)).map((x) => `${x.t} ${JSON.stringify(x.r)}`));
       assert.deepEqual(bad, [], `${game} at ${w}`);
     }
   });

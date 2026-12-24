@@ -33,7 +33,7 @@ export function App() {
   const [seen, setSeen] = createSignal(!document.hidden), [paused, setPaused] = createSignal(false);
   const [drag, setDrag] = createSignal<Drag | null>(null), [cursor, setCursor] = createSignal<number | null>(null);
   const [showLine, setShowLine] = createSignal(false), [threeLine, setThreeLine] = createSignal<Arrow[]>([]);
-  const [others, setOthers] = createSignal(false), [message, setMessage] = createSignal(badLink), [menu, setMenu] = createSignal(false);
+  const [copy, setCopy] = createSignal(''), [others, setOthers] = createSignal(false), [message, setMessage] = createSignal(badLink), [menu, setMenu] = createSignal(false);
   const still = media('(prefers-reduced-motion: reduce)'), narrow = media('(max-width: 859px)'), tall = media('(max-aspect-ratio: 1/1)');
   const tell = joinHost((c) => {
     if (c.type === 'pause') setPaused(true);
@@ -116,7 +116,7 @@ export function App() {
   const share = async () => {
     const link = `${location.origin}${location.pathname}?game=${table()}&theme=${themeId()}#${here().link()}`, n = here().moves().length;
     try { await navigator.clipboard.writeText(link); setMessage(`Link copied. It holds the whole game, ${n} ${n === 1 ? 'move' : 'moves'}.`); }
-    catch { prompt('Copy this link to the game:', link); }
+    catch { setCopy(link); }
   };
   createEffect(() => { if (!message()) return; const t = setTimeout(() => setMessage(''), 6000); onCleanup(() => clearTimeout(t)); });
   // The checks in `checks/` steer the page through this.
@@ -165,6 +165,7 @@ export function App() {
           <button type="button" aria-expanded={menu()} aria-controls="more" onClick={() => setMenu(!menu())}>More</button>
         </div>
         <Show when={message()}><p class="toast" role="status">{message()}</p></Show>
+        <Show when={copy()}><label class="toast">Copy this link to the game<input readonly value={copy()} ref={(i) => queueMicrotask(() => i.select())} onBlur={() => setCopy('')} /></label></Show>
         <div id="more" class="more" hidden={!menu()}>
           <Choice name="opponent" label="Across the table" value={s().you() === 'both' ? 'friend' : 'bot'} pick={(v) => s().setYou(v === 'friend' ? 'both' : s().turned() ? 1 : 0)} options={[{ value: 'bot', label: 'The bot' }, { value: 'friend', label: 'A friend beside you' }]} />
           <Choice name="view" label="Board" value={view()} pick={(v) => { setView(v); keep({ view: v }); }} options={[{ value: '3d', label: '3D' }, { value: 'flat', label: 'Flat' }]} />

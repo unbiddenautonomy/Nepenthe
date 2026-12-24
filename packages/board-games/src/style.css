@@ -25,6 +25,7 @@ nav [aria-current] { color: var(--ink); font-weight: 650; border-color: var(--in
 .choice label + label { border-left: 1px solid var(--hair); }
 .choice input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; }
 .choice label > span { display: grid; place-items: center; min-height: 44px; padding: 0 12px; text-align: center; font-weight: 520; border-radius: 3px; }
+.levels label > span { padding: 0 4px; }
 .choice input:hover + span { text-decoration: underline; text-underline-offset: 4px; }
 .choice input:checked + span { background: var(--ink); color: var(--ground); font-weight: 650; }
 .choice input:focus-visible + span { outline: 3px solid var(--mark); outline-offset: 2px; }
@@ -102,7 +103,7 @@ button.quiet { background: none; }
 button:disabled { cursor: default; color: var(--soft); opacity: .62; } button:disabled:hover { border-color: var(--hair); } button.strong:disabled { color: var(--on-key); opacity: .4; }
 [aria-pressed='true'], [aria-expanded='true'] { border-color: var(--ink) !important; }
 .more { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: end; padding: 14px 16px; background: var(--ground); border: 1px solid var(--hair); border-radius: 6px; } .more[hidden] { display: none; }
-.toast { grid-column: 1 / -1; font-weight: 600; }
+.toast { grid-column: 1 / -1; font-weight: 600; } .toast input { display: block; width: 100%; min-height: 44px; margin-top: 6px; padding: 0 12px; font-weight: 420; background: var(--ground); border: 1px solid var(--hair); border-radius: 4px; }
 
 /* The bot's side of the table. */
 aside { grid-area: side; display: grid; align-content: start; gap: 22px; padding: 22px clamp(18px, 2vw, 32px) 32px; z-index: 2; }
@@ -142,6 +143,7 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
   main.solid .hands { background: linear-gradient(transparent, color-mix(in srgb, var(--ground2) 60%, transparent)); }
 }
 @media (max-width: 379px) { .themes label > span, .themes input:checked + span { gap: 6px; padding: 0 2px; font-size: .875rem; } .chip { width: 22px; height: 22px; } .acts button { padding: 0 2px; font-size: .9375rem; } }
+@media (max-width: 349px) { .themes label > span, .themes input:checked + span { gap: 5px; padding: 0; font-size: .8125rem; } .chip { width: 20px; height: 20px; } }
 @media (max-width: 859px) and (min-aspect-ratio: 1/1) { main { grid-template-rows: auto max(300px, 100svh - 120px) auto auto; } }
 /* The lift window: only the board. */
 main.lift { grid: 'table' 100svh / minmax(0, 1fr); min-height: 0; } main.lift > :is(header, .hands, aside) { display: none; }

@@ -1,0 +1,25 @@
+---
+/** The guide at the bottom right. For now it has one thing to say. */
+---
+<div class="droid" id="droid">
+  <div class="chat hud" id="chat" role="dialog" aria-label="Droid, your guide" hidden>
+    <div class="chead"><span><i></i>Droid, your guide</span><button type="button" data-shut aria-label="Close the droid">×</button></div>
+    <div class="clog" aria-live="polite"></div>
+    <form class="cform"><input placeholder="Ask me anything" aria-label="Message to the droid" autocomplete="off" /><button class="btn fill" type="submit">Send</button></form>
+  </div>
+  <div class="say" aria-hidden="true">jalsa toh rehvana</div>
+  <button class="bot" type="button" aria-label="Open the droid" aria-expanded="false" aria-controls="chat">
+    <svg viewBox="0 0 80 96" aria-hidden="true">
+      <ellipse class="jet" cx="40" cy="88" rx="13" ry="4" />
+      <g class="bob"><g class="sway"><g class="twirl">
+        <line x1="40" y1="16" x2="40" y2="6" class="ln" /><circle cx="40" cy="5" r="3.2" class="tip" />
+        <rect x="6" y="30" width="6" height="14" rx="3" class="ear" /><rect x="68" y="30" width="6" height="14" rx="3" class="ear" />
+        <rect x="11" y="16" width="58" height="42" rx="17" class="shell" />
+        <rect x="18" y="25" width="44" height="22" rx="11" class="visor" />
+        <g id="eyes"><g class="blink"><rect x="27" y="31" width="7" height="10" rx="3.5" class="eye" /><rect x="46" y="31" width="7" height="10" rx="3.5" class="eye" /></g></g>
+        <path d="M26 62h28a6 6 0 0 1 6 6v2a10 10 0 0 1-10 10H30a10 10 0 0 1-10-10v-2a6 6 0 0 1 6-6z" class="shell" />
+        <circle cx="40" cy="71" r="3.4" class="tip" />
+      </g></g></g>
+    </svg>
+  </button>
+</div>

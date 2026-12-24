@@ -1,17 +1,27 @@
 ---
 import Page from '../components/Page.astro';
-import Brief from '../components/Brief.astro';
+import Picture from '../components/Picture.astro';
+import Contact from '../components/Contact.astro';
 import { data } from '../lib/data.ts';
 const { office, projects } = data;
 ---
-<Page title="Working with me" here="/with-me">
-  <div class="plain">
-    <h1>Working with me</h1>
-    {office.body.map((t) => <p>{t}</p>)}
-    <h2>What I take on</h2>
-    <ul>{office.offers.map((o) => { const p = projects.find((x) => x.id === o.proof); return <li><b>{o.title}.</b> {o.line} {p && <a href={`/p/${p.id}`}>See {p.title}</a>}</li>; })}</ul>
-    {office.results.length > 0 && <><h2>Results</h2><ul>{office.results.map((r) => <li>{r}</li>)}</ul></>}
-    <Brief />
-    {office.contact.length > 0 && <><h2>Or directly</h2><ul>{office.contact.map((c) => <li><a href={c.href}>{c.label}</a></li>)}</ul></>}
-  </div>
+<Page title="Working with me" description={office.offers.map((o) => o.title).join('. ')} here="/with-me">
+  <section><div class="wrap in">
+    <p class="kicker">Consulting</p>
+    <h1>How I work with people</h1>
+    {office.body.map((t) => <p class="lede">{t}</p>)}
+  </div></section>
+  <section id="kinds"><div class="wrap">
+    <header class="sh in"><p class="kicker">Kinds of work</p><h2>What I can take on</h2></header>
+    <div class="kinds">{office.offers.map((o) => {
+      const p = projects.find((x) => x.id === o.proof);
+      return <article class="kind in"><h3>{o.title}</h3><p>{o.line}</p>{p && <a class="shot" href={`/p/${p.id}`} data-from={p.id}><div class="win"><Picture project={p} sizes="320px" loop={false} badge={false} /></div>See {p.title}</a>}</article>;
+    })}</div>
+  </div></section>
+  {office.results.length > 0 && <section id="results"><div class="wrap"><header class="sh in"><p class="kicker">Results</p><h2>What changed afterwards</h2></header><ul class="results in">{office.results.map((r) => <li>{r}</li>)}</ul></div></section>}
+  <section id="steps"><div class="wrap">
+    <header class="sh in"><p class="kicker">How it goes</p><h2>From the first note to the handover</h2></header>
+    <ol class="steps in">{office.steps.map((s) => <li><h3>{s.title}</h3><p>{s.line}</p></li>)}</ol>
+  </div></section>
+  <Contact />
 </Page>

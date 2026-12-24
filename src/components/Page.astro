@@ -1,13 +1,16 @@
 ---
 import '../styles/tokens.css';
-import '../styles/base.css';
+import '../styles/lab.css';
+import Droid from './Droid.astro';
 import { data } from '../lib/data.ts';
-interface Props { title: string; description?: string; paint?: string | undefined; house?: string; noindex?: boolean; here?: string }
-const { title, description = data.site.description, paint, house = '/house', noindex, here } = Astro.props;
-const nav = [['/work', 'Work'], ['/with-me', 'With me']] as const;
+/** `alone`: a project page on its own address. It is one big plate, without the wall, the header or the portal's landing page. */
+interface Props { title: string; description?: string; noindex?: boolean; here?: string; alone?: boolean; contact?: string }
+const { title, description = data.site.description, noindex, here, alone, contact = '#contact' } = Astro.props;
+const accents = [['blue', '#2f9bff'], ['cyan', '#22cdea'], ['violet', '#8f7bff'], ['mint', '#2fd6a0'], ['amber', '#ffa62f'], ['coral', '#ff5f7e'], ['lime', '#9bd42a']] as const;
+const home = here === '/';
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light" data-accent="blue">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -15,18 +18,36 @@ const nav = [['/work', 'Work'], ['/with-me', 'With me']] as const;
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin />
-    <script is:inline>document.documentElement.classList.add('js')</script>
+    <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
+    <script is:inline>
+      // Set before the first paint, so the page never flashes the other theme.
+      (() => { const r = document.documentElement; r.classList.add('js'); try { r.dataset.theme = localStorage.theme || 'light'; r.dataset.accent = localStorage.accent || 'blue'; } catch { /* storage is off */ } })();
+    </script>
   </head>
-  <body data-paint={paint}>
+  <body>
     <a class="skip" href="#main">Skip to the page</a>
-    <header class="top">
-      <a class="name" href="/" aria-current={here === '/' ? 'page' : undefined}>{data.site.name}</a>
-      <nav aria-label="Site">
-        {nav.map(([href, label]) => <a href={href} aria-current={here === href ? 'page' : undefined}>{label}</a>)}
-        {data.site.house && <a class="lever" href={house}>House</a>}
-      </nav>
-    </header>
-    <main id="main"><slot /></main>
+    {!alone && (
+      <div class="room" aria-hidden="true"><svg id="wall" width="0" height="0"></svg><div id="lights"></div></div>
+      <canvas id="sky" aria-hidden="true"></canvas>
+      <header class="top"><div class="bar">
+        <a class="brand" href="/" aria-current={home ? 'page' : undefined}>{data.site.name}<b>.</b></a>
+        <div class="sw" role="group" aria-label="Accent colour">{accents.map(([name, hex]) => <button type="button" style={`--c:${hex}`} data-accent-to={name} aria-label={name} aria-pressed={name === 'blue' ? 'true' : 'false'}></button>)}</div>
+        <button class="btn" type="button" id="theme" aria-label="Switch to night">Night</button>
+        <a class="btn hideS" href={home ? '#projects' : '/work'} aria-current={here === '/work' ? 'page' : undefined}>Projects</a>
+        <a class="btn fill" href={contact}>Get in touch</a>
+      </div></header>
+    )}
+    <main id="main" class:list={{ alone }}><slot /></main>
+    {!alone && (
+      <footer><nav aria-label="Site">
+        <a href="/">Home</a><a href="/work">All projects</a><a href="/with-me">Working with me</a>
+        {data.site.house && <a href="/house">The House</a>}
+        {data.office.contact.map((c) => <a href={c.href}>{c.label}</a>)}
+      </nav></footer>
+      <div class="detail" id="detail" role="dialog" aria-modal="true" aria-label="Project"></div>
+    )}
+    <Droid />
+    <canvas id="warp" aria-hidden="true"></canvas>
+    <script>import '../client/main.ts';</script>
   </body>
 </html>

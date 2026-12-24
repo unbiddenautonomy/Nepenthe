@@ -1,0 +1,7 @@
+---
+/** A line of office.md, with [words](project-id) turned into links. On Home they lead to the slider. */
+import { LINK } from '../lib/load.ts';
+interface Props { text: string }
+const parts = Astro.props.text.split(LINK);
+---
+{parts.map((t, i) => (i % 3 === 0 ? t : i % 3 === 1 ? <a class="lnk" href={`#on-${parts[i + 1]}`}>{t}</a> : null))}

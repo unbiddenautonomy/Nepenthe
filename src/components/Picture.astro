@@ -1,0 +1,12 @@
+---
+/** What a project's window shows while it is not running: its recording, its poster, or a drawn cover. */
+import type { Project } from '../lib/load.ts';
+interface Props { project: Project; sizes: string; first?: boolean; loop?: boolean; alt?: string; badge?: boolean }
+const { project: p, sizes, first, loop = true, alt = '', badge = true } = Astro.props;
+const media = (w: number) => `/media/${p.id}-${w}.webp`;
+---
+{p.blank ? <div class="soon"><b>{p.title}</b></div> : (
+  <img src={media(800)} srcset={[480, 800, 1280].map((w) => `${media(w)} ${w}w`).join(', ')} sizes={sizes} width="1280" height="800" alt={alt} loading={first ? 'eager' : 'lazy'} />
+)}
+{loop && p.loop && <video data-loop data-src={`/media/${p.id}${p.loop.slice(p.loop.lastIndexOf('.'))}`} muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>}
+{badge && <div class="bar"><i></i><span>{p.loop ? 'Recording' : 'Recording to come'}</span></div>}

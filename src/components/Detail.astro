@@ -1,0 +1,48 @@
+---
+/** A project's page. It stands on its own address, and the portal opens the same markup over another page. */
+import type { Project } from '../lib/load.ts';
+import { data } from '../lib/data.ts';
+import Stage from './Stage.astro';
+import Flow from './Flow.astro';
+import Note from './Note.astro';
+import Arrow from './Arrow.astro';
+interface Props { project: Project }
+const { project: p } = Astro.props;
+const row = data.slider;
+const at = row.indexOf(p);
+const n = row.length;
+const pad = (v: number) => String(v).padStart(2, '0');
+const prev = row[at < 0 ? n - 1 : (at + n - 1) % n];
+const next = row[at < 0 ? 0 : (at + 1) % n];
+const state = { live: 'Live', building: 'Being built', retired: 'Retired, still open', planned: 'Planned' }[p.status];
+const back = p.back ?? {};
+const facts = [
+  ['Runs on', back.runs_on],
+  ['Costs a month', back.monthly_cost_usd === undefined ? undefined : back.monthly_cost_usd === 0 ? 'Nothing. It fits a free plan' : `$${back.monthly_cost_usd}`],
+  ['Tests', back.tests ? `${back.tests} automated checks` : back.proof],
+].filter((f): f is [string, string] => !!f[1]);
+---
+<article class="dpanel" data-detail={p.id}><div class="wrap dwrap">
+  <input class="sr" type="radio" name="side" id="front" checked />
+  <input class="sr" type="radio" name="side" id="back" />
+  <div class="dhead">
+    <a class="back" href="/" data-home><Arrow left /><span>Home</span></a>
+    <div><span class="ix">{at < 0 ? 'Archive' : `${pad(at + 1)} / ${pad(n)}`}</span><h1>{p.title}</h1><p>{p.about ?? p.plain}</p></div>
+    <div class="meta"><span class="st">{state}</span><div class="turn" role="group" aria-label="Side of the page"><label for="front">Front</label><label for="back">Back</label></div></div>
+  </div>
+  <Stage project={p} />
+  <section class="reverse hud" aria-label={`How ${p.title} is built`}>
+    <p class="why">{p.why}</p>
+    {back.flow && <Flow flow={back.flow} title={p.title} />}
+    <div class="cols">{back.notes && <p>{back.notes}</p>}<dl>{facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl></div>
+  </section>
+  <section class="client">
+    {p.client_line && <p>{p.client_line}</p>}
+    <details><summary class="btn">Something like this for you?</summary><Note project={p} /></details>
+  </section>
+  <nav class="dnav" aria-label="Other projects">
+    {prev && prev !== p && <a class="btn" href={`/p/${prev.id}`} data-dir="-1"><Arrow left />{prev.title}</a>}
+    {data.site.house && <a class="btn" href={`/house/${p.id}`}>See it in the House</a>}
+    {next && next !== p && <a class="btn" href={`/p/${next.id}`} data-dir="1">{next.title}<Arrow /></a>}
+  </nav>
+</div></article>

@@ -1,0 +1,9 @@
+---
+import Note from './Note.astro';
+interface Props { title?: string; line?: string; h?: 'h2' }
+const { title = 'Have something that needs building?', line = 'Tell me what you need. I reply to every message.' } = Astro.props;
+---
+<section id="contact"><div class="wrap contact">
+  <div class="lead in"><header class="sh"><p class="kicker">Contact</p><h2>{title}</h2></header><p>{line}</p><slot /></div>
+  <Note class="in" />
+</div></section>

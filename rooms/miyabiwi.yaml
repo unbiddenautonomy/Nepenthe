@@ -1,10 +1,12 @@
 id: miyabiwi
 title: MiyaBiwi Wallet
 plain: A shared expense ledger for two people
+about: A shared expense ledger for two. One line of plain words becomes an amount, a category and a date.
 room: The Flat
 floor: office
 order: 2
 theme: money
+skills: [Language AI, Data analytics]
 featured: 4
 size: m
 status: building

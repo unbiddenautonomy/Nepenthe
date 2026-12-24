@@ -1,15 +1,19 @@
 id: topgun
 title: TopGun
 plain: A palm-sized drone flown from a phone
+about: A palm-sized drone flown from a phone, tested in simulation first.
 room: Drone deck
 floor: roof
 theme: machines
+skills: [Robotics and drones]
+featured: 8
 size: m
 status: building
 level: 0
 way: standin
 pin: { repo: unbiddenautonomy/TopGun, commit: cf1e9baaae6516a7224ddb3989bc0b45b5688798 }
 poster: topgun.webp
+blank: true
 paint: [pad-concrete, signal-orange]
 face: [85, 750]
 try: Hold it steady in a gust.

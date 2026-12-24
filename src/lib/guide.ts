@@ -29,7 +29,7 @@ export class ScriptedGuide implements Guide {
     const named = this.projects.find((p) => q.includes(clean(p.title)) || q.replaceAll(' ', '').includes(clean(p.title).replaceAll(' ', '')));
     const written = this.answers.find((a) => a.words.some((w) => q.includes(clean(w))));
     if (named && /\b(brief|like|similar)\b/.test(q))
-      return { text: `I can build something in the spirit of ${named.title}.`, links: [{ label: 'Start a brief', href: `/with-me?like=${named.id}#brief` }] };
+      return { text: `I can build something in the spirit of ${named.title}.`, links: [{ label: 'Write to me', href: `/with-me?like=${named.id}#contact` }] };
     if (named) return this.describe(named);
     if (written) return { text: written.text, links: written.links, open: written.open };
     const words = q.trim().split(' ').filter((w) => w.length > 2 && !SKIP.has(w)).map((w) => w.replace(/(ies|s)$/, ''));
@@ -40,7 +40,7 @@ export class ScriptedGuide implements Guide {
     if (hits.length === 1) return this.describe(hits[0]!.p);
     if (hits.length) return { text: 'These are the closest.', links: hits.slice(0, 4).map(({ p }) => ({ label: `${p.title}: ${p.plain}`, href: `/p/${p.id}` })) };
     if (where.projectId && /\b(built|build|work|stack|runs)\b/.test(q)) return { text: 'Turn this page over to see how it is built.', links: [{ label: 'The back', href: `/p/${where.projectId}#back` }] };
-    return { text: 'I have no written answer for that. You can ask me directly in a brief.', links: [{ label: 'Start a brief', href: '/with-me#brief' }, { label: 'All work', href: '/work' }] };
+    return { text: 'I have no written answer for that. You can write to me directly.', links: [{ label: 'Write to me', href: '/with-me#contact' }, { label: 'All work', href: '/work' }] };
   }
   private describe(p: GuideProject): GuideReply {
     const live = p.status === 'live' || p.status === 'retired';

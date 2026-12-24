@@ -1,10 +1,12 @@
 id: rangrez
 title: Rangrez
 plain: A dice-drafting game for one to six
+about: A dice-drafting game for one to six players, with live rooms and timed turns.
 room: Atelier
 floor: play
 theme: games
-featured: 2
+skills: [Real-time multiplayer, Game building]
+featured: 1
 size: m
 status: live
 level: 0

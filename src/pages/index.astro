@@ -1,42 +1,57 @@
 ---
 import Page from '../components/Page.astro';
-import Tuner from '../components/Tuner.astro';
-import Brief from '../components/Brief.astro';
+import Linked from '../components/Linked.astro';
+import Slider from '../components/Slider.astro';
+import Contact from '../components/Contact.astro';
 import { data } from '../lib/data.ts';
-const { site, office, sections, planned, tuner, projects } = data;
+const { site, office, projects, slider, skills } = data;
+const names = (list: 'live' | 'building') => slider.filter((p) => p.status === list);
+const jumps = [['about', 'About'], ['do', 'What I do'], ['skills', 'Skills'], ['projects', 'Projects']];
 ---
-<Page title={`${site.name}. AI and data systems`} paint={tuner[0]?.id} here="/">
-  <div class="first">
-    <div class="mast">
-      <h1>{site.trade}</h1>
-      <a class="btn" href="#brief">Start a brief</a>
+<Page title={`${site.name}. ${office.kicker}`} here="/">
+  <section class="hero" id="hero">
+    <p class="kicker">{office.kicker}</p>
+    {/* Nachiket's name. A neural network behind each letter is planned here. Keep the block's height, so nothing else moves when it comes. */}
+    <div class="title" id="title"><h1 class="name">{site.name}</h1></div>
+    <p class="build"><span class="sr">{site.trade}</span><span aria-hidden="true">I build <span class="ty" data-words={office.builds.join('|')}>{office.builds[0]}</span><span class="cur"></span></span></p>
+    <nav class="jump" id="jump" aria-label="On this page">{jumps.map(([id, label]) => <a class="btn" href={`#${id}`}>{label}</a>)}</nav>
+  </section>
+
+  <section id="about"><div class="wrap">
+    <header class="sh in"><p class="kicker">About</p><h2>A little background</h2></header>
+    <div class="about">
+      <div class="say-it in">{office.about.map((t) => <p><Linked text={t} /></p>)}</div>
+      <div class="stats hud in" style="--d:1">{office.facts.map((f) => {
+        const list = 'list' in f ? names(f.list) : [];
+        const few = list.slice(0, list.length > 3 ? 2 : 3);
+        return ('text' in f || list.length > 0) && <div class="cell"><h3>{f.label}</h3><p>{'text' in f ? <Linked text={f.text} /> : <>{few.map((p, i) => <>{i > 0 && (i === list.length - 1 ? ' and ' : ', ')}<a class="lnk" href={`#on-${p.id}`}>{p.title}</a></>)}{few.length < list.length && ' and more'}</>}</p></div>;
+      })}</div>
     </div>
-    {tuner.length > 0 && <Tuner channels={tuner} />}
-  </div>
-  <div class="plain">
-    <h2>What I take on</h2>
-    <ul>{office.offers.map((o) => { const p = projects.find((x) => x.id === o.proof); return <li><b>{o.title}.</b> {o.line} {p && <a href={`/p/${p.id}`}>See {p.title}</a>}</li>; })}</ul>
-    <Brief />
-    <h2>All work</h2>
-    {sections.map((s) => <><h3>{s.name}</h3><ul>{s.projects.map((p) => <li><a href={`/p/${p.id}`}>{p.title}</a>. {p.plain}{p.status === 'building' && ' (being built)'}</li>)}</ul></>)}
-    {planned.length > 0 && <><h2>In the works</h2><ul>{planned.map((p) => <li>{p.title}. {p.plain}</li>)}</ul></>}
-  </div>
+  </div></section>
+
+  <section id="do"><div class="wrap">
+    <header class="sh in"><p class="kicker">What I do</p><h2>Where I can help</h2></header>
+    <div class="cards">{office.offers.map((o, i) => {
+      const p = projects.find((x) => x.id === o.proof);
+      return <article class="card hud in" style={`--d:${i}`}>
+        <h3>{o.title}</h3>
+        {o.points ? <ul>{o.points.map((t) => <li>{t}</li>)}</ul> : <p>{o.line}</p>}
+        {p && <a class="proof" href={`#on-${p.id}`}><img src={`/media/${p.id}-480.webp`} width="64" height="40" alt="" loading="lazy" /><span>Proof<b>{p.title}, {(p.plain ?? '').replace(/^A /, '').replace(/^./, (c) => c.toLowerCase()).replace(/^3d/, '3D')}</b></span></a>}
+      </article>;
+    })}</div>
+    <p class="after in"><a class="btn" href="/with-me">How I work with people</a></p>
+  </div></section>
+
+  <section id="skills"><div class="wrap">
+    <header class="sh in"><p class="kicker">Skills</p><h2>Fields, and where each one is used</h2></header>
+    <div class="grid hud in">{skills.map((s) => <div class="cell"><h3>{s.name}</h3><p>{s.projects.map((p, i) => <>{i > 0 && ', '}<a class="lnk" href={`#on-${p.id}`}>{p.title}</a></>)}{s.note}</p></div>)}</div>
+  </div></section>
+
+  <section id="projects">
+    <div class="wrap"><header class="sh in"><p class="kicker">Projects</p><h2>Open one and try it</h2></header></div>
+    <Slider projects={slider} />
+    <p class="after"><a class="btn" href="/work">All projects</a></p>
+  </section>
+
+  <Contact />
 </Page>
-<style is:global>
-  /* Home's header and first line float over the wall, and take the colour of the channel behind them. */
-  html.js body:has(.first) .top { position: absolute; inset: 0 0 auto; z-index: 3; background: none; transition: color 200ms; }
-  .first { --top: 226px; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); position: relative; }
-  html.js .first { height: 100svh; min-height: 600px; max-height: 1200px; }
-  .mast { padding: 8px var(--gutter) 24px; background: var(--wall); color: var(--on-wall); }
-  .mast h1 { font-size: 1.5rem; font-weight: 500; line-height: 1.14; max-width: 21em; }
-  .mast .btn { margin-top: 14px; }
-  html.js .mast { position: absolute; z-index: 2; top: 60px; left: 0; background: none; transition: color 200ms; pointer-events: none; }
-  html.js .mast .btn { pointer-events: auto; }
-  html:not(.js) .first { --top: 28px; display: block; }
-  @media (min-width: 720px) and (orientation: landscape) {
-    .first { --top: min(330px, 38svh); }
-    .mast h1 { font-size: clamp(1.625rem, min(2.7vw, 4.6svh), 2.75rem); max-width: none; }
-    html.js .mast { top: 76px; width: calc((100% - 2 * var(--gutter)) * 4.5 / 12 + var(--gutter)); padding-right: 0; }
-    .mast .btn { margin-top: min(24px, 2.4svh); }
-  }
-</style>

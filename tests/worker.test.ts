@@ -3,17 +3,16 @@ import { test } from 'node:test';
 import { readNote } from '../worker/index.ts';
 import { checkAccount } from '../scripts/account.ts';
 
-test('a brief becomes one sentence, and an incomplete one says what is missing', () => {
-  const n = readNote({ who: 'a shop', need: 'a prototype', like: 'Mausam', when: 'soon', name: 'Asha', reply: 'asha@example.com' });
-  assert.ok(typeof n === 'object');
-  assert.equal(n.sentence, 'I run a shop and I need a prototype, something like Mausam. I would like it soon.');
-  assert.equal(n.project, 'Mausam');
-  assert.match(readNote({ reply: 'x' }) as string, /name/);
-  assert.match(readNote({ name: 'x' }) as string, /reply/);
-  assert.match(readNote({ name: 'x', reply: 'y', note: 'n'.repeat(4001) }) as string, /too long/);
+test('a note keeps what was typed, and an incomplete one says what is missing', () => {
+  const n = readNote({ name: ' Asha ', email: 'asha@example.com', subject: 'Something like Mausam', message: 'A till for two shops.', like: 'Mausam' });
+  assert.deepEqual(n, { name: 'Asha', reply: 'asha@example.com', sentence: 'Something like Mausam', note: 'A till for two shops.', project: 'Mausam' });
+  assert.match(readNote({ email: 'x', message: 'y' }) as string, /name/);
+  assert.match(readNote({ name: 'x', message: 'y' }) as string, /email/);
+  assert.match(readNote({ name: 'x', email: 'y' }) as string, /few words/);
+  assert.match(readNote({ name: 'x', email: 'y', message: 'n'.repeat(4001) }) as string, /message is too long/);
 });
 test('the trap and the clock catch scripts, and a form without scripts still passes', () => {
-  const ok = { name: 'x', reply: 'y' };
+  const ok = { name: 'x', email: 'y', message: 'z' };
   assert.equal(readNote({ ...ok, website: 'http://spam' }), 'spam');
   assert.equal(readNote({ ...ok, open_ms: '200' }), 'spam');
   assert.equal(typeof readNote({ ...ok, open_ms: '' }), 'object');

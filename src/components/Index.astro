@@ -1,39 +1,42 @@
 ---
+/** Every project as a plate, grouped by theme. The archive is the last group. */
 import { data } from '../lib/data.ts';
-const { sections, archive, planned, floors } = data;
-const used = floors.filter((f) => sections.some((s) => s.projects.some((p) => p.floor === f.id)));
-const state = { live: '', building: 'Being built', retired: 'Retired', planned: 'Planned' };
+import Picture from './Picture.astro';
+import Arrow from './Arrow.astro';
+interface Props { h1: string; kicker: string; line?: string }
+const { h1, kicker, line } = Astro.props;
+const { sections, archive, planned } = data;
+const groups = [...sections, ...(archive.length ? [{ id: 'archive', name: 'Archive', projects: archive }] : [])];
+const state = { live: 'Live', building: 'Being built', retired: 'Retired, still open', planned: 'Planned' };
 ---
-<form role="search" data-filter hidden>
-  <label>Search <input type="search" name="q" autocomplete="off" /></label>
-  <label>Section <select name="s"><option value="">All sections</option>{sections.map((s) => <option value={s.id}>{s.name}</option>)}</select></label>
-  <label>Floor <select name="f"><option value="">All floors</option>{used.map((f) => <option value={f.id}>{f.name}</option>)}</select></label>
-  <p role="status" data-count></p>
-</form>
-{[...sections, ...(archive.length ? [{ id: 'archive', name: 'Archive', projects: archive }] : [])].map((s) => (
-  <section id={s.id} data-group>
-    <h2>{s.name}</h2>
-    <ul>{s.projects.map((p) => (
-      <li data-item data-section={s.id} data-floor={p.floor} data-text={`${p.title} ${p.plain ?? ''} ${p.try}`.toLowerCase()}>
-        <a href={`/p/${p.id}`}>{p.title}</a>. {p.plain}. {state[p.status]}
-      </li>))}
-    </ul>
-  </section>
-))}
-{planned.length > 0 && <section><h2>In the works</h2><ul>{planned.map((p) => <li>{p.title}. {p.plain}</li>)}</ul></section>}
-<script>
-  const form = document.querySelector<HTMLFormElement>('[data-filter]')!;
-  const items = [...document.querySelectorAll<HTMLElement>('[data-item]')];
-  form.hidden = false;
-  const run = () => {
-    const f = new FormData(form);
-    const words = String(f.get('q')).toLowerCase().split(/\s+/).filter(Boolean);
-    for (const i of items) i.hidden = !((!f.get('s') || i.dataset.section === f.get('s')) && (!f.get('f') || i.dataset.floor === f.get('f')) && words.every((w) => i.dataset.text!.includes(w)));
-    for (const g of document.querySelectorAll<HTMLElement>('[data-group]')) g.hidden = !g.querySelector('[data-item]:not([hidden])');
-    const n = items.filter((i) => !i.hidden).length;
-    form.querySelector('[data-count]')!.textContent = n === 1 ? '1 project' : `${n || 'No'} projects`;
-  };
-  form.addEventListener('input', run);
-  form.addEventListener('submit', (e) => e.preventDefault());
-  run();
-</script>
+<section><div class="wrap">
+  <header class="in"><p class="kicker">{kicker}</p><h1>{h1}</h1>{line && <p class="lede">{line}</p>}</header>
+  <form role="search" data-filter class="filter in">
+    <div role="group" aria-label="Theme">
+      <button class="btn" type="button" data-theme-to="" aria-pressed="true">Everything</button>
+      {groups.map((g) => <button class="btn" type="button" data-theme-to={g.id} aria-pressed="false">{g.name}</button>)}
+    </div>
+    <input type="search" name="q" placeholder="Search" aria-label="Search the projects" autocomplete="off" />
+    <p class="sr" role="status"></p>
+  </form>
+</div></section>
+<section><div class="wrap">
+  {groups.map((g) => (
+    <div class="group" id={g.id} data-group>
+      <h2>{g.name}</h2>
+      <ul>{g.projects.map((p) => (
+        <li class="plate hud" data-item data-from={p.id} data-text={`${p.title} ${p.plain ?? ''} ${p.about ?? ''} ${p.try} ${p.skills?.join(' ') ?? ''}`.toLowerCase()}>
+          <div class="win"><Picture project={p} sizes="(max-width: 560px) 90vw, 300px" loop={false} badge={false} /></div>
+          <div>
+            <span class="st" data-live={p.status === 'live' || undefined}>{state[p.status]}</span>
+            <h3><a href={`/p/${p.id}`}>{p.title}</a></h3>
+            <p>{p.about ?? p.plain}</p>
+            {p.status !== 'building' && <span class="open-it" aria-hidden="true">Open it <Arrow /></span>}
+          </div>
+        </li>))}
+      </ul>
+    </div>
+  ))}
+  <p class="lede" data-none hidden>Nothing matches that. Try a shorter word, or write to me about it.</p>
+  {planned.length > 0 && <div class="group"><h2>In the works</h2><ul>{planned.map((p) => <li><b>{p.title}.</b> {p.about ?? p.plain}</li>)}</ul></div>}
+</div></section>

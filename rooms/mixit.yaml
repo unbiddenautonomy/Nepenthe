@@ -1,16 +1,20 @@
 id: mixit
 title: MixIt
 plain: DJ mixing software for beginners and pros
+about: DJ mixing software for beginners and pros, on a Rust audio engine.
 room: Club
 floor: play
 order: 3
 theme: music
+skills: [Audio processing]
+featured: 5
 size: l
 status: building
 level: 0
 way: copy
 pin: { repo: unbiddenautonomy/MixIt, commit: 1a6980434bd9377727dc873714ffd5bd9d923f70 }
 poster: mixit.webp
+blank: true
 paint: [mulberry, lime]
 face: [100, 800]
 try: Press one button and hear two tracks become one.

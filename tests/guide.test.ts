@@ -11,7 +11,7 @@ test('the scripted guide finds projects, answers from the list and admits what i
   assert.equal((await ask('miya biwi wallet')).open, undefined);
   assert.match((await ask('something for a restaurant')).text, /^Mausam/);
   assert.match((await ask('What does it cost?')).text, /no price list/);
-  assert.equal((await ask('I want something like Mausam'))!.links![0]!.href, '/with-me?like=mausam#brief');
+  assert.equal((await ask('I want something like Mausam'))!.links![0]!.href, '/with-me?like=mausam#contact');
   assert.ok((await ask('show me games')).links!.length >= 2);
   assert.match((await ask('zebra')).text, /no written answer/);
   assert.match((await ask('  ')).text, /Type the name/);

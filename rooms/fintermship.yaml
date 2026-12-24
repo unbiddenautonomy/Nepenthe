@@ -1,15 +1,19 @@
 id: fintermship
 title: FinTermShip
 plain: Lessons and games for learning market language
+about: Lessons and games for learning the language of markets.
 room: Classroom
 floor: money
 theme: money
+skills: [Trading and finance, Game building]
+featured: 6
 size: m
 status: building
 level: 0
 way: demo
 pin: { repo: unbiddenautonomy/FinTermShip, commit: b74f944befbe48a666c0f9fe87c66f179cfcb710 }
 poster: fintermship.webp
+blank: true
 paint: [mustard, slate]
 face: [100, 600]
 try: Quote a price while someone at the table knows more than you.

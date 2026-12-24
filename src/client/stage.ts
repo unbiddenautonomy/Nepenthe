@@ -3,13 +3,13 @@ import { connect } from '../lib/messages.ts';
 
 type Open = { root: HTMLElement; frame: HTMLIFrameElement; line: { close(): void }; focus: HTMLElement | null };
 let current: Open | null = null;
-const small = matchMedia('(max-width: 719px)');
+const small = matchMedia('(max-width: 820px)');
 
 export function openStage(root: HTMLElement) {
   const { id, src, title } = root.dataset;
   if (!src || !id) return;
   closeStage();
-  const pane = root.querySelector<HTMLElement>('.pane')!;
+  const pane = root.querySelector<HTMLElement>('[data-pane]')!;
   pane.querySelector('video')?.pause();
   const frame = document.createElement('iframe');
   frame.title = `${title}, running`;
@@ -26,7 +26,7 @@ export function openStage(root: HTMLElement) {
   frame.addEventListener('load', () => {
     line.send({
       v: 1, type: 'hello', muted: false,
-      theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+      theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
       reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
     });
     frame.focus();
@@ -35,7 +35,7 @@ export function openStage(root: HTMLElement) {
   root.dataset.on = '';
   sync(root, true);
   if (small.matches) document.documentElement.classList.add('stage-full');
-  else root.scrollIntoView({ block: 'center' });
+  else pane.scrollIntoView({ block: 'center' });
 }
 
 export function closeStage() {
@@ -49,26 +49,24 @@ export function closeStage() {
   document.documentElement.classList.remove('stage-full');
   sync(root, false);
   focus?.focus();
-  root.dispatchEvent(new CustomEvent('stage-closed', { bubbles: true }));
+  root.querySelector('video')?.play().catch(() => {});
 }
 
 function sync(root: HTMLElement, on: boolean) {
-  const power = root.querySelector<HTMLElement>('[data-power]');
-  power?.setAttribute('aria-checked', String(on));
   for (const el of root.querySelectorAll<HTMLElement>('[data-when]')) el.hidden = (el.dataset.when === 'on') !== on;
 }
+export const stageOn = () => current !== null;
 
-for (const root of document.querySelectorAll<HTMLElement>('[data-stage]')) {
-  // Without scripts the power control is a plain link to the project. With them it is a switch.
-  const power = root.querySelector<HTMLElement>('[data-power]');
-  if (power && root.dataset.src) {
-    power.setAttribute('role', 'switch');
-    sync(root, false);
-    const toggle = (e: Event) => { e.preventDefault(); if ('on' in root.dataset) closeStage(); else openStage(root); };
-    power.addEventListener('click', toggle);
-    power.addEventListener('keydown', (e) => { if (e.key === ' ') toggle(e); });
-  }
-  root.querySelector('[data-full]')?.addEventListener('click', () => void root.querySelector('.pane')!.requestFullscreen?.());
-  root.querySelector('[data-close]')?.addEventListener('click', closeStage);
-}
-addEventListener('keydown', (e) => { if (e.key === 'Escape') closeStage(); });
+// Without scripts the button is a plain link to the project. With them it opens and closes the window.
+// The listeners sit on the document, because the portal brings in new windows.
+document.addEventListener('click', (e) => {
+  const at = e.target as Element, root = at.closest<HTMLElement>('[data-stage]');
+  if (!root) return;
+  if (at.closest('[data-power]')) { e.preventDefault(); if ('on' in root.dataset) closeStage(); else openStage(root); }
+  if (at.closest('[data-close]')) closeStage();
+  if (at.closest('[data-full]')) void root.querySelector('[data-pane]')!.requestFullscreen?.();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === ' ' && (e.target as Element).closest?.('[data-power]')) { e.preventDefault(); (e.target as HTMLElement).click(); }
+  if (e.key === 'Escape' && current) { e.stopImmediatePropagation(); closeStage(); }
+});

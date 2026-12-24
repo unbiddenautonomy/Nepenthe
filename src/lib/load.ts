@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { z } from 'zod';
-import { AnswerFile, BriefFile, ChartFile, Floor, OfficeHead, RoomFile, SiteFile, Theme } from './schema.ts';
+import { AnswerFile, ChartFile, Floor, OfficeHead, RoomFile, SiteFile, Theme } from './schema.ts';
 import { resolvePair, type Pair } from './paint.ts';
 
 export type Project = RoomFile & {
@@ -27,6 +27,9 @@ function read<T extends z.ZodType>(path: string, schema: T): z.infer<T> {
   return r.data;
 }
 
+/** A link to a project inside a line of office.md: [words](project-id). */
+export const LINK = /\[([^\]]+)\]\(([a-z0-9-]+)\)/g;
+
 type Env = Record<string, string | undefined>;
 
 /**
@@ -37,11 +40,9 @@ type Env = Record<string, string | undefined>;
 export function loadAll(root = process.cwd(), env: Env = process.env) {
   const at = (...p: string[]) => join(root, ...p);
   const site = read(at('site.yaml'), SiteFile);
-  if (env.REVIEW === '1') site.tuner_shows_building = true;
   const chart = read(at('paint.yaml'), ChartFile);
   const floors = read(at('floors.yaml'), z.array(Floor));
   const themes = read(at('themes.yaml'), z.array(Theme));
-  const brief = read(at('brief.yaml'), BriefFile);
   const answers = read(at('answers.yaml'), AnswerFile);
 
   const [, head = '', body = ''] = readFileSync(at('office.md'), 'utf8').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? [];
@@ -76,7 +77,8 @@ export function loadAll(root = process.cwd(), env: Env = process.env) {
     }
   }
   const byId = new Map(projects.map((p) => [p.id, p]));
-  for (const o of office.offers) if (o.proof && !byId.has(o.proof)) throw new DataError(`office.md: "${o.proof}" is not a project`);
+  const named = [...office.offers.flatMap((o) => o.proof ?? []), ...[...office.about, ...office.facts.flatMap((f) => ('text' in f ? f.text : []))].flatMap((t) => [...t.matchAll(LINK)].map((m) => m[2]!))];
+  for (const id of named) if (!byId.has(id)) throw new DataError(`office.md: "${id}" is not a project`);
 
   const order = [...themes.map((t) => t.id), ...floors.map((f) => f.id)];
   projects.sort((a, b) => order.indexOf(a.sectionId) - order.indexOf(b.sectionId) || (a.featured ?? 99) - (b.featured ?? 99) || a.title.localeCompare(b.title));
@@ -85,12 +87,11 @@ export function loadAll(root = process.cwd(), env: Env = process.env) {
     const list = shown.filter((p) => p.sectionId === id);
     return { id, name: list[0]!.sectionName, projects: list };
   });
-  const tuner = projects
-    .filter((p) => p.featured && p.loop && (p.status === 'live' || (site.tuner_shows_building && p.status === 'building')))
-    .sort((a, b) => a.featured! - b.featured! || a.title.localeCompare(b.title))
-    .slice(0, 8);
+  const slider = [...shown].sort((a, b) => (a.featured ?? 99) - (b.featured ?? 99) || a.title.localeCompare(b.title));
+  const skills = [...new Set(slider.flatMap((p) => p.skills ?? []))].map((name) => ({ name, projects: slider.filter((p) => p.skills?.includes(name)), note: '' }));
+  for (const s of office.skills_planned ?? []) if (!skills.some((k) => k.name === s.name)) skills.push({ name: s.name, projects: [], note: s.note });
   return {
-    site, chart, floors, themes, brief, answers, office, projects, sections, tuner,
+    site, chart, floors, themes, answers, office, projects, sections, slider, skills,
     planned: projects.filter((p) => p.status === 'planned'),
     archive: projects.filter((p) => p.status === 'retired'),
     /** Planned work has no page of its own. */

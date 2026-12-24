@@ -10,6 +10,8 @@ export const RoomFile = z
     id,
     title: z.string().min(1),
     plain: z.string().max(60).optional(),
+    /** One or two sentences, where there is more room than for `plain`. */
+    about: z.string().max(140).optional(),
     floor: z.string(),
     size: z.enum(['s', 'm', 'l']),
     status: z.enum(['live', 'building', 'planned', 'retired']),
@@ -20,6 +22,8 @@ export const RoomFile = z
     package: z.string().optional(),
     poster: file,
     loop: file.optional(),
+    /** The poster is a stand-in, so the site draws a cover with the title on it. */
+    blank: z.boolean().optional(),
     shots: z.array(file).optional(),
     paint: z.tuple([z.string(), z.string()]).optional(),
     /** Title width (75 to 100) and weight (200 to 800) in the signage typeface. */
@@ -52,7 +56,9 @@ export const RoomFile = z
     order: z.number().optional(),
     // read only by the site
     theme: z.string().optional(),
-    featured: z.number().int().min(1).max(8).optional(),
+    /** The fields it uses. Each one becomes a cell in the skills grid. */
+    skills: z.array(z.string().max(28)).optional(),
+    featured: z.number().int().min(1).optional(),
   })
   .superRefine((r, ctx) => {
     const need = (ok: unknown, message: string) => ok || ctx.addIssue({ code: 'custom', message });
@@ -80,12 +86,20 @@ export const SiteFile = z.strictObject({
   description: z.string(),
   house: z.boolean(),
   workers_dev: z.string().regex(/^[a-z0-9-]*$/),
-  tuner_shows_building: z.boolean(),
 });
-export const BriefFile = z.strictObject({ who: z.array(z.string()).min(1), need: z.array(z.string()).min(1), when: z.array(z.string()).min(1) });
 export const OfficeHead = z.strictObject({
   draft: z.boolean().optional(),
-  offers: z.array(z.strictObject({ title: z.string(), line: z.string(), proof: z.string().optional() })),
+  /** The small line above the name, and the words that type after "I build". */
+  kicker: z.string(),
+  builds: z.array(z.string()).min(1),
+  /** Text here may link to a project as [words](project-id). */
+  about: z.array(z.string()).min(1),
+  /** The four plain facts. A list of `live` or `building` fills itself from the project files. */
+  facts: z.array(z.union([z.strictObject({ label: z.string(), text: z.string() }), z.strictObject({ label: z.string(), list: z.enum(['live', 'building']) })])),
+  offers: z.array(z.strictObject({ title: z.string(), line: z.string(), points: z.array(z.string()).optional(), proof: z.string().optional() })),
+  steps: z.array(z.strictObject({ title: z.string(), line: z.string() })),
+  /** Fields with no project to show yet. */
+  skills_planned: z.array(z.strictObject({ name: z.string(), note: z.string() })).optional(),
   results: z.array(z.string()),
   contact: z.array(z.strictObject({ label: z.string(), href: z.string() })),
 });

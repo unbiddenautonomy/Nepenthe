@@ -9,7 +9,7 @@ import { contrast, resolvePair } from '../src/lib/paint.ts';
 /** A copy of the data files in a temporary folder, with one file changed. */
 function change(file: string, from: string | RegExp, to: string) {
   const dir = mkdtempSync(join(tmpdir(), 'site-'));
-  for (const f of ['rooms', 'posters', 'loops', 'site.yaml', 'floors.yaml', 'themes.yaml', 'paint.yaml', 'brief.yaml', 'office.md', 'answers.yaml']) cpSync(f, join(dir, f), { recursive: true });
+  for (const f of ['rooms', 'posters', 'loops', 'site.yaml', 'floors.yaml', 'themes.yaml', 'paint.yaml', 'office.md', 'answers.yaml']) cpSync(f, join(dir, f), { recursive: true });
   const text = readFileSync(join(dir, file), 'utf8');
   assert.notEqual(text.replace(from, to), text, 'the test changed nothing');
   writeFileSync(join(dir, file), text.replace(from, to));
@@ -21,7 +21,9 @@ test('the real files load, with eight projects and two of them live', () => {
   const d = loadAll(undefined, {});
   assert.equal(d.projects.length, 8);
   assert.deepEqual(d.projects.filter((p) => p.status === 'live').map((p) => p.id).sort(), ['rangrez', 'slipstream']);
-  assert.deepEqual(d.tuner.map((p) => p.id), ['rangrez', 'slipstream']);
+  assert.deepEqual(d.slider.slice(0, 4).map((p) => p.id), ['rangrez', 'mausam', 'slipstream', 'miyabiwi']);
+  assert.equal(d.slider.length, 8);
+  assert.deepEqual(d.skills.find((s) => s.name === 'Data analytics')!.projects.map((p) => p.id), ['mausam', 'miyabiwi']);
 });
 test('a mistake in a project file stops the build and names the file', () => {
   breaks('rooms/rangrez.yaml', 'floor: play', 'floor: attic', /rangrez\.yaml: floor "attic"/);
@@ -34,6 +36,22 @@ test('a mistake in a project file stops the build and names the file', () => {
 test('a colour pair that cannot be read stops the build', () => {
   breaks('paint.yaml', '#AF4530', '#C4553B', /text on terracotta .* below 4\.5:1/);
   breaks('rooms/mixit.yaml', 'lime', 'chartreuse', /not on the paint chart/);
+});
+test('a link in office.md to a project that does not exist stops the build', () => {
+  breaks('office.md', '(topgun)', '(topgum)', /"topgum" is not a project/);
+});
+test('small text passes on the panels in day and night, in all seven accents', () => {
+  const css = readFileSync('src/styles/tokens.css', 'utf8');
+  const [night, day] = [css.slice(0, css.indexOf(':root[data-theme="light"]')), css.slice(css.indexOf(':root[data-theme="light"]'))] as const;
+  const get = (block: string, name: string) => block.match(new RegExp(`--${name}:(#[0-9a-f]{6})`))![1]!;
+  const mix = (a: string, share: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * share + 255 * (1 - share)).toString(16).padStart(2, '0')).join('');
+  for (const block of [night, day]) for (const text of ['fg', 'soft', 'mute']) for (const under of ['pan', 'pan2', 'solid']) assert.ok(contrast(get(block, text), get(block, under)) >= 4.5, `${text} on ${under}`);
+  const accents = [...css.matchAll(/data-accent="(\w+)"\]\{--acc-base:(#\w{6});--acc-day:(#\w{6})/g)];
+  assert.equal(accents.length, 7);
+  for (const [, name, base, dayShade] of accents) {
+    assert.ok(contrast(dayShade!, get(day, 'pan')) >= 4.5 && contrast(dayShade!, '#ffffff') >= 4.5, `${name} by day`);
+    assert.ok(contrast(mix(base!, 0.78), get(night, 'pan')) >= 4.5 && contrast(mix(base!, 0.78), '#04101f') >= 4.5, `${name} by night`);
+  }
 });
 test('every colour in use passes for its text', () => {
   for (const p of loadAll(undefined, {}).projects) {

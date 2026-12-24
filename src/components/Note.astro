@@ -1,0 +1,17 @@
+---
+/** The contact form. An ordinary form without scripts; with them it answers on the page. */
+import type { Project } from '../lib/load.ts';
+interface Props { project?: Project; class?: string }
+const { project, class: extra } = Astro.props;
+---
+<form class:list={['note hud', extra]} action="/api/contact" method="post" data-note>
+  <input name="name" required maxlength="120" placeholder="Name" autocomplete="name" aria-label="Name" />
+  <input name="email" type="email" required maxlength="200" placeholder="Email" autocomplete="email" aria-label="Email" />
+  <input name="subject" class="full" maxlength="200" placeholder="Subject" aria-label="Subject" value={project && `Something like ${project.title}`} />
+  <textarea name="message" class="full" required rows="4" maxlength="4000" placeholder="What do you need built?" aria-label="Message"></textarea>
+  <p class="trap" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off" /></label></p>
+  <input type="hidden" name="open_ms" value="" />
+  {project && <input type="hidden" name="like" value={project.title} />}
+  <button class="btn fill full" type="submit" style="justify-content:center;z-index:2">Send</button>
+  <p role="status"></p>
+</form>

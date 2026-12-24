@@ -29,7 +29,7 @@ const on = async (query: string, options: BrowserContextOptions, run: (p: Page) 
   try { await run(p); assert.deepEqual(p.errors, []); } finally { await p.context().close(); }
 };
 const quick = { reducedMotion: 'reduce' } as const, phone = (width: number, height: number): BrowserContextOptions => ({ viewport: { width, height }, hasTouch: true, ...(NAME === 'firefox' ? {} : { isMobile: true }) });
-const THEMES = ['marble', 'wooden', 'precious-stones'], STONES = ['onyx', 'ruby', 'emerald', 'amethyst', 'tiger'], GAMES: GameId[] = ['chess', 'checkers', 'backgammon'];
+const THEMES = ['marble', 'wooden', 'precious-stones'], STONES = ['onyx', 'emerald', 'tiger'], GAMES: GameId[] = ['chess', 'checkers', 'backgammon'];
 /** Waits for the 3D board. A page that settled for the flat one stops the check at once, with the browser's reason. */
 const solid = async (p: Page) => {
   await p.waitForFunction(() => document.querySelector('main.solid') || check.view() === 'flat', null, { timeout: 60_000 });

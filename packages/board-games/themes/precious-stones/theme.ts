@@ -1,13 +1,11 @@
 import type { Stone, Theme } from '../types.ts';
 
-const GOLD = { colour: '#cfa35a', rough: 0.26, metal: 1 };
-/** Polished, not cut: a soft gleam on the surface, and a little light soaking into the thin parts. */
+const GOLD = { colour: '#d6a653', rough: 0.2, metal: 1 };
+/** Polished, not cut: one clear gleam on the surface, and light that sinks in and comes back from the veins below. */
 const stones: Stone[] = [
-  { id: 'onyx', name: 'Black onyx', dark: { map: 'onyx', rough: 0.24, polish: 0.55, scale: 1.7 }, flat: ['#3a393f', '#0d0d10', '#e8dcc6'], sheet: 'onyx' },
-  { id: 'ruby', name: 'Ruby', dark: { map: 'ruby', rough: 0.3, polish: 0.45, scale: 1.6, soak: { colour: '#ff1e3c', deep: 0.2 } }, flat: ['#b01630', '#4a0310', '#f7dcd0'], sheet: 'ruby' },
-  { id: 'emerald', name: 'Emerald', dark: { map: 'emerald', rough: 0.3, polish: 0.45, scale: 1.6, soak: { colour: '#19c987', deep: 0.13 } }, flat: ['#0f7d57', '#02301f', '#d6f0e2'], sheet: 'emerald' },
-  { id: 'amethyst', name: 'Amethyst', dark: { map: 'amethyst', colour: '#d6d0e0', rough: 0.3, polish: 0.45, scale: 1.7, soak: { colour: '#9a55ff', deep: 0.14 } }, flat: ['#6a3bb0', '#22103f', '#e9dcf8'], sheet: 'amethyst' },
-  { id: 'tiger', name: "Tiger's eye", dark: { map: 'tiger', rough: 0.3, polish: 0.5, scale: 1.5, colour: '#84776c', sheen: { colour: '#e39a2e', tight: 26, power: 0.22 } }, flat: ['#8f5418', '#2f1606', '#f6e3bd'], sheet: 'tiger' },
+  { id: 'onyx', name: 'Black onyx', dark: { map: 'onyx', rough: 0.16, polish: 1, scale: 1.7 }, flat: ['#3a393f', '#0d0d10', '#e8dcc6'], sheet: 'onyx' },
+  { id: 'emerald', name: 'Emerald', dark: { map: 'emerald', rough: 0.2, polish: 1, scale: 1.6, soak: { colour: '#0fe08c', deep: 0.33, base: 0.07 } }, flat: ['#0f7d57', '#02301f', '#d6f0e2'], sheet: 'emerald' },
+  { id: 'tiger', name: "Tiger's eye", dark: { map: 'tiger', rough: 0.2, polish: 1, scale: 1.5, colour: '#84776c', sheen: { colour: '#ff9a24', tight: 18, power: 2.1 } }, flat: ['#8f5418', '#2f1606', '#f6e3bd'], sheet: 'tiger' },
 ];
 export default {
   id: 'precious-stones', name: 'Precious stones', order: 3, about: 'Polished stones on ivory and agate, bound in gold',
@@ -21,11 +19,11 @@ export default {
     dice: '#efeae2', pips: '#1b1417', lightSheet: 'moonstone', darkSheet: 'onyx',
   },
   solid: {
-    light: { map: 'moonstone', rough: 0.24, polish: 0.6, scale: 1.6, soak: { colour: '#a9c8ff', deep: 0.09 }, sheen: { colour: '#6fa2ff', tight: 7, power: 0.32 } },
+    light: { map: 'moonstone', colour: '#e8eaec', rough: 0.14, polish: 1, pearl: 0.8, scale: 1.3, soak: { colour: '#e6eeff', deep: 0.7, base: 0.72 }, sheen: { colour: '#4d8dff', tight: 12, power: 0.55 } },
     dark: stones[0]!.dark,
-    squareLight: { map: 'ivory', rough: 0.34, polish: 0.25, scale: 3.4 },
-    squareDark: { map: 'agate', rough: 0.34, polish: 0.25, scale: 3.4 },
-    frame: { map: 'onyx', rough: 0.3, polish: 0.4, scale: 5 },
+    squareLight: { map: 'ivory', rough: 0.26, polish: 0.5, scale: 3.4 },
+    squareDark: { map: 'agate', rough: 0.26, polish: 0.5, scale: 3.4 },
+    frame: { map: 'onyx', colour: '#5c5a60', rough: 0.3, polish: 0.4, scale: 5 },
     line: GOLD,
     pointA: { map: 'ivory', colour: '#8d7a68', rough: 0.4, scale: 5 },
     pointB: { map: 'ivory', rough: 0.4, scale: 5 },

@@ -99,13 +99,12 @@ function banded(o: { seed: number; colours: [number, string][]; bands: number; b
     return [col[0] + grain, col[1] + grain, col[2] + grain];
   };
 }
-/** A coloured stone: clouds of deeper and paler colour, with faint veils and needles, as in a stone that was never glass. */
-function cloudy(o: { seed: number; deep: string; body: string; pale: string; veil: number; needles?: number }) {
+/** A coloured stone: clouds of deeper and paler colour, with faint veils, as in a stone that was never glass. */
+function cloudy(o: { seed: number; deep: string; body: string; pale: string; veil: number }) {
   const a = noise(o.seed), b = noise(o.seed + 1), c = noise(o.seed + 2), deep = hex(o.deep), body = hex(o.body), pale = hex(o.pale);
   return (x: number, y: number): Rgb => {
     const wx = layers(a, x, y, 3, 5) * 0.2, wy = layers(b, x, y, 3, 5) * 0.2, cloud = layers(c, x + wx, y + wy, 2, 5, 0.55), veil = Math.exp(-Math.abs(layers(a, x + wy, y + wx, 4, 4, 0.5)) / 0.03) * smooth(-0.1, 0.35, layers(b, x, y, 3, 2));
-    const needle = o.needles ? smooth(0.4, 0.8, b(x * 120, y * 8, 120) * 0.8 + 0.2 * c(x * 60, y * 60, 60)) * o.needles : 0;
-    let col = mix(body, deep, smooth(-0.3, 0.45, cloud)); col = mix(col, pale, clamp(smooth(0.05, 0.6, -cloud) * 0.3 + veil * o.veil + needle));
+    let col = mix(body, deep, smooth(-0.3, 0.45, cloud)); col = mix(col, pale, clamp(smooth(0.05, 0.6, -cloud) * 0.3 + veil * o.veil));
     const grain = (n1(x, y) - 0.5) * 3;
     return [col[0] + grain, col[1] + grain, col[2] + grain];
   };
@@ -137,11 +136,9 @@ const PICTURES: Record<string, Record<string, (x: number, y: number) => Rgb>> = 
   'precious-stones': {
     pearl: pearl(131),
 // the pieces
-    moonstone: cloudy({ seed: 131, deep: '#bccad9', body: '#e2e8ee', pale: '#fdfaf4', veil: 0.55 }),
-    onyx: banded({ seed: 149, colours: [[0, '#141418'], [0.55, '#1c1c21'], [0.82, '#2a2a30'], [0.95, '#5a5860'], [1, '#a19da4']], bands: 1.6, bend: 1, haze: 0.2 }),
-    ruby: cloudy({ seed: 157, deep: '#38010b', body: '#7a0617', pale: '#cf4258', veil: 0.5, needles: 0.16 }),
-    emerald: cloudy({ seed: 163, deep: '#02301f', body: '#064632', pale: '#4fae84', veil: 0.6 }),
-    amethyst: banded({ seed: 173, colours: [[0, '#1f0d3d'], [0.4, '#34175f'], [0.75, '#4b2580'], [1, '#8a68b8']], bands: 1.1, bend: 1.2, haze: 0.45 }),
+    moonstone: cloudy({ seed: 131, deep: '#93a9c6', body: '#dbe2ea', pale: '#fffdf8', veil: 0.75 }),
+    onyx: banded({ seed: 149, colours: [[0, '#0c0c0f'], [0.5, '#141418'], [0.72, '#26252b'], [0.85, '#625f67'], [1, '#cfcbce']], bands: 1.8, bend: 1, haze: 0.2 }),
+    emerald: cloudy({ seed: 163, deep: '#012014', body: '#053f2b', pale: '#4fb487', veil: 0.75 }),
     tiger: tiger(181),
     // the board
     ivory: banded({ seed: 191, colours: [[0, '#b79f7b'], [0.3, '#cdb995'], [0.65, '#ddcfb3'], [1, '#ece3d0']], bands: 1.5, bend: 1, haze: 0.5 }),

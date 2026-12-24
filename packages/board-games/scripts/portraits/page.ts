@@ -18,7 +18,9 @@ async function sheet(id: string, stone: string | undefined, side: 0 | 1, square:
   scene.environment = reflections(theme, pmrem); scene.environmentIntensity = l.room; renderer.toneMappingExposure = l.exposure;
   key.position.set(-4, 11, 5); key.castShadow = true; key.shadow.mapSize.setScalar(1024); key.shadow.normalBias = 0.012; key.shadow.radius = 4; Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2 });
   scene.add(key, new HemisphereLight(l.key, theme.page.ground2, l.fill));
-  const body = await material(theme, side ? 'dark' : 'light', { small: false, sharp: 8 }), band = theme.band ? await material(theme, theme.band, { small: false, sharp: 8 }) : null, crown = await material(theme, 'crown', { small: false, sharp: 8 });
+  // The lamp stands close here, and a full band of light would make a dark stone too pale beside the light side.
+  const { dark, light } = theme.solid, stuff = !side ? light : dark.sheen ? { ...dark, sheen: { ...dark.sheen, power: dark.sheen.power * 0.28 } } : dark;
+  const body = await material(theme, stuff, { small: false, sharp: 8 }), band = theme.band ? await material(theme, theme.band, { small: false, sharp: 8 }) : null, crown = await material(theme, 'crown', { small: false, sharp: 8 });
   renderer.setPixelRatio(1); renderer.setSize(W * KINDS.length, H); renderer.setScissorTest(true);
   for (const [i, kind] of KINDS.entries()) {
     const { lean, low, size } = VIEW[kind] ?? STANDING, p = (await loadPiece(id, kind, false))!, g = new Group(), a = (lean * Math.PI) / 180, m = new Mesh(withCut(p.body.clone(), i * 1.7, i * 0.9 + side, i * 2.3, i), body);

@@ -12,8 +12,10 @@ export type Stuff = {
   polish?: number;
   /** How large the picture lies on the piece: units of board for one repeat. */
   scale?: number;
-  /** Light soaks a little way into the stone and comes back out in this colour, mostly where it is thin. 0 to 1. */
-  soak?: { colour: string; deep: number };
+  /** Light soaks a little way into the stone and comes back out in this colour, mostly where it is thin. `base` is how bright the picture is on the whole, 0 to 1: veins brighter than that glow more. */
+  soak?: { colour: string; deep: number; base?: number };
+  /** Thin colours in the reflections, as inside a shell. 0 to 1, on laptops only. */
+  pearl?: number;
   /** A soft band of light that lies across the grain, as on moonstone and tiger's eye. A higher `tight` is narrower. */
   sheen?: { colour: string; tight: number; power: number };
 };

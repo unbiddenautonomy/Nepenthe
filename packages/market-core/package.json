@@ -9,8 +9,8 @@
     "check": "node scripts/check-rules.ts && tsc -p tsconfig.json && tsc -p tsconfig.tools.json",
     "browsers": "node scripts/check-browsers.ts",
     "golden": "node scripts/golden.ts",
-    "harness": "node scripts/build-harness.ts",
     "calibrate": "node scripts/calibrate.ts",
+    "check-news": "node scripts/check-news.ts",
     "test": "node --test \"tests/*.test.ts\""
   },
   "devDependencies": {

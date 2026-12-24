@@ -1,15 +1,16 @@
 import { Book, MAX_PRICE, MAX_QTY, type Order, type OrderState } from './book.ts';
 import { crowdSize, TickerCrowd } from './crowd/index.ts';
 import { CROWD, type CrowdSettings } from './crowd/settings.ts';
-import { keep } from './internal.ts';
+import { keep, open } from './internal.ts';
 import { Ledger } from './ledger.ts';
-import type { AccountOrder, DaySettings, Fill, Input, Market, OrderInput, PublicView, Stamped, Trade } from './public.ts';
+import { News } from './news/news.ts';
+import type { AccountOrder, DaySettings, Fill, Headline, Input, Market, OrderInput, PublicView, Stamped, Trade } from './public.ts';
 import { stream } from './random.ts';
 import { TapeHash } from './tape-hash.ts';
 import { DAY_TICKS, OPEN_PRICE, TICKERS, type Tick, type Ticker } from './units.ts';
 
 /** Raised by any change to what a seed produces. A link from another ruleset is refused, never replayed as something else. */
-export const RULESET = 2;
+export const RULESET = 3;
 /** What the visitor starts the day with, in cents: a million, on paper. */
 export const STARTING_CASH = 100_000_000;
 const VISITOR = 0;
@@ -45,12 +46,22 @@ function check(input: Input): void {
     case 'cancel':
       if (!Number.isInteger(input.orderId)) throw new RangeError('A cancel names an order by its number');
       return;
+    case 'rumour': {
+      if (input.ticker !== '*') indexOf(input.ticker);
+      for (const [what, n, low] of [['A score', input.score, -100], ['Confidence', input.confidence, 0], ['Credibility', input.credibility, 0], ['Novelty', input.novelty, 0]] as const)
+        if (!Number.isInteger(n) || n < low || n > 100) throw new RangeError(`${what} must be a whole number from ${low} to 100, not ${String(n)}`);
+      return;
+    }
     default: throw new RangeError(`There is no input ${String((input as { type: unknown }).type)}`);
   }
 }
 
-/** `crowd` is for tuning and tests. A day made with other settings is not a day of this ruleset. */
-export function openDay(day: DaySettings, inputs: Stamped<Input>[] = [], crowd: CrowdSettings | null = CROWD): Market {
+export const openDay = (day: DaySettings, inputs: Stamped<Input>[] = []): Market => makeDay(day, { inputs });
+
+/** What the ghost and the tuning tools need beyond `openDay`. A day made with another crowd is not a day of this ruleset. */
+export function makeDay(day: DaySettings, { inputs = [], crowd = CROWD, leaveOutLine = () => false }: {
+  inputs?: Stamped<Input>[]; crowd?: CrowdSettings | null; leaveOutLine?: (h: Headline) => boolean;
+} = {}): Market {
   if (day.ruleset !== RULESET) throw new RulesetError(day.ruleset);
   const log: Stamped<Input>[] = [];
   let lastId = 0, nextInput = 0, tick: Tick = 0;
@@ -87,6 +98,7 @@ export function openDay(day: DaySettings, inputs: Stamped<Input>[] = [], crowd: 
   }));
   const crowds: TickerCrowd[] = !crowd ? [] : TICKERS.map((t, i) => new TickerCrowd(
     { book: books[i]!, seed: day.seed, ticker: t.id, volatility: t.volatility, holding: (owner) => ledger.shares[i]![owner]! }, 1 + i * size, crowd));
+  const news = new News(day, crowds, leaveOutLine);
 
   /** No borrowing: everything held or on order, long or short, must fit inside what the account is worth. */
   const affordable = (input: OrderInput): boolean => {
@@ -116,6 +128,7 @@ export function openDay(day: DaySettings, inputs: Stamped<Input>[] = [], crowd: 
       if (order) books[indexOf(mine.get(input.orderId)!.input.ticker)]!.cancel(order);
       return;
     }
+    if (input.type === 'rumour') { news.rumour(id, input, tick); return; }
     if (!affordable(input)) { mine.set(id, { input, refused: true }); return; }
     submitting = id;
     const order = books[indexOf(input.ticker)]!.submit({
@@ -136,12 +149,10 @@ export function openDay(day: DaySettings, inputs: Stamped<Input>[] = [], crowd: 
         last: b.last, open: OPEN_PRICE, volume: volumes[i]!, halted: b.halted,
       };
     },
-    trades(ticker, since) {
-      const tape = tapes[indexOf(ticker)]!;
-      let lo = 0, hi = tape.length;
-      while (lo < hi) { const mid = (lo + hi) >> 1; if (tape[mid]!.tick < since) lo = mid + 1; else hi = mid; }
-      return tape.slice(lo);
-    },
+    trades: (ticker, since) => from(tapes[indexOf(ticker)]!, since),
+    headlines: (since) => from(news.headlines, since),
+    flags: (since) => from(news.flags, since),
+    trust: (source) => news.trust(source),
     account: () => ({
       cash: ledger.cash[VISITOR]!,
       shares: Object.fromEntries(TICKERS.map((t, i) => [t.id, ledger.shares[i]![VISITOR]!])) as Record<Ticker, number>,
@@ -160,14 +171,22 @@ export function openDay(day: DaySettings, inputs: Stamped<Input>[] = [], crowd: 
     step(ticks) {
       for (let end = Math.min(DAY_TICKS, tick + ticks); tick < end; tick++) {
         while (nextInput < log.length && log[nextInput]!.tick === tick) apply(log[nextInput++]!);
+        news.act(tick);
         for (const c of crowds) c.act(tick);
       }
     },
     inputs: () => log.map(copyOf),
     hash: () => hash.toString(),
   };
-  keep(result, { books, ledger, crowd: crowds });
+  keep(result, { day, settings: crowd, books, ledger, crowd: crowds, news, log, add, share: (handle, of) => keep(handle, open(of)) });
   return result;
+}
+
+/** The part of a list, in order of time, from a tick onwards. */
+function from<T extends { tick: Tick }>(list: readonly T[], since: Tick): T[] {
+  let lo = 0, hi = list.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid]!.tick < since) lo = mid + 1; else hi = mid; }
+  return list.slice(lo);
 }
 
 const copyOf = (s: Stamped<Input>): Stamped<Input> => ({ ...s, input: { ...s.input } });

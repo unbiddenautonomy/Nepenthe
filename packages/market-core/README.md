@@ -15,9 +15,9 @@ market.view.quote('CLUB');
 | `npm run build` | Checks the build rules and the types |
 | `npm test` | The maths, the book, the day and the golden days |
 | `npm run calibrate -- 500 --check` | Measures the crowd against the plan's table, about 40 seconds |
+| `npm run check-news -- 200 --check` | Measures what news does to prices against the ghost, about two minutes |
 | `npm run browsers` | Runs the golden days in Chromium, Firefox and WebKit |
 | `npm run golden` | Writes the golden days after `RULESET` is raised |
-| `npm run harness` | Builds a plain page for watching the crowd, `dist/harness.html` |
 
 ## Rules
 
@@ -25,4 +25,4 @@ market.view.quote('CLUB');
 - Nothing in `src` uses approximated maths, the random function, a clock or `**`. `scripts/check-rules.ts` stops the build.
 - `src/hidden.ts` holds what traders may not know. Only tests, the ghost and the day writer import it.
 - Every random draw comes from a named stream, and a trader spends the same draws whether or not it trades. That keeps two copies of a day comparable.
-- The crowd's settings are in `src/crowd/settings.ts`. Change them, then run `calibrate`.
+- The crowd's settings are in `src/crowd/settings.ts` and the news's in `src/news/settings.ts`. Change them, then run `calibrate` and `check-news`.

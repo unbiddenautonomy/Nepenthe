@@ -27,11 +27,12 @@ export class Believers {
 
   act(tick: Tick): void {
     const { desk, s } = this, { volatility, book } = desk;
-    for (const t of this.traders) {
+    for (let i = 0; i < this.traders.length; i++) {
+      const t = this.traders[i]!;
       if ((tick + t.phase) % s.every !== 0) continue;
       for (const o of t.resting) if (o) book.cancel(o);
       t.resting.length = 0;
-      const worth = this.value.belief * (1 + t.lean), gap = worth - middle(book), away = Math.abs(gap);
+      const worth = this.value.beliefOf(i, tick) * (1 + t.lean), gap = worth - middle(book), away = Math.abs(gap);
       const slack = s.patience * volatility;
       if (away > slack) {
         const qty = Math.min(s.sizeLimit, 10 * Math.round(s.size * away / volatility / 10));

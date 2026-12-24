@@ -102,7 +102,7 @@ test('the view hands out copies, and says nothing of what a share is worth', () 
   const before = JSON.stringify([m.view.account(), m.inputs()]);
   m.view.account().fills.length = 0; (m.inputs()[0]!.input as { qty: number }).qty = 5; m.view.account().shares.CLUB = 9;
   assert.equal(JSON.stringify([m.view.account(), m.inputs()]), before);
-  assert.deepEqual(Object.keys(m.view).sort(), ['account', 'quote', 'tick', 'trades']);
+  assert.deepEqual(Object.keys(m.view).sort(), ['account', 'flags', 'headlines', 'quote', 'tick', 'trades', 'trust']);
 });
 
 test('the market core stays inside its 80 KB budget', async () => {

@@ -1,7 +1,7 @@
-name: Market core
+name: Newsroom
 on:
   push:
-    paths: ["packages/market-core/**", ".github/workflows/market-core.yml"]
+    paths: ["packages/market-core/**", "packages/newsroom/**", ".github/workflows/market-core.yml"]
   workflow_dispatch:
 concurrency: { group: "market-core-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
@@ -16,8 +16,12 @@ jobs:
       - run: npm ci
       - run: npm run build -w @nepenthe/market-core
       - run: npm test -w @nepenthe/market-core
+      - run: npm run build -w @nepenthe/newsroom
+      - run: npm test -w @nepenthe/newsroom
       - run: npx playwright-core install --with-deps chromium firefox webkit
       - name: The same twenty days in three browser engines
         run: npm run browsers -w @nepenthe/market-core
       - name: The crowd against its calibration table, over 500 days
         run: npm run calibrate -w @nepenthe/market-core -- 500 --check
+      - name: What news does to prices, against the ghost
+        run: npm run check-news -w @nepenthe/market-core -- 200 --check

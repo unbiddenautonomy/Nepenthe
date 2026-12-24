@@ -1,4 +1,5 @@
 import type { Order } from '../book.ts';
+import { NEWS } from '../news/settings.ts';
 import { stream } from '../random.ts';
 import { OPEN_PRICE, type Way } from '../units.ts';
 import { limit, middle, type Desk } from './desk.ts';
@@ -11,6 +12,8 @@ import type { CrowdSettings } from './settings.ts';
 export class Makers {
   private middle = OPEN_PRICE;
   private flow = 0;
+  /** How much of a stir there is, from 0 to 1. */
+  private alarm = 0;
   private readonly desk: Desk;
   private readonly s: CrowdSettings['makers'];
   private readonly depth: number;
@@ -30,22 +33,32 @@ export class Makers {
   /** Someone bought (1) or sold (-1) this many shares at the quotes. */
   heard(way: Way, qty: number): void { this.flow += way * qty; }
 
+  /** News lands. Every quote comes down at once, and goes back wider and smaller until the makers have calmed. */
+  startle(stir: number): void {
+    this.alarm = Math.max(this.alarm, stir);
+    for (const m of this.makers) for (const side of [m.sides[1], m.sides[-1]]) {
+      for (const o of side.orders) this.desk.book.cancel(o);
+      side.orders.length = 0;
+    }
+  }
+
   act(): void {
     // A resting order that soaks up trades holds the price where it is, so the makers also drift toward the price they see.
     this.middle += (middle(this.desk.book) - this.middle) * this.s.heed + this.flow / this.depth;
     this.flow = 0;
-    const { lean, leanLimit } = this.s;
+    const { lean, leanLimit } = this.s, half = this.half * (1 + NEWS.makers.widen * this.alarm);
     // Every maker takes down old quotes before any puts up new ones, so they do not trade with each other's stale prices.
     for (const m of this.makers) {
       const centre = this.middle - Math.max(-leanLimit, Math.min(leanLimit, this.desk.holding(m.owner) / lean));
-      this.pull(m.sides[1], 1, Math.floor(centre - this.half));
-      this.pull(m.sides[-1], -1, Math.ceil(centre + this.half));
+      this.pull(m.sides[1], 1, Math.floor(centre - half));
+      this.pull(m.sides[-1], -1, Math.ceil(centre + half));
     }
     for (let i = 0; i < this.makers.length; i++) {
       const m = this.makers[i]!;
       this.post(m.owner, i, m.sides[1], 1);
       this.post(m.owner, i, m.sides[-1], -1);
     }
+    this.alarm = Math.max(0, this.alarm - 1 / NEWS.makers.ease);
   }
 
   private pull(side: { from: number; orders: Order[] }, way: Way, from: number): void {
@@ -65,11 +78,11 @@ export class Makers {
     const off = (((from - index * 2) % step) + step) % step;
     let px = way === 1 ? from - off : from + (step - off) % step;
     for (let i = 0; i < levels; i++, px -= way * step) {
-      const want = this.size(px, index), order = orders[i];
+      const want = this.size(px, index) * (1 - NEWS.makers.thin * this.alarm), order = orders[i];
       const at = order?.px === px ? order : undefined;
       if (at && at.qty * 2 >= want) continue;
       if (at) book.cancel(at);
-      const fresh = limit(this.desk, owner, way, want, px);
+      const fresh = limit(this.desk, owner, way, 10 * Math.ceil(want / 10), px);
       if (!fresh) break;
       orders.splice(i, at ? 1 : 0, fresh);
     }

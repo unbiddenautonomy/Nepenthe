@@ -4,6 +4,7 @@
  "licence": "Apache-2.0",
  "trained_on": 1500,
  "written_by": "one author, for this room",
+ "labels_checked": false,
  "plain": {
   "headlines": 240,
   "model": {

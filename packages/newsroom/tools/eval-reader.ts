@@ -33,6 +33,6 @@ const plain = readSet('plain'), hard = readSet('hard'), [p, h] = [await score(pl
 const wrong = [...plain.map((e, i) => ({ e, r: p.reads[i]! })), ...hard.map((e, i) => ({ e, r: h.reads[i]! }))].filter(({ e, r }) => e.label !== 'neutral' && r.verdict.score * (e.label === 'good' ? 1 : -1) < 0);
 const misread = wrong.sort((a, b) => Math.abs(b.r.verdict.score) - Math.abs(a.r.verdict.score)).slice(0, 10).map(({ e, r }) => ({ text: e.text, truth: e.label, set: e.set, score: r.verdict.score }));
 const { reads: _p, ...plainRow } = p, { reads: _h, ...hardRow } = h;
-const bench = { model: MODEL.name, revision: MODEL.revision, licence: MODEL.licence, trained_on: training().length, written_by: 'one author, for this room', plain: plainRow, hard: hardRow, misread };
+const bench = { model: MODEL.name, revision: MODEL.revision, licence: MODEL.licence, trained_on: training().length, written_by: 'one author, for this room', labels_checked: false, plain: plainRow, hard: hardRow, misread };
 writeFileSync(new URL('../reader/bench.json', import.meta.url), `${JSON.stringify(bench, null, 1)}\n`);
 console.log(JSON.stringify(bench, null, 1));

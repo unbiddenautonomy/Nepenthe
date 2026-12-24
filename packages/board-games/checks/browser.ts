@@ -77,12 +77,13 @@ test('pieces can be tapped and dragged on both boards', async () => {
 
 test('a focused square never hides the piece on it', async () => {
   for (const [game, place] of [['chess', 12], ['checkers', 9], ['backgammon', 5]] as const) await on(`?check&view=flat&game=${game}`, quick, async (p) => {
+    await p.waitForLoadState('networkidle'); await settled(p); // the pictures of stone arrive after the board
     const square = p.locator(`.slot:not([inert]) [data-place="${place}"]`), b = (await square.boundingBox())!;
     // The middle of the piece, well inside the ring that shows the focus.
     const piece = await p.evaluate((n) => { const all = check.here().now().tokens, r = document.querySelectorAll('.slot:not([inert]) .token')[all.findIndex((t) => t.place === n)]!.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, place);
     const look = async () => sharp(await p.screenshot({ clip: { x: piece.x - 5, y: piece.y - 5, width: 10, height: 10 } })).removeAlpha().raw().toBuffer();
     const before = await look();
-    await square.focus(); await p.waitForTimeout(200);
+    await square.focus(); await settled(p);
     assert.ok(await square.evaluate((e) => e.matches(':focus-visible')) && b.width > 20);
     assert.deepEqual(await look(), before, game);
   });

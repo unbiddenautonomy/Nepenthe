@@ -1,0 +1,71 @@
+/* The desk's small parts. Colour and motion are spent on change, so everything at rest is ink on a panel. */
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--base);color:var(--fg);font:400 12px/1.35 var(--sans);-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0}
+button{cursor:pointer;white-space:nowrap;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px;border-radius:3px}
+h2,p,dl,dd,ul{margin:0;padding:0;list-style:none}
+i,em{font-style:normal}
+
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:12px;letter-spacing:-.01em}
+.num small{font-size:inherit;color:var(--mute)}
+.change{display:inline-flex;align-items:center;justify-content:flex-end;gap:4px}
+.change i{border:3.5px solid transparent;border-bottom:5px solid currentColor;border-top:0}
+.change.down i{border-bottom:0;border-top:5px solid currentColor}
+.change.flat i{visibility:hidden}
+.up{color:var(--up)}.down{color:var(--down)}
+.name{font-weight:550;letter-spacing:-.005em}
+.tm{font-size:.72em;font-weight:500;color:var(--mute);vertical-align:.18em;margin-left:1px;line-height:0}
+.quiet{color:var(--mute)}
+.icon{display:block;flex:none}
+kbd{font:500 11px/16px var(--mono);min-width:16px;height:17px;padding:0 4px;display:inline-block;text-align:center;border-radius:4px;color:var(--soft);background:var(--pan2);box-shadow:inset 0 0 0 1px var(--line)}
+
+/* The wall's light strip. It is on in one place at a time: the pane that has the keyboard. */
+.light{flex:none;width:4px;height:13px;border-radius:2px;background:var(--loff);box-shadow:0 0 0 1px var(--ed)}
+.pane[data-lit] .light,.pane:focus-within .light,.squawk .light{background:linear-gradient(180deg,var(--l1),var(--l2));box-shadow:0 0 0 1px color-mix(in srgb,var(--acc-base) 40%,transparent),0 0 9px 1px var(--lg)}
+.desk:has(.pane:focus-within) .pane[data-lit]:not(:focus-within) .light{background:var(--loff);box-shadow:0 0 0 1px var(--ed)}
+
+.pane{position:relative;display:grid;grid-template-rows:28px minmax(0,1fr);min-height:0;background:var(--pan);border-radius:var(--corner);box-shadow:inset 0 0 0 1px var(--eh);overflow:hidden}
+.pane>header{display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;border-bottom:1px solid var(--line)}
+.pane h2{font:500 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--acc);white-space:nowrap}
+.pane .about>*{flex:none}
+.pane .about{flex:1;display:flex;align-items:center;gap:10px;overflow:hidden;white-space:nowrap}
+.inside{position:relative;min-height:0}
+.link{flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center}
+.link::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--group,var(--acc-base))}
+.link[data-group="1"]{--group:#f0a02c}.link[data-group="2"]{--group:#8f7bff}.link[data-group="3"]{--group:#22b8d4}.link[data-group="4"]{--group:#ff5f7e}
+.tool{height:22px;min-width:22px;display:inline-grid;place-items:center;border-radius:4px;color:var(--soft)}
+.tool.words{padding:0 7px}
+.tool:hover,.choice.quiet button:hover{background:var(--pan2);color:var(--fg)}
+
+.choice{display:inline-flex;height:24px;padding:2px;gap:1px;border-radius:6px;background:var(--pan2);box-shadow:inset 0 0 0 1px var(--line)}
+.choice button{flex:1 1 auto;padding:0 7px;border-radius:4px;font-size:11.5px;font-weight:500;color:var(--soft)}
+.choice button[aria-checked=true]{background:var(--solid);color:var(--fg);box-shadow:0 0 0 1px var(--line),0 1px 2px var(--shade)}
+.choice.quiet{background:none;box-shadow:none;padding:0;height:22px}
+.choice.quiet button{padding:0 6px;color:var(--mute)}
+.choice.quiet button[aria-checked=true]{background:color-mix(in srgb,var(--acc) 6%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 26%,transparent);color:var(--acc)}
+
+/* An order. The same chip rides on the chart, stands in the ladder and sits in the blotter. */
+.chip{--way:var(--up);--on:var(--on-up);display:inline-flex;align-items:stretch;height:18px;border-radius:4px;overflow:hidden;background:var(--solid);box-shadow:inset 0 0 0 1px var(--way);font:500 11px/18px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip[data-side=S]{--way:var(--down);--on:var(--on-down)}
+.chip.held{--way:var(--soft);--on:var(--pan)}
+.chip b{padding:0 6px;font-weight:600;background:var(--way);color:var(--on)}
+.chip>span{padding:0 7px}
+.chip .change{font-size:11px;padding-left:0}
+.chip button{width:17px;font-size:13px;line-height:16px;color:var(--mute);border-left:1px solid var(--line)}
+[data-edge=above]>.chip::before,[data-edge=below]>.chip::before{content:"";align-self:center;margin:0 1px 0 6px;border:3.5px solid transparent;border-bottom:5px solid var(--way);border-top:0}
+[data-edge=below]>.chip::before{border-bottom:0;border-top:5px solid var(--way)}
+.chip button:hover{color:var(--fg);background:var(--pan2)}
+
+/* The site's divider: a channel with glass set into it. */
+.glass{position:relative;isolation:isolate;display:flex;align-items:center;border-radius:8px;overflow:hidden;background:linear-gradient(165deg,var(--g1),var(--g2));box-shadow:inset 0 0 0 1px var(--gb),0 2px 6px -4px var(--shade)}
+.glass::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(112deg,transparent 12%,var(--gs) 12.3% 24%,transparent 24.3% 26.5%,var(--gs) 26.8% 28.5%,transparent 28.8%)}
+
+.table{height:100%;display:grid;grid-template-rows:20px minmax(0,1fr);font-size:12px}
+.table>.scroll{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--dim) transparent}
+.heads,.table .row{display:grid;align-items:center;padding:0 10px}
+.heads{white-space:nowrap;font-size:11.5px;color:var(--mute);border-bottom:1px solid var(--line)}
+.table .row{position:relative;height:var(--row)}
+.table .row+.row{box-shadow:0 -1px 0 color-mix(in srgb,var(--line) 45%,transparent)}
+:root[data-density=pro] .table,:root[data-density=pro] .table .num{font-size:11.5px}
+@media (prefers-reduced-motion:no-preference){.tool,.choice button,.quick,.send,.rail button{transition:background-color .12s var(--ease),color .12s var(--ease),opacity .12s var(--ease)}}

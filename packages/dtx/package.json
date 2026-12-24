@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -p . && vite build",
-    "chart-test": "node proofs/chart-test.ts"
+    "chart-test": "node proofs/chart-test.ts",
+    "one-file": "node proofs/one-file.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

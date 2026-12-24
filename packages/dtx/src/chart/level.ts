@@ -2,6 +2,9 @@ import type { IPrimitivePaneView, ISeriesPrimitive, ISeriesPrimitiveAxisView, Se
 
 export interface LevelLook { colour: string; onColour: string; dash?: number[] }
 
+/** Pixels from the edge of the pane that a tag never crosses. */
+const EDGE = 12;
+
 /**
  * A line across the chart at one price: an order, a stop, a target or a position. Its tag is an ordinary element
  * from the page, so the same chip that stands in the ticket and the blotter rides on the line. A level with
@@ -62,9 +65,10 @@ export class Level implements ISeriesPrimitive<Time> {
 
   updateAllViews(): void {
     this.y = this.at?.series.priceToCoordinate(this.price) ?? null;
-    const shown = this.y !== null && this.y > 0 && this.y < (this.at?.chart.paneSize(0).height ?? 0);
-    this.tag.style.visibility = shown ? '' : 'hidden';
-    if (shown) this.tag.style.transform = `translateY(calc(${Math.round(this.y!)}px - 50%))`;
+    const high = this.at?.chart.paneSize(0).height ?? 0, y = this.y ?? -1, edge = y < EDGE ? 'above' : y > high - EDGE ? 'below' : '';
+    // A price off the chart keeps its tag, which waits at the edge and says which way the price is.
+    if (this.tag.dataset['edge'] !== edge) this.tag.dataset['edge'] = edge;
+    this.tag.style.transform = `translateY(calc(${Math.round(Math.max(EDGE, Math.min(high - EDGE, y)))}px - 50%))`;
   }
 
   paneViews(): readonly IPrimitivePaneView[] {

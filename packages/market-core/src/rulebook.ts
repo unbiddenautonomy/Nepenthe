@@ -44,10 +44,11 @@ export interface Company {
   readonly id: string; readonly name: string; readonly industry: string;
   /** Share of the main index, in percent. */
   readonly weight: number;
-  /** Where the world's price path starts. */
+  /** Where it closed on the day the levels are from, and where every world's prices pass. */
   readonly level: Paise;
   /** One day's movement, as a fraction. */
   readonly volatility: number;
+  /** As published. Some are noise, and `world/settings.ts` says how far they are trusted. */
   readonly beta: number;
   /** Rupees that change hands in a usual day. */
   readonly turnover: number;
@@ -55,6 +56,8 @@ export interface Company {
   readonly margin: number;
   readonly lots: Readonly<Record<string, number>>;
 }
+/** The session at whose close every company stood at its `level`. */
+export const LEVELS_ON: Day = universe.levelsOn;
 export const COMPANIES: readonly Company[] = universe.companies.map((c) => ({ ...c, level: paise(c.level), turnover: c.turnover * 1e7 }));
 
 export interface Index { readonly id: string; readonly name: string; readonly level: Paise; /** Members, by place in `COMPANIES`. */ readonly of: readonly number[] }

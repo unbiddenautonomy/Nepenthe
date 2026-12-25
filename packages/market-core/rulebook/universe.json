@@ -3,6 +3,7 @@
   "about": {
     "indices": "Levels at the close of 20 Nov 2026, cut to three figures. Each is worked out from its members among the fifty, by their weight here, so it can differ from the real index, which has members of its own.",
     "weight": "Share of the Nifty 50, in percent.",
+    "levelsOn": "The session every level is from. The world's prices pass through them at its close.",
     "level": "Rupees. The close of 20 Nov 2026 cut to three figures. TECHM is halved for its bonus issue of 30 Nov.",
     "volatility": "One day's, as a fraction, on 20 Nov 2026.",
     "beta": "One year of weekly moves against the index, as published. Some are noise, so the market pulls every one toward 1.",
@@ -14,6 +15,7 @@
     "indices": ["indexCloses"],
     "industry": ["industries"],
     "weight": ["weights"],
+    "levelsOn": ["closes"],
     "level": ["closes"],
     "volatility": ["closes"],
     "beta": ["betas"],
@@ -21,6 +23,7 @@
     "margin": ["margins"],
     "lots": ["lots"]
   },
+  "levelsOn": "2026-11-20",
   "indices": [
     {"id": "NIFTY", "name": "NIFTY 50", "level": 25800, "of": "all"},
     {"id": "BANKNIFTY", "name": "NIFTY BANK", "level": 64600, "of": ["HDFCBANK", "ICICIBANK", "SBIN", "AXISBANK", "KOTAKBANK"]},

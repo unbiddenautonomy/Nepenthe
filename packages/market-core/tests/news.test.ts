@@ -1,14 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { tradingDay } from '../src/calendar.ts';
 import { makeDay } from '../src/day.ts';
 import { hidden } from '../src/hidden.ts';
 import { credibility, DAY_TICKS, HOURS, openGhost, PRESS, RULESET, type DaySettings, type Input, type RumourInput, type System } from '../src/index.ts';
 import { NEWS } from '../src/news/settings.ts';
 import { COMPANIES } from '../src/rulebook.ts';
+import { worldOf } from '../src/world/world.ts';
 
 /** Three banks, two in IT and one alone in its industry. */
-const SOME = ['HDFCBANK', 'ICICIBANK', 'SBIN', 'TCS', 'INFY', 'LT'], volatility = (id: string) => COMPANIES.find((c) => c.id === id)!.volatility;
-const settings = (seed: string, off: System[] = []): DaySettings => ({ ruleset: RULESET, seed, date: '2026-12-24', wire: 'normal', off });
+const SOME = ['HDFCBANK', 'ICICIBANK', 'SBIN', 'TCS', 'INFY', 'LT'], DATE = '2026-12-24';
+/** A company's usual movement on a day as rough as that of a world. */
+const volatility = (id: string, seed: string) => { const world = worldOf(seed); return COMPANIES.find((c) => c.id === id)!.volatility * world.session(world.placeOf(DATE)).storm; };
+const settings = (seed: string, off: System[] = [], date = DATE): DaySettings => ({ ruleset: RULESET, seed, date, wire: 'normal', off });
 const day = (seed: string, off?: System[]) => makeDay(settings(seed, off), { companies: SOME, checkpoints: false });
 const rumour = (more: Partial<RumourInput> = {}): Input => ({ type: 'rumour', ticker: 'HDFCBANK', score: 80, confidence: 90, credibility: 100, novelty: 100, ...more });
 const T = HOURS.opens + 500;
@@ -24,7 +28,7 @@ test('a rumour of strength zero leaves the tape exactly as it was', () => {
 
 test('a rumour moves belief and never worth, by the company’s own usual day, and belief comes back', () => {
   const m = day('belief', ['stories', 'mill', 'links']); m.step(T); m.submit(rumour()); m.step(1);
-  const h = hidden(m), gap = () => Math.log(h.belief('HDFCBANK') / h.fair('HDFCBANK')), full = 0.8 * NEWS.visitorSize * NEWS.move * volatility('HDFCBANK');
+  const h = hidden(m), gap = () => Math.log(h.belief('HDFCBANK') / h.fair('HDFCBANK')), full = 0.8 * NEWS.visitorSize * NEWS.move * volatility('HDFCBANK', 'belief');
   assert.ok(Math.abs(gap() - full) < 1e-4, String(gap()));
   m.step(NEWS.rumourHalfLife);
   assert.ok(Math.abs(gap() - full / 2) < 1e-4);
@@ -82,7 +86,7 @@ test('worth moves with true stories alone, by their full size, and belief ends w
   for (let i = 0; i < 8; i++) {
     const m = day(`truth-${i}`, ['mill', 'links']), none = day(`truth-${i}`, ['mill', 'links', 'stories']); m.step(DAY_TICKS); none.step(DAY_TICKS);
     for (const [t, id] of SOME.entries()) {
-      const lines = hidden(m).lines().filter((l) => l.ticker === t), want = lines.filter((l) => l.kind === 'report' && l.story!.true).reduce((a, l) => a + l.story!.way * l.story!.size * NEWS.move * volatility(id), 0);
+      const lines = hidden(m).lines().filter((l) => l.ticker === t), want = lines.filter((l) => l.kind === 'report' && l.story!.true).reduce((a, l) => a + l.story!.way * l.story!.size * NEWS.move * volatility(id, `truth-${i}`), 0);
       assert.ok(Math.abs(Math.log(hidden(m).fair(id) / hidden(none).fair(id)) - want) < 1e-9);
       if (lines.filter((l) => l.story).every((l) => l.source !== 'notices')) assert.ok(Math.abs(hidden(m).belief(id) / hidden(m).fair(id) - 1) < 1e-9);
     }
@@ -106,8 +110,8 @@ test('what is public gives nothing away', () => {
 });
 
 test('leaks come only before true stories, and every line prints while the market trades', () => {
-  let leaks = 0;
-  for (let i = 0; i < 300; i++) for (const l of hidden(makeDay(settings(`leak-${i}`))).lines()) {
+  let leaks = 0, date = DATE;
+  for (let i = 0; i < 300; i++, date = tradingDay(date, 1)) for (const l of hidden(makeDay(settings('leak', [], date), { crowd: null })).lines()) {
     assert.ok(l.tick >= HOURS.opens && l.tick < HOURS.closes);
     if (l.early && l.story) { assert.ok(l.story.true && l.kind === 'report' && l.early.from < l.tick); leaks++; }
   }

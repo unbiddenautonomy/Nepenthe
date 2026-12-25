@@ -1,8 +1,7 @@
-import type { TickerCrowd } from '../crowd/index.ts';
+import type { EarlyTrade } from '../crowd/early.ts';
 import type { DaySettings, Flag, Headline, RumourInput, StorySource } from '../public.ts';
 import { stream } from '../random.ts';
-import type { Listed } from '../listing.ts';
-import type { Tick, Way } from '../units.ts';
+import type { Tick, Ticker, Way } from '../units.ts';
 import { schedule, type Line } from './schedule.ts';
 import { NEWS } from './settings.ts';
 import type { Shock } from './shock.ts';
@@ -10,7 +9,32 @@ import type { Shock } from './shock.ts';
 /** Visitors' headlines are numbered from here, by their input's number. */
 export const VISITOR_HEADLINES = 1000;
 
+/** What the news needs to know of a company. */
+export interface Named { readonly id: Ticker; readonly industry: string; readonly weight: number; /** One day's usual movement, as a fraction. */ readonly volatility: number }
+
+/** One company's side of the news. */
+export interface Hearer {
+  /** Someone will know a line before it prints. */
+  expect(trade: EarlyTrade): void;
+  forget(line: number): void;
+  /** News lands. `truth` is how far it moves what the share is worth, as a logarithm. */
+  hear(shock: Shock, truth: number, tick: Tick): void;
+}
+/** The parts of a day's settings that decide its news. */
+export type Wire = Pick<DaySettings, 'date' | 'wire' | 'off'>;
+
 interface Landing { tick: Tick; ticker: number; shock: Shock; /** What the share is truly worth now moves by this. */ truth: number; flag: Omit<Flag, 'tick'> }
+
+const peers = new WeakMap<readonly Named[], number[][]>();
+/** For each company of a list, the largest others in its industry, which its news also reaches. Worked out once for a list. */
+function peersIn(listed: readonly Named[]): number[][] {
+  let found = peers.get(listed);
+  if (!found) {
+    found = listed.map(({ industry }, at) => listed.flatMap((l, i) => (l.industry === industry && i !== at ? [i] : [])).sort((a, b) => listed[b]!.weight - listed[a]!.weight || a - b).slice(0, NEWS.links));
+    peers.set(listed, found);
+  }
+  return found;
+}
 
 /** Prints the day's lines, turns each into shocks, and keeps the record of every source. */
 export class News {
@@ -26,10 +50,10 @@ export class News {
   private readonly told = new Map<number, { trust: number; learned: boolean }>();
   private readonly seed: string;
   private readonly links: boolean;
-  private readonly listed: readonly Listed[];
-  private readonly crowds: TickerCrowd[];
+  private readonly listed: readonly Named[];
+  private readonly crowds: readonly Hearer[];
 
-  constructor(day: DaySettings, seed: string, listed: readonly Listed[], crowds: TickerCrowd[]) {
+  constructor(day: Wire, seed: string, listed: readonly Named[], crowds: readonly Hearer[]) {
     this.seed = seed;
     this.links = !day.off?.includes('links');
     this.listed = listed;
@@ -70,6 +94,9 @@ export class News {
     this.listed.forEach((t, i) => { if (all || t.id === input.ticker) this.send(VISITOR_HEADLINES + id, i, shock, way * strength, 0, input.score, tick, !all); });
   }
 
+  /** The next tick on which anything prints or lands. */
+  due(): Tick { return Math.min(this.lines[this.next]?.tick ?? Infinity, ...this.landings.map((l) => l.tick)); }
+
   act(tick: Tick): void {
     while (this.next < this.lines.length && this.lines[this.next]!.tick === tick) this.print(this.lines[this.next++]!);
     if (!this.landings.length) return;
@@ -77,8 +104,7 @@ export class News {
     if (!due.length) return;
     this.landings = this.landings.filter((l) => l.tick > tick);
     for (const { ticker, shock, truth, flag } of due) {
-      if (truth !== 0) this.crowds[ticker]?.value.learn(truth);
-      this.crowds[ticker]?.shock(shock, tick);
+      this.crowds[ticker]?.hear(shock, truth, tick);
       this.flags.push({ ...flag, tick });
     }
   }
@@ -126,8 +152,7 @@ export class News {
     };
     queue(ticker, 1, tick, false);
     if (!spreads || !this.links) return;
-    const draws = stream(this.seed, 'links', shock.key), [soon, late] = NEWS.linkDelay as [number, number], { industry } = this.listed[ticker]!;
-    const peers = this.listed.flatMap((l, i) => (l.industry === industry && i !== ticker ? [i] : [])).sort((a, b) => this.listed[b]!.weight - this.listed[a]!.weight || a - b);
-    for (const peer of peers.slice(0, NEWS.links)) queue(peer, NEWS.link, tick + soon + draws.below(late - soon + 1), true);
+    const draws = stream(this.seed, 'links', shock.key), [soon, late] = NEWS.linkDelay as [number, number];
+    for (const peer of peersIn(this.listed)[ticker]!) queue(peer, NEWS.link, tick + soon + draws.below(late - soon + 1), true);
   }
 }

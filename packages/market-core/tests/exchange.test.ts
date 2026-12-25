@@ -111,10 +111,12 @@ test('a stock’s band moves after fifty trades at its edge from ten hands a sid
 });
 
 test('the whole market halts when the index has moved a tenth, and opens again through an auction', () => {
-  const { state, run, trade } = empty(['RELIANCE']), book = state.books[0]!, { close } = state.listed[0]!;
+  const { state, run, trade } = empty(['RELIANCE']), book = state.books[0]!, { close, tick } = state.listed[0]!, under = (share: number) => Math.floor(close * share / tick) * tick;
   run(tickAt('10:00'));
+  // The band's ends are on the tick inside a tenth, so one company alone cannot fall the whole tenth until it moves.
+  book.setBand(under(0.7), book.high);
   const waiting = book.submit({ owner: 40, way: -1, kind: 'limit', qty: 5, px: book.high });
-  trade(0, book.low, -1);
+  trade(0, under(0.9), -1);
   run(state.tick + 1);
   assert.equal(state.exchange.phase, 'halt');
   assert.deepEqual([waiting.ended, state.refuses(order({}) as never)], ['session', 'closed']);
@@ -125,13 +127,12 @@ test('the whole market halts when the index has moved a tenth, and opens again t
   // The same tenth does not halt it twice. Fifteen percent does, and for longer.
   run(tickAt('11:05'));
   assert.equal(state.exchange.phase, 'trading');
-  book.setBand(Math.round(close * 0.7 / 10) * 10, book.high);
-  trade(0, Math.round(close * 0.84 / 10) * 10, -1);
+  trade(0, under(0.84), -1);
   run(tickAt('11:06'));
   assert.equal(state.exchange.phase, 'halt');
   run(tickAt('13:05') + 1);
   assert.equal(state.exchange.phase, 'trading');
-  trade(0, Math.round(close * 0.79 / 10) * 10, -1);
+  trade(0, under(0.79), -1);
   const at = book.last;
   run(DAY_TICKS);
   assert.deepEqual([state.exchange.phase, state.exchange.figures[0]!.close], ['after', at], 'a fifth ends the day');

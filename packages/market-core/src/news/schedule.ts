@@ -33,7 +33,7 @@ function pick<T extends { share: number }>(draws: Stream, options: readonly T[])
 const between = (draws: Stream, [low, high]: readonly number[]): number => low! + draws.below(high! - low! + 1);
 
 /** Everything the wire will print today about so many companies, settled before the day opens. `seed` is the day's own. */
-export function schedule(day: DaySettings, seed: string, companies: number): Line[] {
+export function schedule(day: Pick<DaySettings, 'wire' | 'off'>, seed: string, companies: number): Line[] {
   const off = (s: System) => day.off?.includes(s) ?? false, w = NEWS.wire, density = w.density[day.wire];
   const draws = stream(seed, 'stories'), timing = stream(seed, 'wire times'), leaks = stream(seed, 'leaks'), mill = stream(seed, 'mill');
   const free = new Set(Array.from({ length: w.slots }, (_, i) => i));

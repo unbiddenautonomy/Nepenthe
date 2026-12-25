@@ -1,5 +1,4 @@
 import { Book, MAX_PRICE, MAX_QTY, type Order, type Tape } from './book.ts';
-import { dayNumber } from './calendar.ts';
 import { copyState, freeze } from './copy.ts';
 import { crowdSize, TickerCrowd } from './crowd/index.ts';
 import { Desk } from './crowd/desk.ts';
@@ -7,7 +6,7 @@ import { CROWD, type CrowdSettings } from './crowd/settings.ts';
 import { Exchange } from './exchange.ts';
 import { keep } from './internal.ts';
 import { Ledger } from './ledger.ts';
-import { firstBand, listFor, type Listed } from './listing.ts';
+import { firstBand, listFor, onTick, type Listed } from './listing.ts';
 import { News } from './news/news.ts';
 import type { DaySettings, Fill, Input, Market, OrderInput, PlacedOrder, PublicView, Refused, Stamped, Trade } from './public.ts';
 import { stream } from './random.ts';
@@ -15,9 +14,11 @@ import { DAY_TICKS } from './rulebook.ts';
 import { TapeHash } from './tape-hash.ts';
 import { TradeTape } from './trades.ts';
 import type { Paise, Tick, Ticker, Way } from './units.ts';
+import { Tides } from './world/tides.ts';
+import { worldOf } from './world/world.ts';
 
 /** Raised by any change to what a seed produces. A link from another ruleset is refused, never replayed as something else. */
-export const RULESET = 4;
+export const RULESET = 5;
 /** A copy of the whole day is kept this often. */
 export const CHECKPOINT_EVERY: Tick = 1800;
 const VISITOR = 0;
@@ -46,6 +47,7 @@ export class DayState implements Tape {
   readonly books: Book[];
   readonly ledger: Ledger;
   readonly exchange: Exchange;
+  readonly tides: Tides;
   readonly crowds: TickerCrowd[];
   readonly news: News;
   readonly tapes: TradeTape[];
@@ -58,13 +60,15 @@ export class DayState implements Tape {
   constructor(settings: DaySettings, crowd: CrowdSettings | null, companies?: readonly Ticker[]) {
     this.settings = freeze({ ...settings, ...(settings.off ? { off: [...settings.off] } : {}) });
     this.crowd = freeze(crowd);
-    this.listed = listFor(settings.date, companies);
+    const { listed, plan } = listFor(worldOf(settings.seed), settings.date, companies);
+    this.listed = listed;
     // Every stream of the day is named by the world and the date, so no two days of a world are alike.
-    const seed = `${settings.seed} ${settings.date}`, size = crowd ? crowdSize(crowd) : 0;
+    const { seed } = plan, size = crowd ? crowdSize(crowd) : 0;
     this.ledger = new Ledger(this.listed.length, size);
-    this.books = this.listed.map((l, i) => { const [low, high] = firstBand(l); return new Book(i, l.close, this, { tick: l.tick, low, high }); });
+    this.books = this.listed.map((l, i) => { const [low, high] = firstBand(l); return new Book(i, onTick(l.close, l.tick), this, { tick: l.tick, low, high }); });
     this.exchange = new Exchange(this.listed, this.books, seed);
-    this.crowds = !crowd ? [] : this.listed.map((l, i) => new TickerCrowd(new Desk(this.books[i]!, this.ledger, seed, l, crowd), this.ledger.firstOf(i), crowd));
+    this.tides = new Tides(plan);
+    this.crowds = !crowd ? [] : this.listed.map((l, i) => new TickerCrowd(new Desk(this.books[i]!, this.ledger, seed, l, crowd), this.ledger.firstOf(i), crowd, plan.companies[i]!.opens));
     this.news = new News(settings, seed, this.listed, this.crowds);
     this.tapes = this.listed.map(() => new TradeTape());
   }
@@ -89,6 +93,7 @@ export class DayState implements Tape {
     if (exchange.act(tick)) for (const c of this.crowds) c.enter(exchange.phase);
     while (this.nextInput < this.log.length && this.log[this.nextInput]!.tick === tick) this.apply(this.log[this.nextInput++]!);
     this.news.act(tick);
+    if (this.crowds.length) { this.tides.act(tick); this.crowds.forEach((c, i) => { c.value.quiet = this.tides.worth[i]!; }); }
     for (const c of this.crowds) c.act(tick, exchange.phase, exchange.taking);
     this.tick++;
   }
@@ -174,7 +179,6 @@ export const openDay = (day: DaySettings, inputs: Stamped<Input>[] = []): Market
 
 export function makeDay(settings: DaySettings, { inputs = [], crowd = CROWD, companies, checkpoints = true }: Making = {}): Market {
   if (settings.ruleset !== RULESET) throw new RulesetError(settings.ruleset);
-  dayNumber(settings.date);
   const state = new DayState(settings, crowd, companies);
   for (const i of inputs) state.add(i);
   return handle(state, checkpoints ? [] : undefined);

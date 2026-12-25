@@ -7,10 +7,6 @@ import type { Tick } from '../units.ts';
 export const CROWD = {
   /** Shares a company at a `size` of 1 trades in a day. Set from what the settings below give. */
   usualShares: 10_000_000,
-  value: {
-    /** Share of a day's variance that comes overnight. */
-    overnight: 0.25,
-  },
   makers: {
     count: 3,
     /** Shares a one-unit move absorbs. The quotes hold this much a unit, so an order pays for the move it causes. */

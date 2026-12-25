@@ -3,6 +3,7 @@ import type { Ledger } from '../ledger.ts';
 import { onTick, type Listed } from '../listing.ts';
 import { HOURS } from '../rulebook.ts';
 import type { Paise, Way } from '../units.ts';
+import { WORLD } from '../world/settings.ts';
 import type { CrowdSettings } from './settings.ts';
 
 /**
@@ -25,13 +26,13 @@ export class Desk {
   readonly dayMove: number;
   private readonly ledger: Ledger;
 
-  constructor(book: Book, ledger: Ledger, seed: string, listed: Listed, { value, usualShares }: CrowdSettings) {
+  constructor(book: Book, ledger: Ledger, seed: string, listed: Listed, { usualShares }: CrowdSettings) {
     this.book = book;
     this.ledger = ledger;
     this.seed = seed;
     this.ticker = listed.id;
     this.close = listed.close;
-    this.dayMove = listed.volatility * Math.sqrt(1 - value.overnight);
+    this.dayMove = listed.volatility * Math.sqrt(1 - WORLD.overnight);
     this.unit = 0.4 * listed.close * this.dayMove / Math.sqrt(HOURS.closes - HOURS.opens);
     this.size = listed.turnover * 100 / listed.close / usualShares;
   }

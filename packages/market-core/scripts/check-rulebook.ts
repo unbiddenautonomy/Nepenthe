@@ -24,7 +24,7 @@ export function checkRulebook({ rulebook, calendar, universe, sources: { sources
     if (name === 'holidays') for (const [year, list] of Object.entries(part as Part)) cite(`calendar: holidays of ${year}`, (list as Part).from);
     else cite(`${file}: ${name}`, (part as Part).from);
   }
-  cite('universe: indices', universe.from.indices);
+  for (const part of ['indices', 'levelsOn']) cite(`universe: ${part}`, universe.from[part]);
   for (const column of new Set(universe.companies.flatMap(Object.keys))) if (column !== 'id' && column !== 'name') cite(`universe: ${column}`, universe.from[column]);
   for (const [name, s] of Object.entries(sources)) {
     if (!used.has(name)) problems.push(`sources.json holds ${name}, which nothing names`);

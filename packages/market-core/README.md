@@ -3,19 +3,21 @@
 A simulated market with no screen: fifty companies, an order book each, and nearly 2,000 simulated traders, on the National Stock Exchange's own hours and rules. The same seed, date and orders give the same day, trade for trade, in every browser. The desk is its user.
 
 ```ts
-import { openDay, HOURS, RULESET } from '@nepenthe/market-core';
+import { openDay, openHistory, HOURS, RULESET } from '@nepenthe/market-core';
 const market = openDay({ ruleset: RULESET, seed: 'k3f9q1', date: '2026-12-24', wire: 'normal' });
 market.step(HOURS.opens + 60); // one tick is one second, and tick 0 is 09:00
 market.submit({ type: 'order', ticker: 'RELIANCE', side: 'buy', kind: 'market', qty: 500 });
 market.step(1);
 market.view.quote('RELIANCE'); // prices are whole paise
 const before = market.fork(HOURS.opens); // the same day, taken back to the open
+openHistory('k3f9q1', '2026-12-24').minutes('RELIANCE', 30); // the sessions before it, minute by minute
 ```
 
 | Folder | Holds |
 | --- | --- |
 | `rulebook/` | Hours, ticks, bands, lots, margins, charges, holidays and the fifty companies, each with its source and the day it was read |
 | `src/` | The book, the exchange's sessions, the crowd, the news, and the day that holds them |
+| `src/world/` | What every company was worth on every date since January 2024, and the history a chart draws from it |
 | `scripts/` | The build rules, and the tools that measure the market |
 | `speed/` | A page that times the market on a phone or a laptop |
 
@@ -25,6 +27,7 @@ const before = market.fork(HOURS.opens); // the same day, taken back to the open
 | `npm test` | The maths, the rulebook, the book, the sessions, the news and the golden days | A minute |
 | `npm run calibrate -- 20 --check` | Measures the crowd in each company on days with no news | A minute |
 | `npm run check-news -- 200 --check` | Measures what news does to prices, against the ghost | Four minutes. 40 days give an answer in one |
+| `npm run check-history -- 20 --check` | Compares the history on a chart with the same days traded in full | A minute |
 | `npm run browsers` | Runs the golden days in Chromium, Firefox and WebKit | A minute for each |
 | `npm run speed` | Times the market in the same three. `-- build` writes the page that times a phone | A minute for each |
 | `npm run golden` | Writes the golden days after `RULESET` is raised | A minute |
@@ -38,4 +41,6 @@ const before = market.fork(HOURS.opens); // the same day, taken back to the open
 - `src/hidden.ts` holds what traders may not know. Only tests, tools, the ghost and the day writer import it.
 - Every random draw comes from a named stream, and a trader spends the same draws whether or not it trades. That keeps two copies of a day comparable.
 - The crowd's settings are in `src/crowd/settings.ts` and the news's in `src/news/settings.ts`. Change them, then run `calibrate` and `check-news`.
-- Each company opens at its level in the rulebook until the value path by date is built.
+- A seed is one world. Its companies are worth the same on a date whichever day is opened, and each passes through its rulebook level on `levelsOn`.
+- A day is played order by order, and always ends worth what the world says, so the next one starts from there. Earlier days are drawn from the same path with the marks that trading leaves, set in `src/world/settings.ts`. Change the crowd, then run `check-history`.
+- A small classifier still tells a drawn day from a played one about four times in five. The goal is under 60%.

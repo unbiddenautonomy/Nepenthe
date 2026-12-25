@@ -1,4 +1,5 @@
 import type { Phase, Taking } from '../exchange.ts';
+import type { Hearer } from '../news/news.ts';
 import type { Shock } from '../news/shock.ts';
 import { stream } from '../random.ts';
 import type { Tick, Way } from '../units.ts';
@@ -9,15 +10,16 @@ import { Makers } from './makers.ts';
 import { Noise } from './noise.ts';
 import type { CrowdSettings } from './settings.ts';
 import { Trend } from './trend.ts';
-import { Value } from './value.ts';
+import { readingsOf, Value } from './value.ts';
 
 /** Traders in each company. */
 export const crowdSize = (s: CrowdSettings): number => s.makers.count + s.noise.count + s.believers.count + s.trend.count;
 
 /** The four kinds of trader in one company. */
-export class TickerCrowd {
+export class TickerCrowd implements Hearer {
   readonly value: Value;
   private readonly desk: Desk;
+  private readonly listeners: number;
   private readonly auctions: CrowdSettings['auctions'];
   private readonly early: EarlyTraders;
   private readonly makers: Makers;
@@ -25,13 +27,14 @@ export class TickerCrowd {
   private readonly believers: Believers;
   private readonly trend: Trend;
 
-  /** `first` is the first of this crowd's owner numbers. */
-  constructor(desk: Desk, first: number, settings: CrowdSettings) {
+  /** `first` is the first of this crowd's owner numbers, and `worth` what a share is worth at the open. */
+  constructor(desk: Desk, first: number, settings: CrowdSettings, worth: number) {
     let next = first;
     const owners = (count: number) => Array.from({ length: count }, () => next++);
     this.desk = desk;
+    this.listeners = settings.believers.count;
     this.auctions = settings.auctions;
-    this.value = new Value(desk, settings);
+    this.value = new Value(worth);
     this.makers = new Makers(desk, settings, owners(settings.makers.count));
     const regulars = owners(settings.noise.count);
     this.noise = new Noise(desk, settings, regulars);
@@ -47,9 +50,10 @@ export class TickerCrowd {
   forget(line: number): void { this.early.forget(line); }
 
   /** Each kind of trader takes the news in its own way. Trend followers only ever see the price. */
-  shock(shock: Shock, tick: Tick): void {
+  hear(shock: Shock, truth: number, tick: Tick): void {
     const { seed, ticker } = this.desk;
-    this.value.hear(shock, tick, stream(seed, 'hearing', shock.key, ticker));
+    if (truth !== 0) this.value.learn(truth);
+    this.value.hear(shock, tick, readingsOf(shock, tick, this.listeners, stream(seed, 'hearing', shock.key, ticker)));
     this.makers.startle(shock.stir);
     this.noise.stir(stream(seed, 'burst', shock.key, ticker), tick, shock.stir, shock.way);
   }
@@ -59,7 +63,6 @@ export class TickerCrowd {
 
   act(tick: Tick, phase: Phase, taking: Taking): void {
     if (phase === 'trading') {
-      this.value.act();
       this.makers.act();
       this.noise.act(tick);
       this.early.act(tick);

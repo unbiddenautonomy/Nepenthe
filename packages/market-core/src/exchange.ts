@@ -135,9 +135,9 @@ export class Exchange {
   }
 
   private watchIndex(tick: Tick): void {
-    let move = 0, weights = 0;
-    for (let i = 0; i < this.listed.length; i++) { const { weight, close } = this.listed[i]!; move += weight * (this.books[i]!.last / close - 1); weights += weight; }
-    this.move = move / weights;
+    let move = 0, shares = 0;
+    for (let i = 0; i < this.listed.length; i++) { const { share, close } = this.listed[i]!; move += share * (this.books[i]!.last / close - 1); shares += share; }
+    this.move = move / shares;
     const halt = haltFor(this.move, tick);
     if (!halt || halt.move <= this.halted) return;
     this.halted = halt.move;

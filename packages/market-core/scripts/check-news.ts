@@ -8,38 +8,41 @@ import { HOURS, openGhost, RULESET, type Market, type Ticker } from '../src/inde
 import { NEWS } from '../src/news/settings.ts';
 import { credibility, PRESS } from '../src/press.ts';
 import { COMPANIES } from '../src/rulebook.ts';
+import { sessionOf } from './sessions.ts';
 import { about, daysAsked, mean, onEveryCore, report } from './workers.ts';
 
 const days = daysAsked(200), DELAYS = [10, 60, 300, 1800, 7500], SOON = DELAYS.indexOf(300), LATER = DELAYS.length - 1;
 /** Long enough for any story to be settled and its price to follow. */
 const SETTLED = (NEWS.wire.settles[1]! + 1) * NEWS.wire.slot + 1200;
 const logMiddle = (m: Market, t: Ticker) => { const q = m.view.quote(t); return Math.log(q.bid && q.ask ? (q.bid + q.ask) / 2 : q.last); };
-const settings = (seed: string) => ({ ruleset: RULESET, seed, date: '2026-12-24', wire: 'normal' as const });
+/** Each kind of day runs on through a world of its own. */
+const settings = (seed: string, n: number) => ({ ruleset: RULESET, seed, date: sessionOf(seed, n).date, wire: 'normal' as const });
 /** The company a day is about, with others from all through the list for the rest of the day's news. */
 const group = (n: number, size: number) => Array.from({ length: size }, (_, i) => COMPANIES[(n + i * 7) % COMPANIES.length]!.id);
-const volatility = (id: Ticker) => COMPANIES.find((c) => c.id === id)!.volatility;
+/** A company's usual movement on so rough a day. */
+const volatility = (id: Ticker, seed: string, n: number) => COMPANIES.find((c) => c.id === id)!.volatility * sessionOf(seed, n).session.storm;
 
 /** The gap a +80 and then a -80 rumour opens, as a share of the company's usual day, on a day with all its other news. */
 function rumourDay(n: number): number[][] {
-  const companies = group(n, 6), id = companies[0]!, ghost = makeDay(settings(`rumour-${n}`), { companies, checkpoints: false });
+  const companies = group(n, 6), id = companies[0]!, ghost = makeDay(settings('rumour', n), { companies, checkpoints: false });
   ghost.step(HOURS.opens + 600 + (n * 137) % 12_000);
   const told = [80, -80].map((score) => { const m = ghost.fork(); m.submit({ type: 'rumour', ticker: id, score, confidence: 90, credibility: 100, novelty: 100 }); return m; }), gaps: number[][] = [[], []];
   let at = 0;
   for (const delay of DELAYS) {
     for (const m of [ghost, ...told]) m.step(delay - at);
     at = delay;
-    told.forEach((m, i) => gaps[i]!.push((logMiddle(m, id) - logMiddle(ghost, id)) / volatility(id)));
+    told.forEach((m, i) => gaps[i]!.push((logMiddle(m, id) - logMiddle(ghost, id)) / volatility(id, 'rumour', n)));
   }
   return gaps;
 }
 
 /** For one settled story: the gap once it is settled, as a share of its full shift. */
 function storyDay(n: number) {
-  const real = makeDay(settings(`story-${n}`), { companies: group(n, 6) }), lines = hidden(real).lines(), reports = lines.filter((l) => l.kind === 'report');
+  const real = makeDay(settings('story', n), { companies: group(n, 6) }), lines = hidden(real).lines(), reports = lines.filter((l) => l.kind === 'report');
   const long = reports.filter((l) => l.source !== 'notices' && l.tick + SETTLED < HOURS.closes), l = long[n % (long.length || 1)];
   let effect: { true: boolean; share: number; early: number } | undefined;
   if (l) {
-    const id = real.view.instruments[l.ticker]!.id, shift = l.story!.way * l.size * NEWS.move * volatility(id);
+    const id = real.view.instruments[l.ticker]!.id, shift = l.story!.way * l.size * NEWS.move * volatility(id, 'story', n);
     const ghost = openGhost(real, () => false, (h) => h.story === l.story!.id), gap = () => (logMiddle(real, id) - logMiddle(ghost, id)) / shift;
     real.step(l.tick); ghost.step(l.tick);
     const early = gap();
@@ -51,7 +54,7 @@ function storyDay(n: number) {
 
 /** A visitor printing as fast as the press resets, all day. Gives the share of seconds on which some book lost a side. */
 function pressedDay(n: number): number {
-  const companies = group(n, 2), id = companies[0]!, m = makeDay(settings(`pressed-${n}`), { companies, checkpoints: false }), sent: { tick: number; way: number; ticker: string }[] = [];
+  const companies = group(n, 2), id = companies[0]!, m = makeDay(settings('pressed', n), { companies, checkpoints: false }), sent: { tick: number; way: number; ticker: string }[] = [];
   m.step(HOURS.opens + 1);
   let bare = 0, seconds = 0;
   for (; m.view.tick < HOURS.closes; seconds++) {
@@ -78,7 +81,7 @@ want('rumours fade', good[LATER]![0] < up[0] / 2 && bad[LATER]![0] > down[0] / 2
 
 const stories = all.flatMap((a) => (a.story ? [a.story] : [])), effects = stories.flatMap((s) => (s.effect ? [s.effect] : []));
 // Reading a day's stories needs no trading, and a few hundred days are too few to tell a record of 50% from one of 48%.
-const told = Array.from({ length: 5000 }, (_, i) => hidden(makeDay(settings(`told-${i}`), { crowd: null, companies: group(i, 6) })).lines()).flatMap((l) => l.filter((x) => x.kind === 'report'));
+const told = Array.from({ length: 5000 }, (_, i) => hidden(makeDay(settings('told', i), { crowd: null, companies: group(i, 6) })).lines()).flatMap((l) => l.filter((x) => x.kind === 'report'));
 console.log(`\n${mean(stories.map((s) => s.truths.filter(Boolean).length)).toFixed(1)} true and ${mean(stories.map((s) => s.truths.filter((t) => !t).length)).toFixed(1)} false stories a day`);
 for (const [source, record] of [['notices', 1], ['wire', 0.9], ['talk', 0.5]] as const) {
   const mine = told.filter((t) => t.source === source), share = mean(mine.map((t) => Number(t.story!.true)));

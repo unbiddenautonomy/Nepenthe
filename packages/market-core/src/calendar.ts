@@ -30,6 +30,9 @@ export const weekday = (day: Day): number => (dayNumber(day) + 2) % 7;
 export const shift = (day: Day, days: number): Day => dayOf(dayNumber(day) + days);
 const monthOf = (day: Day): string => day.slice(0, 7);
 
+/** The first day of the calendar. No session is asked for before it. */
+export const CALENDAR_BEGINS: Day = `${Object.keys(calendar.holidays).sort()[0]!}-01-01`;
+
 /** Whether the exchange holds a full session. Beyond the last year with a list of holidays, every weekday does. */
 export const isTradingDay = (day: Day): boolean => openWeekends.has(day) || (weekday(day) < 5 && !shut.has(day));
 

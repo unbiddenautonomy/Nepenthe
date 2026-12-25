@@ -1,0 +1,31 @@
+import type { Account, OrderChange, OrderRequest } from './broker.ts';
+import type { About, Clock, Interval, Time, Update, Watch } from './feed.ts';
+
+/**
+ * How the two contracts travel: from the thread that runs the market to a window, and back. A question carries a number, and
+ * its answer the same one.
+ */
+export type Question =
+  | { kind: 'place'; order: OrderRequest }
+  | { kind: 'change'; id: number; change: OrderChange }
+  | { kind: 'cancel'; id: number }
+  | { kind: 'margin'; orders: OrderRequest[] }
+  | { kind: 'candles'; id: string; interval: Interval; from: Time; to: Time };
+export type ToMarket =
+  | { kind: 'hello' }
+  | { kind: 'ask'; ask: number; question: Question }
+  | { kind: 'watch'; watch: number; what: Watch }
+  | { kind: 'unwatch'; watch: number }
+  | { kind: 'speed'; speed: number }
+  | { kind: 'step'; seconds: number };
+
+/** What has changed since the last one. Its parts belong to one moment, so a fill reaches the blotter with the trade that made it. */
+export interface Frame { kind: 'frame'; clock?: Clock; account?: Account; updates: { watch: number; updates: Update[] }[] }
+export type FromMarket =
+  | { kind: 'about'; about: About; clock: Clock; account: Account }
+  | { kind: 'answer'; ask: number; value: unknown }
+  | { kind: 'fault'; ask: number; says: string }
+  | Frame;
+
+/** Anything that carries messages both ways: a worker, or a port to another window. */
+export interface Channel<Out, In> { post(message: Out): void; listen(on: (message: In) => void): void }

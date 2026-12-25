@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p . && vite build",
+    "build": "node scripts/check-rules.ts && tsc -p . && vite build",
+    "test": "node --test \"tests/*.test.ts\"",
+    "desk-test": "node proofs/desk-test.ts",
     "chart-test": "node proofs/chart-test.ts",
     "pocket-test": "node proofs/pocket-test.ts",
     "one-file": "node proofs/one-file.ts"
@@ -13,6 +15,7 @@
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@nepenthe/market-core": "0.1.0",
     "lightweight-charts": "^5.4.0",
     "solid-js": "^1.9.21"
   },

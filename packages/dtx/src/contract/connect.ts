@@ -1,0 +1,60 @@
+import type { Account, Ack, Broker, MarginQuote } from './broker.ts';
+import type { Candle, Clock, Controls, Feed, Update } from './feed.ts';
+import type { Channel, FromMarket, Question, ToMarket } from './messages.ts';
+
+export interface Desk { feed: Feed; broker: Broker; /** Only a market with a clock to turn has them. */ controls?: Controls }
+
+/** A window's end of the two contracts. It resolves once the market has said what it is. */
+export function connect(channel: Channel<ToMarket, FromMarket>): Promise<Desk> {
+  return new Promise((ready) => {
+    let clock: Clock, account: Account, numbers = 0;
+    const asked = new Map<number, { answer: (value: never) => void; fail: (why: Error) => void }>(), watching = new Map<number, (updates: Update[]) => void>();
+    const clocks = new Set<(c: Clock) => void>(), accounts = new Set<(a: Account) => void>();
+    const ask = <T>(question: Question): Promise<T> => new Promise((answer, fail) => { const n = ++numbers; asked.set(n, { answer, fail }); channel.post({ kind: 'ask', ask: n, question }); });
+    const hear = <T>(all: Set<T>, on: T) => { all.add(on); return () => { all.delete(on); }; };
+
+    channel.listen((m) => {
+      if (m.kind === 'frame') {
+        // Everything is up to date before anyone is told, so whoever hears first can read the rest.
+        if (m.clock) clock = m.clock;
+        if (m.account) account = m.account;
+        for (const u of m.updates) watching.get(u.watch)?.(u.updates);
+        if (m.account) for (const on of accounts) on(account);
+        if (m.clock) for (const on of clocks) on(clock);
+      } else if (m.kind === 'about') {
+        const { about } = m;
+        clock = m.clock;
+        account = m.account;
+        ready({
+          feed: {
+            about,
+            clock: () => clock,
+            onClock: (on) => hear(clocks, on),
+            subscribe(what, on) {
+              const watch = ++numbers;
+              watching.set(watch, on);
+              channel.post({ kind: 'watch', watch, what });
+              return () => { if (watching.delete(watch)) channel.post({ kind: 'unwatch', watch }); };
+            },
+            candles: (id, interval, from, to) => ask<Candle[]>({ kind: 'candles', id, interval, from, to }),
+          },
+          broker: {
+            paper: true,
+            place: (order) => ask<Ack>({ kind: 'place', order }),
+            change: (id, change) => ask<Ack>({ kind: 'change', id, change }),
+            cancel: (id) => ask<Ack>({ kind: 'cancel', id }),
+            margin: (orders) => ask<MarginQuote>({ kind: 'margin', orders }),
+            account: () => account,
+            onAccount: (on) => hear(accounts, on),
+          },
+          ...(about.can.clockControl ? { controls: { speed: (speed) => { channel.post({ kind: 'speed', speed }); }, step: (seconds) => { channel.post({ kind: 'step', seconds }); } } } : {}),
+        });
+      } else {
+        const waiting = asked.get(m.ask);
+        asked.delete(m.ask);
+        if (m.kind === 'answer') waiting?.answer(m.value as never); else waiting?.fail(new Error(m.says));
+      }
+    });
+    channel.post({ kind: 'hello' });
+  });
+}

@@ -19,6 +19,7 @@ jobs:
       - run: npm run build -w @nepenthe/newsroom
       - run: npm test -w @nepenthe/newsroom
       - run: npm run build -w @nepenthe/dtx
+      - run: npm test -w @nepenthe/dtx
   browsers:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -33,6 +34,8 @@ jobs:
       - name: How fast the fifty companies run in each engine
         run: npm run speed -w @nepenthe/market-core
       - run: npm run build -w @nepenthe/dtx
+      - name: The market, its feed and its broker in a thread of their own
+        run: for engine in chromium firefox webkit; do npm run desk-test -w @nepenthe/dtx -- $engine || exit 1; done
       - name: Orders, drawings and special bars on the chart library
         run: npm run chart-test -w @nepenthe/dtx
       - name: The phone screens at three widths
@@ -49,3 +52,5 @@ jobs:
         run: npm run calibrate -w @nepenthe/market-core -- 20 --check
       - name: What news does to prices, against the ghost
         run: npm run check-news -w @nepenthe/market-core -- 200 --check
+      - name: History on a chart against the same days traded in full
+        run: npm run check-history -w @nepenthe/market-core -- 20 --check

@@ -1,4 +1,4 @@
-import { TICKERS, type Ticker } from '@nepenthe/market-core';
+import { TICKERS, type Ticker } from '../wire/rooms.ts';
 
 /** How people name each room, and one description of it for headlines that do not. */
 export const ROOMS: Record<Ticker, { names: string[]; aliases: string[]; about: string }> = {

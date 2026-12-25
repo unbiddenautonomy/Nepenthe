@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PRESS, TICKERS } from '@nepenthe/market-core';
+import { PRESS } from '@nepenthe/market-core';
+import { TICKERS } from '../wire/rooms.ts';
 import { TEMPLATES } from '../wire/templates.ts';
 
 test('every line fits, names its room and says its thing once', () => {

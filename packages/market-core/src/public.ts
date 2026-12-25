@@ -1,19 +1,31 @@
-import type { Cents, Tick, Ticker } from './units.ts';
+import type { Ended, Refusal } from './book.ts';
+import type { Day } from './calendar.ts';
+import type { Phase, Taking } from './exchange.ts';
+import type { Paise, Tick, Ticker } from './units.ts';
 
 /** What anyone may see: the screens, the signals, the models and the strategies read these and nothing else. */
 export interface DaySettings {
-  ruleset: number; seed: string; wire: 'calm' | 'normal' | 'busy';
+  ruleset: number;
+  /** The world. One seed is one market on every date. */
+  seed: string;
+  date: Day;
+  wire: 'calm' | 'normal' | 'busy';
   /** Parts of the day to leave switched off. */
   off?: System[];
 }
 export type System = 'stories' | 'mill' | 'neutral' | 'leaks' | 'links';
 
 export type OrderInput = {
-  type: 'order'; ticker: Ticker; side: 'buy' | 'sell'; kind: 'market' | 'limit' | 'stop' | 'stop-limit'; qty: number; px?: Cents; stopPx?: Cents;
+  type: 'order'; ticker: Ticker; side: 'buy' | 'sell'; kind: 'market' | 'limit' | 'stop' | 'stop-limit'; qty: number; px?: Paise; stopPx?: Paise;
+  /** Trades at once what it can, and is cancelled for the rest. */
+  now?: boolean;
+  /** The most the book shows of it at a time. */
+  shows?: number;
 };
-/** `orderId` is the id the order's input was stamped with. */
+/** `orderId` is the id the order's input was stamped with. What is left out stays as it was. */
+export type ChangeInput = { type: 'change'; orderId: number; qty?: number; px?: Paise; stopPx?: Paise };
 export type CancelInput = { type: 'cancel'; orderId: number };
-/** A visitor's headline as their own device read it. Its words never enter the market. `*` is news for the whole building. */
+/** A visitor's headline as their own device read it. Its words never enter the market. `*` is news for the whole market. */
 export type RumourInput = {
   type: 'rumour'; ticker: Ticker | '*';
   /** -100 for terrible news to 100 for wonderful. */
@@ -21,34 +33,59 @@ export type RumourInput = {
   /** The rest run from 0 to 100. */
   confidence: number; credibility: number; novelty: number;
 };
-export type Input = OrderInput | CancelInput | RumourInput;
+export type Input = OrderInput | ChangeInput | CancelInput | RumourInput;
 
 /** An input, the tick it acts on, and its number in the day. The number stays the same in a ghost that leaves others out. */
 export interface Stamped<I> { id: number; tick: Tick; input: I }
 
+export interface Instrument {
+  id: Ticker; name: string; industry: string;
+  /** The smallest step of a price today. */
+  tick: Paise;
+  /** Yesterday's close. */
+  previousClose: Paise;
+}
+export interface DepthLevel { px: Paise; qty: number; orders: number }
+
 export interface Quote {
   /** 0 when that side of the book is empty. */
-  bid: Cents; ask: Cents; bidQty: number; askQty: number;
-  /** Five levels a side, the best first. */
-  bids: { px: Cents; qty: number }[]; asks: { px: Cents; qty: number }[];
-  last: Cents; open: Cents; volume: number; halted: boolean;
+  bid: Paise; ask: Paise; bidQty: number; askQty: number;
+  last: Paise;
+  /** Yesterday's close. */
+  previousClose: Paise;
+  /** These three are 0 until the first trade, and the close until the day has one. */
+  open: Paise; high: Paise; low: Paise; close: Paise;
+  volume: number;
+  /** Paise that changed hands. */
+  value: number;
+  /** No order may be priced outside these now. */
+  bandLow: Paise; bandHigh: Paise;
+  /** What an auction would do if it ended now, while one collects orders. `left` is above 0 when buyers are left over. */
+  auction?: { px: Paise; qty: number; left: number; reference: Paise };
 }
 
 export interface Trade {
-  tick: Tick; px: Cents; qty: number;
+  tick: Tick; px: Paise; qty: number;
   /** Who arrived. `cross` is a trade in an auction, where nobody did. */
   side: 'buy' | 'sell' | 'cross';
   /** Anonymous trader numbers. The visitor is 0. */
   buyer: number; seller: number;
 }
 
-export interface AccountOrder {
-  id: number; input: OrderInput; filled: number;
-  /** `refused` would have spent or shorted more than the account is worth. */
-  state: 'open' | 'filled' | 'cancelled' | 'refused';
+/** Why the exchange turned an order away: a rule of the book, no session to take it, or an auction that has stopped taking market orders. */
+export type Refused = Refusal | 'closed' | 'limits only';
+export interface PlacedOrder {
+  id: number;
+  /** As sent, with later changes to its prices. */
+  input: OrderInput;
+  filled: number;
+  /** Shares still to trade. */
+  left: number;
+  /** `waiting` is a stop not reached yet, and `held` a market order collected in an auction. */
+  state: 'resting' | 'waiting' | 'held' | 'filled' | 'cancelled' | 'refused';
+  why?: Refused | Exclude<Ended, ''>;
 }
-export interface Fill { orderId: number; tick: Tick; ticker: Ticker; side: 'buy' | 'sell'; px: Cents; qty: number }
-export interface Account { cash: Cents; shares: Record<Ticker, number>; orders: AccountOrder[]; fills: Fill[] }
+export interface Fill { orderId: number; tick: Tick; ticker: Ticker; side: 'buy' | 'sell'; px: Paise; qty: number }
 
 export type StorySource = 'notices' | 'wire' | 'talk';
 export type HeadlineKind = 'report' | 'development' | 'confirm' | 'deny' | 'result' | 'rumour' | 'neutral';
@@ -62,32 +99,45 @@ export interface Headline {
   /** 0.5, 1 or 2 for a small, medium or large story. */
   size: number;
 }
-/** A headline reaching a ticker. Linked ones land a moment later, on the rooms the news touches. */
+/** A headline reaching a company. Linked ones land a moment later, on others in its industry. */
 export interface Flag { headline: number; tick: Tick; ticker: Ticker; score: number; linked: boolean }
 
 export interface PublicView {
   /** Ticks finished so far. The next input acts on this tick. */
   readonly tick: Tick;
+  readonly date: Day;
+  readonly phase: Phase;
+  readonly taking: Taking;
+  /** The index's move from yesterday's close, as a fraction. */
+  readonly indexMove: number;
+  readonly instruments: readonly Instrument[];
   quote(ticker: Ticker): Quote;
+  /** One side of a book, the best level first. */
+  depth(ticker: Ticker, side: 'bids' | 'asks', levels: number): DepthLevel[];
   /** Trades from a tick onwards, the oldest first. */
-  trades(ticker: Ticker, since: Tick): readonly Trade[];
+  trades(ticker: Ticker, since: Tick): Trade[];
   /** Headlines from a tick onwards, the oldest first. */
   headlines(since: Tick): readonly Headline[];
   flags(since: Tick): readonly Flag[];
   /** How far the crowd believes a source today, from 0 to 1. */
   trust(source: StorySource): number;
-  /** The visitor's own orders, holdings and cash. */
-  account(): Account;
+  /** The visitor's own orders and fills. What they may afford is their broker's business. */
+  orders(): PlacedOrder[];
+  fills(since: Tick): readonly Fill[];
 }
 
 export interface Market {
   readonly view: PublicView;
-  /** Stamped with the next tick. */
-  submit(input: Input): void;
-  /** Runs this many ticks, or to the end of the day. */
+  /** Stamps an input with the next tick, and gives its number. */
+  submit(input: Input): number;
+  /** Runs this many ticks, or to the end of the day. How they are divided changes nothing. */
   step(ticks: number): void;
   /** With the day's settings, all a replay needs. */
   inputs(): Stamped<Input>[];
   /** A fingerprint of every trade so far. */
   hash(): string;
+  /** The ticks at which the whole day was saved. */
+  checkpoints(): Tick[];
+  /** Another market as this one stood when a tick began, free to go on differently. Later inputs are left behind. */
+  fork(at?: Tick): Market;
 }

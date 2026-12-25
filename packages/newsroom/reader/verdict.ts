@@ -1,4 +1,4 @@
-import type { Ticker } from '@nepenthe/market-core';
+import type { Ticker } from '../wire/rooms.ts';
 
 /** What a reader makes of one headline. Both readers answer in this shape, so the market never knows which one ran. */
 export interface Verdict {

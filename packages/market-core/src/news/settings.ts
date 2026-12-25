@@ -1,18 +1,19 @@
 import type { StorySource } from '../public.ts';
-import type { Tick, Ticker } from '../units.ts';
+import { HOURS } from '../rulebook.ts';
+import type { Tick } from '../units.ts';
 
 /** How news works. `npm run check-news` measures what these settings give against the plan's checks. */
 export const NEWS = {
-  /** Move in what the crowd believes for a shock of strength 1 on a ticker of average volatility. */
-  move: 0.01,
-  /** No shock moves belief by more than this. */
-  moveLimit: 0.05,
+  /** Move in what the crowd believes for a shock of strength 1, as a share of the company's usual day. */
+  move: 2 / 3,
+  /** No shock moves belief by more than this many usual days. */
+  moveLimit: 10 / 3,
   visitorSize: 1.5,
-  /** A headline for the whole building reaches every ticker at this share. */
-  wholeHouse: 1 / 3,
-  /** Shocks on one ticker land at least this far apart. */
+  /** A headline for the whole market reaches every company at this share. */
+  wholeMarket: 1 / 3,
+  /** Shocks on one company land at least this far apart. */
   apart: 20 as Tick,
-  rumourHalfLife: 450 as Tick,
+  rumourHalfLife: 2700 as Tick,
   /** A reader at least this sure moves the crowd by the full amount. */
   sureEnough: 60,
   /** What a line that only repeats recent news still counts for. */
@@ -36,11 +37,11 @@ export const NEWS = {
     lean: 0.02,
   },
   wire: {
-    /** Lines sit in slots ten seconds apart and are then moved about, never closer than `gap`. */
-    first: 200 as Tick,
-    slot: 100 as Tick,
+    /** Lines sit in slots a little over ten minutes apart and are then moved about, never closer than `gap`. */
+    first: HOURS.opens + 300,
+    slot: 640 as Tick,
     slots: 33,
-    gap: 80 as Tick,
+    gap: 500 as Tick,
     density: {
       calm: { stories: [4, 5], mill: 1, neutral: 1, most: 14 },
       normal: { stories: [7, 8], mill: 2, neutral: 2, most: 24 },
@@ -60,7 +61,7 @@ export const NEWS = {
   sources: {
     notices: { share: 0.25, record: 1, good: 1, bad: 1, goodDays: 1, bySize: [0, 0, 0] },
     wire: { share: 0.42, record: 0.9, good: 0.97, bad: 0.76, goodDays: 2 / 3, bySize: [0, 0, 0] },
-    /** A large claim from Lift Talk is false more often than a small one. The adjustments average nothing. */
+    /** A large claim in chatter is false more often than a small one. The adjustments average nothing. */
     talk: { share: 0.33, record: 0.5, good: 0.65, bad: 0.35, goodDays: 0.5, bySize: [0.1, -0.023, -0.28] },
   } satisfies Record<StorySource, unknown>,
   /** How many stories a source's long-run record counts for against today's. */
@@ -69,18 +70,14 @@ export const NEWS = {
   leaks: {
     /** Share of true stories one trader learns early. */
     share: 1 / 3,
-    early: [50, 150],
-    every: 10 as Tick,
+    early: [300, 900],
+    every: 60 as Tick,
     size: 700,
     /** When the trader starts to sell out, after the headline. */
-    leaves: 100 as Tick,
+    leaves: 600 as Tick,
   },
-  /** How news for one room touches another, as a share of its strength. */
-  links: [
-    { from: 'CLUB', to: 'REST', share: 0.3 }, { from: 'CLUB', to: 'FLAT', share: -0.25 },
-    { from: 'REST', to: 'CLUB', share: 0.15 }, { from: 'FLAT', to: 'PRLR', share: 0.15 },
-    { from: 'GRGE', to: 'DECK', share: 0.2 }, { from: 'DECK', to: 'GRGE', share: 0.15 },
-    { from: 'PRLR', to: 'CLUB', share: -0.15 },
-  ] as { from: Ticker; to: Ticker; share: number }[],
-  linkDelay: [10, 30],
+  /** What news of one company does to the two largest others in its industry, as a share of its strength. */
+  link: 0.2,
+  links: 2,
+  linkDelay: [60, 180],
 };

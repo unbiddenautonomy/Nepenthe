@@ -2,12 +2,12 @@ import type { Tick } from './units.ts';
 
 /** The visitor's press: how often it prints, and how the crowd tires of one voice. */
 export const PRESS = {
-  reset: 100 as Tick,
+  reset: 600 as Tick,
   length: 80,
   /** Each headline costs this much credibility out of 100, and it returns evenly over `returns`. */
   cost: 25,
-  returns: 600 as Tick,
-  /** What saying the same thing about the same ticker again counts for. */
+  returns: 3600 as Tick,
+  /** What saying the same thing about the same company again counts for. */
   repeat: 0.5,
 };
 

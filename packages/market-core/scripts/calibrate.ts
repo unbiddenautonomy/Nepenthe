@@ -1,75 +1,97 @@
 /**
- * Measures the crowd against the plan's calibration table. Usage: node scripts/calibrate.ts [days] [--check]
- * `--check` stops with an error when a target is missed, which is how the build runs it.
+ * Measures the crowd in each of the fifty companies, on days with no news. Usage: node scripts/calibrate.ts [days] [--check]
+ * `--check` stops with an error when a target is missed, which is how the build runs it. The fuller tests of realism come with slice 17.
  */
-import { openDay, openGhost, RULESET, TICKERS, DAY_TICKS, OPEN_PRICE, type Market, type Ticker } from '../src/index.ts';
+import { hidden } from '../src/hidden.ts';
+import { HOURS, openGhost, RULESET, type Market, type Ticker } from '../src/index.ts';
+import { makeDay } from '../src/day.ts';
+import { CROWD } from '../src/crowd/settings.ts';
+import { COMPANIES } from '../src/rulebook.ts';
 import { about, daysAsked, mean, onEveryCore, report } from './workers.ts';
 
-const HIT = 1200, SECOND = 10;
-interface Quiet { move: number; spread: number; within: number; empty: number; trades: number; volume: number; /** Sums for the correlation of one-second returns: r², r·next, r⁴. */ mid: number[]; last: number[] }
-interface Hit { ticker: number; way: number; qty: number; best: number; /** Gap to the ghost, in cents the way of the order, at each second after it. */ gap: number[]; cost: number }
+const MINUTE = 60, OPEN_TICKS = HOURS.closes - HOURS.opens;
+interface Quiet {
+  company: number; move: number; gap: number; /** The gap the auction found against the one in the hidden value. */ found: number;
+  spread: number; bare: number; trades: number; turnover: number; opening: number; closing: number;
+  /** Sums for the correlation of one-minute returns: r², r·next, r⁴, and how many. */
+  returns: number[];
+}
+interface Hit { best: number; qty: number; /** Gap to the ghost the way of the order, in usual seconds' moves, at each tick asked for. */ gap: number[]; cost: number }
 
 const middleOf = (m: Market, t: Ticker) => { const q = m.view.quote(t); return q.bid && q.ask ? (q.bid + q.ask) / 2 : q.last; };
-const sums = (path: number[]) => {
-  const r = path.slice(1).map((p, i) => Math.log(p / path[i]!));
-  let a = 0, b = 0, c = 0;
-  r.forEach((x, i) => { a += x * x; c += x ** 4; if (i) b += x * r[i - 1]!; });
-  return [a, b, c, r.length];
-};
+const quietDay = (seed: string, id: Ticker) => makeDay({ ruleset: RULESET, seed, date: '2026-12-24', wire: 'normal', off: ['stories', 'mill'] }, { companies: [id] });
+const secondOf = (id: Ticker) => { const c = COMPANIES.find((x) => x.id === id)!; return c.level * c.volatility * Math.sqrt((1 - CROWD.value.overnight) / OPEN_TICKS); };
 
-function quietDay(seed: string): Quiet[] {
-  const m = openDay({ ruleset: RULESET, seed, wire: 'normal', off: ['stories', 'mill'] });
-  const paths = TICKERS.map(() => ({ mid: [] as number[], last: [] as number[], spread: 0, within: 0, empty: 0, n: 0 }));
-  for (let t = 1; t <= DAY_TICKS; t++) {
+function quiet(job: number): Quiet {
+  const company = job % COMPANIES.length, { id } = COMPANIES[company]!, m = quietDay(`quiet-${job}`, id), { tick, previousClose } = m.view.instruments[0]!;
+  m.step(HOURS.opens);
+  const { open, volume: opening } = m.view.quote(id), fair = hidden(m).fair(id), path = [open], spreads: number[] = [];
+  let bare = 0;
+  for (let t = 1; t <= OPEN_TICKS; t++) {
     m.step(1);
-    TICKERS.forEach(({ id }, i) => {
-      const q = m.view.quote(id), p = paths[i]!;
-      if (!q.bid || !q.ask) p.empty++;
-      else { const s = q.ask - q.bid; p.spread += s; p.n++; if (s >= 2 && s <= 6) p.within++; }
-      if (t % SECOND === 0) { p.mid.push((q.bid + q.ask) / 2); p.last.push(q.last); }
-    });
+    const q = m.view.quote(id);
+    if (!q.bid || !q.ask) bare++; else spreads.push((q.ask - q.bid) / tick);
+    if (t % MINUTE === 0) path.push(middleOf(m, id));
   }
-  return TICKERS.map(({ id }, i) => {
-    const p = paths[i]!, q = m.view.quote(id);
-    return { move: Math.log(p.mid.at(-1)! / OPEN_PRICE), spread: p.spread / p.n, within: p.within / p.n, empty: p.empty / DAY_TICKS, trades: m.view.trades(id, 0).length, volume: q.volume, mid: sums(p.mid), last: sums(p.last) };
-  });
+  const before = m.view.quote(id), r = path.slice(1).map((p, i) => Math.log(p / path[i]!));
+  m.step(Infinity);
+  const after = m.view.quote(id), returns = [0, 0, 0, r.length];
+  r.forEach((x, i) => { returns[0]! += x * x; returns[2]! += x ** 4; if (i) returns[1]! += x * r[i - 1]!; });
+  spreads.sort((a, b) => a - b);
+  return {
+    company, move: Math.log(path.at(-1)! / open), gap: Math.log(open / previousClose), found: Math.log(open / fair), spread: spreads[spreads.length >> 1]!, bare: bare / OPEN_TICKS,
+    trades: m.view.trades(id, 0).length, turnover: after.value / 100, opening: opening / after.volume, closing: (after.volume - before.volume) / after.volume, returns,
+  };
 }
 
+const LOOKS = [2, 10, 60, 300, 1200];
 /** One order ten times the best quote's size, and the same day without it. */
-function hitDay(n: number): Hit {
-  const day = { ruleset: RULESET, seed: `hit-${n}`, wire: 'normal' as const, off: ['stories' as const, 'mill' as const] }, ticker = n % TICKERS.length, way = n % (2 * TICKERS.length) < TICKERS.length ? 1 : -1, { id } = TICKERS[ticker]!;
-  const real = openDay(day);
-  real.step(HIT);
-  const ghost = openGhost(real, () => true);
+function hit(job: number): Hit {
+  const { id } = COMPANIES[job % COMPANIES.length]!, way = job % (2 * COMPANIES.length) < COMPANIES.length ? 1 : -1, real = quietDay(`hit-${job}`, id), second = secondOf(id);
+  real.step(HOURS.opens + 1800 + job * 97 % 12_000);
   const q = real.view.quote(id), best = way === 1 ? q.askQty : q.bidQty, before = middleOf(real, id);
   real.submit({ type: 'order', ticker: id, side: way === 1 ? 'buy' : 'sell', kind: 'market', qty: best * 10 });
-  const gap: number[] = [];
-  real.step(2); ghost.step(2);
-  gap.push((middleOf(real, id) - middleOf(ghost, id)) * way);
-  real.step(8); ghost.step(8);
-  for (let s = 1; s <= 120; s++) { gap.push((middleOf(real, id) - middleOf(ghost, id)) * way); real.step(SECOND); ghost.step(SECOND); }
-  const fills = real.view.account().fills, qty = fills.reduce((a, f) => a + f.qty, 0);
-  return { ticker, way, qty, best, gap, cost: qty ? (fills.reduce((a, f) => a + f.px * f.qty, 0) / qty - before) * way : 0 };
+  const ghost = openGhost(real, () => true), gap: number[] = [];
+  let at = 0;
+  for (const look of LOOKS) { real.step(look - at); ghost.step(look - at); at = look; gap.push((middleOf(real, id) - middleOf(ghost, id)) * way / second); }
+  const fills = real.view.fills(0), qty = fills.reduce((a, f) => a + f.qty, 0);
+  return { best, qty, gap, cost: qty ? (fills.reduce((a, f) => a + f.px * f.qty, 0) / qty - before) * way / second : 0 };
 }
 
-const days = daysAsked(500), done = await onEveryCore(import.meta.url, days, (i) => ({ quiet: quietDay(`quiet-${i}`), hit: hitDay(i) }));
-const quiet = done.map((d) => d.quiet), hits = done.map((d) => d.hit), { want, done: finish } = report();
+const days = daysAsked(20), done = await onEveryCore(import.meta.url, days * COMPANIES.length, (i) => ({ quiet: quiet(i), hit: hit(i) }));
+const { want, done: finish } = report(), root = (x: number[]) => Math.sqrt(mean(x.map((v) => v * v)));
 
-console.log(`${days} days with no news\n`);
-console.log('ticker  move/target  spread  in 2-6c  empty   trades  shares/day  lag-1 mid  lag-1 last  kurtosis');
-TICKERS.forEach(({ id, volatility }, i) => {
-  const d = quiet.map((q) => q[i]!), move = Math.sqrt(mean(d.map((x) => x.move ** 2))) / (0.015 * volatility), spread = mean(d.map((x) => x.spread));
-  const total = (k: 'mid' | 'last') => [0, 1, 2, 3].map((j) => d.reduce((a, x) => a + x[k][j]!, 0));
-  const [a, b, c, n] = total('mid') as [number, number, number, number], [la, lb] = total('last') as [number, number], lag = b / a, lagLast = lb / la;
-  console.log(`${id}    ${move.toFixed(3)}        ${spread.toFixed(2)}    ${(100 * mean(d.map((x) => x.within))).toFixed(1)}%    ${(100 * mean(d.map((x) => x.empty))).toFixed(2)}%   ${mean(d.map((x) => x.trades)).toFixed(0)}    ${(mean(d.map((x) => x.volume)) / 1e6).toFixed(2)}m       ${lag.toFixed(3)}      ${lagLast.toFixed(3)}       ${(c * n / a / a).toFixed(2)}`);
-  want(`${id} movement`, Math.abs(move - 1) <= 0.15, `${(move * 1.5 * volatility).toFixed(2)}% a day against ${(1.5 * volatility).toFixed(2)}%`);
-  want(`${id} spread`, spread >= 2 && spread <= 6, `${spread.toFixed(2)} cents`);
-  want(`${id} returns`, Math.abs(lag) < 0.1 && Math.abs(lagLast) < 0.1, `one second to the next, ${lag.toFixed(3)} at the middle and ${lagLast.toFixed(3)} at the last price`);
+console.log(`${days} days of each company with no news\n`);
+console.log('company       day/target  gap/target  spread   turnover/target  trades  opening  closing  minute lag  kurtosis');
+const rows = COMPANIES.map((c, i) => {
+  const d = done.filter((x) => x.quiet.company === i).map((x) => x.quiet), sums = [0, 1, 2, 3].map((k) => d.reduce((a, x) => a + x.returns[k]!, 0)) as [number, number, number, number];
+  const row = {
+    ...c, move: root(d.map((x) => x.move)) / (c.volatility * Math.sqrt(1 - CROWD.value.overnight)), gap: root(d.map((x) => x.gap)) / (c.volatility * Math.sqrt(CROWD.value.overnight)),
+    spread: mean(d.map((x) => x.spread)), traded: mean(d.map((x) => x.turnover)) / c.turnover, trades: mean(d.map((x) => x.trades)), opening: mean(d.map((x) => x.opening)), closing: mean(d.map((x) => x.closing)),
+    lag: sums[1] / sums[0], kurtosis: sums[2] * sums[3] / sums[0] ** 2, sums, days: d,
+  };
+  console.log([c.id.padEnd(12), row.move.toFixed(2).padStart(8), row.gap.toFixed(2).padStart(11), row.spread.toFixed(1).padStart(10), row.traded.toFixed(2).padStart(13), row.trades.toFixed(0).padStart(12),
+    `${(100 * row.opening).toFixed(1)}%`.padStart(8), `${(100 * row.closing).toFixed(1)}%`.padStart(8), row.lag.toFixed(3).padStart(10), row.kurtosis.toFixed(2).padStart(9)].join(' '));
+  return row;
 });
 
-const at = (s: number) => about(hits.map((h) => h.gap[s]!)), peak = at(0), later = at(30), back = 1 - later[0] / peak[0];
-console.log(`\nAn order ten times the best quote, ${mean(hits.map((h) => h.qty)).toFixed(0)} shares on average, paid ${mean(hits.map((h) => h.cost)).toFixed(1)} cents from the middle`);
-console.log(`Gap to the ghost in cents at 0, 1, 5, 10, 30, 60 and 120 s: ${[0, 1, 5, 10, 30, 60, 120].map((s) => at(s).map((x) => x.toFixed(1)).join('±')).join('  ')}`);
-want('impact', peak[0] - peak[1] >= 10, `${peak[0].toFixed(1)} cents, give or take ${peak[1].toFixed(1)}`);
-want('recovery', back >= 0.3, `${(100 * back).toFixed(0)}% within 30 seconds`);
+const all = rows.flatMap((r) => r.days), busy = new Set([...COMPANIES].sort((a, b) => b.turnover - a.turnover).slice(0, 20).map((c) => c.id)), wide = (is: boolean) => rows.filter((r) => busy.has(r.id) === is);
+const range = (x: number[], digits = 2) => `${Math.min(...x).toFixed(digits)} to ${Math.max(...x).toFixed(digits)}`, move = root(rows.map((r) => r.move)), gap = root(rows.map((r) => r.gap));
+console.log('');
+want('a day moves as far as it should', Math.abs(move - 1) <= 0.1, `${move.toFixed(3)} of the target over all fifty`);
+want('and so does a night', Math.abs(gap - 1) <= 0.1, `${gap.toFixed(3)} of the target`);
+want('the opening auction finds the price', root(all.map((d) => d.found)) < 0.1 * root(all.map((d) => d.gap)), `off by ${(1e4 * root(all.map((d) => d.found))).toFixed(1)} basis points, on gaps of ${(1e4 * root(all.map((d) => d.gap))).toFixed(0)}`);
+want('spreads of the twenty busiest', mean(wide(true).map((r) => r.spread)) <= 2.5, `${range(wide(true).map((r) => r.spread), 1)} ticks, ${mean(wide(true).map((r) => r.spread)).toFixed(1)} on average`);
+want('spreads of the rest', Math.max(...wide(false).map((r) => r.spread)) < 5.5, `${range(wide(false).map((r) => r.spread), 1)} ticks, ${mean(wide(false).map((r) => r.spread)).toFixed(1)} on average`);
+want('both sides quoted', mean(all.map((d) => d.bare)) < 0.001, `on ${(100 * (1 - mean(all.map((d) => d.bare)))).toFixed(3)}% of seconds`);
+want('turnover', rows.every((r) => Math.abs(r.traded - 1) < 0.3), `${range(rows.map((r) => r.traded))} of each company's usual day`);
+want('auctions', mean(rows.map((r) => r.closing)) > 0.03 && mean(rows.map((r) => r.closing)) < 0.12, `the closing one is ${(100 * mean(rows.map((r) => r.closing))).toFixed(1)}% of the day and the opening one ${(100 * mean(rows.map((r) => r.opening))).toFixed(1)}%`);
+const lag = rows.reduce((a, r) => a + r.sums[1] / r.sums[0], 0) / rows.length;
+want('one minute says little of the next', Math.abs(lag) < 0.05, `correlation ${lag.toFixed(3)}`);
+
+const hits = done.map((d) => d.hit), at = (i: number) => about(hits.map((h) => h.gap[i]!)), [peak, wide95] = at(0), later = at(LOOKS.indexOf(300))[0];
+console.log(`\nAn order ten times the best quote paid ${mean(hits.map((h) => h.cost)).toFixed(1)} usual seconds' moves from the middle`);
+console.log(`Gap to the ghost in the same measure after ${LOOKS.join(', ')} s: ${LOOKS.map((_, i) => at(i).map((x) => x.toFixed(2)).join('±')).join('  ')}`);
+want('a large order moves the price', peak - wide95 >= 2, `${peak.toFixed(1)} usual seconds' moves, give or take ${wide95.toFixed(1)}`);
+want('and some of it comes back', 1 - later / peak >= 0.3, `${(100 * (1 - later / peak)).toFixed(0)}% within five minutes`);
 finish();

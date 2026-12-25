@@ -1,4 +1,4 @@
-import type { Ticker } from '@nepenthe/market-core';
+import type { Ticker } from '../wire/rooms.ts';
 import { namedRoom, nearestRoom } from './rooms.ts';
 import { LABELS, type Label, type Verdict } from './verdict.ts';
 

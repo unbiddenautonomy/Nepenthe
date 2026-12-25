@@ -1,21 +1,35 @@
-import type { Cents } from './units.ts';
+import type { Paise } from './units.ts';
+
+/** Traders who may hold any company: the visitor, who is 0, and those who trade the whole market. The rest hold one company each. */
+export const EVERYWHERE = 64;
 
 /** Who holds what. Every trade moves cash one way and shares the other, so neither is ever made or lost. */
 export class Ledger {
-  readonly cash: number[];
-  /** Shares by ticker, then by owner. */
-  readonly shares: number[][];
+  readonly cash: Float64Array;
+  /** Shares by instrument, then by the traders who may hold it. */
+  private readonly shares: Float64Array[];
+  private readonly crowd: number;
 
-  constructor(owners: number, tickers: number) {
-    this.cash = new Array<number>(owners).fill(0);
-    this.shares = Array.from({ length: tickers }, () => new Array<number>(owners).fill(0));
+  /** `crowd` is how many traders each instrument has to itself. */
+  constructor(instruments: number, crowd: number) {
+    this.crowd = crowd;
+    this.cash = new Float64Array(EVERYWHERE + instruments * crowd);
+    this.shares = Array.from({ length: instruments }, () => new Float64Array(EVERYWHERE + crowd));
   }
 
-  trade(ticker: number, px: Cents, qty: number, buyer: number, seller: number): void {
-    const shares = this.shares[ticker]!;
+  /** The first number of the traders one instrument has to itself. */
+  firstOf(instrument: number): number { return EVERYWHERE + instrument * this.crowd; }
+  held(instrument: number, owner: number): number { return this.shares[instrument]![this.place(instrument, owner)]!; }
+  /** Every holding in an instrument, which come to nothing between them. */
+  holdings(instrument: number): number[] { return [...this.shares[instrument]!]; }
+
+  trade(instrument: number, px: Paise, qty: number, buyer: number, seller: number): void {
+    const shares = this.shares[instrument]!;
     this.cash[buyer]! -= px * qty;
     this.cash[seller]! += px * qty;
-    shares[buyer]! += qty;
-    shares[seller]! -= qty;
+    shares[this.place(instrument, buyer)]! += qty;
+    shares[this.place(instrument, seller)]! -= qty;
   }
+
+  private place(instrument: number, owner: number): number { return owner < EVERYWHERE ? owner : owner - instrument * this.crowd; }
 }

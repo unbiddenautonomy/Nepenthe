@@ -1,23 +1,54 @@
 import type { Book, Order } from '../book.ts';
-import type { Cents, Way } from '../units.ts';
+import type { Ledger } from '../ledger.ts';
+import { onTick, type Listed } from '../listing.ts';
+import { HOURS } from '../rulebook.ts';
+import type { Paise, Way } from '../units.ts';
+import type { CrowdSettings } from './settings.ts';
 
-/** What one ticker's traders can reach: its book, and a way to send orders. */
-export interface Desk {
+/**
+ * What one company's traders can reach: its book, their holdings, and the two scales that fit one set of settings to
+ * every company. Settings write prices in units, two fifths of what the hidden value usually moves in a second, and
+ * sizes in shares of a company that trades `usualShares` a day.
+ */
+export class Desk {
   readonly book: Book;
-  /** The day's seed and the ticker, to name random streams with. */
+  /** The day's own seed and the ticker, to name random streams with. */
   readonly seed: string;
   readonly ticker: string;
-  /** The ticker's volatility against the average. */
-  readonly volatility: number;
-  holding(owner: number): number;
-}
+  /** Yesterday's close. */
+  readonly close: Paise;
+  /** One unit in paise. */
+  readonly unit: number;
+  /** Shares here for each one in the settings. */
+  readonly size: number;
+  /** How far the hidden value usually moves from the open to the close, as a fraction. */
+  readonly dayMove: number;
+  private readonly ledger: Ledger;
 
-/** The middle of the best quotes, or the last price when a side is empty. */
-export function middle(book: Book): number {
-  const bid = book.best(1), ask = book.best(-1);
-  return bid && ask ? (bid + ask) / 2 : book.last;
-}
+  constructor(book: Book, ledger: Ledger, seed: string, listed: Listed, { value, usualShares }: CrowdSettings) {
+    this.book = book;
+    this.ledger = ledger;
+    this.seed = seed;
+    this.ticker = listed.id;
+    this.close = listed.close;
+    this.dayMove = listed.volatility * Math.sqrt(1 - value.overnight);
+    this.unit = 0.4 * listed.close * this.dayMove / Math.sqrt(HOURS.closes - HOURS.opens);
+    this.size = listed.turnover * 100 / listed.close / usualShares;
+  }
 
-export const limit = (desk: Desk, owner: number, way: Way, qty: number, px: Cents): Order | undefined =>
-  qty >= 1 && px >= 1 ? desk.book.submit({ owner, way, kind: 'limit', qty, px }) : undefined;
-export const market = (desk: Desk, owner: number, way: Way, qty: number): Order => desk.book.submit({ owner, way, kind: 'market', qty });
+  /** The middle of the best quotes, or the last price when a side is empty. */
+  middle(): number {
+    const bid = this.book.best(1), ask = this.book.best(-1);
+    return bid && ask ? (bid + ask) / 2 : this.book.last;
+  }
+  holding(owner: number): number { return this.ledger.held(this.book.id, owner); }
+  /** A number of shares from the settings, as shares of this company. */
+  shares(n: number): number { return Math.max(1, Math.round(n * this.size)); }
+
+  /** A limit at the nearest tick that is no worse for the trader. Nothing is sent when it would fall outside the band. */
+  limit(owner: number, way: Way, qty: number, px: number, now = false): Order | undefined {
+    const at = onTick(px, this.book.tick, way === 1 ? Math.floor : Math.ceil);
+    return at < this.book.low || at > this.book.high ? undefined : this.book.submit({ owner, way, kind: 'limit', qty, px: at, now });
+  }
+  market(owner: number, way: Way, qty: number): Order { return this.book.submit({ owner, way, kind: 'market', qty }); }
+}

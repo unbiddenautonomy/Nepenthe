@@ -1,15 +1,16 @@
-import { SpeedMarket } from './market.ts';
+import { HOURS, openDay, RULESET } from '../src/index.ts';
 import type { Ask, Told } from './worker.ts';
 
 type Flat = Extract<Told, { type: 'flat' }>;
 type Paced = Extract<Told, { type: 'paced' }>;
+const BOOKS = 50;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const RUNS = [
   { speed: 1, ghost: false }, { speed: 1, ghost: true }, { speed: 60, ghost: false }, { speed: 60, ghost: true }, { speed: 120, ghost: false }, { speed: 120, ghost: true },
 ];
 
 let worker: Worker | undefined, hear: (t: Told) => void = () => {};
-let quotes: Float64Array = new Float64Array(52 * 6), shown = quotes, frames: number[] = [];
+let quotes: Float64Array = new Float64Array(BOOKS * 6), shown = quotes, frames: number[] = [];
 
 const ask = <T extends Told['type']>(type: T, a: Ask) => new Promise<Extract<Told, { type: T }>>((done, fail) => {
   if (!worker) {
@@ -23,17 +24,17 @@ const ask = <T extends Told['type']>(type: T, a: Ask) => new Promise<Extract<Tol
 
 const canvas = $<HTMLCanvasElement>('board'), pen = canvas.getContext('2d')!;
 let last = 0;
-/** Fifty-two rows of figures, all drawn again on every frame. That is more than the real watchlist will do. */
+/** Fifty rows of figures, all drawn again on every frame. That is more than the real watchlist will do. */
 function paint(now: number): void {
   if (last) frames.push(now - last);
   last = now;
-  const ratio = devicePixelRatio, wide = canvas.clientWidth, columns = wide > 620 ? 4 : 2, rows = 52 / columns, high = rows * 20;
+  const ratio = devicePixelRatio, wide = canvas.clientWidth, columns = wide > 620 ? 4 : 2, rows = Math.ceil(BOOKS / columns), high = rows * 20;
   if (canvas.width !== Math.round(wide * ratio)) { canvas.width = Math.round(wide * ratio); canvas.height = high * ratio; canvas.style.height = `${high}px`; }
   const style = getComputedStyle(document.documentElement), fg = style.getPropertyValue('--fg'), up = style.getPropertyValue('--up'), down = style.getPropertyValue('--down');
   pen.setTransform(ratio, 0, 0, ratio, 0, 0);
   pen.clearRect(0, 0, wide, high);
   pen.font = '12px "JetBrains Mono", ui-monospace, monospace';
-  for (let i = 0; i < 52; i++) {
+  for (let i = 0; i < BOOKS; i++) {
     const x = Math.floor(i / rows) * wide / columns, y = i % rows * 20 + 14, px = quotes[i * 6]!, was = shown[i * 6]!;
     pen.fillStyle = fg;
     pen.textAlign = 'left';
@@ -77,7 +78,7 @@ async function run(quick = false): Promise<Result> {
 }
 
 const summary = ({ flat, runs }: Result): string => [
-  `Desk speed: ${flat.perTick.toFixed(2)} ms a market second (slow ${flat.slow.toFixed(2)}), ${flat.traders} traders`,
+  `Desk speed: ${flat.perTick.toFixed(2)} ms a market second (slow ${flat.slow.toFixed(2)}), ${flat.books} books, ${flat.traders} traders`,
   ...runs.map((r) => `${r.speed}x${r.ghost ? ' + ghost' : ''}: ${Math.round(r.busy * 100)}% busy, ${Math.round(r.fps)} fps, slow frame ${r.slowFrame.toFixed(0)} ms${r.late ? `, late ${r.late}` : ''}`),
   `${navigator.hardwareConcurrency} cores, ${screen.width}x${screen.height} at ${devicePixelRatio}, ${navigator.userAgent}`,
 ].join('\n');
@@ -100,8 +101,8 @@ Object.assign(globalThis, {
   speed: {
     run,
     here(ticks: number) {
-      const m = new SpeedMarket();
-      m.step(ticks);
+      const m = openDay({ ruleset: RULESET, seed: 'speed', date: '2026-12-24', wire: 'busy' });
+      m.step(HOURS.opens + ticks);
       const t = performance.now();
       m.step(ticks);
       return (performance.now() - t) / ticks;

@@ -1,4 +1,5 @@
-import type { HeadlineKind, StorySource, Ticker, Way } from '@nepenthe/market-core';
+import type { HeadlineKind, StorySource, Way } from '@nepenthe/market-core';
+import type { Ticker } from './rooms.ts';
 
 /** One line of the wire, with the label we give it. The market never reads the words. */
 export interface Template { source: StorySource; kind: HeadlineKind; ticker: Ticker; way: Way | 0; text: string }

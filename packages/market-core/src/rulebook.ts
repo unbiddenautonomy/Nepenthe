@@ -69,6 +69,8 @@ export function lotSize(id: string, month: string): number {
   const months = Object.keys(lots).sort();
   return lots[months.findLast((m) => m <= month) ?? months[0]!]!;
 }
+/** The least share of an order that may show in the book. */
+export const DISCLOSED_LEAST = rulebook.orders.disclosedLeast;
 /** The most one order may carry, or no limit when the exchange's is not known. */
 export const freezeQty = (id: string): number => (rulebook.freeze.most as Record<string, number>)[id] ?? Infinity;
 
@@ -81,7 +83,8 @@ export interface Halt { /** The index's move from yesterday's close, as a fracti
 /** What the exchange does when the index has moved this far at this time. Nothing, when the rule asks for nothing. */
 export function haltFor(move: number, tick: Tick): Halt | undefined {
   const { levels, preOpenMinutes } = rulebook.breakers;
-  const level = levels.findLast((l) => Math.abs(move) >= l.move);
+  // A move of exactly a tenth can come out a hair under it.
+  const level = levels.findLast((l) => Math.abs(move) > l.move - 1e-9);
   if (!level) return undefined;
   const halt = level.halts.find((h) => tick < tickAt(h.before));
   if (halt) return { move: level.move, ticks: halt.minutes * 60, auction: preOpenMinutes * 60 };

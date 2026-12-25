@@ -1,85 +1,105 @@
 {
- "ruleset": 3,
+ "ruleset": 4,
  "days": [
   {
    "seed": "golden-1",
-   "hash": "405d058665c369c2"
+   "date": "2026-12-24",
+   "hash": "5f8805f3eafdcbb9"
   },
   {
    "seed": "golden-2",
-   "hash": "c705f240f294614b"
+   "date": "2026-12-28",
+   "hash": "ced13abd075f3af3"
   },
   {
    "seed": "golden-3",
-   "hash": "8cbf96851d529013"
+   "date": "2026-12-29",
+   "hash": "0b35e20c5e0d08b9"
   },
   {
    "seed": "golden-4",
-   "hash": "dba90300df00570d"
+   "date": "2026-12-30",
+   "hash": "c8969716c29e0f44"
   },
   {
    "seed": "golden-5",
-   "hash": "a96def024e039b0c"
+   "date": "2026-12-31",
+   "hash": "1c2a8f682a446d95"
   },
   {
    "seed": "golden-6",
-   "hash": "b49896c2d66fda36"
+   "date": "2027-01-01",
+   "hash": "40e1f3d0107b1af6"
   },
   {
    "seed": "golden-7",
-   "hash": "a73c09fb9ed9831e"
+   "date": "2027-01-04",
+   "hash": "ea84da604fc58b16"
   },
   {
    "seed": "golden-8",
-   "hash": "bccd04070f9a7d18"
+   "date": "2027-01-05",
+   "hash": "7884d60889f5a68a"
   },
   {
    "seed": "golden-9",
-   "hash": "4a8f8ca4fd7c95c6"
+   "date": "2027-01-06",
+   "hash": "0b7f60dec54df362"
   },
   {
    "seed": "golden-10",
-   "hash": "ea6a856a2f11975c"
+   "date": "2027-01-07",
+   "hash": "4b7355d8eef44cf0"
   },
   {
    "seed": "golden-11",
-   "hash": "c3ff8460aee7e282"
+   "date": "2027-01-08",
+   "hash": "7659179c29963792"
   },
   {
    "seed": "golden-12",
-   "hash": "71840602d2271ef7"
+   "date": "2027-01-11",
+   "hash": "41512d876252cc18"
   },
   {
    "seed": "golden-13",
-   "hash": "f509e0e3730ad33b"
+   "date": "2027-01-12",
+   "hash": "b3906e8605858025"
   },
   {
    "seed": "golden-14",
-   "hash": "cc169a45f6fb84a0"
+   "date": "2027-01-13",
+   "hash": "5782a68fe86f5ea0"
   },
   {
    "seed": "golden-15",
-   "hash": "b6a696abe4c6cd39"
+   "date": "2027-01-14",
+   "hash": "7254b96d7a342861"
   },
   {
    "seed": "golden-16",
-   "hash": "93e9077b21cdf027"
+   "date": "2027-01-15",
+   "hash": "2658275f1e63e955"
   },
   {
    "seed": "golden-17",
-   "hash": "07a38940c5ba4f30"
+   "date": "2027-01-18",
+   "hash": "c27ec70f830fe7fe"
   },
   {
    "seed": "golden-18",
-   "hash": "8f166f60da9dd64b"
+   "date": "2027-01-19",
+   "hash": "c76071ada41bc914"
   },
   {
    "seed": "golden-19",
-   "hash": "d115ec1c4478b238"
+   "date": "2027-01-20",
+   "hash": "7fc691c087128336"
   },
   {
    "seed": "golden-20",
-   "hash": "179a5a4bc8ab87c4"
+   "date": "2027-01-21",
+   "hash": "e6c9f706c13bb292"
   }
  ]
 }

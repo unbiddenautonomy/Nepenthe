@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TICKERS } from '@nepenthe/market-core';
+import { TICKERS } from '../wire/rooms.ts';
 import { judge, openHead, type HeadFile } from '../reader/head.ts';
 import { MODEL } from '../reader/model.ts';
 import { namedRoom, nearestRoom, unnamed } from '../reader/rooms.ts';

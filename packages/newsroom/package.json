@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "harness": "node scripts/build-harness.ts",
     "train-reader": "node tools/train-reader.ts",
     "eval-reader": "node tools/eval-reader.ts",
     "test": "node --test \"tests/*.test.ts\""
@@ -15,7 +14,6 @@
     "@nepenthe/market-core": "0.1.0"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2",
     "typescript": "^6.0.3"
   }
 }

@@ -3,7 +3,7 @@
  * Behind a proxy, set NODE_USE_ENV_PROXY=1 for the first run, which downloads the model.
  */
 import { writeFileSync } from 'node:fs';
-import { TICKERS } from '@nepenthe/market-core';
+import { TICKERS } from '../wire/rooms.ts';
 import type { HeadFile } from '../reader/head.ts';
 import { MODEL } from '../reader/model.ts';
 import { ROOMS, unnamed } from '../reader/rooms.ts';

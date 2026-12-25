@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Desk speed test</title>
-<meta name="claude:search" content="A speed test for a simulated trading desk. Press one button and the page runs fifty-two order books on your device for about forty seconds, then shows how much of the processor they use at each market speed.">
+<meta name="claude:search" content="A speed test for a simulated trading desk. Press one button and the page runs fifty order books on your device for about forty seconds, then shows how much of the processor they use at each market speed.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
@@ -32,11 +32,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 "JetBrains Mono",m
 <body>
 <main>
 <h1>Can this device run the whole market?</h1>
-<p>The desk will run fifty-two order books and about 2,000 simulated traders in the browser. This page runs a market that costs the same and measures it, for about forty seconds. The numbers stay on this page unless you copy them.</p>
+<p>The desk runs fifty order books and nearly 2,000 simulated traders in the browser. This page runs that market and measures it, for about forty seconds. The numbers stay on this page unless you copy them.</p>
 <div class="bar"><button id="go">Run the test</button><span id="state" role="status">Ready</span></div>
 <table><tbody id="rows"></tbody></table>
 <div id="after" hidden><pre id="text"></pre><p><button id="copy">Copy the numbers</button></p></div>
-<canvas id="board" aria-label="Prices of the fifty-two books while the test runs"></canvas>
+<canvas id="board" aria-label="Prices of the fifty books while the test runs"></canvas>
 </main>
 <script src="page.js"></script>
 </body>

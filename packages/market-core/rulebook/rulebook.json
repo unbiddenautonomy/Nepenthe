@@ -17,6 +17,13 @@
     "indexFutures": [{ "below": 15000, "tick": 0.05 }, { "below": 30000, "tick": 0.10 }, { "below": null, "tick": 0.20 }],
     "options": [{ "below": null, "tick": 0.05 }]
   },
+  "orders": {
+    "from": ["trading", "selfTrade", "disclosed", "preOpenRules"],
+    "missing": "The sources do not agree on where the next part of a part-hidden order joins the queue. The desk sends it to the back, as most exchanges do.",
+    "disclosedLeast": 0.10,
+    "ownOrders": { "continuous": "the resting order is cancelled", "auction": "the arriving order is cancelled" },
+    "afterPreOpen": { "limit": "carries on with its time", "market": "becomes a limit at the opening price, or at the last close when there is none" }
+  },
   "movingBand": {
     "from": ["movingBand"],
     "note": "A share of yesterday's close. The last step repeats.",

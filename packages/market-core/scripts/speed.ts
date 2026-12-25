@@ -1,5 +1,5 @@
 /**
- * Times fifty-two books. `node scripts/speed.ts build [folder]` writes the page for a phone or a laptop.
+ * Times all fifty companies. `node scripts/speed.ts build [folder]` writes the page for a phone or a laptop.
  * `node scripts/speed.ts [chromium] [firefox] [webkit]` runs that page here and prints the numbers. In Chromium it also
  * slows the processor four and six times, which is how the usual page tests stand in for a phone.
  */
@@ -30,7 +30,7 @@ if (first !== 'build') {
     const page = await browser.newPage();
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     const { flat, runs } = await page.evaluate(() => (globalThis as unknown as Speed).speed.run(true));
-    console.log(`${name} ${browser.version()}: ${flat.perTick.toFixed(3)} ms a market second, slowest in a hundred ${flat.slow.toFixed(3)}, ${flat.traders} traders, ${flat.trades.toFixed(0)} trades`);
+    console.log(`${name} ${browser.version()}: ${flat.perTick.toFixed(3)} ms a market second, slowest in a hundred ${flat.slow.toFixed(3)}, ${flat.books} books, ${flat.traders} traders, ${flat.trades.toFixed(0)} trades`);
     for (const r of runs) console.log(`  ${String(r.speed).padStart(3)}×${r.ghost ? ' + ghost' : '        '}  ${(r.busy * 100).toFixed(1)}% of a core, late ${r.late}, ${r.fps.toFixed(0)} frames a second`);
     if (name === 'chromium') for (const rate of [1, 4, 6]) {
       await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate });

@@ -2,7 +2,8 @@ import { exp } from '../maths.ts';
 import type { Shock } from '../news/shock.ts';
 import { NEWS } from '../news/settings.ts';
 import { stream, type Stream } from '../random.ts';
-import { DAY_TICKS, OPEN_PRICE, type Tick } from '../units.ts';
+import { HOURS } from '../rulebook.ts';
+import type { Tick } from '../units.ts';
 import type { Desk } from './desk.ts';
 import type { CrowdSettings } from './settings.ts';
 
@@ -12,7 +13,7 @@ interface Topic { fades: boolean; start: Tick; hearings: Hearing[] }
 /** The hidden worth of a share, and what the crowd believes it is. News moves the two apart, and only the truth moves worth. */
 export class Value {
   /** Worth without any news. Everyone sees this part. */
-  private quiet = OPEN_PRICE;
+  private quiet: number;
   /** What true news has added so far, as a logarithm. */
   private news = 0;
   private worth = 1;
@@ -24,7 +25,10 @@ export class Value {
   constructor(desk: Desk, settings: CrowdSettings) {
     this.listeners = settings.believers.count;
     this.draws = stream(desk.seed, 'value', desk.ticker);
-    this.move = settings.value.dayMove * desk.volatility / Math.sqrt(DAY_TICKS);
+    this.move = desk.dayMove / Math.sqrt(HOURS.closes - HOURS.opens);
+    // It has moved overnight, and the first auction finds out how far.
+    const { overnight } = settings.value;
+    this.quiet = desk.close * exp(this.draws.normal() * desk.dayMove * Math.sqrt(overnight / (1 - overnight)));
   }
 
   get fair(): number { return this.quiet * this.worth; }

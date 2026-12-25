@@ -1,6 +1,6 @@
 import type { Way } from '../units.ts';
 
-/** News reaching one ticker. It never touches the price: it changes what traders do. */
+/** News reaching one company. It never touches the price: it changes what traders do. */
 export interface Shock {
   /** Names the shock's own random stream. */
   key: string;

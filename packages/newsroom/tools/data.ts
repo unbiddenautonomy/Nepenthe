@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { TICKERS, type Ticker } from '@nepenthe/market-core';
+import { TICKERS, type Ticker } from '../wire/rooms.ts';
 import type { Label } from '../reader/verdict.ts';
 
 export interface Example { text: string; ticker: Ticker; label: Label; set: string }

@@ -1,4 +1,4 @@
-import type { Ticker } from '@nepenthe/market-core';
+import type { Ticker } from '../wire/rooms.ts';
 import type { Label } from './verdict.ts';
 
 export type Neighbour = { text: string; ticker: Ticker; label: Label; near: number };

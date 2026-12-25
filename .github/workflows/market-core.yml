@@ -19,14 +19,31 @@ jobs:
       - run: npm run build -w @nepenthe/newsroom
       - run: npm test -w @nepenthe/newsroom
       - run: npm run build -w @nepenthe/dtx
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
       - run: npx playwright-core install --with-deps chromium firefox webkit
-      - name: Orders, drawings and special bars on the chart library
-        run: npm run chart-test -w @nepenthe/dtx
       - name: The same twenty days in three browser engines
         run: npm run browsers -w @nepenthe/market-core
-      - name: How fast fifty-two books run in each engine
+      - name: How fast the fifty companies run in each engine
         run: npm run speed -w @nepenthe/market-core
-      - name: The crowd against its calibration table, over 500 days
-        run: npm run calibrate -w @nepenthe/market-core -- 500 --check
+      - run: npm run build -w @nepenthe/dtx
+      - name: Orders, drawings and special bars on the chart library
+        run: npm run chart-test -w @nepenthe/dtx
+  measures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: The crowd in each company against its targets, over 20 days
+        run: npm run calibrate -w @nepenthe/market-core -- 20 --check
       - name: What news does to prices, against the ghost
         run: npm run check-news -w @nepenthe/market-core -- 200 --check

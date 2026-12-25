@@ -10,6 +10,6 @@ export default defineConfig({
   build: {
     outDir: process.env['OUT_DIR'] ?? at('dist'), emptyOutDir: true, target: 'es2022', assetsInlineLimit: 0, modulePreload: { polyfill: false },
     // PAGE builds one page by itself, so that nothing is split into a file the two would share.
-    rolldownOptions: { input: process.env['PAGE'] ? { page: at(process.env['PAGE']) } : { index: at('index.html'), chart: at('proofs/chart.html') } },
+    rolldownOptions: { input: process.env['PAGE'] ? { page: at(process.env['PAGE']) } : { index: at('index.html'), chart: at('proofs/chart.html'), pocket: at('proofs/pocket.html') } },
   },
 });

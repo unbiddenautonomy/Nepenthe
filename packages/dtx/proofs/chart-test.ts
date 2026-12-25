@@ -1,20 +1,13 @@
 /** Drives the chart proof in a real browser. Build first. Frame rates are printed and never fail the run, because a shared machine cannot promise them. Usage: node proofs/chart-test.ts [folder for pictures] */
-import { existsSync, readFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { extname, join, normalize } from 'node:path';
+import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { serve } from './serve.ts';
 
-const root = join(import.meta.dirname, '../dist'), pictures = process.argv[2], kinds: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
-const server = createServer((q, r) => {
-  const file = join(root, normalize(q.url!.split('?')[0]!));
-  if (!file.startsWith(root) || !existsSync(file)) { r.writeHead(404).end(); return; }
-  r.writeHead(200, { 'content-type': kinds[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
-}).listen(0);
+const pictures = process.argv[2], { url, close } = serve();
 const path = process.env['CHROMIUM_PATH'], browser = await chromium.launch(path ? { executablePath: path } : {}), page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const wrong: string[] = [];
 page.on('pageerror', (e) => wrong.push(e.message));
-await page.goto(`http://localhost:${(server.address() as AddressInfo).port}/proofs/chart.html`);
+await page.goto(`${url}/proofs/chart.html`);
 await page.waitForTimeout(500);
 
 type Proof = { proof: { price(): number; bars(): number; corners(): { x: number; y: number }[]; ends(): { time: number; price: number }[]; y(): number; showAll(): void } };
@@ -63,5 +56,5 @@ await pick('Renko');
 await picture('renko');
 want('Nothing went wrong', wrong.length === 0, wrong.join('; ') || 'no errors');
 await browser.close();
-server.close();
+close();
 if (wrong.length) process.exit(1);

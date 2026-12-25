@@ -35,6 +35,8 @@ jobs:
       - run: npm run build -w @nepenthe/dtx
       - name: Orders, drawings and special bars on the chart library
         run: npm run chart-test -w @nepenthe/dtx
+      - name: The phone screens at three widths
+        run: npm run pocket-test -w @nepenthe/dtx -- chromium && npm run pocket-test -w @nepenthe/dtx -- webkit
   measures:
     runs-on: ubuntu-latest
     timeout-minutes: 20

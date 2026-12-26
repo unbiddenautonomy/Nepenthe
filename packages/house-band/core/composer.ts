@@ -151,10 +151,10 @@ function tune({ track, bar, place: { side, at }, chord, plays, luck, add }: Desk
     // A note that lasts, or that opens a bar, is pulled onto the chord.
     if (n.length >= LONG || n.step % STEPS === 0) rung += [0, 1, -1, 2, -2].find((d) => FIVE[rung + d] !== undefined && belongs(track.key, chord, key(rung + d))) ?? 0;
     const step = n.step % STEPS, why = n.part === 'answer' ? 'answer' : pass === 3 ? 'turn' : pass === 4 ? 'rise' : 'call', loud = 0.72 + 0.2 * luck('tune', step);
-    const rolls = track.flavour.tune === 'plucked string' && n.length >= 4 && chance(track.number, 'tune roll', side, pass, n.step) < 0.45, length = Math.min(n.length, STEPS - step);
-    add('tune', 'tune', step, rolls ? 2 : length, loud, why, key(rung));
+    const rolls = track.flavour.tune === 'plucked string' && n.length >= 4 && chance(track.number, 'tune roll', side, pass, n.step) < 0.45;
+    add('tune', 'tune', step, rolls ? 2 : n.length, loud, why, key(rung));
     // A plucked string cannot hold a note, so a long one is sometimes kept alive by picking it again.
-    if (rolls) for (let i = 2; i < length; i++) add('tune', 'tune', step + i, 1, loud * (0.45 + 0.06 * i), 'roll', key(rung));
+    if (rolls) for (let i = 2; i < Math.min(n.length, STEPS - step); i++) add('tune', 'tune', step + i, 1, loud * (0.45 + 0.06 * i), 'roll', key(rung));
   }
 }
 

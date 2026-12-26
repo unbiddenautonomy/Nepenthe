@@ -1,0 +1,146 @@
+/**
+ * The whole band. It asks the composer for each bar as that bar begins, plays the notes on seven instruments and
+ * mixes them. The same code plays live, writes a file and runs in tests.
+ */
+import { compose, type Bar, type Note } from '../core/composer.ts';
+import { gain } from '../core/maths.ts';
+import { PLAYERS, type Flavour, type Player } from '../core/style.ts';
+import type { Track } from '../core/track.ts';
+import { Bass } from './bass.ts';
+import { Chords } from './chords.ts';
+import { clockOf, type Clock } from './clock.ts';
+import { Drums, makeKit, Rise, type Kit } from './drums.ts';
+import { Filter, type Stereo } from './parts.ts';
+import { Dip, Echo, Finish, Room } from './space.ts';
+import { makeTune, type Tune } from './tune.ts';
+
+/** One player's place on the desk: its level in decibels, how much of it reaches the room and the echo, how much of the dip it takes, and where its low end is cut. */
+interface Channel { level: number; room: number; echo: number; dips: number; cut: number }
+const DRUMS: Record<'kick' | 'clap' | 'hats' | 'hands', Channel> = {
+  kick: { level: -5.8, room: 0, echo: 0, dips: 0, cut: 0 },
+  clap: { level: -2.2, room: 0.22, echo: 0.02, dips: 0, cut: 0 },
+  hats: { level: -2.5, room: 0.05, echo: 0, dips: 0.25, cut: 0 },
+  hands: { level: -8, room: 0.16, echo: 0.04, dips: 0.2, cut: 110 },
+};
+const BASSES: Record<Flavour['bass'], Channel> = {
+  round: { level: -7.5, room: 0, echo: 0, dips: 1, cut: 0 }, gliding: { level: -9, room: 0, echo: 0, dips: 1, cut: 0 }, rolling: { level: -3, room: 0, echo: 0, dips: 1, cut: 0 },
+};
+const CHORDS: Record<Flavour['chords'], Channel> = {
+  'electric piano': { level: -9, room: 0.3, echo: 0.16, dips: 1, cut: 125 }, 'wide saws': { level: -8, room: 0.25, echo: 0.06, dips: 1, cut: 120 }, reeds: { level: -6.5, room: 0.35, echo: 0.12, dips: 1, cut: 130 },
+};
+const TUNES: Record<Flavour['tune'], Channel> = {
+  voice: { level: -2, room: 0.4, echo: 0.3, dips: 0.45, cut: 220 }, 'soft square': { level: -10, room: 0.3, echo: 0.35, dips: 0.6, cut: 220 }, 'plucked string': { level: 0, room: 0.35, echo: 0.3, dips: 0.4, cut: 180 },
+};
+/** What brings a whole side to the same loudness in every flavour, in decibels. Set from what tools/band/measure.ts reports. */
+const LEVELS: Record<string, number> = { Warm: -2, Wide: -2, Rolling: -1.7 };
+const TOP = 0.74, HIT: Partial<Record<Note['sound'], [level: number, pan: number]>> = {
+  kick: [1, 0], clap: [1, 0], rim: [0.55, 0.18], closed: [0.75, 0.22], open: [0.8, -0.08], shaker: [0.8, -0.3], crash: [0.9, 0], low: [1, -0.25], high: [0.95, 0.3], slap: [0.9, 0.12], touch: [0.8, -0.05],
+};
+
+interface Event { at: number; notes: Note[] }
+interface Strip { out: Stereo; channel: Channel; level: number; cuts: [Filter, Filter] }
+
+export const BLOCK = 128;
+export class Band {
+  readonly track: Track;
+  /** The bar being played, for anyone who wants to draw it. */
+  now: Bar;
+  private readonly clock: Clock; private readonly start: number; private readonly ends: number; private readonly silent: Set<Player>;
+  private readonly drums: Record<'kick' | 'clap' | 'hats' | 'hands', Drums>; private readonly rise: Rise; private readonly bass: Bass; private readonly chords: Chords; private readonly tune: Tune;
+  private readonly strips: Record<Player, Strip>; private readonly roomIn = new Float32Array(BLOCK); private readonly echoIn = new Float32Array(BLOCK); private readonly wet: Stereo = { left: new Float32Array(BLOCK), right: new Float32Array(BLOCK) };
+  private readonly dips = new Float32Array(BLOCK); private readonly room: Room; private readonly echo: Echo; private readonly finish: Finish; private readonly dip: Dip; private readonly level: number;
+  private sample = 0; private events: Event[] = []; private barAt = 0; private barEnds = 0; private space = 0;
+
+  /** Starts at any bar, and plays on for good or for a number of bars. `only` leaves one player, or a few, sounding. */
+  constructor(track: Track, rate: number, { from = 0, bars = Infinity, only, kit = makeKit(rate) }: { from?: number; bars?: number; only?: readonly Player[]; kit?: Kit } = {}) {
+    const { flavour, tone } = track;
+    this.track = track; this.start = from; this.ends = bars; this.clock = clockOf(track.tempo, track.swing, rate);
+    this.silent = new Set(only ? PLAYERS.filter((p) => !only.includes(p)) : []);
+    this.drums = { kick: new Drums(kit, rate), clap: new Drums(kit, rate), hats: new Drums(kit, rate), hands: new Drums(kit, rate) };
+    this.rise = new Rise(rate); this.bass = new Bass(flavour.bass, rate, tone.bright); this.chords = new Chords(flavour.chords, rate, tone.bright); this.tune = makeTune(flavour.tune, rate, tone.bright);
+    const strip = (channel: Channel): Strip => ({ out: { left: new Float32Array(BLOCK), right: new Float32Array(BLOCK) }, channel, level: gain(channel.level), cuts: [new Filter(rate, channel.cut || 20, 0), new Filter(rate, channel.cut || 20, 0)] });
+    this.strips = { kick: strip(DRUMS.kick), clap: strip(DRUMS.clap), hats: strip(DRUMS.hats), hands: strip(DRUMS.hands), bass: strip(BASSES[flavour.bass]), chords: strip(CHORDS[flavour.chords]), tune: strip(TUNES[flavour.tune]) };
+    this.room = new Room(rate, 0.25 + 0.6 * tone.room); this.echo = new Echo(rate, this.clock.step(4) - this.clock.step(0) - Math.round((this.clock.step(4) - this.clock.step(0)) / 4), 0.34 + 0.2 * tone.echo);
+    this.finish = new Finish(rate, TOP); this.dip = new Dip(rate, flavour.duck.depth, flavour.duck.back); this.level = gain(LEVELS[flavour.name] ?? 0);
+    this.now = this.open(0);
+    this.space = this.now.space;
+  }
+
+  /** Fills both sides with the next stretch of sound. */
+  render(left: Float32Array, right: Float32Array): void {
+    for (let done = 0; done < left.length;) {
+      const n = Math.min(BLOCK, left.length - done);
+      this.block(n);
+      left.set(this.wet.left.subarray(0, n), done); right.set(this.wet.right.subarray(0, n), done);
+      done += n;
+    }
+  }
+
+  private open(bar: number): Bar {
+    const written = compose(this.track, this.start + bar), b = bar < this.ends ? written : { ...written, notes: [] }, at = new Map<number, Note[]>();
+    this.barAt = this.clock.bar(bar); this.barEnds = this.clock.bar(bar + 1);
+    for (const n of b.notes) { const s = this.barAt + this.clock.step(n.step), list = at.get(s); if (list) list.push(n); else at.set(s, [n]); }
+    this.events = [...at].map(([s, notes]) => ({ at: s, notes }));
+    return b;
+  }
+  private play(notes: readonly Note[]): void {
+    const length = (n: Note) => this.clock.step(n.step + n.length) - this.clock.step(n.step), stab: number[] = [], pad: number[] = [];
+    for (const n of notes) {
+      // The dip follows the kick even when the kick itself is silenced.
+      if (n.sound === 'kick') this.dip.kick();
+      if (this.silent.has(n.player)) continue;
+      const loud = n.loud / 127, hit = HIT[n.sound];
+      if (n.sound === 'rise') this.rise.start(length(n), loud);
+      else if (hit) this.drums[n.player as 'kick'].hit(n.sound, loud * (0.4 + 0.6 * loud) * hit[0], hit[1]);
+      else if (n.sound === 'bass') this.bass.start(n.key, loud, Math.round(length(n) * (this.track.flavour.bass === 'gliding' ? 1 : 0.86)));
+      else if (n.sound === 'tune') this.tune.start(n.key, loud, Math.round(length(n) * 0.94), n.why === 'answer');
+      else (n.sound === 'pad' ? pad : stab).push(n.key);
+    }
+    const one = (sound: Note['sound']) => notes.find((n) => n.sound === sound)!;
+    if (stab.length) this.chords.stab(stab, one('stab').loud / 127, Math.round(length(one('stab')) * 0.9));
+    if (pad.length) this.chords.hold(pad, one('pad').loud / 127, Math.round(length(one('pad')) * 0.97));
+  }
+
+  private block(n: number): void {
+    const { strips, wet, roomIn, echoIn, dips } = this;
+    for (const p of PLAYERS) { strips[p].out.left.fill(0); strips[p].out.right.fill(0); }
+    wet.left.fill(0); wet.right.fill(0); roomIn.fill(0); echoIn.fill(0);
+    for (let from = 0; from < n;) {
+      const at = this.sample + from;
+      if (at >= this.barEnds) this.now = this.open(this.now.bar - this.start + 1);
+      while (this.events.length && this.events[0]!.at <= at) this.play(this.events.shift()!.notes);
+      const until = Math.min(n, (this.events[0]?.at ?? this.barEnds) - this.sample, this.barEnds - this.sample);
+      const way = (at - this.barAt) / (this.barEnds - this.barAt), [shut, open] = this.now.filter;
+      for (const p of ['kick', 'clap', 'hats', 'hands'] as const) this.drums[p].render(strips[p].out, from, until);
+      this.rise.render(strips.hats.out, from, until);
+      this.bass.render(strips.bass.out, from, until);
+      this.chords.render(strips.chords.out, from, until, shut + (open - shut) * way);
+      this.tune.render(strips.tune.out, from, until);
+      for (let i = from; i < until; i++) dips[i] = this.dip.next();
+      from = until;
+    }
+    this.space += (this.now.space - this.space) * 0.004;
+    for (const p of PLAYERS) {
+      const { out: { left, right }, channel, level, cuts: [a, b] } = strips[p], room = channel.room * this.space * 2, echo = channel.echo * this.space * 2;
+      for (let i = 0; i < n; i++) {
+        let l = left[i]! * level, r = right[i]! * level;
+        if (channel.cut) { a.run(l); b.run(r); l = a.high; r = b.high; }
+        const dip = 1 - channel.dips * (1 - dips[i]!);
+        l *= dip; r *= dip;
+        wet.left[i]! += l; wet.right[i]! += r;
+        roomIn[i]! += (l + r) * 0.5 * room; echoIn[i]! += (l + r) * 0.5 * echo;
+      }
+    }
+    this.echo.render(echoIn, wet, roomIn, 0, n);
+    this.room.render(roomIn, wet, 0, n, 0.6);
+    this.finish.render(wet, 0, n, this.level);
+    this.sample += n;
+  }
+}
+
+/** Renders a number of bars at once, and one more with no new notes for the echo to die away in. */
+export function renderBars(track: Track, rate: number, from: number, bars: number, options: { only?: readonly Player[]; kit?: Kit } = {}): Stereo {
+  const n = clockOf(track.tempo, track.swing, rate).bar(bars + 1), out = { left: new Float32Array(n), right: new Float32Array(n) };
+  new Band(track, rate, { from, bars, ...options }).render(out.left, out.right);
+  return out;
+}

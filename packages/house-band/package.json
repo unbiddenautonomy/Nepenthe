@@ -1,0 +1,11 @@
+{
+  "name": "@nepenthe/house-band",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/check-rules.ts && tsc -p .",
+    "golden": "node scripts/golden.ts",
+    "test": "node --test \"tests/*.test.ts\""
+  }
+}

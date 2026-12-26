@@ -37,6 +37,7 @@ class Layer {
   private readonly p: Patch; private readonly rate: number; private readonly noise = new Noise(40); private turn = 0;
   private readonly presses: Press[]; private thrown = 0; private readonly filters: Filter[];
   private readonly pans: { left: number; right: number }[];
+  private readonly left = new Float64Array(CONTROL); private readonly right = new Float64Array(CONTROL); private readonly waveLeft = new Float64Array(CONTROL); private readonly waveRight = new Float64Array(CONTROL);
   constructor(patch: Patch, rate: number, presses: number) {
     this.p = patch; this.rate = rate;
     this.presses = Array.from({ length: presses }, () => new Press(HANDS * patch.strands.length * 2));
@@ -64,27 +65,37 @@ class Layer {
     for (let start = from; start < to; start += CONTROL) {
       const end = Math.min(to, start + CONTROL), cutoff = Math.min(15000, p.shut * exp2(p.opens * open + p.throws * this.thrown + bright * 0.6 - 0.3));
       a.tune(cutoff, p.ring); b.tune(cutoff, p.ring); c.tune(cutoff * 1.1, 0.1); d.tune(cutoff * 1.1, 0.1);
-      for (let i = start; i < end; i++) {
-        let l = 0, r = 0;
-        for (const press of this.presses) {
-          if (press.left <= 0 && press.level < 0.0001) continue;
+      this.left.fill(0); this.right.fill(0);
+      for (const press of this.presses) if (press.left > 0 || press.level >= 0.0001) {
+        this.strike(press, end - start);
+        for (let i = 0; i < end - start; i++) {
           if (press.left > 0) { press.left--; press.level += (press.loud - press.level) * attack; } else press.level *= leave;
           press.sunk += (p.holds - press.sunk) * sink;
-          let x = 0, y = 0;
-          if (p.wave === 'electric piano') { x = y = this.piano(press); }
-          else for (let s = 0, at = 0; at < press.steps.length; s++, at += 2) {
-            const step = press.steps[at]!, phase = press.phases[at]! + step, now = phase >= 1 ? phase - 1 : phase, pan = this.pans[s % this.pans.length]!;
-            press.phases[at] = now;
-            const w = p.wave === 'saw' ? saw(now, step) : pulse(now, step, 0.12) * 0.9;
-            x += w * pan.left; y += w * pan.right;
-          }
           const level = press.level * press.sunk;
-          l += x * level; r += y * level;
+          this.left[i]! += this.waveLeft[i]! * level; this.right[i]! += this.waveRight[i]! * level;
         }
+      }
+      for (let i = start; i < end; i++) {
         this.thrown *= back;
-        a.run(l); b.run(r); c.run(a.low); d.run(b.low);
+        a.run(this.left[i - start]!); b.run(this.right[i - start]!); c.run(a.low); d.run(b.low);
         out.left[i]! += c.low * 0.2; out.right[i]! += d.low * 0.2;
       }
+    }
+  }
+  /** Works out the next few samples of a press. One strand at a time is much quicker than one sample at a time. */
+  private strike(press: Press, n: number): void {
+    const { waveLeft: l, waveRight: r, pans, p: { wave } } = this;
+    if (wave === 'electric piano') { for (let i = 0; i < n; i++) l[i] = r[i] = this.piano(press); return; }
+    l.fill(0); r.fill(0);
+    for (let s = 0, at = 0; at < press.steps.length; s++, at += 2) {
+      const step = press.steps[at]!, pan = pans[s % pans.length]!, toLeft = pan.left, toRight = pan.right;
+      let phase = press.phases[at]!;
+      for (let i = 0; i < n; i++) {
+        phase += step; if (phase >= 1) phase -= 1;
+        const w = wave === 'saw' ? saw(phase, step) : pulse(phase, step, 0.12) * 0.9;
+        l[i]! += w * toLeft; r[i]! += w * toRight;
+      }
+      press.phases[at] = phase;
     }
   }
   /**

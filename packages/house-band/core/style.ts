@@ -76,6 +76,8 @@ export interface Style {
   shaker: readonly [number, number, number, number];
   hands: readonly HandRhythm[];
   bass: readonly Rhythm[];
+  /** Rhythms for a bass that rolls: sixteenths that fill the space between the kicks. */
+  rolls: readonly Rhythm[];
   chords: readonly Rhythm[];
   /** A tune is a call, then a shorter answer. Shapes count steps of the five-note scale from where the phrase starts, or for an answer from where it ends. */
   calls: { rhythms: readonly Rhythm[]; shapes: readonly (readonly number[])[] };

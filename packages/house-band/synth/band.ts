@@ -32,9 +32,9 @@ const TUNES: Record<Flavour['tune'], Channel> = {
   voice: { level: -2, room: 0.4, echo: 0.3, dips: 0.45, cut: 220 }, 'soft square': { level: -10, room: 0.3, echo: 0.35, dips: 0.6, cut: 220 }, 'plucked string': { level: 0, room: 0.35, echo: 0.3, dips: 0.4, cut: 180 },
 };
 /** What brings a whole side to the same loudness in every flavour, in decibels. Set from what tools/band/measure.ts reports. */
-const LEVELS: Record<string, number> = { Warm: -2, Wide: -2, Rolling: -1.7 };
-const TOP = 0.74, HIT: Partial<Record<Note['sound'], [level: number, pan: number]>> = {
-  kick: [1, 0], clap: [1, 0], rim: [0.55, 0.18], closed: [0.75, 0.22], open: [0.8, -0.08], shaker: [0.8, -0.3], crash: [0.9, 0], low: [1, -0.25], high: [0.95, 0.3], slap: [0.9, 0.12], touch: [0.8, -0.05],
+const LEVELS: Record<string, number> = { Warm: -1, Wide: -1.4, Rolling: -0.6 };
+const TOP = 0.67, QUIETEST = -3, HIT: Partial<Record<Note['sound'], [level: number, pan: number]>> = {
+  kick: [1, 0], clap: [1, 0], rim: [0.55, 0.18], closed: [0.75, 0.22], open: [0.8, -0.08], shaker: [0.8, -0.3], crash: [0.7, 0], low: [1, -0.25], high: [0.95, 0.3], slap: [0.9, 0.12], touch: [0.8, -0.05],
 };
 
 interface Event { at: number; notes: Note[] }
@@ -49,7 +49,7 @@ export class Band {
   private readonly drums: Record<'kick' | 'clap' | 'hats' | 'hands', Drums>; private readonly rise: Rise; private readonly bass: Bass; private readonly chords: Chords; private readonly tune: Tune;
   private readonly strips: Record<Player, Strip>; private readonly roomIn = new Float32Array(BLOCK); private readonly echoIn = new Float32Array(BLOCK); private readonly wet: Stereo = { left: new Float32Array(BLOCK), right: new Float32Array(BLOCK) };
   private readonly dips = new Float32Array(BLOCK); private readonly room: Room; private readonly echo: Echo; private readonly finish: Finish; private readonly dip: Dip; private readonly level: number;
-  private sample = 0; private events: Event[] = []; private barAt = 0; private barEnds = 0; private space = 0;
+  private sample = 0; private events: Event[] = []; private barAt = 0; private barEnds = 0; private space = 0; private lift = 1;
 
   /** Starts at any bar, and plays on for good or for a number of bars. `only` leaves one player, or a few, sounding. */
   constructor(track: Track, rate: number, { from = 0, bars = Infinity, only, kit = makeKit(rate) }: { from?: number; bars?: number; only?: readonly Player[]; kit?: Kit } = {}) {
@@ -63,7 +63,7 @@ export class Band {
     this.room = new Room(rate, 0.25 + 0.6 * tone.room); this.echo = new Echo(rate, this.clock.step(4) - this.clock.step(0) - Math.round((this.clock.step(4) - this.clock.step(0)) / 4), 0.34 + 0.2 * tone.echo);
     this.finish = new Finish(rate, TOP); this.dip = new Dip(rate, flavour.duck.depth, flavour.duck.back); this.level = gain(LEVELS[flavour.name] ?? 0);
     this.now = this.open(0);
-    this.space = this.now.space;
+    this.space = this.now.space; this.lift = gain(QUIETEST * (1 - this.now.energy));
   }
 
   /** Fills both sides with the next stretch of sound. */
@@ -120,6 +120,8 @@ export class Band {
       from = until;
     }
     this.space += (this.now.space - this.space) * 0.004;
+    // The arranger's energy also sets how hard the band plays, so that a drop lands over everything before it.
+    this.lift += (gain(QUIETEST * (1 - this.now.energy)) - this.lift) * 0.02;
     for (const p of PLAYERS) {
       const { out: { left, right }, channel, level, cuts: [a, b] } = strips[p], room = channel.room * this.space * 2, echo = channel.echo * this.space * 2;
       for (let i = 0; i < n; i++) {
@@ -133,7 +135,7 @@ export class Band {
     }
     this.echo.render(echoIn, wet, roomIn, 0, n);
     this.room.render(roomIn, wet, 0, n, 0.6);
-    this.finish.render(wet, 0, n, this.level);
+    this.finish.render(wet, 0, n, this.level * this.lift);
     this.sample += n;
   }
 }

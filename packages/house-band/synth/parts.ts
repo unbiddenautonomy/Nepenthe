@@ -77,7 +77,9 @@ export class Line {
     this.mask = size - 1;
   }
   write(x: number): void { this.memory[this.at] = x; this.at = (this.at + 1) & this.mask; }
-  /** `back` of 1 is the sample written last. */
+  /** A whole number of samples back, where 1 is the sample written last. */
+  whole(back: number): number { return this.memory[(this.at - back) & this.mask]!; }
+  /** Any distance back, parts of a sample included. */
   read(back: number): number {
     const whole = Math.floor(back), part = back - whole, i = this.at - whole;
     const near = this.memory[i & this.mask]!;

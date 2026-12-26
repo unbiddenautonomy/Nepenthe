@@ -7,14 +7,16 @@ Endless house music, worked out in the visitor's browser. A catalogue number suc
 | `core` | The composer: a number and a bar go in, notes come out, each with the reason it is there. Also the links |
 | `styles` | House, as data: tempo, chords, rhythms, who plays when, and three flavours |
 | `synth` | Seven instruments, the room, the echo, the mix and the file writer |
-| `golden` | Fingerprints of twenty tracks. A change to any of their notes fails the tests |
+| `golden` | Fingerprints of twenty tracks, their notes and their sound files. A change to either fails a check |
 
 The first three folders hold plain arithmetic with nothing from a browser in it. `scripts/check-rules.ts` enforces that, and stops anything browsers may round differently.
 
 ```sh
 npm run build                                  # the rules and the types; run these from this folder
 npm test                                       # 1,000 tracks of ten minutes, tuning, timing, loudness
-npm run golden -- --write                      # record the twenty tracks again after a change to the composer
+npm run sound                                  # twenty whole sides: the same bytes, the right loudness, about a minute
+npm run golden -- --write                      # record the twenty tracks' notes again, after a change to the composer
+npm run sound -- --write                       # record their sound again, after any change that can be heard
 node ../../tools/band/print.ts H-MB8C 25 8     # eight bars from bar 25, as text, with reasons
 node ../../tools/band/listen.ts H-MB8C 25 32   # the same track in every flavour, as sound files
 node ../../tools/band/measure.ts H-MB8C 25 32  # how loud each flavour is, and each player alone

@@ -7,12 +7,15 @@ const PLATE = 29761;
 class Smear {
   private readonly line: Line; private readonly length: number; private readonly amount: number;
   constructor(length: number, amount: number, spare = 0) { this.line = new Line(Math.ceil(length + spare)); this.length = length; this.amount = amount; }
-  run(x: number, sway = 0): number {
-    const old = this.line.read(this.length + sway), y = x - this.amount * old;
+  run(x: number): number { return this.pass(x, this.line.whole(this.length)); }
+  /** The same with a length that moves a little, which keeps the room from ringing like a pipe. */
+  sway(x: number, by: number): number { return this.pass(x, this.line.read(this.length + by)); }
+  private pass(x: number, old: number): number {
+    const y = x - this.amount * old;
     this.line.write(y);
     return old + this.amount * y;
   }
-  tap(back: number): number { return this.line.read(back); }
+  tap(back: number): number { return this.line.whole(back); }
 }
 
 /** A plate reverb: sound is smeared, then goes round two loops that feed each other and is heard at fourteen places along them. */
@@ -36,20 +39,20 @@ export class Room {
     for (let i = from; i < to; i++) {
       this.cut.run(heard[i]!);
       this.wait.write(this.cut.high);
-      this.into += (this.wait.read(this.waits) - this.into) * 0.75;
+      this.into += (this.wait.whole(this.waits) - this.into) * 0.75;
       let x = this.into;
       for (const s of this.smears) x = s.run(x);
       this.sway += this.step; if (this.sway >= 1) this.sway -= 1;
       const moved = 9 * size * quickSine(this.sway), other = 9 * size * quickSine(this.sway + 0.25);
-      this.a2.write(this.a1.run(x + keep * this.endB, moved + 9 * size));
-      this.softA += (this.a2.read(a2) - this.softA) * dull;
+      this.a2.write(this.a1.sway(x + keep * this.endB, moved + 9 * size));
+      this.softA += (this.a2.whole(a2) - this.softA) * dull;
       this.a4.write(this.a3.run(this.softA * keep));
-      this.b2.write(this.b1.run(x + keep * this.endA, other + 9 * size));
-      this.softB += (this.b2.read(b2) - this.softB) * dull;
+      this.b2.write(this.b1.sway(x + keep * this.endA, other + 9 * size));
+      this.softB += (this.b2.whole(b2) - this.softB) * dull;
       this.b4.write(this.b3.run(this.softB * keep));
-      this.endA = this.a4.read(a4); this.endB = this.b4.read(b4);
-      left[i]! += level * (this.b2.read(la) + this.b2.read(lb) - this.b3.tap(lc) + this.b4.read(ld) - this.a2.read(le) - this.a3.tap(lf) - this.a4.read(lg));
-      right[i]! += level * (this.a2.read(ra) + this.a2.read(rb) - this.a3.tap(rc) + this.a4.read(rd) - this.b2.read(re) - this.b3.tap(rf) - this.b4.read(rg));
+      this.endA = this.a4.whole(a4); this.endB = this.b4.whole(b4);
+      left[i]! += level * (this.b2.whole(la) + this.b2.whole(lb) - this.b3.tap(lc) + this.b4.whole(ld) - this.a2.whole(le) - this.a3.tap(lf) - this.a4.whole(lg));
+      right[i]! += level * (this.a2.whole(ra) + this.a2.whole(rb) - this.a3.tap(rc) + this.a4.whole(rd) - this.b2.whole(re) - this.b3.tap(rf) - this.b4.whole(rg));
     }
   }
 }
@@ -64,7 +67,7 @@ export class Echo {
   render(heard: Float32Array, { left, right }: Stereo, room: Float32Array, from: number, to: number): void {
     const [la, lb] = this.low as [Filter, Filter], [ha, hb] = this.high as [Filter, Filter];
     for (let i = from; i < to; i++) {
-      const a = this.one.read(this.length), b = this.two.read(this.length);
+      const a = this.one.whole(this.length), b = this.two.whole(this.length);
       la.run(b); ha.run(la.low); lb.run(a); hb.run(lb.low);
       this.one.write(soften(heard[i]! + ha.high * this.keep)); this.two.write(hb.high);
       left[i]! += a; right[i]! += b; room[i]! += (a + b) * 0.12;

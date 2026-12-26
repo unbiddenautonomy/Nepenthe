@@ -79,7 +79,7 @@ function cymbal(rate: number, c: Cymbal): Stereo {
 const closed = (rate: number, v: number) => cymbal(rate, { length: 0.11, attack: 0.0004, falls: [[0.85, 0.011], [0.3, 0.028]], metal: 0.5, cut: 6800, bright: 9800 + v * 250, wide: 0.25, seed: 400 + v * 10 });
 const open = (rate: number, v: number) => cymbal(rate, { length: 0.5, attack: 0.0006, falls: [[0.45, 0.02], [0.6, 0.12]], metal: 0.55, cut: 6200, bright: 9000 + v * 200, wide: 0.35, seed: 500 + v * 10 });
 const shaker = (rate: number, v: number) => cymbal(rate, { length: 0.13, attack: 0.011 + v * 0.0015, falls: [[1, 0.026]], metal: 0, cut: 4300, bright: 7200 + v * 350, wide: 0.45, seed: 600 + v * 10 });
-const crash = (rate: number) => cymbal(rate, { length: 3.2, attack: 0.001, falls: [[0.5, 0.12], [0.5, 0.85]], metal: 0.35, cut: 2600, bright: 6500, wide: 0.8, seed: 700 });
+const crash = (rate: number) => cymbal(rate, { length: 3.2, attack: 0.004, falls: [[0.5, 0.12], [0.5, 0.85]], metal: 0.35, cut: 2600, bright: 6500, wide: 0.8, seed: 700 });
 
 /** The ways a round skin can shake, as multiples of the lowest one. */
 const SKIN = [1, 1.593, 2.135, 2.295, 2.653, 2.917, 3.5];

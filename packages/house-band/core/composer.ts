@@ -111,8 +111,8 @@ function stepInto(track: Track, from: number, next: Chord): number {
 function bass({ track, bar, place: { side }, chord, next, plays, luck, add }: Desk): void {
   if (!plays('bass')) return;
   const { number, style, flavour } = track, root = bassKey(track, chord.root), fifth = chord.keys[1]! - chord.root, seventh = chord.keys[2]! - chord.root;
-  const beats = hits(style.kick), written = hits(pick(style.bass, number, style.name, 'bass', side));
-  const steps = flavour.bass === 'rolling' ? Array.from({ length: STEPS }, (_, s) => s).filter((s) => !beats.includes(s))
+  const written = hits(pick(flavour.bass === 'rolling' ? style.rolls : style.bass, number, style.name, 'bass', side));
+  const steps = flavour.bass === 'rolling' ? written
     : flavour.bass === 'gliding' ? written.filter((s, i) => i === 0 || s - written[0]! >= 6).slice(0, 3)
       : written.filter((s, i) => !(bar % 2) || i === 0 || luck('bass rest', s) < 0.88);
   steps.forEach((s, i) => {

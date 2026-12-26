@@ -11,12 +11,14 @@ import { EDITION, trackName, TRACKS } from '../core/link.ts';
 import { trackOf } from '../core/track.ts';
 import { house } from '../styles/house.ts';
 
+/** Which twenty. The sound check in golden-sound.ts takes the same ones. */
+export const GOLDEN: readonly number[] = Array.from({ length: 20 }, (_, i) => hash('golden', i) % TRACKS);
 const FILE = new URL('../golden/notes.json', import.meta.url), BARS = 128;
 export interface Golden { edition: number; tracks: Record<string, string> }
 export function goldenNotes(): Golden {
   const tracks: Record<string, string> = {};
-  for (let i = 0; i < 20; i++) {
-    const number = hash('golden', i) % TRACKS, track = trackOf(number, house);
+  for (const number of GOLDEN) {
+    const track = trackOf(number, house);
     let h = 0;
     for (let bar = 0; bar < BARS; bar++) h = notesHash(compose(track, bar).notes, h);
     tracks[trackName('h', number)] = hex(h);

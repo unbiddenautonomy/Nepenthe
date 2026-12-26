@@ -23,6 +23,7 @@ export const house: Style = {
   shaker: [0.55, 0.35, 1, 0.5],
   hands: ['l..h..s.t.h.l.h.', '..h.s..ht.l..hl.', 'l.t.s.h...h.s.lh', '..hts..l..h.s.hh', 't.h..hs.l..h..lt', 'l..hs.t.l.h.s..h'],
   bass: ['..x..x....x..x..', '..x...x...x...x.', '..xx..x...xx..x.', '...x..x....x..x.', '..x..x.x..x..x.x', '.x...x.x.x...x..', '..x...xx..x..x..', '...x.x.....x.xx.'],
+  rolls: ['.xxx.xxx.xxx.xxx', '.xxx.xxx.xxx.xxx', '..xx..xx..xx..xx', '.xxx..xx.xxx..xx', '.xx..xxx.xx..xxx'],
   chords: ['x..x..x...x.....', '..x..x....x..x..', 'x.....x..x......', '...x..x....x..x.', 'x..x......x..x..', '..x...x..x..x...', 'x..x..x.........', '......x..x..x...'],
   calls: {
     rhythms: ['x..x..x.........', '..x..x....x.....', 'x.....x..x......', '...x..x..x..x...', 'x..x....x..x....', '..x...x..x..x...', 'x..x..x...x.....', 'x...x.x...x.....'],

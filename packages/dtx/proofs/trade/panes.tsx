@@ -5,9 +5,9 @@ import { Change, count, Name, Price, rupees, signed } from '../../src/ui/figures
 import { Icon } from '../../src/ui/icons.tsx';
 import { Choice, Pane } from '../../src/ui/pane.tsx';
 import { Spark } from './frame.tsx';
-import { charges, ladder, LAST, NAME, orders, positions, rows, SIMULATED } from './sample.ts';
+import { charges, ladder, LAST, NAME, orders, positions, rows } from './sample.ts';
 
-const named = (id: string) => <Name of={id} simulated={SIMULATED} />;
+const named = (id: string) => <Name of={id} />;
 
 export function Watchlist(): JSX.Element {
   const [at, setAt] = createSignal(NAME), [list, setList] = createSignal<'Nifty 50' | 'Mine' | 'Held'>('Nifty 50');

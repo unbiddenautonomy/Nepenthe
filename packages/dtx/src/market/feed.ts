@@ -66,12 +66,14 @@ export class SimFeed {
     return grouped(bars, interval).map((g) => this.candle(g)).filter((c) => c.time >= from && c.time < to);
   }
 
-  /** The bar that is forming now, or the day's last one. */
-  forming(id: string, interval: Interval): Candle | undefined {
+  /** The bar that is forming now, or the day's last one. With a time, it is every bar of today from the one that starts then. */
+  forming(id: string, interval: Interval, since?: Time): Candle[] {
     const today = this.isShare(id) ? this.live(id) : [];
-    if (!today.length) return undefined;
-    if (interval !== '1w') return this.candle(grouped(interval === '1d' ? [join(today)] : today.slice(-LENGTHS[interval]), interval).at(-1)!);
-    return this.candle(grouped([...this.kept(this.days, id, () => this.history.days(id, PAST.days)).slice(-7), join(today)], interval).at(-1)!);
+    if (!today.length) return [];
+    if (interval === '1d') return [this.candle([join(today)])];
+    if (interval === '1w') return [this.candle(grouped([...this.kept(this.days, id, () => this.history.days(id, PAST.days)).slice(-7), join(today)], interval).at(-1)!)];
+    const bars = since === undefined ? today.slice(-LENGTHS[interval]) : today.filter((b) => this.at(b.tick) >= since);
+    return grouped(bars, interval).slice(since === undefined ? -1 : 0).map((g) => this.candle(g));
   }
 
   private isShare(id: string): boolean {

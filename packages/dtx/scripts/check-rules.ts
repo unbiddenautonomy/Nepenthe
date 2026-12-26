@@ -2,7 +2,7 @@
  * The build rules of the desk. Run before every build, and stops it on a break.
  *
  * 1. Screens read only the two contracts. Nothing outside `src/market` imports the market core or anything in `src/market`.
- *    A thread may be started from there by its address, because only messages come back from it.
+ *    A thread may be started from there by its address, because only messages come back from it. Styles come from `look`.
  * 2. The contracts depend on nothing, so that another feed can be written against them alone.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -13,7 +13,7 @@ const IMPORTS = /(?:\bfrom\s*|\bimport\s*\(?\s*)(['"])([^'"]+)\1/g;
 
 export function checkFile(name: string, text: string): string[] {
   return [...text.matchAll(IMPORTS)].flatMap(([, , spec]) => {
-    const target = spec!.startsWith('.') ? join(dirname(name), spec!).replaceAll('\\', '/') : spec!, market = target.startsWith('market/') || target.startsWith('@nepenthe/market-core') || target.includes('packages/market-core') || target.startsWith('../');
+    const target = spec!.startsWith('.') ? join(dirname(name), spec!).replaceAll('\\', '/') : spec!, market = target.startsWith('market/') || target.startsWith('@nepenthe/market-core') || target.includes('packages/market-core') || (target.startsWith('../') && !/^\.\.\/look\/[\w-]+\.css$/.test(target));
     if (name.startsWith('contract/') && !target.startsWith('contract/')) return [`${name} imports ${spec}, and the contracts stand alone`];
     if (!name.startsWith('market/') && market) return [`${name} imports ${spec}, and screens read only the contracts`];
     return [];

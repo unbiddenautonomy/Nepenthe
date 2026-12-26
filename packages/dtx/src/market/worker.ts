@@ -1,3 +1,4 @@
+import { tradingDay } from '@nepenthe/market-core';
 import type { FromMarket, ToMarket } from '../contract/messages.ts';
 import { SimDesk, type Session } from './desk.ts';
 
@@ -8,8 +9,11 @@ import { SimDesk, type Session } from './desk.ts';
 const FRAME = 16;
 let desk: SimDesk | undefined;
 
-self.onmessage = ({ data, ports }: MessageEvent<Session>) => {
-  desk ??= start(new SimDesk(data));
+/** Today where the exchange is, five and a half hours ahead of Greenwich. */
+const today = (): string => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+
+self.onmessage = ({ data, ports }: MessageEvent<Omit<Session, 'date'> & { date?: string }>) => {
+  desk ??= start(new SimDesk({ ...data, date: data.date ?? tradingDay(tradingDay(today(), 1), -1) }));
   for (const port of ports) desk.serve({ post: (m: FromMarket) => { port.postMessage(m); }, listen: (on) => { port.onmessage = (e: MessageEvent<ToMarket>) => { on(e.data); }; } });
 };
 

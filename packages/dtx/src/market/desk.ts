@@ -12,6 +12,8 @@ export const START: Paise = 1_000_000_00;
 class Watcher {
   private readonly what: Watch;
   private readonly told = new Map<string, string>();
+  /** When the last bar it heard of each name starts. */
+  private readonly bar = new Map<string, number>();
   /** Trades before this tick have been sent. */
   private seen: number;
 
@@ -24,7 +26,8 @@ class Watcher {
       if (quote) tell({ kind: 'quote', id, quote: feed.quote(id) });
       if (depth) tell({ kind: 'depth', id, bids: feed.depth(id, 'bids', depth), asks: feed.depth(id, 'asks', depth) });
       if (trades) { const prints = feed.prints(id, this.seen); if (prints.length) out.push({ kind: 'trades', id, trades: prints }); }
-      if (bars) { const bar = feed.forming(id, bars); if (bar) tell({ kind: 'bar', id, interval: bars, bar }); }
+      // A bar that ended since the last word is told once more as it closed, before the ones that came after it.
+      if (bars) for (const bar of feed.forming(id, bars, this.bar.get(id))) { this.bar.set(id, bar.time); tell({ kind: 'bar', id, interval: bars, bar }); }
     }
     this.seen = tick;
     return out;

@@ -67,7 +67,7 @@ export interface Abilities {
 }
 
 /** What a pane wants to hear about. Everything it asks for arrives at once, and after that whatever changes. */
-export interface Watch { ids: string[]; quote?: boolean; /** Levels of each side. */ depth?: number; trades?: boolean; /** The bar that is forming now. */ bars?: Interval }
+export interface Watch { ids: string[]; quote?: boolean; /** Levels of each side. */ depth?: number; trades?: boolean; /** The bar that is forming now, and each bar once more as it ends. */ bars?: Interval }
 export type Update =
   | { kind: 'quote'; id: string; quote: Quote }
   | { kind: 'depth'; id: string; bids: Level[]; asks: Level[] }

@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { build } from 'vite';
 
-const here = join(import.meta.dirname, '..'), root = join(here, 'dist/one'), [page = 'index.html', out = join(here, 'dist/one-file.html')] = process.argv.slice(2);
+const here = join(import.meta.dirname, '..'), root = join(here, 'dist/one'), [page = 'proofs/trade.html', out = join(here, 'dist/one-file.html')] = process.argv.slice(2);
 process.env['PAGE'] = page;
 process.env['OUT_DIR'] = root;
 await build({ configFile: join(here, 'vite.config.ts'), root: here, logLevel: 'warn' });

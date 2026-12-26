@@ -4,7 +4,7 @@ import { OPENS, type Bar } from '../../src/chart/bars.ts';
 import type { Working } from '../../src/ui/chip.tsx';
 import { bell, dice, minutes, weekdays } from '../sample.ts';
 
-export const NAME = 'RELIANCE', TICK = 0.1, SIMULATED = true;
+export const NAME = 'RELIANCE', TICK = 0.1;
 export const LAST = 1386.4, BEFORE = 1377.5;
 export const NOW = '11:02:14';
 

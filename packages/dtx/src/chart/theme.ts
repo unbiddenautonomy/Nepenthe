@@ -37,7 +37,7 @@ export const chartLook = (i: Inks): DeepPartial<ChartOptions> => ({
   },
   grid: { vertLines: { color: i.grid }, horzLines: { color: i.grid } },
   crosshair: { mode: 0, vertLine: { color: i.mute, width: 1, style: 3, labelBackgroundColor: i.ink }, horzLine: { color: i.mute, width: 1, style: 3, labelBackgroundColor: i.ink } },
-  rightPriceScale: { borderColor: i.line, scaleMargins: { top: 0.08, bottom: 0.06 } },
+  rightPriceScale: { borderColor: i.line, entireTextOnly: true, scaleMargins: { top: 0.08, bottom: 0.06 } },
   timeScale: { borderColor: i.line, timeVisible: true, secondsVisible: false, rightOffset: 12 },
 });
 

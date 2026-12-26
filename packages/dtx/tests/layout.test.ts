@@ -1,0 +1,112 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { again, back, fresh, note } from '../src/desk/history.ts';
+import { add, beside, change, close, fit, GAP, isSplit, move, panesOf, place, resize, show, sizeOf, stacksOf, stackWith, type Node, type PaneAt, type Zone } from '../src/desk/layout.ts';
+import { asMade, fromLink, read, renamed, toLink } from '../src/desk/saved.ts';
+import { leastFor, SPACES, spaceAsMade } from '../src/desk/spaces.ts';
+
+const BOX = { x: 0, y: 0, w: 1400, h: 800 }, pane = (id: string, kind = 'Q'): PaneAt => ({ id, kind, link: 1 }), trade = () => spaceAsMade(1, 'compact').root;
+const ids = (n: Node | undefined) => panesOf(n).map((p) => p.id), kindIn = (n: Node, kind: string) => panesOf(n).find((p) => p.kind === kind)!;
+/** The boxes fill the desk with nothing but the gaps between them, and none is under its least. */
+function sound(root: Node, box = BOX): void {
+  const { stacks, seams } = place(root, box, leastFor), area = [...stacks, ...seams].reduce((a, s) => a + s.box.w * s.box.h, 0);
+  assert.equal(area, box.w * box.h);
+  for (const { stack, box: b } of stacks) {
+    assert.ok([b.x, b.y, b.w, b.h].every(Number.isInteger));
+    for (const p of stack.panes) assert.ok(b.w >= leastFor(p).w - 1 && b.h >= leastFor(p).h - 1, `${p.kind} has ${b.w} by ${b.h}`);
+  }
+}
+/** A split of splits that run the same way, or of one part, is a tree that grew instead of being tidied. */
+const tidy = (n: Node): boolean => !isSplit(n) || (n.parts.length > 1 && n.parts.every((p) => tidy(p.node) && !(isSplit(p.node) && p.node.way === n.way)));
+
+test('every workspace fills the desk, at every density and down to the narrowest laptop', () => {
+  for (const density of ['comfortable', 'compact', 'pro'] as const) for (let at = 1; at <= SPACES.length; at++) for (const w of [1100, 1366, 1920, 2560]) sound(spaceAsMade(at, density).root, { ...BOX, w: w - 64, h: 700 });
+});
+
+test('panes set in pixels keep them, and the chart takes what is left', () => {
+  const width = (w: number, kind: string) => place(trade(), { ...BOX, w }, leastFor).stacks.find((s) => s.stack.panes.some((p) => p.kind === kind))!.box.w;
+  assert.deepEqual([width(1400, 'WL'), width(1800, 'WL'), width(1800, 'GP') - width(1400, 'GP')], [300, 300, 400]);
+  assert.ok(width(800, 'WL') < 300 && width(800, 'GP') >= 300);
+});
+
+test('a pane can be put anywhere, and closing it gives the desk back as it was', () => {
+  const root = trade(), chart = stackWith(root, kindIn(root, 'GP').id)!.id;
+  for (const zone of ['middle', 'left', 'right', 'top', 'bottom'] as Zone[]) {
+    const now = add(root, pane('new'), chart, zone), at = place(now, BOX, leastFor).stacks, mine = at.find((s) => s.stack.panes.some((p) => p.id === 'new'))!.box, its = at.find((s) => s.stack.id === chart)!.box;
+    sound(now); assert.ok(tidy(now), zone);
+    assert.ok({ middle: mine === its, left: mine.x < its.x, right: mine.x > its.x, top: mine.y < its.y, bottom: mine.y > its.y }[zone], zone);
+    assert.deepEqual(ids(close(now, 'new')), ids(root));
+  }
+  assert.deepEqual(ids(add(undefined, pane('new'), 'none')), ['new']);
+  assert.equal(close(add(undefined, pane('new'), 'none'), 'new'), undefined);
+});
+
+test('five hundred moves at random lose no pane, and leave a tidy tree', () => {
+  let root = trade(), x = 7;
+  const draw = (n: number) => (x = (x * 48_271) % 2_147_483_647) % n, all = ids(root).sort(), zones: Zone[] = ['middle', 'left', 'right', 'top', 'bottom'];
+  for (let i = 0; i < 500; i++) {
+    const stacks = stacksOf(root);
+    root = move(root, all[draw(all.length)]!, stacks[draw(stacks.length)]!.id, zones[draw(5)]!, draw(3) ? undefined : draw(4), draw(2) ? undefined : 60 + draw(300));
+    assert.ok(tidy(root));
+    assert.deepEqual(ids(root).sort(), all);
+    assert.ok(stacksOf(root).every((s) => s.at >= 0 && s.at < s.panes.length));
+    const names = (n: Node): string[] => [n.id, ...(isSplit(n) ? n.parts.flatMap((p) => names(p.node)) : [])];
+    assert.equal(new Set(names(root)).size, names(root).length);
+  }
+});
+
+test('tabs move along their own stack and come to the front', () => {
+  const root = trade(), s = stackWith(root, kindIn(root, 'ORD').id)!, [pos, ord, trd, funds] = s.panes.map((p) => p.id) as [string, string, string, string];
+  assert.deepEqual(ids(move(root, pos, s.id, 'middle', 3)).filter((id) => s.panes.some((p) => p.id === id)), [ord, trd, pos, funds]);
+  assert.deepEqual(ids(move(root, funds, s.id, 'middle', 0)).filter((id) => s.panes.some((p) => p.id === id)), [funds, pos, ord, trd]);
+  assert.equal(stackWith(show(root, trd), trd)!.at, 2);
+  assert.equal(stackWith(close(show(root, trd), pos), trd)!.at, 1, 'the front tab stays in front when one before it closes');
+  assert.equal(show(root, pos), root);
+  assert.equal(panesOf(change(root, trd, { link: 3 })).find((p) => p.id === trd)!.link, 3);
+});
+
+test('a seam moves by what the mouse did, and stops at the least of either side', () => {
+  const root = trade(), seam = place(root, BOX, leastFor).seams.find((s) => s.way === 'row')!, first = (n: Node) => place(n, BOX, leastFor).stacks[0]!.box.w;
+  for (const [by, to] of [[40, 340], [-40, 260], [-900, 200]] as const) { const next = resize(root, BOX, leastFor, seam.split, seam.index, by); assert.equal(first(next), to); sound(next); }
+  const far = resize(root, BOX, leastFor, seam.split, seam.index, 5000), chart = place(far, BOX, leastFor).stacks.find((s) => s.stack.panes[0]!.kind === 'GP')!.box.w;
+  assert.equal(chart, 300);
+  assert.equal(seam.box.w, GAP);
+});
+
+test('the keyboard finds the pane next door', () => {
+  const placed = place(trade(), BOX, leastFor), at = (kind: string) => placed.stacks.find((s) => s.stack.panes.some((p) => p.kind === kind))!.stack.id;
+  assert.equal(beside(placed, at('WL'), 'right'), at('GP'));
+  assert.equal(beside(placed, at('GP'), 'down'), at('POS'));
+  assert.equal(beside(placed, at('POS'), 'right'), at('Q'));
+  assert.equal(beside(placed, at('WL'), 'left'), undefined);
+});
+
+test('a smaller screen gets the same panes with fewer beside each other', () => {
+  const root = trade(), isMain = (p: PaneAt) => p.kind === 'GP', tablet = fit(root, 'tablet', isMain, kindIn(root, 'Q').id)!, phone = fit(root, 'phone', isMain)!;
+  assert.deepEqual([600, 599, 1099, 1100].map(sizeOf), ['tablet', 'phone', 'tablet', 'laptop']);
+  assert.deepEqual([stacksOf(tablet).length, stacksOf(phone).length, stacksOf(tablet)[1]!.panes[stacksOf(tablet)[1]!.at]!.kind], [2, 1, 'Q']);
+  assert.deepEqual(ids(tablet).sort(), ids(root).sort());
+  sound(tablet, { ...BOX, w: 700 });
+});
+
+test('undo steps back and forward, and a drag is one step', () => {
+  let h = fresh<number>();
+  h = note(h, 1, 'moved a pane'); h = note(h, 2, 'dragged', true); h = note(h, 3, 'dragged', true);
+  const a = back(h, 4)!, b = back(a.history, a.to)!, c = again(b.history, b.to)!;
+  assert.deepEqual([a.to, a.what, b.to, back(b.history, b.to), c.to], [2, 'dragged', 1, undefined, 2]);
+  assert.equal(again(note(b.history, 1, 'new'), 9), undefined, 'a new change ends what could be done again');
+});
+
+test('a layout survives the device and a link, and rubbish is left out', () => {
+  const saved = asMade('RELIANCE'), space = spaceAsMade(4, 'pro');
+  saved.arranged.spaces[4] = space.root; saved.arranged.mine.push({ name: 'Mine', space }); saved.content['w4-1'] = { name: 'ITC', interval: '5m' };
+  assert.deepEqual(read(JSON.stringify(saved), 'TCS'), saved);
+  assert.deepEqual(fromLink(toLink(space)), space);
+  for (const bad of ['', '{}', 'null', '[]', '{"v":1}', '{"v":1,"arranged":{"spaces":{"1":{"id":"a","panes":[{"id":"b","kind":"<img>","link":1}]}},"look":{"accent":"red"}},"groups":{"1":{"name":"<b>"}}}']) assert.deepEqual(read(bad, 'TCS'), asMade('TCS'));
+  assert.equal(fromLink('!!'), undefined);
+  assert.equal(fromLink(btoa('{"root":{"id":"a","way":"row","parts":[]}}')), undefined);
+  const deep = (n: number): unknown => (n ? { id: `d${n}`, way: 'row', parts: [{ node: deep(n - 1), size: 1 }, { node: { id: `e${n}`, panes: [{ id: `f${n}`, kind: 'Q', link: 1 }], at: 9 }, size: 1 }] } : { id: 'z', panes: [], at: 0 });
+  assert.ok(panesOf(fromLink(btoa(JSON.stringify({ root: deep(60) })))?.root).length < 12);
+  const copy = renamed(space, 'k1');
+  assert.deepEqual([panesOf(copy.root).length, panesOf(copy.root).some((p) => ids(space.root).includes(p.id))], [panesOf(space.root).length, false]);
+});

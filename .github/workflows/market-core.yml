@@ -36,6 +36,8 @@ jobs:
       - run: npm run build -w @nepenthe/dtx
       - name: The market, its feed and its broker in a thread of their own
         run: for engine in chromium firefox webkit; do npm run desk-test -w @nepenthe/dtx -- $engine || exit 1; done
+      - name: The desk's frame, on four sizes of screen
+        run: for engine in chromium firefox webkit; do npm run shell-test -w @nepenthe/dtx -- $engine || exit 1; done
       - name: Orders, drawings and special bars on the chart library
         run: npm run chart-test -w @nepenthe/dtx
       - name: The phone screens at three widths

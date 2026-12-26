@@ -44,6 +44,17 @@ test('a pane hears everything once, and then only what changes', async () => {
   assert.ok(sent.some((m) => m.kind === 'frame' && m.clock?.speed === 0));
 });
 
+test('a chart that hears only what changes ends up with the bars the feed would give it, at any pace', async () => {
+  for (const stretch of [7, 60, 400]) {
+    const desk = trading('bars'), { feed, controls } = await windowOn(desk), kept = new Map<number, Candle>(), before = feed.clock().time;
+    feed.subscribe({ ids: ['RELIANCE'], bars: '1m' }, (all) => { for (const u of all) if (u.kind === 'bar') kept.set(u.bar.time, u.bar); });
+    controls!.speed(0);
+    for (let done = 0; done < 1200; done += stretch) controls!.step(stretch);
+    assert.deepEqual([...kept.values()].filter((b) => b.time >= before), await feed.candles('RELIANCE', '1m', before, Infinity), `${stretch} seconds at a time`);
+    assert.ok(kept.size > 15);
+  }
+});
+
 test('a fill reaches the blotter in the same message as its trade reaches the tape', async () => {
   const desk = trading('together'), { feed, broker, controls, sent } = await windowOn(desk);
   feed.subscribe({ ids: ['TITAN'], trades: true }, () => {});
@@ -84,7 +95,7 @@ test('charts join history to the live day without a seam, on every interval', ()
   for (const interval of INTERVALS) {
     const bars = feed.candles(id, interval, ...ALL), last = bars.at(-1)!;
     assert.ok(sound(bars), interval);
-    assert.deepEqual([last.close, feed.forming(id, interval)], [q.last, last], interval);
+    assert.deepEqual([last.close, feed.forming(id, interval)], [q.last, [last]], interval);
   }
   const volume = (interval: '1m' | '15m' | '1h') => feed.candles(id, interval, ...ALL).reduce((a, c) => a + c.volume, 0);
   assert.deepEqual([volume('15m'), volume('1h')], [volume('1m'), volume('1m')]);

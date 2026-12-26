@@ -1,0 +1,163 @@
+/** What the desk is showing: its layout, its links, its settings and the pane that has the keyboard. The market's own state stays behind the contracts. */
+import { batch, createContext, createEffect, createMemo, createSignal, getOwner, onCleanup, runWithOwner, untrack, useContext, type Accessor } from 'solid-js';
+import type { Account } from '../contract/broker.ts';
+import type { Desk } from '../contract/connect.ts';
+import type { Clock, Instrument, Interval, Quote, Time } from '../contract/feed.ts';
+import type { Draft } from '../desk/command.ts';
+import { functionOf } from '../desk/functions.ts';
+import { again, back, fresh, note, type History } from '../desk/history.ts';
+import type { Keys } from '../desk/keys.ts';
+import { add, change, close, dock, grow, panesOf, show, stacksOf, stackWith, type Group, type Node, type PaneAt } from '../desk/layout.ts';
+import { read, renamed, type Arranged, type Carries, type Look, type Saved } from '../desk/saved.ts';
+import { ACCOUNT, ACCOUNT_TALL, SPACES, spaceAsMade, type Content, type Space } from '../desk/spaces.ts';
+import type { Rows } from '../desk/table.ts';
+import { groupBy } from '../ui/figures.tsx';
+
+export const SPEEDS = [1, 5, 20, 60, 120] as const;
+type Linked = Exclude<Group, 0>;
+/** Where the crosshair is and which dates are in view, passed along a link. `by` is the pane it came from. */
+export interface Cross { time: Time; price: number; by: string }
+export interface Range { from: Time; to: Time; by: string }
+/** Where the desk keeps itself between visits. A page inside another may have nowhere. */
+export interface Shelf { read(): string | null; write(text: string): void }
+
+const FIRST = 'RELIANCE';
+
+export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, link?: Space) {
+  const owner = getOwner(), { about } = feed, instruments = new Map(about.instruments.map((i) => [i.id, i])), exists = (id: string) => (instruments.has(id) ? id : FIRST);
+  const saved = read(shelf?.read(), instruments.has(FIRST) ? FIRST : about.instruments[0]!.id);
+  const [arranged, setArranged] = createSignal<Arranged>(saved.arranged), [content, setContent] = createSignal(saved.content), [groups, setGroups] = createSignal(saved.groups), [space, setSpace] = createSignal(saved.space);
+  const [focused, setFocused] = createSignal(''), [zoomed, setZoomed] = createSignal<string>(), [flipped, setFlipped] = createSignal<ReadonlySet<string>>(new Set());
+  const [said, setSaid] = createSignal(''), [clock, setClock] = createSignal<Clock>(feed.clock()), [account, setAccount] = createSignal<Account>(broker.account());
+  const [cross, setCross] = createSignal<Partial<Record<Linked, Cross | undefined>>>({}), [range, setRange] = createSignal<Partial<Record<Linked, Range>>>({});
+  const [dressed, setDressed] = createSignal(0);
+  const [draft, setDraft] = createSignal<Draft & { asked: number }>();
+  let history: History<Arranged> = fresh(), hush: ReturnType<typeof setTimeout> | undefined, made = 0, speed = 5;
+  onCleanup(feed.onClock(setClock));
+  onCleanup(broker.onAccount(setAccount));
+
+  const say = (text: string) => { clearTimeout(hush); setSaid(text); hush = setTimeout(() => setSaid(''), 5000); };
+  const look = () => arranged().look, asMade = createMemo(() => { const { density } = look(); return SPACES.map((_, i) => spaceAsMade(i + 1, density)); });
+  const holds = (id: string): Content => ({ ...asMade().find((s) => s.content[id])?.content[id], ...content()[id] }), hold = (id: string, to: Content) => setContent((all) => ({ ...all, [id]: { ...all[id], ...to } }));
+
+  createEffect(() => { groupBy(look().grouping); });
+  // Only panes that some layout still has are remembered, along with any that undo could bring back in this visit.
+  createEffect(() => { const now: Saved = { v: 1, arranged: arranged(), content: content(), groups: groups(), space: space() }; shelf?.write(JSON.stringify(now)); });
+
+  /** Every change that undo covers comes through here. `run` joins the steps of one drag. */
+  function alter(what: string, to: Partial<Arranged>, run = false): void { const was = arranged(); history = note(history, was, what, run); setArranged({ ...was, ...to }); }
+  const arrange = (what: string, to: Node | undefined, run = false) => { if (to !== root()) alter(what, { spaces: { ...arranged().spaces, [space()]: to ?? null } }, run); };
+  /** Brings a tab forward. That is looking and not arranging, so undo has no part in it. */
+  const front = (pane: string) => { const now = root(), to = now && show(now, pane); if (to && to !== now) setArranged((a) => ({ ...a, spaces: { ...a.spaces, [space()]: to } })); };
+  const turn = (step: typeof back<Arranged> | typeof again<Arranged>, word: string) => { const t = step(history, arranged()); if (!t) { say(`Nothing to ${word.toLowerCase()}`); return; } history = t.history; batch(() => { setArranged(t.to); setZoomed(undefined); }); say(`${word === 'Undo' ? 'Undone' : 'Done again'}: ${t.what}`); };
+
+  // A workspace that has been looked at stays as it was left, with its charts where they were, until the visit ends.
+  const [visited, setVisited] = createSignal<readonly number[]>([saved.space]), rootOf = (n: number): Node | undefined => { const mine = arranged().spaces[n]; return mine === undefined ? asMade()[n - 1]!.root : mine ?? undefined; };
+  const root = createMemo(() => rootOf(space())), known = createMemo(() => new Map(visited().flatMap((n) => panesOf(rootOf(n))).map((p) => [p.id, p])));
+  const paneOf = (id: string): PaneAt | undefined => known().get(id), here = () => panesOf(root()).find((p) => p.id === focused()) ?? stacksOf(root())[0]?.panes[0];
+  const nameIn = (p: PaneAt | undefined): string => exists(p?.link ? groups()[p.link].name : (p && holds(p.id).name) ?? groups()[1].name);
+  /** Turns a pane, and all that follow it, to a name. */
+  function pick(name: string, id = here()?.id): void { const p = id ? paneOf(id) : undefined, link = p ? p.link : 1; if (link) setGroups((g) => ({ ...g, [link]: { ...g[link], name } })); else hold(p!.id, { name }); }
+
+  const freshId = () => `p${Date.now().toString(36)}-${++made}`;
+  /** Where a new pane goes. The ticket stands at the edge of the desk, the account keeps together, and the rest join the pane that has the keyboard. */
+  function placed(now: Node | undefined, pane: PaneAt, from: PaneAt | undefined, apart = false): Node {
+    const mine = from && stackWith(now, from.id)!.id, account = ACCOUNT.has(pane.kind) ? stacksOf(now).find((s) => s.panes.some((p) => ACCOUNT.has(p.kind)))?.id : undefined;
+    if (apart && mine) return add(now, pane, mine, 'right');
+    if (account) return grow(add(now, pane, account), account, 'column', ACCOUNT_TALL);
+    // The list of functions is long and wide, so it goes over a chart when there is one.
+    return pane.kind === 'TICKET' ? dock(now, pane, 296) : add(now, pane, (pane.kind === 'HELP' && stacksOf(now).find((s) => s.panes.some((p) => p.kind === 'GP'))?.id) || mine || '');
+  }
+  /** Opens a function as a pane: the one already there when one will do, and otherwise a tab in the pane that has the keyboard. */
+  function open(kind: string, more: { name?: string; interval?: Interval; apart?: boolean } = {}): string {
+    const now = root(), there = panesOf(now).filter((p) => p.kind === kind);
+    const found = more.apart ? undefined : there.find((p) => p.id === focused()) ?? there.find((p) => nameIn(p) === more.name) ?? there[0];
+    const id = found?.id ?? freshId(), from = here();
+    batch(() => {
+      if (found) front(id);
+      else {
+        const pane: PaneAt = { id, kind, link: from?.link || (kind === 'POS' || kind === 'FUNDS' ? 0 : 1) };
+        arrange(`opened ${functionOf(kind)?.name.toLowerCase() ?? kind}`, placed(now, pane, from, more.apart));
+      }
+      if (zoomed()) setZoomed(id);
+      setFocused(id);
+      if (more.name) pick(more.name, id);
+      if (more.interval) setIntervalOf(id, more.interval);
+    });
+    return id;
+  }
+  function shut(id: string): void {
+    const p = paneOf(id), now = root();
+    if (!p || !now) return;
+    const beside = stackWith(now, id)!, next = beside.panes.length > 1 ? beside.panes[beside.panes.findIndex((x) => x.id === id) - 1] ?? beside.panes[1] : undefined;
+    batch(() => { arrange(`closed ${functionOf(p.kind)?.name.toLowerCase() ?? 'a pane'}`, close(now, id)); if (zoomed() === id) setZoomed(undefined); setFocused(next?.id ?? panesOf(root())[0]?.id ?? ''); });
+    say(`Closed ${functionOf(p.kind)?.name.toLowerCase() ?? 'a pane'}. Undo brings it back`);
+  }
+
+  const intervalOf = (id: string): Interval => { const p = paneOf(id); return p?.link && arranged().carries[p.link].interval ? groups()[p.link].interval : holds(id).interval ?? '1m'; };
+  function setIntervalOf(id: string, interval: Interval): void { const p = paneOf(id); hold(id, { interval }); if (p?.link && arranged().carries[p.link].interval) setGroups((g) => ({ ...g, [p.link]: { ...g[p.link as Linked], interval } })); }
+
+  /** Fills the ticket and brings it up. Nothing is sent from here. */
+  let asked = 0;
+  function write(order: Draft): void { batch(() => { if (order.instrument !== nameIn(here())) pick(order.instrument); setDraft({ ...order, asked: ++asked }); open('TICKET', { name: order.instrument }); }); }
+
+  // Panes share one subscription for quotes, however many of them show the same name.
+  const quotes = new Map<string, { at: Accessor<Quote | undefined>; set: (q: Quote) => void; users: number }>();
+  let stopQuotes = () => {}, due = false;
+  function askAgain(): void {
+    if (due) return;
+    due = true;
+    queueMicrotask(() => { due = false; const before = stopQuotes, ids = [...quotes.keys()]; stopQuotes = ids.length ? feed.subscribe({ ids, quote: true }, (updates) => { batch(() => { for (const u of updates) if (u.kind === 'quote') quotes.get(u.id)?.set(u.quote); }); }) : () => {}; before(); });
+  }
+  onCleanup(() => { stopQuotes(); });
+  function quoteOf(id: string): Accessor<Quote | undefined> {
+    let q = quotes.get(id);
+    if (!q) { const [at, set] = runWithOwner(owner, () => createSignal<Quote>())!; q = { at, set, users: 0 }; quotes.set(id, q); askAgain(); }
+    q.users++;
+    onCleanup(() => { if (--q.users === 0) queueMicrotask(() => { if (q.users === 0 && quotes.get(id) === q) { quotes.delete(id); askAgain(); } }); });
+    return q.at;
+  }
+
+  const run = (to: number) => { if (!controls) { say('This feed runs on its own clock'); return; } if (to > 0) speed = to; controls.speed(to); };
+  return {
+    feed, broker, controls, about, simulated: about.simulated, instrument: (id: string): Instrument => instruments.get(id)!, has: (id: string) => instruments.has(id),
+    arranged, look, root, space, visited, rootOf, focused, zoomed, flipped, said, clock, account, draft, groups, holds, hold, say, alter, arrange, front, open, shut, pick, paneOf, here, nameIn, intervalOf, setIntervalOf, write, quoteOf, setFocused, freshId, dressed,
+    /** Said once the page has its new colours, so that a canvas can read them. */
+    dressedNow: () => setDressed((n) => n + 1),
+    /** Turns to a workspace. */
+    go: (at: number) => batch(() => { if (!visited().includes(at)) setVisited([...visited(), at]); setSpace(at); setZoomed(undefined); setFocused(panesOf(root())[0]?.id ?? ''); }),
+    dress: (what: string, to: Partial<Look>) => alter(what, { look: { ...look(), ...to } }),
+    rekey: (what: string, keys: Keys) => alter(what, { keys }),
+    link: (id: string, link: Group) => { const now = root(); if (!now) return; const name = nameIn(paneOf(id)); batch(() => { arrange(link ? 'changed a link' : 'let a pane go its own way', change(now, id, { link })); if (!link) hold(id, { name }); }); },
+    carry: (group: Linked, to: Partial<Carries>) => alter('changed what a link carries', { carries: { ...arranged().carries, [group]: { ...arranged().carries[group], ...to } } }),
+    undo: () => turn(back, 'Undo'), redo: () => turn(again, 'Redo'),
+    zoom: (id = focused()) => { if (paneOf(id)) batch(() => { front(id); setFocused(id); setZoomed(zoomed() ? undefined : id); }); },
+    flip: (id = focused()) => { if (paneOf(id)) setFlipped((was) => { const now = new Set(was); if (!now.delete(id)) now.add(id); return now; }); },
+    /** Puts a layout on the workspace that is open, under ids of its own. */
+    lay: (what: string, laid: Space) => { const mine = renamed(laid, freshId()); batch(() => { setContent((all) => ({ ...all, ...mine.content })); arrange(what, mine.root); setZoomed(undefined); setFocused(panesOf(mine.root)[0]?.id ?? ''); }); },
+    /** The workspace as it stands, to be kept or sent. */
+    laid: (): Space | undefined => { const now = root(); return now && { root: now, content: Object.fromEntries(panesOf(now).flatMap((p) => { const c = holds(p.id); return Object.keys(c).length ? [[p.id, c]] : []; })) }; },
+    paused: () => clock().speed === 0, pause: () => run(clock().speed === 0 ? speed : 0), run,
+    pace: (way: 1 | -1) => { const at = SPEEDS.indexOf(speed as (typeof SPEEDS)[number]); run(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, at + way))]!); },
+    step: (seconds: number) => { if (controls) { if (clock().speed) controls.speed(0); controls.step(seconds); } },
+    /** What a link passes on besides names. A pane hears what others in its group did, when the group carries it. */
+    cross: (id: string): Cross | undefined => { const p = paneOf(id), c = p?.link ? cross()[p.link] : undefined; return p?.link && arranged().carries[p.link].crosshair && c?.by !== id ? c : undefined; },
+    point: (id: string, at: { time: Time; price: number } | undefined) => { const link = untrack(() => paneOf(id)?.link); if (link) setCross((all) => ({ ...all, [link]: at && { ...at, by: id } })); },
+    range: (id: string): Range | undefined => { const p = paneOf(id), r = p?.link ? range()[p.link] : undefined; return p?.link && arranged().carries[p.link].range && r?.by !== id ? r : undefined; },
+    rangeTo: (id: string, from: Time, to: Time) => { const link = untrack(() => paneOf(id)?.link); if (link) setRange((all) => ({ ...all, [link]: { from, to, by: id } })); },
+    start: () => { if (link) { const mine = renamed(link, freshId()); setContent((all) => ({ ...all, ...mine.content })); arrange('opened a layout from a link', mine.root); say('This layout came with the link. Undo gives yours back'); } setFocused(panesOf(root()).find((p) => p.kind === 'WL')?.id ?? panesOf(root())[0]?.id ?? ''); if (controls) run(speed); },
+  };
+}
+export type Shell = ReturnType<typeof createShell>;
+export const ShellContext = createContext<Shell>();
+export const useShell = (): Shell => useContext(ShellContext)!;
+
+/** What a pane is given: its place on the desk, and what its link or it alone says it is on. */
+export interface PaneUse {
+  readonly id: string; kind: string; name: Accessor<string>; interval: Accessor<Interval>; choice: Accessor<string | undefined>;
+  /** False while it is behind another tab, turned over or on another workspace, when it needs no prices. */
+  shown: Accessor<boolean>;
+  pick(name: string): void; setInterval(i: Interval): void; choose(what: string): void;
+  /** Hands over the numbers behind the picture, for the other face of the pane. */
+  tell(rows: Accessor<Rows>): void;
+}

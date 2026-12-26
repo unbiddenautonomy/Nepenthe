@@ -1,0 +1,126 @@
+/** Everything the command line can open. A function that is not built yet says which part of the desk it comes with. */
+export const GROUPS = ['Market', 'Charts', 'Trading', 'Order flow', 'Options and futures', 'News', 'Assistants', 'Desk and study', 'Research', 'Play'] as const;
+export type FunctionGroup = (typeof GROUPS)[number];
+const LATER = {
+  next: 'Comes next', market: 'Comes with the living market', play: 'Comes with the ways to play', options: 'Comes with the options desk', assistant: 'Comes with the assistant', deep: 'Comes with the deep tools',
+} as const;
+export interface DeskFunction {
+  code: string; name: string; group: FunctionGroup;
+  /** Other words people use for it. */
+  words: string;
+  /** Why it cannot be opened yet. */
+  later?: string;
+}
+
+const lines: Record<FunctionGroup, string> = {
+  'Market': `WL|Watchlist|names list
+Q|Quote and depth|book bids asks order five levels
+DES|Company page|market|about profile description
+HEAT|Heatmap|market|map
+SECT|Sector board|market|industries rotation
+MOV|Movers|market|gainers losers active
+BRD|Breadth|market|advances declines
+SCAN|Screener|market|scan filter find
+IDX|Indices|market|nifty index
+GLOB|Global cues|market|crude dollar gift`,
+  'Charts': `GP|Chart|graph candles price
+MGP|Chart grid|deep|several multi
+IND|Indicators|next|studies rsi vwap
+DRAW|Drawing tools|next|trend line fibonacci
+FX|Formula editor|deep|custom
+TPL|Chart templates|deep|saved studies
+CMP|Compare|next|overlay relative
+LENS|Lenses|next|studies question
+EVID|Evidence board|deep|eight questions`,
+  'Trading': `TICKET|Order ticket|buy sell trade
+B|Quick order|buy sell
+LAD|Ladder|next|dom price
+ORD|Orders|working open
+POS|Positions|holdings profit
+TRD|Trades|fills executed
+FUNDS|Funds and margin|money cash limits charges
+BSKT|Basket|deep|several orders
+ALGO|Execution algos|deep|twap vwap iceberg
+GTT|Triggers|deep|good till conditional
+KILL|Kill switch|options|flatten everything
+MARG|Margin calculator|options|span
+CHG|Charges|next|contract note tax brokerage
+SIZE|Position sizer|assistant|risk
+PAIR|Pairs ticket|options|spread
+HEDGE|Delta hedge|options|gamma
+SCALE|Scale-in order|deep|ladder in`,
+  'Order flow': `TAPE|Tape|time and sales prints trades
+FOOT|Footprint|deep|cluster
+LIQ|Liquidity map|deep|heat book
+PROF|Volume profile|deep|value area
+OBI|Pressure|deep|imbalance bid ask
+PBOARD|Pressure board|deep|imbalance all
+MICRO|Microstructure sheet|deep|spread refill`,
+  'Options and futures': `CHAIN|Option chain|options|calls puts strikes
+BUILD|Strategy builder|options|spread straddle
+PAYOFF|Payoff|options|what if
+GREEKS|Greeks|options|delta gamma theta vega
+VOL|Volatility|options|smile skew vix
+OI|Open interest|options|max pain
+FUT|Futures board|options|basis carry
+EXP|Expiry dashboard|options|pin`,
+  'News': `WIRE|Wire|market|news headlines
+STORY|Story|market|headline
+IMPACT|Impact|market|event effect
+PRESS|Write a headline|market|rumour post
+READ|How it was read|market|sentiment
+SRC|Sources|market|credibility
+CAL|Calendar|market|events results dates`,
+  'Assistants': `SIG|Signals|assistant|entries
+ML|Models|assistant|forecast machine learning
+RADAR|Radar|assistant|attention
+ANALOG|Analogs|assistant|similar days
+LEVELS|Levels|assistant|support resistance
+REGIME|Regime|assistant|weather
+COACH|Trade review|assistant|debrief
+ALERT|Alerts|market|notify
+ASK|Ask the assistant|assistant|help question
+WHY|Explain a move|assistant|reason cause
+SQUAWK|Squawk|assistant|voice
+BRIEF|Morning note|market|open
+WRAP|Market wrap|market|close`,
+  'Desk and study': `GHOST|The day without you|market|impact
+PLAY|Playbooks|play|strategies house
+LAB|Strategy lab|deep|backtest
+REPLAY|Replay|deep|past
+BENCH|Model scores|assistant|grades
+JRNL|Journal|deep|diary notes
+LINK|Share this day|play|copy
+WALL|The desk’s own numbers|market|realism speed
+LAY|Layouts|save workspace arrange
+KEYS|Keys|hotkeys shortcuts keyboard
+HELP|Help|functions all commands
+FEED|Feed status|connection data
+BOT|Bots|deep|automatic
+ARENA|Arena|deep|competition
+TOUR|Tour|next|learn start
+DATA|Any pane as a table|flip numbers copy csv
+WIN|Windows|deep|second screen monitor`,
+  'Research': `EVT|Event study|deep|average path
+CORR|Correlations|deep|matrix
+SEAS|Time-of-day patterns|deep|seasonality
+FACT|Factor exposure|deep|beta
+FLOW|Flows board|market|fii dii block
+GRADE|Indicator grades|deep|score`,
+  'Play': `SCENE|Scenes|play|mission level
+ROLE|Roles|play|market maker
+ARC|Arcade|play|drills
+TODAY|Today’s market|play|daily
+CAREER|Career|play|stages
+WORLD|Experiments and the world builder|play|settings
+FORK|Fork the day|play|rewind branch
+XRAY|X-ray|next|truth hidden
+GUIDE|Field guide|play|encyclopedia
+CARD|Recap card|play|share`,
+};
+export const FUNCTIONS: readonly DeskFunction[] = GROUPS.flatMap((group) => lines[group].split('\n').map((line): DeskFunction => {
+  const parts = line.split('|') as [string, string, string, string?], [code, name] = parts, late = parts[2] in LATER;
+  return { code, name, group, words: (late ? parts[3] : parts[2]) ?? '', ...(late ? { later: LATER[parts[2] as keyof typeof LATER] } : {}) };
+}));
+const byCode = new Map(FUNCTIONS.map((f) => [f.code, f]));
+export const functionOf = (code: string): DeskFunction | undefined => byCode.get(code);

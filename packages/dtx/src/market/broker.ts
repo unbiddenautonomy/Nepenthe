@@ -138,14 +138,14 @@ export class SimBroker {
     const { view } = this.market;
     for (const r of requests) {
       const i = this.instruments.get(r.instrument), priced = r.type === 'limit' || r.type === 'stop limit', waits = r.type === 'stop' || r.type === 'stop limit';
-      if (!i || i.kind !== 'share') return no('instrument', i ? `${i.name} is an index, and an index cannot be bought.` : `There is no ${r.instrument}.`);
+      if (!i || i.kind !== 'share') return no('instrument', i ? 'An index cannot be bought or sold itself.' : `There is no ${r.instrument}.`);
       // 1. Size and price come in the exchange's steps.
       if (!Number.isInteger(r.qty) || r.qty < 1) return no('size', 'An order is for a whole number of shares, and at least one.');
-      if (r.qty % i.lot !== 0) return no('lot', `${i.name} trades in lots of ${count(i.lot)}.`);
+      if (r.qty % i.lot !== 0) return no('lot', `This trades in lots of ${count(i.lot)}.`);
       for (const [asked, p, what] of [[priced, r.price, 'price'], [waits, r.trigger, 'trigger']] as const) {
         if (!asked) continue;
         if (p === undefined || !Number.isInteger(p) || p < 1) return no('price', `A ${r.type} order needs a ${what}.`);
-        if (p % i.tick !== 0) return no('tick', `${i.name} moves in steps of ${rupees(i.tick)}, and ${rupees(p)} falls between two.`);
+        if (p % i.tick !== 0) return no('tick', `Its price moves in steps of ${rupees(i.tick)}, and ${rupees(p)} falls between two.`);
       }
       const q = view.quote(r.instrument), up = r.side === 'buy' ? 1 : -1;
       if (waits && (r.trigger! - q.last) * up <= 0) return no('price', `A stop to ${r.side} waits ${up === 1 ? 'above' : 'below'} the last price, which is ${rupees(q.last)}.`);

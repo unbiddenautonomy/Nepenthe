@@ -2,9 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Trade workspace</title>
-<meta name="claude:search" content="A look test for the main screen of a simulated Indian trading desk. It shows a watchlist, a live chart with order lines that can be dragged, an order ticket, a price ladder, positions and a timeline of the day, in day and night and three densities. All prices are made up.">
+<title>DTX trading desk</title>
+<meta name="claude:search" content="A simulated Indian trading desk. Fifty order books run in the page with about 2,000 simulated traders, and panes for a watchlist, charts, depth, a tape, an order ticket and a paper account can be moved, linked and saved. No price is real.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<script>
+// The colours are settled before the first paint, so the page never turns over in front of a visitor.
+(() => { const r = document.documentElement; let look = {}; try { look = JSON.parse(localStorage.getItem('dtx') || '{}').arranged.look; } catch { /* a first visit */ } r.dataset.theme = (look.theme === 'day' || look.theme === 'night' ? look.theme === 'night' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'; r.dataset.accent = /^[a-z]+$/.test(look.accent) ? look.accent : 'blue'; r.dataset.density = /^[a-z]+$/.test(look.density) ? look.density : 'comfortable'; })();
+</script>
 </head>
-<body><div id="desk"></div><script type="module" src="./proofs/trade/page.tsx"></script></body>
+<body><div id="desk"><div class="desk waiting-desk" aria-busy="true" aria-label="Starting the market"><div class="strip"></div><div class="rail"></div><div class="floor"><i></i><i></i><i></i></div></div></div><script type="module" src="./src/main.tsx"></script></body>
 </html>

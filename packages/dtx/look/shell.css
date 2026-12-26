@@ -1,0 +1,213 @@
+/* The frame of the desk: the strip, the workspace keys, the floor and everything that opens over them. */
+:root{--seam:3px;--corner:7px;--flash:.4s}
+html,body,#desk{height:100%}
+body{overflow:hidden}
+.desk{position:relative;height:100%;display:grid;gap:var(--seam);padding:var(--seam);grid-template:"strip strip" 46px "rail floor" minmax(0,1fr) / 58px minmax(0,1fr)}
+[hidden]{display:none!important}
+.scroll{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--dim) transparent}
+.empty{padding:14px 12px;color:var(--mute);line-height:1.5}
+button:disabled{cursor:default;opacity:.55}
+.tool:disabled:hover{background:none}
+
+/* The strip */
+.strip{grid-area:strip;display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line),inset 0 2px 5px -2px var(--shade)}
+.strip .glass{padding:0 12px;gap:10px;white-space:nowrap;text-align:left}
+.strip button.glass:hover{box-shadow:inset 0 0 0 1px var(--tick),0 2px 6px -4px var(--shade)}
+.strip span{line-height:1.3}
+.brand strong{font:650 15px var(--sans);letter-spacing:-.02em}
+.mode{height:18px;padding:0 7px;border-radius:9px;font:500 11.5px/18px var(--sans)!important;color:var(--acc);background:color-mix(in srgb,var(--acc) 6%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 26%,transparent)}
+.clock time{font-size:20px;font-weight:500;letter-spacing:-.03em}
+.clock span,.pace span{font-size:11.5px;color:var(--mute)}
+.clock b{font-weight:500;color:var(--soft)}
+.pace{gap:8px!important}
+.pace span{min-width:62px}
+.pace b{font-size:13px;font-weight:600;color:var(--fg)}
+.dial{width:50px;height:29px;overflow:visible;fill:none;stroke-linecap:round}
+.dial .arc{stroke:var(--dim);stroke-width:2.5}.dial .lit{stroke:var(--acc2);stroke-width:2.5;filter:drop-shadow(0 0 3px var(--lg))}
+.dial .mark{stroke:var(--tick);stroke-width:1}.dial .needle{stroke:var(--fg);stroke-width:1.6}.dial circle{fill:var(--fg)}
+.indices{gap:0!important;padding:0!important}
+.indices>div{display:grid;align-content:center;padding:0 12px;height:100%}
+.indices>div+div{border-left:1px solid var(--line)}
+.indices .name{font-size:11.5px;color:var(--soft);line-height:14px}
+.indices .figures{display:flex;gap:8px;line-height:15px;min-width:136px}
+.money{display:grid!important;grid-template-columns:auto auto;column-gap:10px!important;row-gap:0!important;align-content:center;color:var(--mute);font-size:11.5px}
+.strip .money span{line-height:15px}
+.money .change{font-size:13px;font-weight:600}.money .num.free{text-align:right;color:var(--soft)}
+.feed{font:500 11.5px var(--mono);gap:7px!important;color:var(--soft)}
+.feed i{width:7px;height:7px;border-radius:50%;background:var(--acc-base);box-shadow:0 0 7px var(--acc-base)}
+.feed.still i{background:none;box-shadow:inset 0 0 0 1.5px var(--mute)}
+
+/* The command line. At rest it also says, for a moment, what the desk has just done. */
+.command{position:relative;flex:1 1 170px;display:flex;align-items:center;gap:8px;padding:0 9px 0 12px;border-radius:19px;color:var(--mute);background:var(--pan);box-shadow:inset 0 0 0 1px var(--line)}
+.command:hover{color:var(--soft)}
+.command.open{color:var(--fg);box-shadow:inset 0 0 0 1px var(--acc),0 0 0 3px color-mix(in srgb,var(--acc) 16%,transparent);z-index:20}
+.command input{flex:1;height:100%;outline:0;font:450 13px var(--sans);color:var(--fg);text-overflow:ellipsis}
+.command input::placeholder{color:var(--mute);opacity:1}
+.command .said{position:absolute;inset:1px 40px 1px 34px;display:flex;align-items:center;overflow:hidden;white-space:nowrap;color:var(--fg);background:var(--pan);opacity:0;pointer-events:none}
+.command.told .said{opacity:1}
+.command.told kbd{color:var(--acc)}
+.hits{position:absolute;top:calc(100% + 8px);left:0;right:0;min-width:440px;padding:5px;border-radius:10px;background:var(--pan);box-shadow:0 0 0 1px var(--line),0 18px 44px -12px var(--shade);color:var(--fg);cursor:default}
+.hits [role=option]{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;height:32px;padding:0 10px;border-radius:6px;white-space:nowrap}
+.hits [aria-selected=true]{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.hits [aria-disabled=true]{color:var(--mute)}
+.hits b{font-weight:550}.hits [role=option]>span:nth-child(2){color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+.hits .code{font:500 11.5px var(--mono)}
+.hits small{font-size:11.5px;color:var(--mute)}
+.hits .last{display:flex;gap:12px}.hits .last .change{min-width:62px}
+.hits .foot,.hits .none{padding:8px 10px 5px;font-size:11.5px;color:var(--mute)}
+.hits .foot{margin-top:4px;border-top:1px solid var(--line)}.hits .foot kbd:not(:first-child){margin-left:10px}
+
+/* Workspace keys. The open one is a lit window in the wall. */
+.rail{grid-area:rail;display:flex;flex-direction:column;gap:2px;padding:6px 4px;border-radius:var(--corner);background:var(--pan);box-shadow:inset 0 0 0 1px var(--eh);overflow-y:auto;scrollbar-width:none}
+.rail>button{flex:none;display:grid;justify-items:center;gap:4px;padding:6px 0 5px;border-radius:6px;font-size:11.5px;font-weight:500;color:var(--mute)}
+.rail>button:hover{color:var(--fg)}
+.rail .last{margin-top:auto}
+.rail>button>kbd{display:grid;place-items:center;width:26px;height:22px;font:500 11.5px/22px var(--mono);border-radius:6px;background:var(--loff);box-shadow:inset 0 0 0 1px var(--eh),0 0 0 1px var(--ed);color:var(--soft)}
+.rail>button>kbd .icon{width:14px;height:14px}
+.rail [aria-current]{color:var(--fg)}
+.rail [aria-current] kbd{background:linear-gradient(180deg,var(--l1),var(--l2));color:#04101f;box-shadow:inset 0 0 0 1px var(--eh),inset 0 0 8px 1px var(--l0),0 0 0 1px color-mix(in srgb,var(--acc-base) 45%,transparent),0 0 14px 2px var(--lg)}
+
+/* The floor. Every frame and body is placed by its box. */
+.floor{grid-area:floor;position:relative;min-height:0;contain:layout}
+.frame,.body,.seam,.landing{position:absolute}
+.frame{background:var(--pan);border-radius:var(--corner);box-shadow:inset 0 0 0 1px var(--eh)}
+.frame>header{height:28px;display:flex;align-items:center;gap:8px;padding:0 6px 0 10px;border-bottom:1px solid var(--line);touch-action:none;user-select:none;-webkit-user-select:none}
+.floor[data-size=laptop] .frame>header{cursor:grab}
+.floor.moving,.floor.moving *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+.frame h2,.allkeys h2{font:500 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--acc);white-space:nowrap}
+.frame .about{flex:1;display:flex;align-items:center;gap:10px;overflow:hidden;white-space:nowrap}
+.frame .about>*{flex:none}
+.frame .about .num{font-weight:600}.frame .about .change{font-weight:500}
+.frame[data-lit] .light{background:linear-gradient(180deg,var(--l1),var(--l2));box-shadow:0 0 0 1px color-mix(in srgb,var(--acc-base) 40%,transparent),0 0 9px 1px var(--lg)}
+.frame .choice.quiet{height:22px}
+.frame .more{color:var(--mute);min-width:18px}
+.link:not([data-group])::before{background:none;box-shadow:inset 0 0 0 1.5px var(--tick)}
+.link{margin-left:-4px}
+.link:hover{background:var(--pan2)}
+.frame{container-type:inline-size}
+@container (max-width:570px){.frame .about .change{display:none}}
+@container (max-width:490px){.frame[data-kind=GP] .about .num{display:none}}
+.frame .choice{flex:none}
+.tabs{display:flex;height:100%;overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;position:relative;padding:0 8px;font-weight:500;color:var(--mute)}
+.tabs button:hover{color:var(--fg)}
+.tabs i{margin-left:5px;font:500 11px var(--mono);color:var(--mute)}
+.tabs [aria-selected=true]{color:var(--fg)}
+.tabs [aria-selected=true]::after{content:"";position:absolute;inset:auto 8px 0;height:2px;border-radius:2px;background:var(--acc)}
+.body{border-radius:0 0 var(--corner) var(--corner);overflow:hidden;outline:0;padding:0 1px 1px}
+.picture{height:100%}
+.body :focus-visible[tabindex="0"]:not(button){outline:0}
+.seam{z-index:3;border-radius:2px;touch-action:none}
+.seam::before{content:"";position:absolute;inset:-3px}
+.seam[data-way=row]{cursor:col-resize}.seam[data-way=column]{cursor:row-resize}
+.seam:hover,.seam:focus-visible,.seam:active{background:var(--acc2);outline:0;box-shadow:0 0 8px var(--lg)}
+.landing{z-index:5;border-radius:var(--corner);background:color-mix(in srgb,var(--acc-base) 16%,transparent);box-shadow:inset 0 0 0 2px var(--acc2);pointer-events:none}
+.lifted{position:absolute;z-index:6;left:0;top:0;padding:5px 10px;border-radius:6px;font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--acc);background:var(--solid);box-shadow:0 0 0 1px var(--line),0 8px 20px -6px var(--shade);pointer-events:none}
+.bare,.waiting{display:grid;align-content:center;justify-items:center;gap:8px;height:100%;padding:24px;text-align:center;color:var(--soft)}
+.bare{border-radius:var(--corner);box-shadow:inset 0 0 0 1px var(--line)}
+.bare div,.waiting div{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:8px}
+.bare .tool,.waiting .tool,.listing .tool.words,.facebar .tool,.keylist>.tool{height:26px;padding:0 11px;border-radius:13px;color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+.waiting h3{font:550 17px var(--sans);margin:0;color:var(--fg);letter-spacing:-.01em}.waiting p{max-width:46ch;line-height:1.5}
+.waiting kbd{margin-left:4px}
+
+/* Under a finger, the tabs have a line to themselves. */
+.frame[data-tall]>header{height:80px;flex-wrap:wrap;gap:0 8px;padding:0 10px}
+.frame[data-tall] .light{display:none}
+[data-tall] .tabs{flex:1 0 calc(100% + 20px);height:44px;margin:0 -10px;padding:0 4px;border-bottom:1px solid var(--line)}
+[data-tall] .tabs button{padding:0 12px;font-size:13px}[data-tall] .tabs [aria-selected=true]::after{inset:auto 12px 0}
+.frame[data-tall] h2{flex:1 0 calc(100% + 20px);line-height:44px}
+[data-tall] :is(.about,.choice,.more,.link){height:35px}
+[data-tall] :is(.more,.link){width:32px}
+[data-tall] .choice.quiet button{padding:0 7px}
+
+/* Panels that hang from a button */
+.panel{position:fixed;margin:0;inset:auto;border:0;padding:5px;min-width:208px;max-width:min(360px,96vw);max-height:92vh;overflow-y:auto;border-radius:9px;color:var(--fg);background:var(--pan);box-shadow:0 0 0 1px var(--line),0 14px 34px -10px var(--shade);outline:0}
+.panel>button{display:flex;align-items:center;gap:10px;width:100%;height:28px;padding:0 9px;border-radius:5px;text-align:left}
+.panel>button kbd,.panel>button small{margin-left:auto}
+.panel>button small{font-size:11.5px;color:var(--mute)}
+.panel>button:is(:hover,:focus-visible):not(:disabled){background:color-mix(in srgb,var(--acc) 11%,transparent);outline:0}
+.panel hr{border:0;height:1px;margin:5px 0;background:var(--line)}
+.panel>[aria-checked]::before{content:"";flex:none;width:12px;height:12px;border-radius:3px;box-shadow:inset 0 0 0 1.5px var(--tick)}
+.panel>[role=menuitemradio]::before{border-radius:50%}
+.panel>[aria-checked=true]::before{box-shadow:inset 0 0 0 4px var(--acc)}
+.panel p{padding:5px 9px;color:var(--mute);line-height:1.45}
+.dots{display:flex;gap:4px;padding:3px 5px 4px}
+.dots .link{width:30px;height:30px;margin:0}.dots .link::before{width:13px;height:13px}
+.dots [aria-checked=true]{box-shadow:inset 0 0 0 1.5px var(--fg)}
+.looks{padding:10px 12px;width:340px}
+.setting{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:8px;padding:4px 0;color:var(--soft)}
+.setting .choice{display:flex}
+.looks p{padding:6px 0 0}
+.accents{display:flex;gap:3px}
+.accents button{width:24px;height:24px;display:grid;place-items:center}
+.accents button::before{content:"";width:13px;height:13px;border-radius:50%;background:var(--acc-base)}
+.accents button[aria-checked=true]::before{box-shadow:0 0 0 2px var(--pan),0 0 0 3.5px var(--fg)}
+
+/* The other face of a pane */
+.face{height:100%;display:grid;grid-template-rows:32px minmax(0,1fr)}
+.facebar{display:flex;align-items:center;gap:6px;padding:0 8px 0 12px;color:var(--mute);border-bottom:1px solid var(--line)}
+.facebar span{margin-right:auto;white-space:nowrap}
+.facebar .tool{height:22px;padding:0 9px}
+.sheet{overflow:auto}
+.sheet .heads{position:sticky;top:0;z-index:1;min-width:max-content;height:24px;background:var(--pan)}
+.sheet .row{position:absolute;left:0;min-width:100%;height:var(--row);display:grid;align-items:center;padding:0 12px}
+.sheet .heads{padding:0 12px}
+.sheet .row:nth-child(even){background:color-mix(in srgb,var(--pan2) 60%,transparent)}
+.sheet span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:12px}
+.sheet [data-as=price],.sheet [data-as=count],.sheet [data-as=percent]{text-align:right}
+
+/* Every key at once, over the right of the desk. The market stays in view beside it. */
+.allkeys{position:absolute;z-index:15;right:var(--seam);top:52px;bottom:var(--seam);width:min(400px,94vw);display:grid;grid-template-rows:34px minmax(0,1fr);border-radius:var(--corner);background:var(--pan);box-shadow:0 0 0 1px var(--line),0 18px 44px -12px var(--shade)}
+.allkeys>header{display:flex;align-items:center;gap:10px;padding:0 8px 0 14px;border-bottom:1px solid var(--line)}
+.allkeys>header .quiet{margin-right:auto;font-size:11.5px}
+.keylist{height:100%;padding:4px 14px 14px}
+.keylist h3,.listing h3{margin:14px 0 4px;font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.keylist p{display:flex;align-items:center;gap:6px;min-height:26px}
+.keylist p>span{flex:1}.keylist small{display:block;color:var(--acc);font-size:11.5px}.keylist i{color:var(--mute);font-size:11.5px}
+.rekey{border-radius:5px;padding:2px}.rekey:hover{background:var(--pan2)}.rekey[aria-pressed=true]{box-shadow:0 0 0 1.5px var(--acc)}
+.keylist>.tool{margin-top:12px}
+
+/* The card behind Alt */
+.peek{position:fixed;z-index:30;width:290px;padding:10px 12px;border-radius:10px;background:var(--pan);box-shadow:0 0 0 1px var(--line),0 18px 44px -12px var(--shade);pointer-events:none}
+.peek header{display:flex;align-items:baseline;gap:9px}.peek header .name{font-size:13px;margin-right:auto}
+.peek>p{color:var(--mute);font-size:11.5px;margin:1px 0 6px}
+.spark{display:block;fill:none;stroke:var(--mute);stroke-width:1.25;width:100%;height:56px;stroke-linejoin:round}
+.spark.up{stroke:var(--up)}.spark.down{stroke:var(--down)}
+.peek .depth{margin:6px -12px -4px}
+
+/* A figure lights once when it changes. */
+.live{border-radius:3px;padding:1px 3px;margin:-1px -3px}
+@media (prefers-reduced-motion:no-preference){
+  .live.rose-0{animation:rose-a var(--flash) linear}.live.rose-1{animation:rose-b var(--flash) linear}.live.fell-0{animation:fell-a var(--flash) linear}.live.fell-1{animation:fell-b var(--flash) linear}
+  .floor.settling :is(.frame,.body){transition:left .12s var(--ease),top .12s var(--ease),width .12s var(--ease),height .12s var(--ease)}
+  .landing{transition:left .12s var(--ease),top .12s var(--ease),width .12s var(--ease),height .12s var(--ease)}
+}
+@media (prefers-reduced-motion:reduce){.live[class*=rose]::before,.live[class*=fell]::before{content:"";display:inline-block;width:4px;height:4px;margin-right:4px;border-radius:50%;background:var(--up);vertical-align:middle}.live[class*=fell]::before{background:var(--down)}}
+@keyframes rose-a{from{background:color-mix(in srgb,var(--up) 14%,transparent)}}@keyframes rose-b{from{background:color-mix(in srgb,var(--up) 14%,transparent)}}
+@keyframes fell-a{from{background:color-mix(in srgb,var(--down) 14%,transparent)}}@keyframes fell-b{from{background:color-mix(in srgb,var(--down) 14%,transparent)}}
+
+/* Before the market has started, the wall stands with its lights off. */
+.waiting-desk .strip,.waiting-desk .rail,.waiting-desk .floor>i{background:var(--pan)}
+.waiting-desk .floor{display:grid;gap:var(--seam);grid-template-columns:316px 1fr 316px}
+.waiting-desk .floor>i{border-radius:var(--corner);box-shadow:inset 0 0 0 1px var(--eh)}
+.broken{padding:40px;color:var(--soft);font-size:15px}
+.waits{position:absolute;inset:12px 70px 34px 12px;border-radius:6px;background:repeating-linear-gradient(90deg,var(--pan2) 0 7px,transparent 7px 14px);opacity:.6}
+
+@media (max-width:1320px){.indices>div:nth-child(2){display:none}}
+@media (max-width:1180px){.pace span,.clock span{display:none}.command{flex-basis:120px}}
+@media (max-width:1099px){
+  .desk{grid-template:"strip" 46px "floor" minmax(0,1fr) "rail" 50px / minmax(0,1fr)}
+  .rail{flex-direction:row;justify-content:space-between;padding:3px 6px;overflow-x:auto}
+  .rail .last{margin:0}.rail>button{padding:4px 8px 3px;gap:2px;min-width:54px}
+  .indices,.money .free{display:none!important}
+}
+@media (max-width:599px){
+  body{overflow:auto}
+  .brand,.pace,.feed{display:none!important}
+  .clock time{font-size:17px}.command kbd{display:none}
+  .hits{position:fixed;left:6px;right:6px;top:54px;min-width:0}.hits .foot{display:none}.hits [role=option]{height:44px}
+  .strip{gap:3px}
+}
+
+/* A finger has no use for the names of keys. */
+@media (hover:none){.hint,.sides kbd,.send kbd,.panel kbd,.command>kbd{display:none!important}.watch .table{grid-template-rows:22px minmax(0,1fr)}.quick{display:none}}

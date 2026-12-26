@@ -1,0 +1,37 @@
+import type { Component } from 'solid-js';
+import type { PaneUse, Shell } from '../shell/state.ts';
+import { AccountCount, Funds, Orders, Positions, Trades } from './blotter.tsx';
+import { Chart, ChartAbout, Intervals } from './chart.tsx';
+import { FeedStatus, Help, Keys, Layouts, Soon } from './desk.tsx';
+import { Quote } from './quote.tsx';
+import { NameAbout } from './parts.tsx';
+import { Tape } from './tape.tsx';
+import { Ticket } from './ticket.tsx';
+import { ListChoice, Watchlist } from './watchlist.tsx';
+
+type Part = Component<{ at: PaneUse }>;
+export interface PaneKind {
+  title: string; short?: string; class?: string; body: Part;
+  /** What the header says it is on, and the tools it puts there. */
+  about?: Part; tools?: Part;
+  /** The pane a tablet gives the most room to. */
+  main?: boolean;
+  /** A number beside its tab. */
+  count?: (at: Shell) => number;
+  /** Keys of its own, while it has the keyboard. */
+  keys?: (use: PaneUse, at: Shell, e: KeyboardEvent) => void;
+}
+
+/** Every pane that can be opened, by the code that opens it. */
+export const PANES: Record<string, PaneKind> = {
+  WL: { title: 'Watchlist', short: 'Watch', class: 'watch', body: Watchlist, tools: ListChoice },
+  Q: { title: 'Quote', class: 'quote', body: Quote, about: NameAbout },
+  GP: { title: 'Chart', class: 'chart', body: Chart, about: ChartAbout, tools: Intervals, main: true },
+  TAPE: { title: 'Tape', class: 'tape', body: Tape, about: NameAbout },
+  TICKET: { title: 'Order ticket', short: 'Ticket', class: 'ticket', body: Ticket, about: NameAbout },
+  POS: { title: 'Positions', class: 'blotter', body: Positions, count: AccountCount.positions },
+  ORD: { title: 'Orders', class: 'blotter', body: Orders, count: AccountCount.orders },
+  TRD: { title: 'Trades', class: 'blotter', body: Trades, count: AccountCount.trades },
+  FUNDS: { title: 'Funds', class: 'blotter', body: Funds },
+  LAY: { title: 'Layouts', body: Layouts }, KEYS: { title: 'Keys', body: Keys }, HELP: { title: 'Help', body: Help }, FEED: { title: 'Feed', body: FeedStatus }, SOON: { title: 'Soon', class: 'soon', body: Soon, main: true },
+};

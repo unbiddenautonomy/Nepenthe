@@ -4,14 +4,14 @@ import { Change, count, Name, Price, rupees, signed } from '../../src/ui/figures
 import { Icon } from '../../src/ui/icons.tsx';
 import { Choice } from '../../src/ui/pane.tsx';
 import { Spark } from '../trade/frame.tsx';
-import { rows, SIMULATED } from '../trade/sample.ts';
+import { rows } from '../trade/sample.ts';
 import { PhoneChart, type Mark } from './chart.tsx';
 import { evidence, type Evidence, type LensName } from './lenses.ts';
 import { LeanBar } from './parts.tsx';
 import { company, pressureCase, snap } from './sample.ts';
 import { PAGES, type Page, type Pocket } from './state.ts';
 
-export const named = (id: string): JSX.Element => <Name of={id} simulated={SIMULATED} />;
+export const named = (id: string): JSX.Element => <Name of={id} />;
 
 /** Its job: find a name. */
 export function Markets(p: { at: Pocket }): JSX.Element {

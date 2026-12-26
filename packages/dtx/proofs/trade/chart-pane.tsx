@@ -10,7 +10,7 @@ import { OrderChip, type Working } from '../../src/ui/chip.tsx';
 import { Change, Name, Price, rupees } from '../../src/ui/figures.tsx';
 import { Icon, type IconName } from '../../src/ui/icons.tsx';
 import { Choice, Pane } from '../../src/ui/pane.tsx';
-import { bars, BEFORE, fills, LAST, minute, NAME, orders, position, SIMULATED, TICK } from './sample.ts';
+import { bars, BEFORE, fills, LAST, minute, NAME, orders, position, TICK } from './sample.ts';
 
 const at = (t: number) => t as UTCTimestamp, TOOLS: [IconName, string][] = [['cursor', 'Crosshair'], ['trend', 'Trend line'], ['level', 'Horizontal line'], ['channel', 'Channel'], ['fib', 'Fibonacci'], ['box', 'Rectangle'], ['measure', 'Measure'], ['plan', 'Plan a trade'], ['note', 'Note'], ['magnet', 'Snap to candles']];
 
@@ -66,7 +66,7 @@ export function ChartPane(p: { look: string }): JSX.Element {
 
   const now = bars.at(-1)!;
   return (
-    <Pane title="Chart" class="chart" lit link={1} about={<><Name of={NAME} simulated={SIMULATED} /><Price of={LAST} /><Change of={(LAST / BEFORE - 1) * 100} after="%" /></>}
+    <Pane title="Chart" class="chart" lit link={1} about={<><Name of={NAME} /><Price of={LAST} /><Change of={(LAST / BEFORE - 1) * 100} after="%" /></>}
       tools={<><Choice label="Interval" of={['1m', '3m', '5m', '15m', '1h', '1D']} at={interval()} pick={setInterval} class="quiet" /><button class="tool words">Candles</button><button class="tool words">Studies 3</button><button class="tool words extra" title="The same day without your trades">Ghost</button></>}>
       <div class="tools" role="toolbar" aria-label="Drawing tools" aria-orientation="vertical"><For each={TOOLS}>{([icon, name], i) => <button title={name} aria-label={name} aria-pressed={i() === 0}><Icon of={icon} /></button>}</For></div>
       <div class="canvas" ref={holder} />

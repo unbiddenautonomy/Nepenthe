@@ -2,7 +2,7 @@
 import { For, type JSX } from 'solid-js';
 import { Change, Name, Price, rupees } from '../../src/ui/figures.tsx';
 import { Icon, type IconName } from '../../src/ui/icons.tsx';
-import { due, fills, happened, indices, NOW, paces, profit, SIMULATED } from './sample.ts';
+import { due, fills, happened, indices, NOW, paces, profit } from './sample.ts';
 
 const line = (path: number[], wide: number, high: number): string => {
   const low = Math.min(...path), tall = Math.max(...path) - low || 1;
@@ -31,7 +31,7 @@ export function Strip(): JSX.Element {
       <div class="glass clock"><time class="num">{NOW}</time><span>Thu 24 Dec<br /><b>Continuous trading</b></span></div>
       <div class="glass pace"><Dial speed={30} /><span><b class="num">30×</b><br />Normal</span></div>
       <div class="glass indices">
-        <For each={indices}>{(x) => <div><Name of={x.id} simulated={SIMULATED} /><span class="figures"><Price of={x.last} /><Change of={x.change} after="%" /></span><Spark path={x.path} /></div>}</For>
+        <For each={indices}>{(x) => <div><Name of={x.id} /><span class="figures"><Price of={x.last} /><Change of={x.change} after="%" /></span><Spark path={x.path} /></div>}</For>
       </div>
       <button class="command"><Icon of="search" /><span>Type a name, a function or an order</span><kbd>/</kbd></button>
       <div class="glass money"><span>Day</span><Change of={1984.1} show={(n) => `₹${rupees(n)}`} /><span class="free">Free</span><span class="num free">₹7,21,450</span></div>
@@ -47,7 +47,7 @@ export const Rail = (): JSX.Element =>
 /** What the assistant says when something matters, one line at a time. */
 export const Squawk = (): JSX.Element =>
   <div class="squawk" role="status"><i class="light" aria-hidden="true" /><time class="num">10:46</time>
-    <p>Bought 200 <Name of="RELIANCE" simulated={SIMULATED} /> at 1,381.20. The stop at 1,376.50 sits under the 10:40 low, and ₹940 is at risk.</p>
+    <p>Bought 200 <Name of="RELIANCE" /> at 1,381.20. The stop at 1,376.50 sits under the 10:40 low, and ₹940 is at risk.</p>
     <button><kbd>W</kbd>Why it moved</button></div>;
 
 /** A moment as a share of the day from 09:00 to 15:45. */

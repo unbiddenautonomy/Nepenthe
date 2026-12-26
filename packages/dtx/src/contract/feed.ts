@@ -29,6 +29,9 @@ export interface Clock {
   speed: number;
 }
 
+/** One stretch of the exchange's day as it is set out beforehand. A halt is not, so only the clock can tell of one. */
+export interface Stage { phase: Exclude<Phase, 'halt'>; from: Time }
+
 export interface Quote {
   /** 0 when that side is empty, or when the instrument has none. */
   bid: Paise; ask: Paise; bidQty: number; askQty: number;
@@ -70,12 +73,12 @@ export interface Abilities {
 export interface Watch { ids: string[]; quote?: boolean; /** Levels of each side. */ depth?: number; trades?: boolean; /** The bar that is forming now, and each bar once more as it ends. */ bars?: Interval }
 export type Update =
   | { kind: 'quote'; id: string; quote: Quote }
-  | { kind: 'depth'; id: string; bids: Level[]; asks: Level[] }
+  | { kind: 'depth'; id: string; bids: Level[]; asks: Level[]; /** Every share waiting on each side, however far its price is from here, when the feed says so. */ all?: { bids: number; asks: number } }
   | { kind: 'trades'; id: string; trades: Print[] }
   | { kind: 'bar'; id: string; interval: Interval; bar: Candle };
 
 /** What a feed says of itself, once. */
-export interface About { id: string; /** Puts the ™ mark on every name. Nothing else decides that. */ simulated: boolean; can: Abilities; instruments: Instrument[]; calendar: CalendarEvent[] }
+export interface About { id: string; /** Puts the ™ mark on every name. Nothing else decides that. */ simulated: boolean; can: Abilities; instruments: Instrument[]; calendar: CalendarEvent[]; /** The day this feed is on, in order. */ day: Stage[] }
 
 export interface Feed {
   readonly about: About;

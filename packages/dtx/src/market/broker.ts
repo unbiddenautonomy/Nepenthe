@@ -1,6 +1,6 @@
 import { DISCLOSED_LEAST, HOURS, type Market, type PlacedOrder } from '@nepenthe/market-core';
 import type { Account, Ack, Fill, MarginQuote, Order, OrderChange, OrderRequest, OrderState, Position, Product, Refusal, Rule } from '../contract/broker.ts';
-import type { Instrument, Paise } from '../contract/feed.ts';
+import type { Instrument, Paise, Time } from '../contract/feed.ts';
 import { chargesOn } from './charges.ts';
 import { Holding, marginOf, type Working } from './holding.ts';
 import { timeOf, type DayTime } from './time.ts';
@@ -40,6 +40,7 @@ export class SimBroker {
   private readonly start: Paise;
   private readonly instruments: ReadonlyMap<string, Instrument>;
   private readonly at: DayTime;
+  readonly squareOff: Time;
   private readonly orders: Kept[] = [];
   private readonly partOf = new Map<number, Kept>();
   private readonly fills: Fill[] = [];
@@ -54,6 +55,7 @@ export class SimBroker {
     this.start = start;
     this.instruments = new Map(instruments.map((i) => [i.id, i]));
     this.at = timeOf(market.view.date);
+    this.squareOff = this.at(HOURS.squareOff.shares);
   }
 
   place(request: OrderRequest): Ack {

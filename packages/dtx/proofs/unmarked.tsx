@@ -5,6 +5,7 @@ import '../look/desk.css';
 import '../look/ui.css';
 import '../look/shell.css';
 import '../look/panes.css';
+import '../look/pocket.css';
 import { render } from 'solid-js/web';
 import { openSimulated } from '../src/open.ts';
 import { Desk } from '../src/shell/desk.tsx';

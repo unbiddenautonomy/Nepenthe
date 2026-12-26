@@ -1,19 +1,32 @@
 /** The first chart: candles and volume on any interval, live, with its crosshair and its dates linked to others. Studies, drawings and orders come next. */
 import { CandlestickSeries, createChart, HistogramSeries, type IChartApi, type ISeriesApi, type Time, type UTCTimestamp } from 'lightweight-charts';
-import { createEffect, createSignal, on, onCleanup, onMount, Show, untrack, type JSX } from 'solid-js';
+import { createEffect, createSignal, For, on, onCleanup, onMount, Show, untrack, type JSX } from 'solid-js';
 import { candleLook, chartLook, readInks, type Inks } from '../chart/theme.ts';
-import type { Candle, Interval } from '../contract/feed.ts';
+import { INTERVALS, type Candle, type Interval } from '../contract/feed.ts';
 import { brieflyAt, type Rows } from '../desk/table.ts';
 import { useShell, type PaneUse } from '../shell/state.ts';
 import { brief, Change, Name, rupees } from '../ui/figures.tsx';
 import { named } from '../ui/mark.ts';
+import { Icon } from '../ui/icons.tsx';
+import { Panel } from '../ui/menu.tsx';
 import { Choice } from '../ui/pane.tsx';
 import { LastOf } from './parts.tsx';
 
 const SHOWN = ['1m', '5m', '15m', '1h', '1d', '1w'] as const;
 export const ChartAbout = (p: { at: PaneUse }): JSX.Element => <><Name of={p.at.name()} /><LastOf id={p.at.name()} /></>;
-/** The usual intervals. The command line takes the rest, and one of those shows here while it is on. */
-export const Intervals = (p: { at: PaneUse }): JSX.Element => { const all = (): Interval[] => { const now = p.at.interval(); return SHOWN.some((i) => i === now) ? [...SHOWN] : [now, ...SHOWN]; }; return <Choice label="Interval" of={all()} at={p.at.interval()} pick={(i) => p.at.setInterval(i)} class="quiet" />; };
+const CALLED: Record<Interval, string> = { '1m': '1 minute', '3m': '3 minutes', '5m': '5 minutes', '10m': '10 minutes', '15m': '15 minutes', '30m': '30 minutes', '1h': '1 hour', '1d': '1 day', '1w': '1 week' };
+/** The usual intervals in a row where there is room, and all of them behind one button. */
+export function Intervals(p: { at: PaneUse }): JSX.Element {
+  const [open, setOpen] = createSignal(false);
+  let from!: HTMLButtonElement;
+  return (
+    <div class="intervals">
+      <Choice label="Interval" of={SHOWN} at={p.at.interval() as (typeof SHOWN)[number]} pick={(i) => p.at.setInterval(i)} class="quiet" />
+      <button ref={from} class="tool words which" classList={{ rare: !SHOWN.some((i) => i === p.at.interval()) }} aria-label={`Every interval. Now ${CALLED[p.at.interval()]}`} aria-haspopup="menu" aria-expanded={open()} onClick={() => setOpen(!open())}><b>{p.at.interval()}</b><Icon of="down" /></button>
+      <Show when={open()}><Panel from={from} label="Interval" menu close={() => setOpen(false)}><div class="listmenu"><For each={INTERVALS}>{(i) => <button class="pick" role="menuitemradio" aria-checked={p.at.interval() === i} onClick={() => { p.at.setInterval(i); setOpen(false); }}>{CALLED[i]}</button>}</For></div></Panel></Show>
+    </div>
+  );
+}
 
 const at = (time: number) => time as UTCTimestamp, px = (c: Candle) => ({ time: at(c.time), open: c.open / 100, high: c.high / 100, low: c.low / 100, close: c.close / 100 });
 /** The bar that holds a moment, for a chart whose bars are longer than the one the crosshair came from. */
@@ -85,7 +98,7 @@ export function Chart(p: { at: PaneUse }): JSX.Element {
     <div class="plot" onPointerEnter={() => { inside = true; }} onPointerLeave={() => { inside = false; setUnder(undefined); shell.point(p.at.id, undefined); }}>
       <div class="canvas" ref={holder} role="img" aria-label={`Chart of ${named(p.at.name())}, ${p.at.interval()}. Its numbers are on the other face of this pane`} />
       <Show when={now()} fallback={<Show when={shell.instrument(p.at.name()).kind === 'index'} fallback={<div class="waits" aria-label="Loading" />}><p class="empty"><Name of={p.at.name()} /> says only where it stands for now. Its history comes with the living market.</p></Show>}>{(b) => (
-        <p class="legend num"><Show when={under()}><b>{brieflyAt(b().time)}</b></Show><i>O</i>{rupees(b().open / 100)}<i>H</i>{rupees(b().high / 100)}<i>L</i>{rupees(b().low / 100)}<i>C</i>{rupees(b().close / 100)}<i>V</i>{brief(b().volume)} <Change of={(b().close / b().open - 1) * 100} after="%" /></p>
+        <p class="legend num" classList={{ over: !!under() }}><Show when={under()}><b>{brieflyAt(b().time)}</b></Show><i>O</i>{rupees(b().open / 100)}<i>H</i>{rupees(b().high / 100)}<i>L</i>{rupees(b().low / 100)}<i>C</i>{rupees(b().close / 100)}<i>V</i>{brief(b().volume)} <Change of={(b().close / b().open - 1) * 100} after="%" /></p>
       )}</Show>
     </div>
   );

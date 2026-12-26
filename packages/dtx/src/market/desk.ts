@@ -24,7 +24,7 @@ class Watcher {
     const tell = (update: Update) => { const key = `${update.kind} ${update.id}`, now = JSON.stringify(update); if (this.told.get(key) !== now) { this.told.set(key, now); out.push(update); } };
     for (const id of ids) {
       if (quote) tell({ kind: 'quote', id, quote: feed.quote(id) });
-      if (depth) tell({ kind: 'depth', id, bids: feed.depth(id, 'bids', depth), asks: feed.depth(id, 'asks', depth) });
+      if (depth) tell({ kind: 'depth', id, bids: feed.depth(id, 'bids', depth), asks: feed.depth(id, 'asks', depth), all: feed.all(id) });
       if (trades) { const prints = feed.prints(id, this.seen); if (prints.length) out.push({ kind: 'trades', id, trades: prints }); }
       // A bar that ended since the last word is told once more as it closed, before the ones that came after it.
       if (bars) for (const bar of feed.forming(id, bars, this.bar.get(id))) { this.bar.set(id, bar.time); tell({ kind: 'bar', id, interval: bars, bar }); }
@@ -74,7 +74,7 @@ export class SimDesk {
         case 'hello': {
           const clock = this.clock(), account = this.broker.account();
           Object.assign(window, { clock: JSON.stringify(clock), account: JSON.stringify(account) });
-          window.post({ kind: 'about', about: this.feed.about, clock, account });
+          window.post({ kind: 'about', about: this.feed.about, clock, account, squareOff: this.broker.squareOff });
           this.windows.add(window);
           return;
         }
@@ -85,8 +85,8 @@ export class SimDesk {
         case 'ask': {
           let reply: FromMarket;
           try { reply = { kind: 'answer', ask: m.ask, value: this.answer(m.question) }; } catch (e) { reply = { kind: 'fault', ask: m.ask, says: e instanceof Error ? e.message : String(e) }; }
-          // The account goes out first, so an order is on the blotter when its answer comes.
-          this.tell();
+          // The account goes out first, so an order is on the blotter when its answer comes. A question that only reads changes nothing.
+          if (m.question.kind !== 'candles' && m.question.kind !== 'margin') this.tell();
           window.post(reply);
           return;
         }

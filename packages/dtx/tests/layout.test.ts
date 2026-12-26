@@ -25,8 +25,8 @@ test('every workspace fills the desk, at every density and down to the narrowest
 
 test('panes set in pixels keep them, and the chart takes what is left', () => {
   const width = (w: number, kind: string) => place(trade(), { ...BOX, w }, leastFor).stacks.find((s) => s.stack.panes.some((p) => p.kind === kind))!.box.w;
-  assert.deepEqual([width(1400, 'WL'), width(1800, 'WL'), width(1800, 'GP') - width(1400, 'GP')], [300, 300, 400]);
-  assert.ok(width(800, 'WL') < 300 && width(800, 'GP') >= 300);
+  assert.deepEqual([width(1400, 'WL'), width(1800, 'WL'), width(1800, 'GP') - width(1400, 'GP')], [304, 304, 400]);
+  assert.ok(width(800, 'WL') < 304 && width(800, 'GP') >= 300);
 });
 
 test('a pane can be put anywhere, and closing it gives the desk back as it was', () => {
@@ -67,7 +67,7 @@ test('tabs move along their own stack and come to the front', () => {
 
 test('a seam moves by what the mouse did, and stops at the least of either side', () => {
   const root = trade(), seam = place(root, BOX, leastFor).seams.find((s) => s.way === 'row')!, first = (n: Node) => place(n, BOX, leastFor).stacks[0]!.box.w;
-  for (const [by, to] of [[40, 340], [-40, 260], [-900, 200]] as const) { const next = resize(root, BOX, leastFor, seam.split, seam.index, by); assert.equal(first(next), to); sound(next); }
+  for (const [by, to] of [[40, 344], [-40, 264], [-900, 200]] as const) { const next = resize(root, BOX, leastFor, seam.split, seam.index, by); assert.equal(first(next), to); sound(next); }
   const far = resize(root, BOX, leastFor, seam.split, seam.index, 5000), chart = place(far, BOX, leastFor).stacks.find((s) => s.stack.panes[0]!.kind === 'GP')!.box.w;
   assert.equal(chart, 300);
   assert.equal(seam.box.w, GAP);
@@ -82,9 +82,10 @@ test('the keyboard finds the pane next door', () => {
 });
 
 test('a smaller screen gets the same panes with fewer beside each other', () => {
-  const root = trade(), isMain = (p: PaneAt) => p.kind === 'GP', tablet = fit(root, 'tablet', isMain, kindIn(root, 'Q').id)!, phone = fit(root, 'phone', isMain)!;
-  assert.deepEqual([600, 599, 1099, 1100].map(sizeOf), ['tablet', 'phone', 'tablet', 'laptop']);
-  assert.deepEqual([stacksOf(tablet).length, stacksOf(phone).length, stacksOf(tablet)[1]!.panes[stacksOf(tablet)[1]!.at]!.kind], [2, 1, 'Q']);
+  const root = trade(), isMain = (p: PaneAt) => p.kind === 'GP', tablet = fit(root, 'tablet', isMain, kindIn(root, 'Q').id)!;
+  assert.deepEqual([600, 599, 1099, 1100].map((w) => sizeOf(w)), ['tablet', 'phone', 'tablet', 'laptop']);
+  assert.deepEqual([sizeOf(844, 390), sizeOf(1180, 480), sizeOf(820, 1180)], ['phone', 'laptop', 'tablet'], 'a phone on its side is still a phone');
+  assert.deepEqual([stacksOf(tablet).length, stacksOf(tablet)[1]!.panes[stacksOf(tablet)[1]!.at]!.kind], [2, 'Q']);
   assert.deepEqual(ids(tablet).sort(), ids(root).sort());
   sound(tablet, { ...BOX, w: 700 });
 });
@@ -99,7 +100,7 @@ test('undo steps back and forward, and a drag is one step', () => {
 
 test('a layout survives the device and a link, and rubbish is left out', () => {
   const saved = asMade('RELIANCE'), space = spaceAsMade(4, 'pro');
-  saved.arranged.spaces[4] = space.root; saved.arranged.mine.push({ name: 'Mine', space }); saved.content['w4-1'] = { name: 'ITC', interval: '5m' };
+  saved.arranged.spaces[4] = space.root; saved.arranged.mine.push({ name: 'Mine', space }); saved.content['w4-1'] = { name: 'ITC', interval: '5m', choice: '+My list', sort: '-change' }; saved.arranged.lists.push({ name: 'My list', ids: ['ITC', 'TCS'] });
   assert.deepEqual(read(JSON.stringify(saved), 'TCS'), saved);
   assert.deepEqual(fromLink(toLink(space)), space);
   for (const bad of ['', '{}', 'null', '[]', '{"v":1}', '{"v":1,"arranged":{"spaces":{"1":{"id":"a","panes":[{"id":"b","kind":"<img>","link":1}]}},"look":{"accent":"red"}},"groups":{"1":{"name":"<b>"}}}']) assert.deepEqual(read(bad, 'TCS'), asMade('TCS'));

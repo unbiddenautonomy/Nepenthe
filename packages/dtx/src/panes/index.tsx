@@ -3,7 +3,7 @@ import type { PaneUse, Shell } from '../shell/state.ts';
 import { AccountCount, Funds, Orders, Positions, Trades } from './blotter.tsx';
 import { Chart, ChartAbout, Intervals } from './chart.tsx';
 import { FeedStatus, Help, Keys, Layouts, Soon } from './desk.tsx';
-import { Quote } from './quote.tsx';
+import { LevelChoice, Quote } from './quote.tsx';
 import { NameAbout } from './parts.tsx';
 import { Tape } from './tape.tsx';
 import { Ticket } from './ticket.tsx';
@@ -25,7 +25,7 @@ export interface PaneKind {
 /** Every pane that can be opened, by the code that opens it. */
 export const PANES: Record<string, PaneKind> = {
   WL: { title: 'Watchlist', short: 'Watch', class: 'watch', body: Watchlist, tools: ListChoice },
-  Q: { title: 'Quote', class: 'quote', body: Quote, about: NameAbout },
+  Q: { title: 'Quote', class: 'quote', body: Quote, about: NameAbout, tools: LevelChoice },
   GP: { title: 'Chart', class: 'chart', body: Chart, about: ChartAbout, tools: Intervals, main: true },
   TAPE: { title: 'Tape', class: 'tape', body: Tape, about: NameAbout },
   TICKET: { title: 'Order ticket', short: 'Ticket', class: 'ticket', body: Ticket, about: NameAbout },

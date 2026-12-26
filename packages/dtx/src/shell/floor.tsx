@@ -24,12 +24,12 @@ interface Drop { stack: string; zone: Zone; index?: number; box: Box; /** Pixels
 export interface Steps { step(way: Way): void; carry(way: Way): void; tab(): void }
 
 export function Floor(p: { steps: (s: Steps) => void }): JSX.Element {
-  const at = useShell(), [room, setRoom] = createSignal({ w: innerWidth - 64, h: innerHeight - 60 }), [width, setWidth] = createSignal(innerWidth), [held, setHeld] = createSignal<{ pane: string; x: number; y: number; drop?: Drop | undefined }>(), [settling, setSettling] = createSignal(false);
+  const at = useShell(), [room, setRoom] = createSignal({ w: innerWidth - 64, h: innerHeight - 60 }), [size, setSize] = createSignal(sizeOf(innerWidth)), [held, setHeld] = createSignal<{ pane: string; x: number; y: number; drop?: Drop | undefined }>(), [settling, setSettling] = createSignal(false);
   let floor!: HTMLElement;
-  onMount(() => { const see = () => { setRoom({ w: floor.clientWidth, h: floor.clientHeight }); setWidth(innerWidth); }, watch = new ResizeObserver(see); watch.observe(floor); see(); onCleanup(() => watch.disconnect()); });
+  onMount(() => { const see = () => { setRoom({ w: floor.clientWidth, h: floor.clientHeight }); setSize(sizeOf(innerWidth)); }, watch = new ResizeObserver(see); watch.observe(floor); see(); onCleanup(() => watch.disconnect()); });
 
-  const size = () => sizeOf(width()), free = () => size() === 'laptop', box = (): Box => ({ x: 0, y: 0, ...room() });
-  const tall = (s: Stack | undefined) => size() === 'phone' || (size() === 'tablet' && !!s && s.panes.length > 1);
+  const free = () => size() === 'laptop', box = (): Box => ({ x: 0, y: 0, ...room() });
+  const tall = (s: Stack | undefined) => size() === 'tablet' && !!s && s.panes.length > 1;
   const root = createMemo(() => fit(at.root(), size(), isMain, at.focused())), placed = createMemo((): Placed => {
     const alone = at.zoomed(), stack = alone && stacksOf(root()).find((s) => s.panes.some((x) => x.id === alone));
     return stack ? { stacks: [{ stack, box: box() }], seams: [] } : place(root(), box(), leastFor);
@@ -184,7 +184,7 @@ const faces = new Map<string, [Accessor<Accessor<Rows> | undefined>, (rows: Acce
 /** It belongs to whoever makes it, so it is made once for as long as that pane is there, whatever moves around it. */
 function paneUse(at: ReturnType<typeof useShell>, id: string, shown: Accessor<boolean>): PaneUse {
   const kind = untrack(() => at.paneOf(id))?.kind ?? 'SOON';
-  return { id, kind, shown, name: createMemo(() => at.nameIn(at.paneOf(id))), interval: createMemo(() => at.intervalOf(id)), choice: createMemo(() => at.holds(id).choice), pick: (name) => at.pick(name, id), setInterval: (i) => at.setIntervalOf(id, i), choose: (choice) => at.hold(id, { choice }), tell: (rows) => faces.get(id)?.[1](rows) };
+  return { id, kind, shown, name: createMemo(() => at.nameIn(at.paneOf(id))), interval: createMemo(() => at.intervalOf(id)), choice: createMemo(() => at.holds(id).choice), sort: createMemo(() => at.holds(id).sort), pick: (name) => at.pick(name, id), setInterval: (i) => at.setIntervalOf(id, i), choose: (choice) => at.hold(id, { choice }), order: (sort) => at.hold(id, { sort: sort ?? '' }), tell: (rows) => faces.get(id)?.[1](rows) };
 }
 
 /** What is inside a pane. It stays when it is behind another tab, and is made the first time it is seen. */

@@ -84,6 +84,8 @@ export interface Account { orders: Order[]; fills: Fill[]; positions: Position[]
 
 export interface Broker {
   readonly paper: true;
+  /** When it closes what is left of the day's intraday positions. */
+  readonly squareOff: Time;
   place(order: OrderRequest): Promise<Ack>;
   change(id: number, change: OrderChange): Promise<Ack>;
   cancel(id: number): Promise<Ack>;

@@ -6,10 +6,10 @@ import { KeyFor } from '../shell/keys.tsx';
 import { useShell, type PaneUse, type Shell } from '../shell/state.ts';
 import { Change, count, Name, Price, rupees, signed } from '../ui/figures.tsx';
 
-const LIVE = new Set<Order['state']>(['sent', 'open', 'part filled', 'waiting', 'held']);
-const held = (at: Shell) => at.account().positions.filter((p) => p.qty !== 0), working = (at: Shell) => at.account().orders.filter((o) => LIVE.has(o.state)), profit = (p: Position) => (p.realised + p.open - p.charges) / 100;
+export const LIVE = new Set<Order['state']>(['sent', 'open', 'part filled', 'waiting', 'held']);
+export const held = (at: Shell) => at.account().positions.filter((p) => p.qty !== 0), working = (at: Shell) => at.account().orders.filter((o) => LIVE.has(o.state)), profit = (p: Position) => (p.realised + p.open - p.charges) / 100;
 export const AccountCount = { positions: (at: Shell) => held(at).length, orders: (at: Shell) => working(at).length, trades: (at: Shell) => at.account().fills.length };
-const PRODUCT = { intraday: 'Intraday', delivery: 'Delivery' };
+export const PRODUCT = { intraday: 'Intraday', delivery: 'Delivery' };
 
 export function Positions(p: { at: PaneUse }): JSX.Element {
   const at = useShell(), all = () => at.account().positions, total = () => all().reduce((a, x) => a + profit(x), 0), keys = createMemo(() => all().map((x) => `${x.instrument} ${x.product}`), undefined, { equals: (a, b) => a.join() === b.join() });
@@ -30,17 +30,17 @@ export function Positions(p: { at: PaneUse }): JSX.Element {
   );
 }
 
-const typeOf = (r: OrderRequest): string => (r.type === 'market' ? 'Market' : r.type === 'limit' ? `Limit ${rupees(r.price! / 100)}` : r.type === 'stop' ? `Stop ${rupees(r.trigger! / 100)}` : `Stop ${rupees(r.trigger! / 100)}, limit ${rupees(r.price! / 100)}`);
-const STATE: Record<Order['state'], string> = { 'sent': 'On its way', 'open': 'Working', 'part filled': 'Part filled', 'waiting': 'Waiting for its trigger', 'held': 'Held for the auction', 'filled': 'Filled', 'cancelled': 'Cancelled', 'refused': 'Refused' };
+export const termsOf = (r: OrderRequest): string => (r.type === 'market' ? 'Market' : r.type === 'limit' ? `Limit ${rupees(r.price! / 100)}` : r.type === 'stop' ? `Stop ${rupees(r.trigger! / 100)}` : `Stop ${rupees(r.trigger! / 100)}, limit ${rupees(r.price! / 100)}`);
+export const STATE: Record<Order['state'], string> = { 'sent': 'On its way', 'open': 'Working', 'part filled': 'Part filled', 'waiting': 'Waiting for its trigger', 'held': 'Held for the auction', 'filled': 'Filled', 'cancelled': 'Cancelled', 'refused': 'Refused' };
 export function Orders(p: { at: PaneUse }): JSX.Element {
   const at = useShell(), ids = createMemo(() => at.account().orders.map((o) => o.id).reverse(), undefined, { equals: (a, b) => a.length === b.length });
   const cancel = async (id: number) => { const ack = await at.broker.cancel(id); if (!ack.ok) at.say(ack.refusal.says); };
-  p.at.tell((): Rows => ({ title: 'Orders', heads: [{ name: 'Time', as: 'time' }, { name: 'Name', as: 'name' }, { name: 'Side', as: 'text' }, { name: 'Shares', as: 'count' }, { name: 'Type', as: 'text' }, { name: 'State', as: 'text' }, { name: 'Filled', as: 'count' }, { name: 'Average', as: 'price' }, { name: 'Why', as: 'text' }], rows: at.account().orders.toReversed().map((o) => [o.time, o.request.instrument, o.request.side === 'buy' ? 'Buy' : 'Sell', o.request.qty, typeOf(o.request), STATE[o.state], o.filled, o.filled ? Math.round(o.average) : '', o.why?.says ?? '']) }));
+  p.at.tell((): Rows => ({ title: 'Orders', heads: [{ name: 'Time', as: 'time' }, { name: 'Name', as: 'name' }, { name: 'Side', as: 'text' }, { name: 'Shares', as: 'count' }, { name: 'Type', as: 'text' }, { name: 'State', as: 'text' }, { name: 'Filled', as: 'count' }, { name: 'Average', as: 'price' }, { name: 'Why', as: 'text' }], rows: at.account().orders.toReversed().map((o) => [o.time, o.request.instrument, o.request.side === 'buy' ? 'Buy' : 'Sell', o.request.qty, termsOf(o.request), STATE[o.state], o.filled, o.filled ? Math.round(o.average) : '', o.why?.says ?? '']) }));
   return (
     <Show when={ids().length} fallback={<p class="empty one">No orders yet. An order you send stands here until it fills.</p>}>
       <div class="table orders scroll" role="table" aria-label="Orders, the latest first"><For each={ids()}>{(id) => { const o = () => at.account().orders[id - 1]!; return (
         <div class="row" role="row"><span class="num quiet">{timeText(o().time, 'clock')}</span><Name of={o().request.instrument} />
-          <span class="chip" data-side={o().request.side === 'buy' ? 'B' : 'S'}><b>{o().request.side === 'buy' ? 'B' : 'S'} {count(o().request.qty)}</b><span>{typeOf(o().request)}</span><Show when={LIVE.has(o().state)}><button aria-label={`Cancel order ${id}`} onClick={() => void cancel(id)}>×</button></Show></span>
+          <span class="chip" data-side={o().request.side === 'buy' ? 'B' : 'S'}><b>{o().request.side === 'buy' ? 'B' : 'S'} {count(o().request.qty)}</b><span>{termsOf(o().request)}</span><Show when={LIVE.has(o().state)}><button aria-label={`Cancel order ${id}`} onClick={() => void cancel(id)}>×</button></Show></span>
           <span class="quiet" title={o().why?.says}>{o().state === 'filled' ? `Filled at ${rupees(o().average / 100)}` : o().state === 'part filled' ? `${count(o().filled)} filled, ${count(o().left)} working` : `${STATE[o().state]}${o().why ? `. ${o().why!.says}` : ''}`}{o().squareOff ? ' by the broker, at the end of intraday trading' : ''}</span></div>
       ); }}</For></div>
     </Show>

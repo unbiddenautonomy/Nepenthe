@@ -5,6 +5,7 @@ import '../look/desk.css';
 import '../look/ui.css';
 import '../look/shell.css';
 import '../look/panes.css';
+import '../look/pocket.css';
 import { render } from 'solid-js/web';
 import { fromLink } from './desk/saved.ts';
 import { openSimulated } from './open.ts';
@@ -15,7 +16,9 @@ const PLACE = 'dtx';
 /** A page inside another may be refused its storage, and then the desk forgets between visits and says nothing of it. */
 const shelf: Shelf = { read: () => { try { return localStorage.getItem(PLACE); } catch { return null; } }, write: (text) => { try { localStorage.setItem(PLACE, text); } catch { /* Kept for this visit only. */ } } };
 /** The desk opens with the first three quarters of an hour of trading behind it. Until the timeline is built, that is where every visit starts. */
-const MORNING = 3600, AT_ONCE = 60;
+const MORNING = 3600;
+/** Seconds of it played at a time, and the milliseconds each stretch may take before the next is made longer. */
+const STRIDE = 60, LONGEST = 600, BEAT = 50;
 
 const holder = document.getElementById('desk')!, link = /^#desk=([\w-]+)$/.exec(location.hash)?.[1], space = link && fromLink(link);
 if (link) history.replaceState(null, '', location.pathname + location.search);
@@ -27,7 +30,10 @@ void Promise.all([openSimulated({ seed: 'open', wire: 'normal' }), fonts]).then(
   // Each stretch is asked for once the last is on the screen, so that a click in the meantime is not kept waiting behind all of them.
   const { controls, feed } = market;
   if (!controls) return;
-  let due = feed.clock().time;
-  const end = due + MORNING, stop = feed.onClock((c) => { if (c.time >= end) stop(); else if (c.time >= due) { due = Math.min(end, c.time + AT_ONCE); controls.step(due - c.time); } });
+  let due = feed.clock().time, asked = performance.now();
+  const end = due + MORNING, stop = feed.onClock((c) => {
+    if (c.time >= end) stop();
+    else if (c.time >= due) { const now = performance.now(), stride = Math.min(LONGEST, STRIDE * Math.ceil((now - asked) / BEAT)); asked = now; due = Math.min(end, c.time + stride); controls.step(due - c.time); }
+  });
   controls.step(1);
 }).catch((why: unknown) => { holder.replaceChildren(Object.assign(document.createElement('p'), { className: 'broken', textContent: `The market did not start. ${why instanceof Error ? why.message : 'Reload the page to try again.'}` })); });

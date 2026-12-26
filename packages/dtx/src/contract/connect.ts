@@ -39,7 +39,7 @@ export function connect(channel: Channel<ToMarket, FromMarket>): Promise<Desk> {
             candles: (id, interval, from, to) => ask<Candle[]>({ kind: 'candles', id, interval, from, to }),
           },
           broker: {
-            paper: true,
+            paper: true, squareOff: m.squareOff,
             place: (order) => ask<Ack>({ kind: 'place', order }),
             change: (id, change) => ask<Ack>({ kind: 'change', id, change }),
             cancel: (id) => ask<Ack>({ kind: 'cancel', id }),

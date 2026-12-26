@@ -20,5 +20,7 @@ export function Panel(p: { from: Element; label: string; class?: string; menu?: 
     e.preventDefault();
     all[(at + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus();
   };
-  return <div ref={el} popover="manual" class={`panel ${p.class ?? ''}`} role={p.menu ? 'menu' : 'dialog'} aria-label={p.label} tabindex="-1" onKeyDown={step}>{p.children}</div>;
+  // It hangs over a header that can be dragged, so a press on it is its own.
+  const own = (e: Event) => { e.stopPropagation(); };
+  return <div ref={el} popover="manual" class={`panel ${p.class ?? ''}`} role={p.menu ? 'menu' : 'dialog'} aria-label={p.label} tabindex="-1" onKeyDown={step} onPointerDown={own} onClick={own} onDblClick={own}>{p.children}</div>;
 }

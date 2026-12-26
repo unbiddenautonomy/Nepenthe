@@ -1,24 +1,25 @@
 import { INTERVALS, type Interval } from '../contract/feed.ts';
 import { ACTION_NAMES, type Keys } from './keys.ts';
 import { stacksOf, type Group, type Node, type PaneAt, type Part } from './layout.ts';
+import { listName, type MyList } from './lists.ts';
 import { KINDS, SPACES, type Content, type Density, type Space } from './spaces.ts';
 
 export const ACCENTS = ['blue', 'cyan', 'violet', 'mint', 'amber', 'coral', 'lime'] as const;
-export interface Look { theme: 'system' | 'day' | 'night'; accent: (typeof ACCENTS)[number]; density: Density; /** Grouped in lakh and crore, or in millions. */ grouping: 'lakh' | 'million' }
+export interface Look { theme: 'system' | 'day' | 'night'; accent: (typeof ACCENTS)[number]; density: Density; /** Grouped in lakh and crore, or in millions. */ grouping: 'lakh' | 'million'; /** How an order leaves a phone. A slide cannot happen by accident. */ send: 'slide' | 'tap' }
 /** What a link group passes on besides the name. */
 export interface Carries { interval: boolean; crosshair: boolean; range: boolean }
 export interface Kept { name: string; space: Space }
 
 /** All that undo covers. A workspace that nobody has touched is left out, and comes as it was made. */
-export interface Arranged { look: Look; keys: Keys; carries: Record<Exclude<Group, 0>, Carries>; spaces: Record<number, Node | null>; mine: Kept[] }
+export interface Arranged { look: Look; keys: Keys; carries: Record<Exclude<Group, 0>, Carries>; spaces: Record<number, Node | null>; mine: Kept[]; /** The visitor's own lists of names. */ lists: MyList[] }
 /** All that is kept on the device. */
 export interface Saved { v: 1; arranged: Arranged; /** What each pane holds, and what each group is on. Picking a name is no change to the desk, so undo leaves these alone. */ content: Record<string, Content>; groups: Record<Exclude<Group, 0>, { name: string; interval: Interval }>; space: number }
 
 const only: Carries = { interval: false, crosshair: false, range: false };
-export const LOOK: Look = { theme: 'system', accent: 'blue', density: 'comfortable', grouping: 'lakh' };
+export const LOOK: Look = { theme: 'system', accent: 'blue', density: 'comfortable', grouping: 'lakh', send: 'slide' };
 /** The second group comes with its crosshair linked, because the Charts workspace shows one name four ways. */
 export const asMade = (name: string): Saved => ({
-  v: 1, arranged: { look: LOOK, keys: {}, carries: { 1: only, 2: { ...only, crosshair: true }, 3: only, 4: only }, spaces: {}, mine: [] },
+  v: 1, arranged: { look: LOOK, keys: {}, carries: { 1: only, 2: { ...only, crosshair: true }, 3: only, 4: only }, spaces: {}, mine: [], lists: [] },
   content: {}, groups: { 1: { name, interval: '1m' }, 2: { name, interval: '5m' }, 3: { name, interval: '15m' }, 4: { name, interval: '1d' } }, space: 1,
 });
 
@@ -29,7 +30,7 @@ const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 const oneOf = <T>(x: unknown, of: readonly T[]): T | undefined => of.find((o) => o === x);
 const NAME = /^[A-Z0-9][A-Z0-9&-]{0,23}$/, ID = /^[a-z0-9-]{1,40}$/;
 const text = (x: unknown, shape: RegExp): string | undefined => (typeof x === 'string' && shape.test(x) ? x : undefined);
-const LIMITS = { depth: 8, panes: 24, kept: 40 };
+const LIMITS = { depth: 8, panes: 24, kept: 40, lists: 20, names: 60 };
 
 function readNode(x: unknown, seen: Set<string>, depth = 0): Node | undefined {
   const o = thing(x), id = text(o['id'], ID);
@@ -51,8 +52,8 @@ function readNode(x: unknown, seen: Set<string>, depth = 0): Node | undefined {
 }
 function readContent(x: unknown): Record<string, Content> {
   return Object.fromEntries(Object.entries(thing(x)).filter(([id]) => ID.test(id)).slice(0, 400).map(([id, c]) => {
-    const o = thing(c), name = text(o['name'], NAME), interval = oneOf(o['interval'], INTERVALS), choice = text(o['choice'], /^[\w ]{1,24}$/);
-    return [id, { ...(name ? { name } : {}), ...(interval ? { interval } : {}), ...(choice ? { choice } : {}) }];
+    const o = thing(c), name = text(o['name'], NAME), interval = oneOf(o['interval'], INTERVALS), choice = text(o['choice'], /^[+#]?[\p{L}\p{N}_][\p{L}\p{M}\p{N}_ ,&'’().-]{0,47}$/u), sort = text(o['sort'], /^-?[a-z]{1,12}$/);
+    return [id, { ...(name ? { name } : {}), ...(interval ? { interval } : {}), ...(choice ? { choice } : {}), ...(sort ? { sort } : {}) }];
   }));
 }
 const readSpace = (x: unknown): Space | undefined => { const o = thing(x), root = readNode(o['root'], new Set()); return root && { root, content: readContent(o['content']) }; };
@@ -70,12 +71,13 @@ export function read(written: string | null | undefined, name: string): Saved {
     arranged: {
       look: {
         theme: oneOf(look['theme'], ['system', 'day', 'night'] as const) ?? LOOK.theme, accent: oneOf(look['accent'], ACCENTS) ?? LOOK.accent,
-        density: oneOf(look['density'], ['comfortable', 'compact', 'pro'] as const) ?? LOOK.density, grouping: oneOf(look['grouping'], ['lakh', 'million'] as const) ?? LOOK.grouping,
+        density: oneOf(look['density'], ['comfortable', 'compact', 'pro'] as const) ?? LOOK.density, grouping: oneOf(look['grouping'], ['lakh', 'million'] as const) ?? LOOK.grouping, send: oneOf(look['send'], ['slide', 'tap'] as const) ?? LOOK.send,
       },
       keys: Object.fromEntries(ACTION_NAMES.flatMap((k) => { const key = text(keys[k], /^(Mod\+)?(Shift\+)?(\S|[A-Z][A-Za-z0-9]{1,12})$/); return key ? [[k, key]] : []; })),
       carries: each((g) => { const l = thing(carries[g]), was = made.arranged.carries[g]; return { interval: l['interval'] === true, crosshair: typeof l['crosshair'] === 'boolean' ? l['crosshair'] : was.crosshair, range: l['range'] === true }; }),
       spaces: Object.fromEntries(SPACES.flatMap((_, i): [number, Node | null][] => { const at = i + 1, was = spaces[at]; if (was === null) return [[at, null]]; const root = readNode(was, new Set()); return root ? [[at, root]] : []; })),
       mine: list(a['mine']).slice(0, LIMITS.kept).flatMap((m) => { const l = thing(m), called = text(l['name'], /^.{1,40}$/), space = readSpace(l['space']); return called && space ? [{ name: called, space }] : []; }),
+      lists: list(a['lists']).slice(0, LIMITS.lists).flatMap((m) => { const l = thing(m), called = typeof l['name'] === 'string' ? listName(l['name']) : undefined; return called ? [{ name: called, ids: [...new Set(list(l['ids']).flatMap((i) => text(i, NAME) ?? []))].slice(0, LIMITS.names) }] : []; }),
     },
   };
 }

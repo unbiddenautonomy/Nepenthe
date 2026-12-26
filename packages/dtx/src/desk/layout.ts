@@ -180,16 +180,17 @@ export function beside(placed: Placed, stack: string, way: Way): string | undefi
 }
 
 export type Size = 'phone' | 'tablet' | 'laptop';
-export const sizeOf = (width: number): Size => (width < 600 ? 'phone' : width < 1100 ? 'tablet' : 'laptop');
+/** A phone on its side is wide, and gives itself away by how low it is. */
+export const sizeOf = (width: number, height = Infinity): Size => (width < 600 || (width < 1000 && height < 500) ? 'phone' : width < 1100 ? 'tablet' : 'laptop');
 /**
- * The same layout for a smaller screen. A tablet keeps the main pane and one side column with everything else as its tabs. A
- * phone shows one at a time. Neither changes what is saved.
+ * The same layout for a tablet: the main pane, and one side column with everything else as its tabs. It changes nothing of what
+ * is saved. A phone has a desk of its own, in `src/pocket`.
  */
 export function fit(root: Node | undefined, size: Size, isMain: (p: PaneAt) => boolean, front?: string): Node | undefined {
   const all = panesOf(root);
-  if (!root || size === 'laptop' || all.length < 2) return root;
+  if (!root || size !== 'tablet' || all.length < 2) return root;
   const stack = (id: string, panes: PaneAt[]): Stack => ({ id, panes, at: Math.max(0, panes.findIndex((p) => p.id === front)) });
   const main = all.filter(isMain), side = all.filter((p) => !isMain(p));
-  if (size === 'phone' || !main.length || !side.length) return stack('fit', all);
+  if (!main.length || !side.length) return stack('fit', all);
   return { id: 'fit', way: 'row', parts: [{ node: stack('fit-main', main), size: 1 }, { node: stack('fit-side', side), size: 300, px: true }] };
 }

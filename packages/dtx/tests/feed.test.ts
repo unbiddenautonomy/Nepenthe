@@ -122,3 +122,13 @@ test('no screen imports the market, and the rule that says so works', () => {
   assert.deepEqual(checkFile('panes/tape.tsx', `import type { Feed } from '../contract/feed.ts';\nconst w = new Worker(new URL('../market/worker.ts', import.meta.url));`), []);
   assert.deepEqual(checkFile('market/feed.ts', `import { openDay } from '@nepenthe/market-core';`), []);
 });
+
+test('the feed and the broker say how the day is set out, and it goes that way', async () => {
+  const desk = deskOf('stages'), { feed, broker, controls } = await windowOn(desk), { day } = feed.about, came = new Map([[feed.clock().phase, feed.clock().time]]);
+  controls!.speed(0);
+  while (feed.clock().phase !== 'after') { controls!.step(60); const { phase, time } = feed.clock(); if (!came.has(phase)) came.set(phase, time); }
+  assert.deepEqual(day.map((s) => `${s.phase} ${clockOf(s.from).slice(11)}`), ['pre-open 09:00', 'trading 09:15', 'closing 15:30', 'after 15:40']);
+  assert.deepEqual([...came.keys()], day.map((s) => s.phase));
+  for (const s of day) assert.ok(came.get(s.phase)! - s.from >= 0 && came.get(s.phase)! - s.from <= 60, s.phase);
+  assert.ok(broker.squareOff > day[1]!.from && broker.squareOff < day[2]!.from);
+});

@@ -2,35 +2,18 @@
 import { createEffect, createSignal, For, onCleanup, onMount, Show, type JSX } from 'solid-js';
 import type { Desk as Market } from '../contract/connect.ts';
 import { actionOn, pressed, type Action } from '../desk/keys.ts';
-import { ACCENTS, type Look } from '../desk/saved.ts';
+import { sizeOf } from '../desk/layout.ts';
 import { SPACES, type Space } from '../desk/spaces.ts';
 import { PANES } from '../panes/index.tsx';
+import { Pocket } from '../pocket/pocket.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { nameFrom } from '../ui/mark.ts';
-import { Panel } from '../ui/menu.tsx';
-import { Choice } from '../ui/pane.tsx';
 import { Floor, type Steps } from './floor.tsx';
 import { KeyFor, KeyList } from './keys.tsx';
+import { LookPanel } from './look.tsx';
 import { Peek } from './peek.tsx';
 import { createShell, ShellContext, useShell, type Shelf } from './state.ts';
 import { Strip } from './strip.tsx';
-
-const THEMES = { 'Follow': 'system', 'Day': 'day', 'Night': 'night' } as const, DENSITIES = { Comfortable: 'comfortable', Compact: 'compact', Pro: 'pro' } as const, GROUPINGS = { 'Lakh, crore': 'lakh', 'Million': 'million' } as const;
-const keyOf = <T extends string>(of: Record<T, string>, v: string): T => (Object.keys(of) as T[]).find((k) => of[k] === v)!;
-
-/** How the desk looks and counts. Each choice is a setting like any other, so undo covers it. */
-function LookPanel(p: { from: Element; close: () => void }): JSX.Element {
-  const at = useShell(), look = at.look, row = (name: string, choice: JSX.Element) => <div class="setting"><span>{name}</span>{choice}</div>, dress = (to: Partial<Look>) => at.dress('changed how the desk looks', to);
-  return (
-    <Panel from={p.from} label="How the desk looks" class="looks" close={p.close}>
-      {row('Light', <Choice label="Light" of={Object.keys(THEMES) as (keyof typeof THEMES)[]} at={keyOf(THEMES, look().theme)} pick={(k) => dress({ theme: THEMES[k] })} />)}
-      {row('Rows', <Choice label="Rows" of={Object.keys(DENSITIES) as (keyof typeof DENSITIES)[]} at={keyOf(DENSITIES, look().density)} pick={(k) => dress({ density: DENSITIES[k] })} />)}
-      {row('Large figures', <Choice label="Large figures" of={Object.keys(GROUPINGS) as (keyof typeof GROUPINGS)[]} at={keyOf(GROUPINGS, look().grouping)} pick={(k) => dress({ grouping: GROUPINGS[k] })} />)}
-      {row('Accent', <div class="accents" role="radiogroup" aria-label="Accent"><For each={ACCENTS}>{(a) => <button role="radio" data-accent={a} aria-checked={look().accent === a} aria-label={a} onClick={() => dress({ accent: a })} />}</For></div>)}
-      <p class="quiet">Compact and Pro bring more panes to Trade, unless you have arranged it yourself.</p>
-    </Panel>
-  );
-}
 
 function Rail(p: { keys: () => void }): JSX.Element {
   const at = useShell(), [open, setOpen] = createSignal(false);
@@ -46,13 +29,9 @@ function Rail(p: { keys: () => void }): JSX.Element {
   );
 }
 
-function Frame(): JSX.Element {
-  const at = useShell(), root = document.documentElement, night = matchMedia('(prefers-color-scheme: dark)'), [dark, setDark] = createSignal(night.matches), [listing, setListing] = createSignal(false);
+function Wall(): JSX.Element {
+  const at = useShell(), [listing, setListing] = createSignal(false);
   let steps!: Steps;
-  const turned = () => setDark(night.matches);
-  night.addEventListener('change', turned);
-  onCleanup(() => night.removeEventListener('change', turned));
-  createEffect(() => { const { theme, accent, density } = at.look(); root.dataset['theme'] = (theme === 'system' ? dark() : theme === 'night') ? 'dark' : 'light'; root.dataset['accent'] = accent; root.dataset['density'] = density; at.dressedNow(); });
 
   const trade = (side: 'buy' | 'sell') => at.write({ instrument: at.nameIn(at.here()), side, type: 'market' });
   const does: Record<Action, () => void> = {
@@ -79,7 +58,6 @@ function Frame(): JSX.Element {
     };
     addEventListener('keydown', press);
     onCleanup(() => removeEventListener('keydown', press));
-    at.start();
   });
   return (
     <div class="desk" data-zoomed={at.zoomed() ? '' : undefined}>
@@ -87,6 +65,19 @@ function Frame(): JSX.Element {
       <Show when={listing()}><aside class="allkeys" aria-label="Keys"><header><h2>Keys</h2><span class="quiet">{PANES[at.here()?.kind ?? 'SOON']!.title} has the keyboard</span><button class="tool words" onClick={() => { setListing(false); at.open('KEYS'); }}>Move a key</button><button class="tool" aria-label="Close" onClick={() => setListing(false)}><Icon of="close" /></button></header><KeyList fixed /></aside></Show>
     </div>
   );
+}
+
+/** Dresses the page, and gives it the desk that suits its size. */
+function Frame(): JSX.Element {
+  const at = useShell(), root = document.documentElement, phone = () => sizeOf(innerWidth, innerHeight) === 'phone', [pocket, setPocket] = createSignal(phone()), see = () => setPocket(phone());
+  addEventListener('resize', see);
+  onCleanup(() => removeEventListener('resize', see));
+  // The bar above the page, where a browser has one, takes the colour of the strip under it.
+  const bar = document.querySelector<HTMLMetaElement>('meta[name=theme-color]');
+  // A phone has one density. What a laptop was set to waits for the laptop.
+  createEffect(() => { const { accent, density } = at.look(); root.dataset['theme'] = at.night() ? 'dark' : 'light'; root.dataset['accent'] = accent; root.dataset['density'] = pocket() ? 'comfortable' : density; if (bar) bar.content = getComputedStyle(root).getPropertyValue('--edge').trim(); at.dressedNow(); });
+  onMount(at.start);
+  return <Show when={pocket()} fallback={<Wall />}><Pocket desk={at} /></Show>;
 }
 
 export function Desk(p: { market: Market; shelf?: Shelf; link?: Space }): JSX.Element {

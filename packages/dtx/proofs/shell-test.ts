@@ -1,6 +1,6 @@
 /**
  * Drives the desk's frame in a real browser, on the live market: the mark on every name, the panes, the links, the command line
- * and the keys, on four sizes of screen. Build first. Usage: node proofs/shell-test.ts [chromium|firefox|webkit]
+ * and the keys, on a tablet and on laptops. Build first. Usage: node proofs/shell-test.ts [chromium|firefox|webkit]
  */
 import { COMPANIES, INDICES } from '@nepenthe/market-core';
 import { readFileSync } from 'node:fs';
@@ -27,7 +27,7 @@ async function open(name: string, more: BrowserContextOptions = {}, at = '/index
   await page.locator('.frame').first().waitFor();
   return page;
 }
-const settled = (page: Page) => page.waitForFunction(() => (document.querySelector('.clock time')?.textContent ?? '') >= '10:00:00');
+const settled = (page: Page) => page.waitForFunction(() => (document.querySelector('.clock time')?.textContent ?? '') >= '10:00:00', undefined, { timeout: 30_000 });
 const frame = (page: Page, kind: string): Locator => page.locator(`.frame[data-kind=${kind}]`), body = (page: Page, kind: string): Locator => page.locator(`.body[data-kind=${kind}]:visible`);
 const ask = async (page: Page, words: string, key = 'Enter') => { await page.keyboard.press('/'); await page.keyboard.type(words); await page.keyboard.press(key); };
 const boxes = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.frame')].map((f) => `${f.dataset['kind']} ${f.style.cssText}`).sort().join('\n'));
@@ -186,6 +186,13 @@ async function reading(): Promise<void> {
   want('Space stops the market, and a full stop takes it on by one second', paused === still && await page.locator('.pace b').textContent() === 'Paused' && Number((await page.locator('.clock time').textContent())!.slice(-2)) === (Number(still!.slice(-2)) + 1) % 60);
   await page.keyboard.press('Space');
 
+  await page.context().close();
+}
+
+/** How soon a key shows. It is measured alone, once the other parts have let go of the machine. */
+async function speed(): Promise<void> {
+  const page = await open('speed');
+  await settled(page);
   // From the press to the next frame that has been drawn, with the market running.
   await page.evaluate(() => { const took: number[] = []; Object.assign(globalThis, { took }); addEventListener('keydown', (e) => { requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = () => { took.push(performance.now() - e.timeStamp); }; c.port2.postMessage(0); }); }, true); });
   await page.locator('[data-row=INFY]:visible').click();
@@ -196,18 +203,17 @@ async function reading(): Promise<void> {
   await page.context().close();
 }
 
-/** Four sizes of screen in two lights, a finger, and another feed. */
+/** Five sizes of screen in two lights, a finger, and another feed. A phone has a desk and a test of its own. */
 async function sizes(): Promise<void> {
-  for (const [width, height, density, dark, touch] of [[360, 740, 'comfortable', false, true], [430, 932, 'comfortable', true, true], [820, 1180, 'compact', false, true], [1100, 700, 'comfortable', true, false], [1280, 800, 'pro', false, false], [1920, 1080, 'compact', true, false]] as const) {
+  for (const [width, height, density, dark, touch] of [[600, 900, 'comfortable', true, true], [820, 1180, 'compact', false, true], [1100, 700, 'comfortable', true, false], [1280, 800, 'pro', false, false], [1920, 1080, 'compact', true, false]] as const) {
     const page = await open(`${width} px`, { viewport: { width, height }, colorScheme: dark ? 'dark' : 'light', ...(touch ? { hasTouch: true } : {}) }), bad: string[] = [];
     if (density !== 'comfortable') { await page.locator('.rail .last').click(); await page.getByRole('radio', { name: density === 'pro' ? 'Pro' : 'Compact' }).click(); await page.keyboard.press('Escape'); }
     await page.locator('.live[class*="-"]').first().waitFor({ state: 'attached' });
-    for (const n of width < 600 ? [0, 2, 1] : [0]) { if (width < 600) await page.locator('[role=tab]').nth(n).tap(); await page.waitForTimeout(150); bad.push(...await untidy(page)); }
+    await page.waitForTimeout(150); bad.push(...await untidy(page));
     for (const at of [1, 3, 0]) { await page.locator('.rail button').nth(at).click(); await page.waitForTimeout(350); bad.push(...(await untidy(page)).map((b) => `workspace ${at + 1}, ${b}`)); }
     want(`nothing is cut off or lies on its neighbour at ${width} by ${height}, ${density}, ${dark ? 'night' : 'day'}`, !bad.length && await page.locator('html').getAttribute('data-theme') === (dark ? 'dark' : 'light'), [...new Set(bad)].slice(0, 4).join(' | '));
     const frames = await page.locator('.frame').count();
-    if (width < 600) want('a phone shows one pane at a time', frames === 1);
-    else if (width < 1100) want('a tablet shows the chart and one side column', frames === 2 && await frame(page, 'GP').isVisible());
+    if (width < 1100) want('a tablet shows the chart and one side column', frames === 2 && await frame(page, 'GP').isVisible());
     await page.context().close();
   }
   const page = await open('another feed', {}, '/proofs/unmarked.html'), bad: string[] = [];
@@ -219,8 +225,52 @@ async function sizes(): Promise<void> {
   await page.context().close();
 }
 
-const parts = { names, panes, reading, sizes };
-await Promise.all(Object.entries(parts).map(([name, run]) => run().catch((e: unknown) => { want(`${name} runs to its end`, false, e instanceof Error ? e.message.split('\n').slice(0, 3).join(' ') : String(e)); })));
+/** The list with its orders and its depth, a price that is tapped, the three bars, and the tape when time runs too fast for it. */
+async function flow(): Promise<void> {
+  const page = await open('the flow'), list = body(page, 'WL'), names = () => list.locator('.row .name').allTextContents(), plain = (t: string) => t.replace('™', '');
+  await settled(page);
+  const all = await names(), moves = async () => (await list.locator('.row [role=gridcell]:nth-child(4)').allTextContents()).map((t) => Number(t.replace('−', '-').replace(/[^\d.-]/g, '')));
+  await list.getByRole('button', { name: 'Change' }).click(); await page.waitForTimeout(100);
+  const sorted = await moves(), said = await list.locator('[aria-sort=descending]').textContent();
+  await list.getByRole('button', { name: 'Name' }).click(); await page.waitForTimeout(100);
+  const byName = await names();
+  await list.getByRole('button', { name: 'Name' }).click(); await list.getByRole('button', { name: 'Name' }).click(); await page.waitForTimeout(100);
+  // Prices move on while the order holds, so a pair may have just passed one another.
+  want('a header puts the list in order, and a third press gives the order back', all.length === 50 && sorted.every((m, i) => !i || m <= sorted[i - 1]! + 0.06) && said === 'Change' && byName.map(plain).join() === byName.map(plain).sort((a, b) => a.localeCompare(b)).join() && (await names()).join() === all.join(), `${sorted.slice(0, 5).join(', ')}; ${sorted.filter((m, i) => i && m > sorted[i - 1]! + 0.06).length} out of place, ${said}, ${byName.slice(0, 4).join(' ')}, ${(await names()).slice(0, 4).join(' ')}`);
+  const choose = async (name: string | RegExp) => { await frame(page, 'WL').locator('.which').click(); await page.getByRole('menuitemradio', { name }).click(); await page.waitForTimeout(100); };
+  await choose(/^Metals/); const metals = await names(); await choose('Indices'); const indices = await names();
+  want('the list turns to a sector or to the indices', metals.length === 4 && metals.includes('TATASTEEL™') && indices[0] === 'NIFTY 50™', `${metals.join(', ')}; ${indices.length} indices`);
+  await choose('All fifty'); await list.locator('[data-row=INFY]').click();
+  await frame(page, 'WL').locator('.which').click(); await page.getByLabel('A name for a new list').fill('My few'); await page.keyboard.press('Enter'); await page.waitForTimeout(100);
+  const made = await names(); await page.keyboard.press('ControlOrMeta+z'); await page.waitForTimeout(100);
+  want('a list of one’s own begins with the name that is picked, and undo takes it back', made.join() === 'INFY™' && (await names()).length === 0, made.join());
+  await page.keyboard.press('ControlOrMeta+Shift+z'); await page.reload(); await settled(page);
+  want('and it is there on the next visit', (await names()).join() === 'INFY™' && await frame(page, 'WL').locator('.which').textContent() === 'My few');
+  await choose('All fifty');
+
+  await list.locator('[data-row=ITC]').click(); await page.keyboard.press('ArrowRight'); await list.locator('.inrow .level').nth(4).waitFor();
+  const best = list.locator('.inrow .level').first().getByRole('button').first(), at = (await best.getAttribute('aria-label')) ?? '';
+  want('the right arrow opens the depth inside the row', await list.locator('.inrow .level').count() === 5, at);
+  await best.click(); await page.waitForTimeout(150);
+  want('a price that is tapped is written on the ticket as a limit, and not sent', /^(Buy|Sell) \d+ at \d/.test(await body(page, 'TICKET').locator('.send').textContent() ?? '') && await body(page, 'POS').locator('.empty').isVisible(), await body(page, 'TICKET').locator('.send').textContent() ?? '');
+  await list.locator('.scroll').focus(); await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(100);
+  want('and the left arrow folds it away', await list.locator('.inrow').count() === 0);
+
+  await page.keyboard.press('4'); await body(page, 'Q').locator('.lean').nth(2).waitFor(); await page.waitForTimeout(1500);
+  const bars = await body(page, 'Q').locator('.lean').count(), words = await body(page, 'Q').locator('.pressure p').first().textContent() ?? '';
+  want('three bars say who is pushing, and a line puts it in words', bars === 3 && words.length > 20, words);
+  want('under ten times the tape is read trade by trade', await body(page, 'TAPE').locator('.prints .row, .print').count() > 5);
+  await page.keyboard.press('>'); await page.keyboard.press('>'); await page.waitForTimeout(1500);
+  const speed = await page.locator('.pace b').textContent(), slow = page.getByRole('button', { name: 'Slow to 5×' });
+  want('above it the tape becomes a summary, and the ten-second bars are greyed', await body(page, 'TAPE').locator('.summary').isVisible() && await slow.first().isVisible(), speed ?? '');
+  await slow.first().click(); await page.waitForTimeout(300);
+  want('and one press goes back to a readable pace', await page.locator('.pace b').textContent() === '5×' && await body(page, 'TAPE').locator('.summary').count() === 0);
+  await page.context().close();
+}
+
+const parts = { names, panes, reading, flow, sizes }, part = ([name, run]: [string, () => Promise<void>]) => run().catch((e: unknown) => { want(`${name} runs to its end`, false, e instanceof Error ? e.message.split('\n').slice(0, 3).join(' ') : String(e)); });
+await Promise.all(Object.entries(parts).map(part));
+await part(['speed', speed]);
 await browser.close();
 close();
 if (missed) { console.log(`${missed} missed`); process.exit(1); }

@@ -37,7 +37,10 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
   onCleanup(broker.onAccount(setAccount));
 
   const say = (text: string) => { clearTimeout(hush); setSaid(text); hush = setTimeout(() => setSaid(''), 5000); };
-  const look = () => arranged().look, asMade = createMemo(() => { const { density } = look(); return SPACES.map((_, i) => spaceAsMade(i + 1, density)); });
+  const dusk = matchMedia('(prefers-color-scheme: dark)'), [dark, setDark] = createSignal(dusk.matches), turned = () => setDark(dusk.matches);
+  dusk.addEventListener('change', turned);
+  onCleanup(() => dusk.removeEventListener('change', turned));
+  const look = () => arranged().look, night = createMemo(() => (look().theme === 'system' ? dark() : look().theme === 'night')), asMade = createMemo(() => { const { density } = look(); return SPACES.map((_, i) => spaceAsMade(i + 1, density)); });
   const holds = (id: string): Content => ({ ...asMade().find((s) => s.content[id])?.content[id], ...content()[id] }), hold = (id: string, to: Content) => setContent((all) => ({ ...all, [id]: { ...all[id], ...to } }));
 
   createEffect(() => { groupBy(look().grouping); });
@@ -58,6 +61,9 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
   const nameIn = (p: PaneAt | undefined): string => exists(p?.link ? groups()[p.link].name : (p && holds(p.id).name) ?? groups()[1].name);
   /** Turns a pane, and all that follow it, to a name. */
   function pick(name: string, id = here()?.id): void { const p = id ? paneOf(id) : undefined, link = p ? p.link : 1; if (link) setGroups((g) => ({ ...g, [link]: { ...g[link], name } })); else hold(p!.id, { name }); }
+
+  /** Puts a name on one of the visitor's lists, or takes it off. */
+  function list(name: string, id: string): void { const { lists } = arranged(), had = lists.find((l) => l.name === name)?.ids.includes(id); alter(had ? 'took a name off a list' : 'put a name on a list', { lists: lists.map((l) => (l.name !== name ? l : { ...l, ids: had ? l.ids.filter((x) => x !== id) : [...l.ids, id] })) }); }
 
   const freshId = () => `p${Date.now().toString(36)}-${++made}`;
   /** Where a new pane goes. The ticket stands at the edge of the desk, the account keeps together, and the rest join the pane that has the keyboard. */
@@ -97,9 +103,10 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
   const intervalOf = (id: string): Interval => { const p = paneOf(id); return p?.link && arranged().carries[p.link].interval ? groups()[p.link].interval : holds(id).interval ?? '1m'; };
   function setIntervalOf(id: string, interval: Interval): void { const p = paneOf(id); hold(id, { interval }); if (p?.link && arranged().carries[p.link].interval) setGroups((g) => ({ ...g, [p.link]: { ...g[p.link as Linked], interval } })); }
 
-  /** Fills the ticket and brings it up. Nothing is sent from here. */
+  /** Puts an order on the ticket, wherever the ticket is. Nothing is sent from here. */
   let asked = 0;
-  function write(order: Draft): void { batch(() => { if (order.instrument !== nameIn(here())) pick(order.instrument); setDraft({ ...order, asked: ++asked }); open('TICKET', { name: order.instrument }); }); }
+  function fill(order: Draft): void { batch(() => { if (order.instrument !== nameIn(here())) pick(order.instrument); setDraft({ ...order, asked: ++asked }); }); }
+  const write = (order: Draft): void => { batch(() => { fill(order); open('TICKET', { name: order.instrument }); }); };
 
   // Panes share one subscription for quotes, however many of them show the same name.
   const quotes = new Map<string, { at: Accessor<Quote | undefined>; set: (q: Quote) => void; users: number }>();
@@ -118,10 +125,23 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
     return q.at;
   }
 
+  // The day of a name as a line, a point for every five minutes. Quotes carry it on, so the feed is asked only for what came before.
+  const sparks = new Map<string, Accessor<readonly number[]>>(), STRETCH = 300;
+  function sparkOf(id: string): Accessor<readonly number[]> {
+    const known = sparks.get(id);
+    if (known) return known;
+    const [line, setLine] = runWithOwner(owner, () => createSignal<readonly number[]>([]))!, stretch = () => Math.floor(feed.clock().time / STRETCH), points = new Map<number, number>();
+    void feed.candles(id, '5m', Math.floor(feed.clock().time / 86_400) * 86_400, Infinity).then((past) => { for (const b of past) { const at = Math.floor(b.time / STRETCH); if (!points.has(at)) points.set(at, b.close); } draw(); });
+    const draw = () => { setLine([...points].sort(([a], [b]) => a - b).map(([, px]) => px)); };
+    runWithOwner(owner, () => { const quote = quoteOf(id); createEffect(() => { const q = quote(), at = stretch(), fresh = !points.has(at); if (!q || (!q.volume && instruments.get(id)!.kind === 'share')) return; points.set(at, q.last); if (fresh) draw(); }); });
+    sparks.set(id, line);
+    return line;
+  }
+
   const run = (to: number) => { if (!controls) { say('This feed runs on its own clock'); return; } if (to > 0) speed = to; controls.speed(to); };
   return {
     feed, broker, controls, about, simulated: about.simulated, instrument: (id: string): Instrument => instruments.get(id)!, has: (id: string) => instruments.has(id),
-    arranged, look, root, space, visited, rootOf, focused, zoomed, flipped, said, clock, account, draft, groups, holds, hold, say, alter, arrange, front, open, shut, pick, paneOf, here, nameIn, intervalOf, setIntervalOf, write, quoteOf, setFocused, freshId, dressed,
+    arranged, look, night, root, space, visited, rootOf, focused, zoomed, flipped, said, clock, account, draft, groups, holds, hold, say, alter, list, arrange, front, open, shut, pick, paneOf, here, nameIn, intervalOf, setIntervalOf, fill, write, quoteOf, sparkOf, setFocused, freshId, dressed,
     /** Said once the page has its new colours, so that a canvas can read them. */
     dressedNow: () => setDressed((n) => n + 1),
     /** Turns to a workspace. */
@@ -154,10 +174,10 @@ export const useShell = (): Shell => useContext(ShellContext)!;
 
 /** What a pane is given: its place on the desk, and what its link or it alone says it is on. */
 export interface PaneUse {
-  readonly id: string; kind: string; name: Accessor<string>; interval: Accessor<Interval>; choice: Accessor<string | undefined>;
+  readonly id: string; kind: string; name: Accessor<string>; interval: Accessor<Interval>; choice: Accessor<string | undefined>; sort: Accessor<string | undefined>;
   /** False while it is behind another tab, turned over or on another workspace, when it needs no prices. */
   shown: Accessor<boolean>;
-  pick(name: string): void; setInterval(i: Interval): void; choose(what: string): void;
+  pick(name: string): void; setInterval(i: Interval): void; choose(what: string): void; order(by: string | undefined): void;
   /** Hands over the numbers behind the picture, for the other face of the pane. */
   tell(rows: Accessor<Rows>): void;
 }

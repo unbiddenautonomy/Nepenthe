@@ -1,5 +1,5 @@
 import {
-  COMPANIES, dayNumber, fixturesOn, freezeQty, INDICES, join, MinuteBars, minuteOf, openHistory, tradingDay, weekday, type Bar, type History, type Market,
+  COMPANIES, dayNumber, fixturesOn, freezeQty, HOURS, INDICES, join, MinuteBars, minuteOf, openHistory, tradingDay, weekday, type Bar, type History, type Market,
 } from '@nepenthe/market-core';
 import { INTERVALS, type About, type Candle, type Clock, type Instrument, type Interval, type Level, type Print, type Quote, type Time } from '../contract/feed.ts';
 import { timeOf, type DayTime } from './time.ts';
@@ -39,6 +39,7 @@ export class SimFeed {
     for (let day = date, i = 0; i < AHEAD; i++, day = tradingDay(day, 1)) for (const what of fixturesOn(day)) calendar.push({ date: day, what });
     this.about = {
       id: 'sim', simulated: true, calendar, instruments: [...indices, ...shares],
+      day: [{ phase: 'pre-open', from: this.at(HOURS.preOpen.opens) }, { phase: 'trading', from: this.at(HOURS.opens) }, { phase: 'closing', from: this.at(HOURS.closes) }, { phase: 'after', from: this.at(HOURS.closing.matches) }],
       can: { depthLevels: Infinity, tradeSide: true, orderImpact: true, clockControl: true, chain: false, news: false, hiddenTruth: true, intervals: INTERVALS },
     };
   }
@@ -55,14 +56,18 @@ export class SimFeed {
 
   depth(id: string, side: 'bids' | 'asks', levels: number): Level[] { return this.isShare(id) ? this.market.view.depth(id, side, levels) : []; }
 
+  /** Every share that waits on each side of the book. */
+  all(id: string): { bids: number; asks: number } { const sum = (side: 'bids' | 'asks') => this.depth(id, side, Infinity).reduce((a, l) => a + l.qty, 0); return { bids: sum('bids'), asks: sum('asks') }; }
+
   /** Trades from a tick onwards. */
   prints(id: string, since: number): Print[] { return this.isShare(id) ? this.market.view.trades(id, since).map(({ tick, px, qty, side }) => ({ time: this.at(tick), px, qty, side })) : []; }
 
   candles(id: string, interval: Interval, from: Time, to: Time): Candle[] {
     if (!this.isShare(id)) return [];
-    const today = this.live(id), bars = interval === '1d' || interval === '1w'
+    // Whoever asks for no more than today is not kept waiting while the past is drawn.
+    const today = this.live(id), past = from < dayStart(this.at(0)), bars = interval === '1d' || interval === '1w'
       ? [...this.kept(this.days, id, () => this.history.days(id, PAST.days)), ...(today.length ? [join(today)] : [])]
-      : [...this.kept(this.minutes, id, () => this.history.minutes(id, PAST.minutes)), ...today];
+      : [...(past ? this.kept(this.minutes, id, () => this.history.minutes(id, PAST.minutes)) : []), ...today];
     return grouped(bars, interval).map((g) => this.candle(g)).filter((c) => c.time >= from && c.time < to);
   }
 
@@ -104,6 +109,7 @@ export class SimFeed {
   }
 }
 
+const dayStart = (time: Time): Time => time - time % 86_400;
 /** The same shares of every company each day, so an index passes through its known level as its members pass through theirs. */
 function levelOf({ level, of }: (typeof INDICES)[number], price: (id: string) => number): number {
   let sum = 0, weights = 0;

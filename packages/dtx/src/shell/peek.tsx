@@ -3,18 +3,19 @@ import { createEffect, createSignal, onCleanup, onMount, Show, type JSX } from '
 import type { Candle, Level } from '../contract/feed.ts';
 import { Depth } from '../panes/quote.tsx';
 import { Change, Name, Price, Real } from '../ui/figures.tsx';
+import { Spark } from '../ui/spark.tsx';
 import { useShell } from './state.ts';
-
-const line = (bars: Candle[], w: number, h: number): string => { const c = bars.map((b) => b.close), low = Math.min(...c), tall = Math.max(...c) - low || 1; return c.map((v, i) => `${i ? 'L' : 'M'}${(i / Math.max(1, c.length - 1) * w).toFixed(1)} ${(h - 2 - (v - low) / tall * (h - 4)).toFixed(1)}`).join(''); };
 
 export function Peek(): JSX.Element {
   const at = useShell(), [on, setOn] = createSignal<{ id: string; x: number; y: number }>();
   let over: Element | null = null, alt = false, press: ReturnType<typeof setTimeout> | undefined;
   const see = () => { const el = over?.closest<HTMLElement>('[data-id]'), id = el?.dataset['id']; if (!alt || !el || !id || !at.has(id)) { setOn(undefined); return; } const r = el.getBoundingClientRect(); setOn({ id, x: Math.min(r.left, innerWidth - 296), y: r.bottom + 268 > innerHeight ? Math.max(6, r.top - 266) : r.bottom + 6 }); };
+  /** The finger that held the card leaves a click behind. It was for the card, and not for what is under it. */
+  const swallow = () => { const eat = (e: Event) => { e.preventDefault(); e.stopPropagation(); }; addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => { removeEventListener('click', eat, { capture: true }); }, 350); };
   onMount(() => {
     const move = (e: PointerEvent) => { over = e.target as Element; const now = e.altKey; if (e.pointerType === 'mouse' && now !== alt) alt = now; if (alt) see(); clearTimeout(press); };
     const key = (e: KeyboardEvent) => { if (e.key !== 'Alt') return; const down = e.type === 'keydown'; if (down) { e.preventDefault(); if (document.activeElement?.querySelector('[data-id]') && !over?.closest('[data-id]')) over = document.activeElement.querySelector('[aria-selected=true] [data-id]') ?? document.activeElement.querySelector('[data-id]'); } alt = down; see(); };
-    const touch = (e: PointerEvent) => { if (e.pointerType === 'mouse') return; over = e.target as Element; press = setTimeout(() => { alt = true; see(); }, 450); }, lift = (e: PointerEvent) => { if (e.pointerType === 'mouse') return; clearTimeout(press); alt = false; see(); }, away = () => { alt = false; setOn(undefined); };
+    const touch = (e: PointerEvent) => { if (e.pointerType === 'mouse') return; over = e.target as Element; press = setTimeout(() => { alt = true; see(); }, 450); }, lift = (e: PointerEvent) => { if (e.pointerType === 'mouse') return; clearTimeout(press); if (on()) swallow(); alt = false; see(); }, away = () => { alt = false; setOn(undefined); };
     addEventListener('pointermove', move); addEventListener('keydown', key); addEventListener('keyup', key); addEventListener('pointerdown', touch); addEventListener('pointerup', lift); addEventListener('pointercancel', lift); addEventListener('blur', away);
     onCleanup(() => { removeEventListener('pointermove', move); removeEventListener('keydown', key); removeEventListener('keyup', key); removeEventListener('pointerdown', touch); removeEventListener('pointerup', lift); removeEventListener('pointercancel', lift); removeEventListener('blur', away); clearTimeout(press); });
   });
@@ -35,7 +36,7 @@ function Card(p: { id: string; place: () => { x: number; y: number } }): JSX.Ele
     <div class="peek" role="tooltip" style={{ left: `${p.place().x}px`, top: `${p.place().y}px` }}>
       <header><Name of={p.id} /><Show when={quote()}>{(q) => <><Price of={q().last / 100} /><Change of={change()} after="%" /></>}</Show></header>
       <p>{i.kind === 'index' ? 'Index' : <><Real name={i.name} />, <Real name={i.industry} /></>}</p>
-      <Show when={bars().length > 1}><svg class="spark" classList={{ up: change() > 0, down: change() < 0 }} viewBox="0 0 250 56" preserveAspectRatio="none" aria-hidden="true"><path d={line(bars(), 250, 56)} vector-effect="non-scaling-stroke" /></svg></Show>
+      <Show when={bars().length > 1}><Spark of={bars().map((b) => b.close)} way={change()} w={250} h={56} /></Show>
       <Show when={book()?.bids.length || book()?.asks.length}><Depth bids={book()!.bids} asks={book()!.asks} levels={5} /></Show>
     </div>
   );

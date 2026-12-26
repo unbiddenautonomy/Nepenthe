@@ -4,14 +4,14 @@ The trading desk. So far it holds the simulated market behind its two contracts,
 
 | Command | Does |
 | --- | --- |
-| `npm run dev` | Serves the desk at `/`, the laptop look test at `/proofs/trade.html`, the phone look test at `/proofs/pocket.html` and the chart test at `/proofs/chart.html` |
+| `npm run dev` | Serves the desk at `/`, the laptop look test at `/proofs/trade.html` and the chart test at `/proofs/chart.html` |
 | `npm run build` | Checks who imports what and the types, and builds the pages |
-| `npm test` | The charges, the margin, every refusal, order states, the feed and the messages between them, layouts through 500 moves, and the command line's grammar |
+| `npm test` | The charges, the margin, every refusal, order states, the feed and the messages between them, layouts through 500 moves, the command line's grammar, the three pressure readings, the tape in short and the lists |
 | `npm run desk-test` | Runs the market in a browser's worker, and trades on it. `-- firefox` and `-- webkit` pick another engine |
-| `npm run shell-test` | Drives the desk's frame on the live market: the mark on every name, dragging, links, undo, the command line, and six screen sizes. `-- firefox` and `-- webkit` pick another engine |
+| `npm run shell-test` | Drives the desk's frame on the live market: the mark on every name, dragging, links, undo, the command line, lists and their order, depth inside a row, pressure, the tape at speed, how soon a key shows, and five screen sizes from a tablet up. `-- firefox` and `-- webkit` pick another engine |
 | `npm run chart-test` | Drives the chart test in Chromium: an order dragged by its line, a drawing through four intervals, thirty sessions of minutes |
-| `npm run pocket-test` | Drives the phone screens in Chromium, or in WebKit with `-- webkit`, at 360, 390 and 430 pixels: nothing sideways, 44 px targets, a lens that moves no candle, and an order dragged, slid and sent |
-| `npm run one-file` | Folds a page of `proofs` into one HTML file: `-- proofs/pocket.html out.html` |
+| `npm run pocket-test` | Drives the phone's desk on the live market in Chromium, or in WebKit with `-- webkit`, at 360, 390 and 430 pixels and on its side: nothing sideways, 44 px targets, and a name found, read, bought with a slide and sold |
+| `npm run one-file` | Folds a page of `proofs` into one HTML file: `-- proofs/trade.html out.html` |
 
 - `src/contract` is all a screen may know of a market and a broker: what it can ask, and what it hears. It is plain data and imports nothing. The broker is a paper one, and the type has no other value.
 - `src/market` fills both contracts in from `@nepenthe/market-core`, in a worker. The build stops when a screen imports either of them. `openSimulated` in `src/open.ts` starts the worker and gives a window its desk.
@@ -19,9 +19,11 @@ The trading desk. So far it holds the simulated market behind its two contracts,
 - The account is worked out from its fills alone. Every refusal carries the name of its rule and a sentence with the numbers.
 - `src/desk` is how the desk thinks, with no screen in it: the layout tree, workspaces, functions, keys, the command line, undo, and what is kept between visits.
 - `src/shell` is the frame: the strip, the workspace keys, the floor the panes stand on, links, peek and the table face. A pane is laid on the floor by its box, so moving one never makes its chart again.
+- `src/pocket` is the desk on a phone, under 600 pixels wide or lying on its side: a time bar, four tabs and Trade, a deck of pages for one name, and sheets that rise. It uses the same shell, panes and ticket. A pane that asks the desk to open something is taken to the screen with that job.
 - `src/panes` holds the panes, by the code that opens each. A new one is added to `index.tsx`, to `KINDS` in `src/desk/spaces.ts`, and loses its `later` in `src/desk/functions.ts`.
 - `src/ui/mark.ts` alone decides whether a name wears ™. The feed's `simulated` flag is all it reads, and `shell-test` looks at every word on the page and on the canvas.
 - `src/chart` puts orders, drawings, headlines, a footprint and Renko bricks on Lightweight Charts, whose licence asks for the TradingView logo that stays on every chart.
 - `src/ui` holds the panes, chips and figures every screen uses. `look` holds their styles.
 - `look/tokens.css` is a copy of the approved look. The site's own copy replaces it once that is on main.
-- `proofs` holds the browser tests and the proof tasks. The prices of the look tests are made up, and those go when the real screens stand.
+- `proofs` holds the browser tests and the proof tasks. The prices of the laptop look test are made up, and it goes when the ladder stands. The phone look test went when the phone's desk did, and is in the history at `d4a3bf7`.
+- `public` holds the icon a phone keeps on its home screen, drawn by `scripts/icon.ts`.

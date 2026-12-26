@@ -2,7 +2,7 @@ import type { Group, Least, Node, PaneAt, Part, Stack } from './layout.ts';
 import type { Interval } from '../contract/feed.ts';
 
 /** What a pane remembers of its own, for when no link says otherwise. */
-export interface Content { name?: string; interval?: Interval; /** A choice inside the pane, such as which list it shows. */ choice?: string }
+export interface Content { name?: string; interval?: Interval; /** A choice inside the pane, such as which list it shows. */ choice?: string; /** The column its rows are in order of, with a minus for the largest first. */ sort?: string }
 export type Density = 'comfortable' | 'compact' | 'pro';
 
 export const SPACES = ['Trade', 'Charts', 'Options', 'Flow', 'Markets', 'News', 'Study', 'Play'] as const;
@@ -30,8 +30,8 @@ export interface Space { root: Node; content: Record<string, Content> }
 export function spaceAsMade(at: number, density: Density): Space {
   const { content, pane, stack, split } = maker(at), only = (kind: string, link: Group, holds?: Content) => stack(pane(kind, link, holds));
   const made = (): Node => {
-    if (at === 1 && density === 'comfortable') return split('row', [only('WL', 1), 280, 'px'], [split('column', [only('GP', 1), 1], [only('POS', 0), 56, 'px']), 1], [only('TICKET', 1), 296, 'px']);
-    if (at === 1) return split('row', [only('WL', 1), 300, 'px'], [split('column', [only('GP', 1), 1], [stack(pane('POS', 0), pane('ORD', 0), pane('TRD', 0), pane('FUNDS', 0)), 172, 'px']), 1], [split('column', [only('TICKET', 1), 352, 'px'], [only('Q', 1), 1]), 306, 'px']);
+    if (at === 1 && density === 'comfortable') return split('row', [only('WL', 1), 304, 'px'], [split('column', [only('GP', 1), 1], [only('POS', 0), 56, 'px']), 1], [only('TICKET', 1), 296, 'px']);
+    if (at === 1) return split('row', [only('WL', 1), 304, 'px'], [split('column', [only('GP', 1), 1], [stack(pane('POS', 0), pane('ORD', 0), pane('TRD', 0), pane('FUNDS', 0)), 172, 'px']), 1], [split('column', [only('TICKET', 1), 352, 'px'], [only('Q', 1), 1]), 306, 'px']);
     if (at === 2) {
       const grid = (a: Interval, b: Interval) => split('column', [only('GP', 2, { interval: a }), 1], [only('GP', 2, { interval: b }), 1]);
       return split('row', [only('WL', 2), 248, 'px'], [grid('1m', '5m'), 1], [grid('15m', '1d'), 1]);

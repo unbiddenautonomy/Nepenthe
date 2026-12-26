@@ -22,7 +22,7 @@ export type ToMarket =
 /** What has changed since the last one. Its parts belong to one moment, so a fill reaches the blotter with the trade that made it. */
 export interface Frame { kind: 'frame'; clock?: Clock; account?: Account; updates: { watch: number; updates: Update[] }[] }
 export type FromMarket =
-  | { kind: 'about'; about: About; clock: Clock; account: Account }
+  | { kind: 'about'; about: About; clock: Clock; account: Account; squareOff: Time }
   | { kind: 'answer'; ask: number; value: unknown }
   | { kind: 'fault'; ask: number; says: string }
   | Frame;

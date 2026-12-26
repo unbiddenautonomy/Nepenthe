@@ -1,0 +1,47 @@
+/** What a phone is showing. It reads the same market, account and settings as the laptop, and only the frame around them is its own. */
+import { batch, createContext, createEffect, createMemo, createSignal, onCleanup, onMount, useContext, type Accessor } from 'solid-js';
+import type { Shell, PaneUse } from '../shell/state.ts';
+import { alone } from '../ui/host.ts';
+
+export const TABS = ['Markets', 'Chart', 'Positions', 'Play'] as const, PAGES = ['Chart', 'Depth', 'Ladder', 'Options', 'News', 'About'] as const, BOOKS = ['Held', 'Orders', 'Trades'] as const;
+export type Tab = (typeof TABS)[number];
+export type Page = (typeof PAGES)[number];
+export type SheetName = 'ticket' | 'day' | 'account' | 'lists';
+/** A phone runs a market no faster than this, and offers these paces. */
+export const PACES = [1, 5, 20, 60] as const;
+const FASTEST = PACES.at(-1)!;
+
+export function createPocket(desk: Shell) {
+  /** A choice that is there again on the next visit. */
+  const kept = <T extends string>(id: string, of: readonly T[], first: T) => [createMemo(() => of.find((x) => x === desk.holds(id).choice) ?? first), (to: T) => desk.hold(id, { choice: to })] as const;
+  const [tab, setTab] = kept('pocket-tab', TABS, 'Chart'), [page, setPage] = kept('pocket-page', PAGES, 'Chart'), [book, setBook] = kept('pocket-book', BOOKS, 'Held'), [sheet, setSheet] = createSignal<SheetName>();
+  const name = createMemo(() => desk.nameIn(undefined));
+  const to = (where: Tab, on?: Page) => batch(() => { setTab(where); if (on) setPage(on); setSheet(undefined); });
+
+  // Panes ask the desk to open things. On a phone that turns to the screen with that job.
+  const places: Record<string, () => void> = { WL: () => to('Markets'), GP: () => to('Chart', 'Chart'), Q: () => to('Chart', 'Depth'), TAPE: () => to('Chart', 'Depth'), LAD: () => to('Chart', 'Ladder'), DES: () => to('Chart', 'About'), POS: () => { setBook('Held'); to('Positions'); }, ORD: () => { setBook('Orders'); to('Positions'); }, TRD: () => { setBook('Trades'); to('Positions'); }, FUNDS: () => setSheet('account'), TICKET: () => setSheet('ticket') };
+  const shell: Shell = {
+    ...desk,
+    open: (kind, more = {}) => { batch(() => { if (more.name) desk.pick(more.name); if (more.interval) desk.setIntervalOf('pocket-chart', more.interval); places[kind]?.(); }); return ''; },
+    write: (order) => batch(() => { desk.fill(order); setSheet('ticket'); }),
+    run: (speed) => desk.run(Math.min(FASTEST, speed)),
+  };
+  // A window that was wide may have been running faster.
+  createEffect(() => { if (desk.clock().speed > FASTEST) desk.run(FASTEST); });
+
+  /** A pane of the desk, given a place on a phone screen. */
+  const use = (id: string, kind: string, shown: Accessor<boolean>): PaneUse => ({ id, kind, shown, name, interval: createMemo(() => desk.intervalOf(id)), choice: createMemo(() => desk.holds(id).choice), sort: createMemo(() => desk.holds(id).sort), pick: desk.pick, setInterval: (i) => desk.setIntervalOf(id, i), choose: (choice) => desk.hold(id, { choice }), order: (sort) => desk.hold(id, { sort: sort ?? '' }), tell: () => {} });
+
+  // The way back closes what is open and then leads to Markets, so that one press too many does not end the day.
+  if (alone) onMount(() => {
+    const off = new AbortController(), { signal } = off;
+    let armed = false;
+    addEventListener('click', () => { if (!armed && (sheet() || tab() !== 'Markets')) { history.pushState({ dtx: true }, ''); armed = true; } }, { signal });
+    addEventListener('popstate', () => { if (!armed) return; armed = false; if (sheet()) setSheet(undefined); else if (tab() !== 'Markets') to('Markets'); }, { signal });
+    onCleanup(() => off.abort());
+  });
+  return { shell, tab, page, setPage, book, setBook, sheet, setSheet, name, to, use };
+}
+export type Pocket = ReturnType<typeof createPocket>;
+export const PocketContext = createContext<Pocket>();
+export const usePocket = (): Pocket => useContext(PocketContext)!;

@@ -24,7 +24,8 @@ async function open(more: BrowserContextOptions = {}): Promise<Page> {
   await ready(page);
   return page;
 }
-const ready = async (page: Page) => { await page.locator('.legend').first().waitFor({ state: 'attached' }); await page.waitForTimeout(250); };
+/** Several desks start at once here, on a machine with few cores, so the start alone may take its time. */
+const ready = async (page: Page) => { await page.locator('.legend').first().waitFor({ state: 'attached', timeout: 40_000 }); await page.waitForTimeout(250); };
 const id = (page: Page) => page.evaluate(() => (document.querySelector('.body.chart')?.id ?? 'body-pocket-chart').slice(5));
 /** Where the candles stand: the dates in view, the place of two prices and of two bars, all in fractions of a pixel. */
 const stands = async (page: Page, pane?: string): Promise<Look> => page.evaluate((pane) => {

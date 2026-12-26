@@ -33,17 +33,33 @@ jobs:
         run: npm run browsers -w @nepenthe/market-core
       - name: How fast the fifty companies run in each engine
         run: npm run speed -w @nepenthe/market-core
+  desk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { engine: [chromium, firefox, webkit] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright-core install --with-deps ${{ matrix.engine }}
       - run: npm run build -w @nepenthe/dtx
       - name: The market, its feed and its broker in a thread of their own
-        run: for engine in chromium firefox webkit; do npm run desk-test -w @nepenthe/dtx -- $engine || exit 1; done
+        run: npm run desk-test -w @nepenthe/dtx -- ${{ matrix.engine }}
       - name: The desk's frame, on a tablet and on laptops
-        run: for engine in chromium firefox webkit; do npm run shell-test -w @nepenthe/dtx -- $engine || exit 1; done
-      - name: Orders, drawings and special bars on the chart library
-        run: npm run chart-test -w @nepenthe/dtx
+        if: ${{ !cancelled() }}
+        run: npm run shell-test -w @nepenthe/dtx -- ${{ matrix.engine }}
       - name: The desk's own chart, its lenses, studies, drawings, orders and vital signs
-        run: for engine in chromium firefox webkit; do npm run graph-test -w @nepenthe/dtx -- $engine || exit 1; done
+        if: ${{ !cancelled() }}
+        run: npm run graph-test -w @nepenthe/dtx -- ${{ matrix.engine }}
       - name: The phone's desk, at three widths and on its side
-        run: npm run pocket-test -w @nepenthe/dtx -- chromium && npm run pocket-test -w @nepenthe/dtx -- webkit
+        if: ${{ !cancelled() && matrix.engine != 'firefox' }}
+        run: npm run pocket-test -w @nepenthe/dtx -- ${{ matrix.engine }}
+      - name: Orders, drawings and special bars on the chart library
+        if: ${{ !cancelled() && matrix.engine == 'chromium' }}
+        run: npm run chart-test -w @nepenthe/dtx
   measures:
     runs-on: ubuntu-latest
     timeout-minutes: 20

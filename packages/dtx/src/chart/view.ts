@@ -95,7 +95,8 @@ export class ChartView {
     this.chart.subscribeCrosshairMove((m) => { this.crossed(m); });
     this.chart.timeScale().subscribeVisibleLogicalRangeChange((r) => { this.rebase(r); });
     this.chart.timeScale().subscribeVisibleTimeRangeChange((r: IRange<Time> | null) => { if (r) hooks.range(r.from as number, r.to as number); });
-    this.watch = new ResizeObserver(() => { if (this.room() !== this.fits) this.show(this.wanted); else if (this.high() !== this.shared) this.settle(); else hooks.framed(); });
+    // What it does about a new size changes sizes too, so it waits for the next frame and does not go round in one. A chart that is out of sight has no size, and keeps the one it had.
+    this.watch = new ResizeObserver(() => { this.due ||= requestAnimationFrame(() => { this.due = 0; if (!holder.clientHeight) return; if (this.room() !== this.fits) this.show(this.wanted); else if (this.high() !== this.shared) this.settle(); else hooks.framed(); }); });
     this.watch.observe(holder);
     let were = '';
     const heights = () => this.chart.panes().map((p) => p.getHeight()).join();
@@ -112,7 +113,7 @@ export class ChartView {
   /** Pixels from bar to bar at first, and the bars' worth of room ahead of the last one, where the tags of orders ride. */
   private wide(): number { return this.calm ? 4.4 : 6; }
   private ahead(): number { return Math.round((this.holder.clientWidth < 560 ? 84 : 150) / this.wide()); }
-  remove(): void { this.watch.disconnect(); this.chart.remove(); }
+  remove(): void { cancelAnimationFrame(this.due); this.watch.disconnect(); this.chart.remove(); }
 
   /** Puts other bars on the chart. The dates in view stay unless `latest`, which shows as many of the last ones as fit. */
   set(bars: readonly Bar[], setting: Setting, latest: boolean): void {
@@ -207,6 +208,7 @@ export class ChartView {
   /** What the panes have between them, with the lines that part them. */
   private high(): number { return Math.max(1, this.holder.clientHeight - (this.chart.timeScale().height() || 26)); }
   private fits = 1;
+  private due = 0;
   /** The height that was last shared out. */
   private shared = 0;
   /** Shares the height out. */

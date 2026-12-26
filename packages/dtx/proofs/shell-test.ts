@@ -96,6 +96,8 @@ async function panes(): Promise<void> {
   const before = await boxes(page), chart = await page.locator('.plot canvas').first().elementHandle();
   const head = (await frame(page, 'TICKET').locator('header').boundingBox())!, to = (await frame(page, 'GP').boundingBox())!;
   await page.mouse.move(head.x + 200, head.y + 12); await page.mouse.down(); await page.mouse.move(to.x + 120, to.y + 300, { steps: 6 }); await page.mouse.move(to.x + 40, to.y + 300, { steps: 3 });
+  // The light glides to where it means.
+  await page.waitForTimeout(250);
   const landing = await page.locator('.landing').boundingBox();
   await page.mouse.up(); await page.waitForTimeout(250);
   const now = (await frame(page, 'TICKET').boundingBox())!;

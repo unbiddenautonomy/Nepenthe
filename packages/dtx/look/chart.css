@@ -104,7 +104,9 @@
 .among.none{opacity:.5}.among.none::after{display:none}
 .signs:focus-visible{outline-offset:-2px}
 .signs.small{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 16px;margin:8px 0 10px}
-.panel.vital{width:470px;max-width:96vw;padding:10px 14px 8px}.panel.vital p{padding:0}
+.panel.vital{width:470px;max-width:96vw;padding:10px 14px 8px}.panel.vital p{padding:0}.panel.vital .read{outline:0}
+/* A low window reads across. */
+@media (max-height:820px) and (min-width:900px){.panel.vital{width:780px;max-width:96vw}.panel.vital .signlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 26px}}
 .signlist{margin:8px 0 0}
 .signlist>div{display:grid;grid-template-columns:82px minmax(0,1fr);padding:7px 0;border-top:1px solid var(--line)}
 .signlist dt{color:var(--mute);font-size:12px;line-height:18px}.signlist dd{margin:0}

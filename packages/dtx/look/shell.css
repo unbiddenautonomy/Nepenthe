@@ -123,7 +123,7 @@ button:disabled{cursor:default;opacity:.55}
 [data-tall] .choice.quiet button{padding:0 7px}
 
 /* Panels that hang from a button */
-.panel{position:fixed;margin:0;inset:auto;border:0;padding:5px;min-width:208px;max-width:min(360px,96vw);max-height:92vh;overflow-y:auto;border-radius:9px;color:var(--fg);background:var(--pan);box-shadow:0 0 0 1px var(--line),0 14px 34px -10px var(--shade);outline:0}
+.panel{position:fixed;margin:0;inset:auto;border:0;padding:5px;min-width:208px;max-width:min(360px,96vw);max-height:92vh;overflow:hidden auto;scrollbar-width:thin;border-radius:9px;color:var(--fg);background:var(--pan);box-shadow:0 0 0 1px var(--line),0 14px 34px -10px var(--shade);outline:0}
 .panel>button{display:flex;align-items:center;gap:10px;width:100%;height:28px;padding:0 9px;border-radius:5px;text-align:left}
 .panel>button kbd,.panel>button small{margin-left:auto}
 .panel>button small{font-size:11.5px;color:var(--mute)}

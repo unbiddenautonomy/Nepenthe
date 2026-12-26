@@ -16,11 +16,11 @@ export function Pane(p: { title: string; class?: string; lit?: boolean; link?: 1
   );
 }
 
-/** One choice out of a few, drawn as a row of keys. */
+/** One choice out of a few, drawn as a row of keys. Its keys say that they are buttons, because inside a form any other kind would send it. */
 export function Choice<T extends string>(p: { label: string; of: readonly T[]; at: T; pick?: (t: T) => void; class?: string }): JSX.Element {
   return (
     <div class={`choice ${p.class ?? ''}`} role="radiogroup" aria-label={p.label}>
-      {p.of.map((o) => <button role="radio" aria-checked={p.at === o} onClick={() => p.pick?.(o)}>{o}</button>)}
+      {p.of.map((o) => <button type="button" role="radio" aria-checked={p.at === o} onClick={() => p.pick?.(o)}>{o}</button>)}
     </div>
   );
 }

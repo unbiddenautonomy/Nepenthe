@@ -41,17 +41,6 @@
 .listmenu form{display:flex;gap:4px;padding:4px}.listmenu input{flex:1;height:26px;padding:0 9px;border-radius:6px;background:var(--pan2);box-shadow:inset 0 0 0 1px var(--line);outline:0}.listmenu input:focus{box-shadow:inset 0 0 0 1.5px var(--acc)}
 .listmenu p{padding:0 9px 4px;font-size:11.5px}
 
-/* Chart */
-.plot{position:relative;height:100%}
-.canvas{height:100%}
-.legend{position:absolute;left:12px;top:8px;z-index:4;pointer-events:none;color:var(--soft);white-space:nowrap}
-.legend i{color:var(--mute);margin:0 4px 0 9px}.legend i:first-of-type{margin-left:0}
-.legend b{font-weight:600;color:var(--fg);margin-right:10px}.legend .change{margin-left:8px}
-.body.chart{container-type:inline-size}
-@container (max-width:640px){.legend .change{display:none}}
-@container (max-width:480px){.legend{font-size:11px!important;max-width:calc(100% - 78px);overflow:hidden}}
-.plot>.empty{position:absolute;inset:auto 0 45%;text-align:center}
-
 /* Quote and depth */
 .figures-pane{height:100%;padding-bottom:8px}
 .now{display:flex;align-items:baseline;gap:12px;padding:10px 12px 8px}

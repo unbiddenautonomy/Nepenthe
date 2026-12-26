@@ -87,8 +87,8 @@ button:disabled{cursor:default;opacity:.55}
 .frame{container-type:inline-size}
 .intervals{display:flex;align-items:center;flex:none}.intervals .which{gap:2px}.intervals .which:not(.rare) b{display:none}.intervals .which b{font-weight:500;color:var(--acc)}
 @container (max-width:570px){.frame .about .change{display:none}}
-@container (max-width:400px){.intervals .choice{display:none!important}.intervals .which:not(.rare) b{display:inline}}
-@container (max-width:490px){.frame[data-kind=GP] .about .num{display:none}}
+@container (max-width:660px){.frame[data-kind=GP] .about .change{display:none}}
+@container (max-width:520px){.frame[data-kind=GP] .about .num{display:none}}
 .frame .choice{flex:none}
 .tabs{display:flex;height:100%;overflow-x:auto;scrollbar-width:none}
 .tabs button{flex:none;position:relative;padding:0 8px;font-weight:500;color:var(--mute)}
@@ -156,7 +156,7 @@ button:disabled{cursor:default;opacity:.55}
 .sheet .heads{padding:0 12px}
 .sheet .row:nth-child(even){background:color-mix(in srgb,var(--pan2) 60%,transparent)}
 .sheet span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:12px}
-.sheet [data-as=price],.sheet [data-as=count],.sheet [data-as=percent]{text-align:right}
+.sheet [data-as=price],.sheet [data-as=count],.sheet [data-as=number],.sheet [data-as=percent]{text-align:right}
 
 /* Every key at once, over the right of the desk. The market stays in view beside it. */
 .allkeys{position:absolute;z-index:15;right:var(--seam);top:52px;bottom:var(--seam);width:min(400px,94vw);display:grid;grid-template-rows:34px minmax(0,1fr);border-radius:var(--corner);background:var(--pan);box-shadow:0 0 0 1px var(--line),0 18px 44px -12px var(--shade)}
@@ -175,7 +175,7 @@ button:disabled{cursor:default;opacity:.55}
 .peek>p{color:var(--mute);font-size:11.5px;margin:1px 0 6px}
 .spark{display:block;fill:none;stroke:var(--mute);stroke-width:1.25;width:100%;height:56px;stroke-linejoin:round}
 .spark.up{stroke:var(--up)}.spark.down{stroke:var(--down)}
-.peek .depth{margin:6px -12px -4px}
+.peek .depth{margin:6px -12px -4px}.peek .depth .side>:nth-child(2){display:none}.peek .depth .bid{grid-template-columns:minmax(0,1fr) var(--price)}.peek .depth .ask{grid-template-columns:var(--price) minmax(0,1fr)}
 
 /* A figure lights once when it changes. */
 .live{border-radius:3px;padding:1px 3px;margin:-1px -3px}

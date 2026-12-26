@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { again, back, fresh, note } from '../src/desk/history.ts';
 import { add, beside, change, close, fit, GAP, isSplit, move, panesOf, place, resize, show, sizeOf, stacksOf, stackWith, type Node, type PaneAt, type Zone } from '../src/desk/layout.ts';
 import { asMade, fromLink, read, renamed, toLink } from '../src/desk/saved.ts';
-import { leastFor, SPACES, spaceAsMade } from '../src/desk/spaces.ts';
+import { leastFor, SPACES, spaceAsMade, type Space } from '../src/desk/spaces.ts';
+import { planned } from '../src/desk/charts.ts';
 
 const BOX = { x: 0, y: 0, w: 1400, h: 800 }, pane = (id: string, kind = 'Q'): PaneAt => ({ id, kind, link: 1 }), trade = () => spaceAsMade(1, 'compact').root;
 const ids = (n: Node | undefined) => panesOf(n).map((p) => p.id), kindIn = (n: Node, kind: string) => panesOf(n).find((p) => p.kind === kind)!;
@@ -110,4 +111,21 @@ test('a layout survives the device and a link, and rubbish is left out', () => {
   assert.ok(panesOf(fromLink(btoa(JSON.stringify({ root: deep(60) })))?.root).length < 12);
   const copy = renamed(space, 'k1');
   assert.deepEqual([panesOf(copy.root).length, panesOf(copy.root).some((p) => ids(space.root).includes(p.id))], [panesOf(space.root).length, false]);
+});
+
+test('studies, lenses and drawings survive the device, and a chart takes its studies along in a link', () => {
+  const saved = asMade('RELIANCE'), at = { time: 1798103700, price: 136_520 };
+  saved.content['w1-chart'] = { type: 'Heikin-Ashi', lens: 'मेरा', versus: ['TCS'], aids: ['magnet'], tools: false, signs: false };
+  saved.arranged.studies['w1-chart/Trend'] = [{ of: 'VOL' }, { of: 'EMA', with: [34] }]; saved.arranged.lenses.push({ name: 'मेरा', studies: [{ of: 'RSI' }] });
+  saved.arranged.drawings['ITC'] = [{ id: 'd1', of: 'trend', at: [at, { ...at, price: 136_000.5 }] }, { id: 'd2', of: 'note', at: [at], words: 'Look <b>here</b>', locked: true }, { id: 'd3', of: 'plan', at: planned(at, { ...at, price: 136_000 }) }];
+  assert.deepEqual(read(JSON.stringify(saved), 'TCS'), saved);
+  const space: Space = { root: spaceAsMade(1, 'pro').root, content: { 'w1-chart': { lens: 'मेरा', sets: { मेरा: [{ of: 'RSI', with: [9] }] } } } };
+  assert.deepEqual(fromLink(toLink(space)), space);
+  const [a, stop, target] = planned(at, { ...at, price: 136_000 });
+  assert.deepEqual([a!.price - stop!.price, target!.price - a!.price], [520, 1040]);
+  // What is not a study, a lens or a drawing is left out, one at a time.
+  const bad = { v: 1, arranged: { studies: { 'w1-chart/Trend': [{ of: 'EVIL' }, { of: 'EMA', with: ['x'] }, { of: 'RSI', with: [1, 2, 3, 4, 5, 6] }], '../x': [{ of: 'RSI' }] }, lenses: [{ name: 'Trend', studies: [] }, { name: '<>' }, { name: ' My  lens ', studies: 7 }], drawings: { ITC: [{ id: 'x', of: 'trend', at: [at] }, { id: 'y', of: 'level', at: [{ time: null, price: 1 }] }, { id: '<i>', of: 'level', at: [at] }, { id: 'z', of: 'level', at: [at], words: 7, locked: 'yes' }], '<b>': [] } }, content: { a: { type: 'Pie', lens: 7, versus: 'TCS', aids: ['magnet', 'evil'], sets: { '<x>': [] } } } }, { arranged, content } = read(JSON.stringify(bad), 'TCS');
+  assert.deepEqual([arranged.studies, arranged.lenses, arranged.drawings, content['a']], [{ 'w1-chart/Trend': [{ of: 'EMA' }, { of: 'RSI' }] }, [{ name: 'My lens', studies: [] }], { ITC: [{ id: 'z', of: 'level', at: [at] }] }, { aids: ['magnet'] }]);
+  // Past the most that is kept, the oldest go.
+  assert.deepEqual(read(JSON.stringify({ v: 1, arranged: { drawings: { ITC: Array.from({ length: 70 }, (_, i) => ({ id: `n${i}`, of: 'level', at: [at] })) } } }), 'TCS').arranged.drawings['ITC']!.map((d) => d.id).filter((_, i, all) => !i || i === all.length - 1), ['n10', 'n69']);
 });

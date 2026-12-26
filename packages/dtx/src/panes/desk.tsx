@@ -5,6 +5,7 @@ import { toLink } from '../desk/saved.ts';
 import { SPACES } from '../desk/spaces.ts';
 import type { Rows } from '../desk/table.ts';
 import { KeyFor, KeyList } from '../shell/keys.tsx';
+import { openFunction } from '../shell/open.ts';
 import { useShell, type PaneUse } from '../shell/state.ts';
 import { ACTION_NAMES, ACTIONS, keyFor } from '../desk/keys.ts';
 import { Icon } from '../ui/icons.tsx';
@@ -38,7 +39,7 @@ export function Help(p: { at: PaneUse }): JSX.Element {
   return (
     <div class="scroll listing"><div class="helps">
       <p>Press <KeyFor of="command" /> and type a code, a company or plain words. <span class="num">{named('INFY')} GP</span> opens a chart and <span class="num">B {named('ITC')} 100 @ 280</span> fills the ticket.</p>
-      <For each={GROUPS}>{(g) => <section><h3>{g}</h3><For each={FUNCTIONS.filter((f) => f.group === g)}>{(f) => <button disabled={!!f.later} title={f.later} onClick={() => (f.code === 'DATA' ? at.flip() : at.open(f.code === 'B' ? 'TICKET' : f.code))}><span class="num">{f.code}</span>{f.name}<Show when={f.later}><small>{f.later}</small></Show></button>}</For></section>}</For>
+      <For each={GROUPS}>{(g) => <section><h3>{g}</h3><For each={FUNCTIONS.filter((f) => f.group === g)}>{(f) => <button disabled={!!f.later} title={f.later} onClick={() => openFunction(at, f.code)}><span class="num">{f.code}</span>{f.name}<Show when={f.later}><small>{f.later}</small></Show></button>}</For></section>}</For>
     </div></div>
   );
 }

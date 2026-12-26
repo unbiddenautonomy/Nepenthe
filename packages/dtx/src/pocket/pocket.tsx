@@ -10,7 +10,7 @@ import { Change, count, Name, rupees } from '../ui/figures.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
 import { named } from '../ui/mark.ts';
 import { Deck, Markets, Play, Positions } from './screens.tsx';
-import { Account, Day, Lists, Ticket } from './sheets.tsx';
+import { Account, Compare, Day, Lens, Lists, Studies, Ticket } from './sheets.tsx';
 import { createPocket, PocketContext, usePocket, type Tab } from './state.ts';
 
 const ICONS: Record<Tab, IconName> = { Markets: 'markets', Chart: 'chart', Positions: 'positions', Play: 'play' }, INDEX = 'NIFTY';
@@ -47,7 +47,7 @@ function Foot(): JSX.Element {
 }
 
 function Frame(): JSX.Element {
-  const at = useShell(), pocket = usePocket(), [met, setMet] = createSignal(false), chart = () => pocket.tab() === 'Chart', close = () => pocket.setSheet(undefined), markets = pocket.use('pocket-markets', 'WL', () => pocket.tab() === 'Markets'), SHEETS = { day: Day, account: Account, lists: () => <Lists use={markets} /> };
+  const at = useShell(), pocket = usePocket(), [met, setMet] = createSignal(false), chart = () => pocket.tab() === 'Chart', close = () => pocket.setSheet(undefined), markets = pocket.use('pocket-markets', 'WL', () => pocket.tab() === 'Markets'), graph = pocket.use('pocket-chart', 'GP', chart), SHEETS = { day: Day, account: Account, lists: () => <Lists use={markets} />, lens: () => <Lens use={graph} />, studies: () => <Studies use={graph} />, compare: () => <Compare use={graph} /> };
   onMount(() => {
     // Some phones have keys. These few work without a field to type in.
     const does: Record<string, () => void> = { Space: at.pause, Escape: close, b: () => at.write({ instrument: pocket.name(), side: 'buy', type: 'limit' }), s: () => at.write({ instrument: pocket.name(), side: 'sell', type: 'limit' }), 'Mod+z': at.undo, 'Mod+Shift+z': at.redo };

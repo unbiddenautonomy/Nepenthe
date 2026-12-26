@@ -10,7 +10,11 @@ export interface DeskFunction {
   words: string;
   /** Why it cannot be opened yet. */
   later?: string;
+  /** What may be typed beside it. Anything that calls a function, a person or later the assistant, gives it these and nothing else. */
+  takes?: readonly Input[];
 }
+export type Input = 'name' | 'interval' | 'study' | 'lens' | 'order';
+const TAKES: Record<string, readonly Input[]> = { WL: [], Q: ['name'], GP: ['name', 'interval'], IND: ['name', 'study'], DRAW: ['name'], CMP: ['name'], LENS: ['name', 'lens'], VITAL: ['name'], TICKET: ['name'], B: ['order'], ORD: [], POS: [], TRD: [], FUNDS: [], TAPE: ['name'], LAY: [], KEYS: [], HELP: [], FEED: [], DATA: [] };
 
 const lines: Record<FunctionGroup, string> = {
   'Market': `WL|Watchlist|names list
@@ -22,15 +26,16 @@ MOV|Movers|market|gainers losers active
 BRD|Breadth|market|advances declines
 SCAN|Screener|market|scan filter find
 IDX|Indices|market|nifty index
-GLOB|Global cues|market|crude dollar gift`,
+GLOB|Global cues|market|crude dollar gift
+VITAL|Vital signs|normal day activity cost state move range`,
   'Charts': `GP|Chart|graph candles price
 MGP|Chart grid|deep|several multi
-IND|Indicators|next|studies rsi vwap
-DRAW|Drawing tools|next|trend line fibonacci
+IND|Indicators|studies rsi vwap
+DRAW|Drawing tools|trend line fibonacci
 FX|Formula editor|deep|custom
 TPL|Chart templates|deep|saved studies
-CMP|Compare|next|overlay relative
-LENS|Lenses|next|studies question
+CMP|Compare|overlay relative
+LENS|Lenses|studies question
 EVID|Evidence board|deep|eight questions`,
   'Trading': `TICKET|Order ticket|buy sell trade
 B|Quick order|buy sell
@@ -63,7 +68,9 @@ GREEKS|Greeks|options|delta gamma theta vega
 VOL|Volatility|options|smile skew vix
 OI|Open interest|options|max pain
 FUT|Futures board|options|basis carry
-EXP|Expiry dashboard|options|pin`,
+EXP|Expiry dashboard|options|pin
+OFLOW|Option flow|options|build-up unusual
+PIN|Pin forecast|options|expiry close`,
   'News': `WIRE|Wire|market|news headlines
 STORY|Story|market|headline
 IMPACT|Impact|market|event effect
@@ -83,7 +90,8 @@ ASK|Ask the assistant|assistant|help question
 WHY|Explain a move|assistant|reason cause
 SQUAWK|Squawk|assistant|voice
 BRIEF|Morning note|market|open
-WRAP|Market wrap|market|close`,
+WRAP|Market wrap|market|close
+AI|The assistants, on or off|assistant|switch models`,
   'Desk and study': `GHOST|The day without you|market|impact
 PLAY|Playbooks|play|strategies house
 LAB|Strategy lab|deep|backtest
@@ -100,13 +108,16 @@ BOT|Bots|deep|automatic
 ARENA|Arena|deep|competition
 TOUR|Tour|next|learn start
 DATA|Any pane as a table|flip numbers copy csv
-WIN|Windows|deep|second screen monitor`,
+WIN|Windows|deep|second screen monitor
+SCORE|Scorecard|next|results kpi win rate
+LUCK|Skill and luck|play|chance`,
   'Research': `EVT|Event study|deep|average path
 CORR|Correlations|deep|matrix
 SEAS|Time-of-day patterns|deep|seasonality
 FACT|Factor exposure|deep|beta
 FLOW|Flows board|market|fii dii block
-GRADE|Indicator grades|deep|score`,
+GRADE|Indicator grades|deep|score
+ATTR|Attribution|options|where profit came from`,
   'Play': `SCENE|Scenes|play|mission level
 ROLE|Roles|play|market maker
 ARC|Arcade|play|drills
@@ -120,7 +131,7 @@ CARD|Recap card|play|share`,
 };
 export const FUNCTIONS: readonly DeskFunction[] = GROUPS.flatMap((group) => lines[group].split('\n').map((line): DeskFunction => {
   const parts = line.split('|') as [string, string, string, string?], [code, name] = parts, late = parts[2] in LATER;
-  return { code, name, group, words: (late ? parts[3] : parts[2]) ?? '', ...(late ? { later: LATER[parts[2] as keyof typeof LATER] } : {}) };
+  return { code, name, group, words: (late ? parts[3] : parts[2]) ?? '', ...(late ? { later: LATER[parts[2] as keyof typeof LATER] } : {}), ...(TAKES[code] ? { takes: TAKES[code] } : {}) };
 }));
 const byCode = new Map(FUNCTIONS.map((f) => [f.code, f]));
 export const functionOf = (code: string): DeskFunction | undefined => byCode.get(code);

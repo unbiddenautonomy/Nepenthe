@@ -6,7 +6,7 @@ import { alone } from '../ui/host.ts';
 export const TABS = ['Markets', 'Chart', 'Positions', 'Play'] as const, PAGES = ['Chart', 'Depth', 'Ladder', 'Options', 'News', 'About'] as const, BOOKS = ['Held', 'Orders', 'Trades'] as const;
 export type Tab = (typeof TABS)[number];
 export type Page = (typeof PAGES)[number];
-export type SheetName = 'ticket' | 'day' | 'account' | 'lists';
+export type SheetName = 'ticket' | 'day' | 'account' | 'lists' | 'lens' | 'studies' | 'compare';
 /** A phone runs a market no faster than this, and offers these paces. */
 export const PACES = [1, 5, 20, 60] as const;
 const FASTEST = PACES.at(-1)!;

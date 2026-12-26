@@ -12,10 +12,10 @@ import { createOrder, keyOf, money, PRODUCTS, TYPES, whole } from './order.ts';
 function Box(p: { id: string; label: string; value: number; show: (n: number) => string; read: (text: string) => number | undefined; step: number; set: (n: number) => void }): JSX.Element {
   const by = (way: number) => p.set(Math.max(p.step, (way > 0 ? Math.floor(p.value / p.step) : Math.ceil(p.value / p.step)) * p.step + way * p.step));
   return (
-    <div class="field"><label for={p.id}>{p.label}</label><span class="box"><button tabindex="-1" aria-label={`Less, ${p.label.toLowerCase()}`} onClick={() => by(-1)}><Icon of="minus" /></button>
+    <div class="field"><label for={p.id}>{p.label}</label><span class="box"><button type="button" tabindex="-1" aria-label={`Less, ${p.label.toLowerCase()}`} onClick={() => by(-1)}><Icon of="minus" /></button>
       <input id={p.id} inputmode="decimal" autocomplete="off" value={p.show(p.value)} onFocus={(e) => e.currentTarget.select()} onInput={(e) => { const n = p.read(e.currentTarget.value.replaceAll(',', '')); if (n !== undefined) p.set(n); }} onChange={(e) => { e.currentTarget.value = p.show(p.value); }}
         onKeyDown={(e) => { const way = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (way) { e.preventDefault(); by(e.shiftKey ? way * 10 : way); e.currentTarget.value = p.show(p.value); } }} />
-      <button tabindex="-1" aria-label={`More, ${p.label.toLowerCase()}`} onClick={() => by(1)}><Icon of="plus" /></button></span></div>
+      <button type="button" tabindex="-1" aria-label={`More, ${p.label.toLowerCase()}`} onClick={() => by(1)}><Icon of="plus" /></button></span></div>
   );
 }
 

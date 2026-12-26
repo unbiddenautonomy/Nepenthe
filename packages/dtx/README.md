@@ -6,9 +6,10 @@ The trading desk. So far it holds the simulated market behind its two contracts,
 | --- | --- |
 | `npm run dev` | Serves the desk at `/`, the laptop look test at `/proofs/trade.html` and the chart test at `/proofs/chart.html` |
 | `npm run build` | Checks who imports what and the types, and builds the pages |
-| `npm test` | The charges, the margin, every refusal, order states, the feed and the messages between them, layouts through 500 moves, the command line's grammar, the three pressure readings, the tape in short and the lists |
+| `npm test` | The charges, the margin, every refusal, order states, the feed and the messages between them, layouts through 500 moves, the command line's grammar, the three pressure readings, the tape in short, the lists, thirty studies against two published libraries, and the vital signs against a count by hand |
 | `npm run desk-test` | Runs the market in a browser's worker, and trades on it. `-- firefox` and `-- webkit` pick another engine |
 | `npm run shell-test` | Drives the desk's frame on the live market: the mark on every name, dragging, links, undo, the command line, lists and their order, depth inside a row, pressure, the tape at speed, how soon a key shows, and five screen sizes from a tablet up. `-- firefox` and `-- webkit` pick another engine |
+| `npm run graph-test` | Drives the desk's own chart with the market held still: a lens that moves no candle, studies, seven ways to draw the bars, ten intervals, eight drawing tools, orders on their lines, the vital signs, and the phone's chart. `-- firefox` and `-- webkit` pick another engine, and a part's name after it runs that part |
 | `npm run chart-test` | Drives the chart test in Chromium: an order dragged by its line, a drawing through four intervals, thirty sessions of minutes |
 | `npm run pocket-test` | Drives the phone's desk on the live market in Chromium, or in WebKit with `-- webkit`, at 360, 390 and 430 pixels and on its side: nothing sideways, 44 px targets, and a name found, read, bought with a slide and sold |
 | `npm run one-file` | Folds a page of `proofs` into one HTML file: `-- proofs/trade.html out.html` |
@@ -23,6 +24,9 @@ The trading desk. So far it holds the simulated market behind its two contracts,
 - `src/panes` holds the panes, by the code that opens each. A new one is added to `index.tsx`, to `KINDS` in `src/desk/spaces.ts`, and loses its `later` in `src/desk/functions.ts`.
 - `src/ui/mark.ts` alone decides whether a name wears ™. The feed's `simulated` flag is all it reads, and `shell-test` looks at every word on the page and on the canvas.
 - `src/chart` puts orders, drawings, headlines, a footprint and Renko bricks on Lightweight Charts, whose licence asks for the TradingView logo that stays on every chart.
+- `src/chart/view.ts` is one chart, `src/chart/board.ts` what a hand draws on it, and `src/chart/level.ts` an order on its price. A lens changes the studies and never moves a candle, so everything over the candles leaves their scale alone, and what is under them has the same height for one study as for two.
+- `src/study` is the studies. Each is a pure function of the bars with a sentence for what it reads. `tests/reference.json` holds what TA-Lib and pandas-ta-classic give for the same bars, and `scripts/reference` says how it was made.
+- `src/desk/vitals.ts` is the six vital signs. Each is counted to the last whole minute and ranked against the last thirty days at that same minute.
 - `src/ui` holds the panes, chips and figures every screen uses. `look` holds their styles.
 - `look/tokens.css` is a copy of the approved look. The site's own copy replaces it once that is on main.
 - `proofs` holds the browser tests and the proof tasks. The prices of the laptop look test are made up, and it goes when the ladder stands. The phone look test went when the phone's desk did, and is in the history at `d4a3bf7`.

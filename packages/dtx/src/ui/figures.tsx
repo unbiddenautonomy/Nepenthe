@@ -14,7 +14,7 @@ export const signed = (n: number, show: (n: number) => string = rupees): string 
 export function brief(n: number): string {
   const steps: [number, string][] = lakh() ? [[1e7, ' cr'], [1e5, ' L'], [1e3, 'k']] : [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']], [by, word] = steps.find(([s]) => Math.abs(n) >= s) ?? [1, ''];
   const x = n / by;
-  return `${by === 1 ? count(Math.round(n)) : x.toFixed(Math.abs(x) < 10 ? 2 : Math.abs(x) < 100 ? 1 : 0)}${word}`;
+  return `${by === 1 ? count(Math.round(n)) : x.toFixed(Math.abs(x) < 10 ? 2 : Math.abs(x) < 100 ? 1 : 0).replace('-', '−')}${word}`;
 }
 
 /** A price with its paise dimmed. */

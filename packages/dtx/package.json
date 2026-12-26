@@ -10,6 +10,7 @@
     "desk-test": "node proofs/desk-test.ts",
     "shell-test": "node proofs/shell-test.ts",
     "chart-test": "node proofs/chart-test.ts",
+    "graph-test": "node proofs/graph-test.ts",
     "pocket-test": "node proofs/pocket-test.ts",
     "one-file": "node proofs/one-file.ts"
   },

@@ -84,13 +84,29 @@ html:has(.phone) #desk{height:100dvh}
 .later p{max-width:34ch}
 .phone .wide{padding:0 18px;border-radius:10px;font-weight:500;font-size:14px;color:var(--acc);box-shadow:inset 0 0 0 1px var(--line)}
 .chart-page{display:grid;grid-template-rows:auto minmax(0,1fr)}
-.lenses{padding:4px 8px 0}
-.phone .intervals{flex:1}.phone .lenses .choice.quiet{flex:1;height:44px;padding:0}.phone .lenses .which{width:44px;height:44px;justify-content:center;font-size:13px}.phone .lenses .choice button{min-height:44px;font-size:13px}
-.phone .lenses .choice button[aria-checked=true]{background:none;box-shadow:none}
-.chart-page .chart{position:relative;min-height:0}
+/* Four lenses at hand, and the rest behind More. */
+.lenses{display:flex;justify-content:space-between;padding:4px 8px 0}
+.lenses button{padding:0 2px}
+.lenses button span{display:flex;align-items:center;gap:3px;height:30px;padding:0 10px;border-radius:15px;font-size:13px;font-weight:500;color:var(--soft)}
+.lenses .more span{padding-right:6px}.lenses .icon{width:14px;height:14px}
+.lenses [aria-checked=true] span,.lenses .on span{color:var(--acc);background:color-mix(in srgb,var(--acc) 9%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 30%,transparent)}
+.chart-page .chart{position:relative;min-height:0;container-type:inline-size}
+.chart-page .chart>.intervals{position:absolute;left:8px;top:2px;z-index:5}
+.phone .intervals .which b{display:inline!important;font-weight:600}.phone .intervals .tool{min-width:44px;height:44px;padding:0 6px;font-size:13px}
+.phone .panel .pick{height:44px;min-height:44px;font-size:15px;padding:0 14px}
 /* The name, the last price and the change stand above the chart. A long press on a bar shows the rest of it. */
-.phone .legend{display:none}.phone .legend.over{display:block;left:8px;right:72px;max-width:none;padding:6px 8px;line-height:18px;white-space:normal;border-radius:8px;background:var(--pan);box-shadow:0 0 0 1px var(--line)}.phone .legend.over .change{display:inline-flex}
-.phone .legend,.phone .legend .num{font-size:12px!important}
+.phone .legend{left:14px;font-size:12px}.phone .legend .num,.phone .legend .of{font-size:12px}.phone .legend .of{min-height:0}
+.phone .legend:not(.lower){display:none}
+.phone .legend.over:not(.lower){display:grid;left:8px;right:calc(var(--scale,68px) + 4px);max-width:none;padding:6px 10px;border-radius:8px;background:var(--pan);box-shadow:0 0 0 1px var(--line)}
+.phone .legend.over .ohlc{white-space:normal;line-height:18px;display:block}.phone .legend.over .change{display:inline-flex}.phone .legend.over:not(.lower) em{display:none}
+.phone .legend.lower{max-width:calc(100% - 100px)}.phone .legend.lower em{display:inline}.phone .legend.lower .of{pointer-events:none}
+.dots{position:absolute;right:14px;z-index:4;display:flex;gap:4px;pointer-events:none}.dots i{width:4px;height:4px;border-radius:50%;background:var(--dim)}.dots .on{background:var(--acc)}
+.phone .tools{display:none}
+.phone .level{display:flex;align-items:center;min-height:44px;right:calc(var(--scale,68px) + 2px)}
+.phone .chip{height:26px;font-size:12px;line-height:26px;border-radius:6px}.phone .chip .change{font-size:12px}
+.phone .chip button{min-height:0;width:34px;line-height:24px;font-size:16px}
+.phone .picked{left:auto;right:calc(var(--scale,68px) + 10px);top:8px;transform:none;height:48px;padding-left:14px;font-size:14px}.phone .picked .tool{min-width:44px;height:44px}.phone .picked input{height:40px;font-size:16px;user-select:text;-webkit-user-select:text}
+.phone .hinted{bottom:36px;font-size:13px}
 
 /* Depth. The columns stand in the order Indian depth screens have them, price first on both sides. */
 .phone .figures-pane{height:auto;padding:14px 0 20px}
@@ -119,7 +135,7 @@ html:has(.phone) #desk{height:100dvh}
 
 /* What a company is */
 .about-page{padding:18px 0 24px}
-.about-page>:is(h3,p){padding:0 var(--gap)}.about-page>p{color:var(--soft)}
+.about-page>:is(h3,p,.signlist){padding:0 var(--gap)}.about-page .range .num{white-space:nowrap}.about-page .range .num small{display:inline}.about-page .quiet .name{font-size:inherit}.about-page>p.quiet{font-size:13px;color:var(--mute)}.phone .signlist{margin:10px 0 6px}.phone .signlist dt{font-size:13px}.phone .signlist p{font-size:13px}.about-page>p{color:var(--soft)}
 .range{display:flex;align-items:end;gap:14px;padding:18px var(--gap) 6px}
 .range span{display:grid;white-space:nowrap;flex:none}.range span:last-child{text-align:right}
 .range i{position:relative;flex:1;height:4px;margin-bottom:8px;border-radius:2px;background:var(--dim)}
@@ -151,6 +167,15 @@ html:has(.phone) #desk{height:100dvh}
 .rising .note{padding:0 var(--gap) 8px}
 .phone .setting{grid-template-columns:minmax(0,1fr) minmax(0,208px);min-height:52px;padding:4px var(--gap);font-size:14px}
 .phone .accents{justify-content:space-between;gap:0}.phone .accents button{width:28px;height:44px}.phone .accents button::before{width:18px;height:18px}
+
+/* Studies and lenses on a sheet */
+.rising.tall{max-height:88%}
+.onward{display:flex;align-items:center;gap:10px;width:100%;min-height:52px!important;padding:0 var(--gap);text-align:left;font-size:15px}.onward small{margin-left:auto;overflow:hidden;text-overflow:ellipsis}.onward .icon{color:var(--mute)}
+.phone .lensmenu .pick{height:auto;min-height:56px;padding:8px var(--gap)}.phone .lensmenu .pick small{font-size:13px}
+.phone .studies{min-height:0;max-height:none;overflow:hidden}.phone .finds{height:48px;padding:0 var(--gap)}.phone .finds input{height:46px;font-size:16px;user-select:text;-webkit-user-select:text}
+.phone .studies h3{padding:14px var(--gap) 6px;font-size:13px;font-weight:550;letter-spacing:0}.phone .studies .add{height:48px;padding:0 var(--gap);font-size:15px}.phone .studies .add span{font-size:13px}
+.phone .slot{padding:6px 6px 12px var(--gap)}.phone .slot .what{height:44px}.phone .slot .tool{width:44px;height:44px}.phone .slot>p{font-size:14px;margin-top:-6px}.phone .slot .marks span{height:20px;font-size:12px;line-height:20px}
+.phone .inputs{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.phone .inputs label{font-size:13px}.phone .inputs .box{height:44px;grid-template-columns:44px 1fr 44px}.phone .inputs input{font-size:16px;user-select:text;-webkit-user-select:text}
 
 /* Lists */
 .phone .listmenu .pick{height:48px;padding:0 var(--gap);font-size:15px;border-radius:0}.phone .listmenu .pick::before{width:16px;height:16px}.phone .listmenu .pick[aria-checked=true]::before{box-shadow:inset 0 0 0 5px var(--acc)}
@@ -214,6 +239,9 @@ html:has(.phone) #desk{height:100dvh}
   .charting:not(.writing) .title{padding:0 var(--gap);justify-content:flex-start}
   .charting:not(.writing) .chart-page{display:contents}
   .charting:not(.writing) .lenses{position:absolute;right:calc(8px + env(safe-area-inset-right,0px));top:env(safe-area-inset-top,0px);padding:0}
+  .charting:not(.writing) .plot.pocketed{grid-template-columns:52px minmax(0,1fr)}
+  .charting:not(.writing) .tools{display:flex;padding:0}.charting .tools button{width:44px;height:44px}.charting .tools .icon{width:18px;height:18px}
+  .charting:not(.writing) .chart>.intervals{left:60px}
   .phone .squawk{display:none}
 }
 @media (max-width:379px){.nifty>.num:not(.change){display:none}.stepper{grid-template-columns:minmax(0,1fr) 196px}.pages button{padding:0 6px}}

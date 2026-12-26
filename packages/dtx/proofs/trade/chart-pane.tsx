@@ -5,7 +5,7 @@ import { TimeLine } from '../../src/chart/bars.ts';
 import { Flag } from '../../src/chart/flag.ts';
 import { Level } from '../../src/chart/level.ts';
 import { candleLook, chartLook, readInks } from '../../src/chart/theme.ts';
-import { TrendLine } from '../../src/chart/trend-line.ts';
+import { TrendLine } from '../trend-line.ts';
 import { OrderChip, type Working } from '../../src/ui/chip.tsx';
 import { Change, Name, Price, rupees } from '../../src/ui/figures.tsx';
 import { Icon, type IconName } from '../../src/ui/icons.tsx';

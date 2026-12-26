@@ -5,6 +5,11 @@ export interface LevelLook { colour: string; onColour: string; dash?: number[] }
 /** Pixels from the edge of the pane that a tag never crosses. */
 const EDGE = 12;
 
+let made = 0;
+/** The lines on each chart, in the order they came, so that two tags at one height stand side by side. */
+const ON = new WeakMap<HTMLElement, Set<Level>>();
+const HIGH = 20;
+
 /**
  * A line across the chart at one price: an order, a stop, a target or a position. Its tag is an ordinary element
  * from the page, so the same chip that stands in the ticket and the blotter rides on the line. A level with
@@ -14,12 +19,15 @@ export class Level implements ISeriesPrimitive<Time> {
   private at: SeriesAttachedParameter<Time> | undefined;
   private y: number | null = null;
   private held = false;
+  private stands = -100;
   private price: number;
   private look: LevelLook;
   private readonly tag: HTMLElement;
   private readonly tick: number;
   private readonly onMove: ((price: number, done: boolean) => void) | undefined;
   private readonly off = new AbortController();
+  /** Several lines share one chart, and only the one under the hand may change its cursor. */
+  private readonly key = String(++made);
 
   constructor(price: number, look: LevelLook, tag: HTMLElement, tick: number, onMove?: (price: number, done: boolean) => void) {
     this.price = price;
@@ -40,6 +48,10 @@ export class Level implements ISeriesPrimitive<Time> {
     // Above the chart's own canvases, which carry a z-index of 1 and 2.
     tag.style.zIndex = '3';
     holder.append(tag);
+    const all = ON.get(holder) ?? new Set<Level>();
+    ON.set(holder, all.add(this));
+    // The library draws a new line only when something else on the chart moves, unless it is asked.
+    at.requestUpdate();
     if (!this.onMove) return;
     tag.tabIndex = 0;
     tag.setAttribute('role', 'slider');
@@ -51,14 +63,14 @@ export class Level implements ISeriesPrimitive<Time> {
       this.move(this.price + steps * this.tick, true);
     }, { signal });
     tag.addEventListener('pointerdown', (e) => { if (!(e.target as Element).closest('button')) this.grab(e, tag); }, { signal });
-    // The line itself is only pixels, so a press near it is caught here, before the chart takes it for a pan.
-    holder.addEventListener('pointerdown', (e) => { if (this.near(e)) this.grab(e, holder); }, { signal, capture: true });
+    // The line itself is only pixels, so a press near it is caught here, before the chart takes it for a pan. A tag and its cross answer for themselves.
+    holder.addEventListener('pointerdown', (e) => { if (this.near(e) && ![...all].some((l) => l.tag.contains(e.target as Node))) this.grab(e, holder); }, { signal, capture: true });
     for (const press of ['mousedown', 'touchstart'] as const)
       holder.addEventListener(press, (e) => { if (this.held) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); } }, { signal, capture: true, passive: false });
-    holder.addEventListener('pointermove', (e) => { if (!this.held && e.buttons === 0) holder.style.cursor = this.near(e) ? 'ns-resize' : holder.dataset['cursor'] ?? ''; }, { signal });
+    holder.addEventListener('pointermove', (e) => { if (!this.held && e.buttons === 0) { if (this.near(e)) holder.dataset['near'] = this.key; else if (holder.dataset['near'] === this.key) delete holder.dataset['near']; } }, { signal });
   }
 
-  detached(): void { this.off.abort(); this.tag.remove(); this.at = undefined; }
+  detached(): void { const holder = this.at?.chart.chartElement(); if (holder) ON.get(holder)?.delete(this); const near = this.at?.chart.chartElement().dataset; if (near?.['near'] === this.key) delete near['near']; this.off.abort(); this.tag.remove(); this.at = undefined; }
 
   /** Puts the level at a price from outside, or changes how it looks. */
   set(price: number, look = this.look): void { this.price = price; this.look = look; this.at?.requestUpdate(); }
@@ -68,7 +80,10 @@ export class Level implements ISeriesPrimitive<Time> {
     const high = this.at?.chart.paneSize(0).height ?? 0, y = this.y ?? -1, edge = y < EDGE ? 'above' : y > high - EDGE ? 'below' : '';
     // A price off the chart keeps its tag, which waits at the edge and says which way the price is.
     if (this.tag.dataset['edge'] !== edge) this.tag.dataset['edge'] = edge;
-    this.tag.style.transform = `translateY(calc(${Math.round(Math.max(EDGE, Math.min(high - EDGE, y)))}px - 50%))`;
+    this.stands = Math.round(Math.max(EDGE, Math.min(high - EDGE, y)));
+    let aside = 0;
+    for (const other of ON.get(this.at?.chart.chartElement() ?? this.tag) ?? []) { if (other === this) break; if (Math.abs(other.stands - this.stands) < HIGH) aside += other.tag.offsetWidth + 4; }
+    this.tag.style.transform = `translate(${-aside}px,calc(${this.stands}px - 50%))`;
   }
 
   paneViews(): readonly IPrimitivePaneView[] {
@@ -102,7 +117,7 @@ export class Level implements ISeriesPrimitive<Time> {
     const holder = this.at?.chart.chartElement();
     if (!holder || this.y === null) return false;
     const box = holder.getBoundingClientRect(), pane = this.at!.chart.paneSize(0);
-    return e.clientX - box.left < pane.width && Math.abs(e.clientY - box.top - this.y) <= (e.pointerType === 'touch' ? 12 : 4);
+    return e.clientX - box.left < pane.width && Math.abs(e.clientY - box.top - this.y) <= (e.pointerType === 'touch' ? 22 : 4);
   }
 
   private grab(e: PointerEvent, on: HTMLElement): void {

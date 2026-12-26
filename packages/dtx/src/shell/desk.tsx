@@ -2,8 +2,10 @@
 import { createEffect, createSignal, For, onCleanup, onMount, Show, type JSX } from 'solid-js';
 import type { Desk as Market } from '../contract/connect.ts';
 import { actionOn, pressed, type Action } from '../desk/keys.ts';
-import { sizeOf } from '../desk/layout.ts';
+import { panesOf, sizeOf } from '../desk/layout.ts';
 import { SPACES, type Space } from '../desk/spaces.ts';
+import { turnLens } from '../panes/chart.tsx';
+import { chartAt } from '../panes/chart-use.ts';
 import { PANES } from '../panes/index.tsx';
 import { Pocket } from '../pocket/pocket.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -34,7 +36,10 @@ function Wall(): JSX.Element {
   let steps!: Steps;
 
   const trade = (side: 'buy' | 'sell') => at.write({ instrument: at.nameIn(at.here()), side, type: 'market' });
+  /** The chart that has the keyboard, or else the first there is. */
+  const onChart = (act: (id: string) => void) => () => { const here = at.here(), id = (here?.kind === 'GP' ? here : panesOf(at.root()).find((p) => p.kind === 'GP'))?.id; if (id) act(id); };
   const does: Record<Action, () => void> = {
+    lens: onChart((id) => { turnLens(at, id, 1); }), lensBefore: onChart((id) => { turnLens(at, id, -1); }), studies: onChart((id) => { chartAt(id).setMenu('studies'); }), draw: onChart((id) => { at.hold(id, { tools: !(at.holds(id).tools ?? chartAt(id).wide()) }); }),
     command: () => document.dispatchEvent(new Event('dtx:command')), commandToo: () => document.dispatchEvent(new Event('dtx:command')), keys: () => setListing(!listing()), undo: at.undo, redo: at.redo,
     pause: at.pause, step: () => at.step(1), faster: () => at.pace(1), slower: () => at.pace(-1),
     buy: () => trade('buy'), sell: () => trade('sell'), depth: () => { at.open('Q', { name: at.nameIn(at.here()) }); }, chart: () => { at.open('GP', { name: at.nameIn(at.here()) }); },

@@ -1,5 +1,5 @@
 import type { IPrimitivePaneView, ISeriesPrimitive, Logical, SeriesAttachedParameter, Time } from 'lightweight-charts';
-import type { TimeLine } from './bars.ts';
+import type { TimeLine } from '../src/chart/bars.ts';
 
 export interface Anchor { time: number; price: number }
 

@@ -6,7 +6,7 @@ import { called, named } from '../ui/mark.ts';
 import { alone } from '../ui/host.ts';
 import { useShell } from './state.ts';
 
-const written = (cell: Cell, as: Head['as']): string => (as === 'name' ? named(String(cell)) : typeof cell === 'string' ? cell : as === 'price' ? rupees(cell / 100) : as === 'percent' ? `${signed(cell)}%` : as === 'time' ? timeText(cell) : count(cell));
+const written = (cell: Cell, as: Head['as']): string => (as === 'name' ? named(String(cell)) : typeof cell === 'string' ? cell : as === 'price' ? rupees(cell / 100) : as === 'percent' ? `${signed(cell)}%` : as === 'time' ? timeText(cell) : as === 'number' ? cell.toFixed(2).replace('-', '−') : count(cell));
 /** Rows drawn above and below the ones in view. */
 const SPARE = 12;
 

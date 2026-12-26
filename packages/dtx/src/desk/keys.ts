@@ -4,6 +4,7 @@ export const ACTIONS = {
   undo: ['Mod+z', 'Undo a change to the layout or a setting', 'Desk'], redo: ['Mod+Shift+z', 'Do it again', 'Desk'],
   pause: ['Space', 'Pause the market, or go on', 'Time'], step: ['.', 'Step one second', 'Time'], faster: ['>', 'Run faster', 'Time'], slower: ['<', 'Run slower', 'Time'],
   buy: ['b', 'Buy the name in this pane', 'Trade'], sell: ['s', 'Sell the name in this pane', 'Trade'], depth: ['d', 'Open its depth', 'Trade'], chart: ['g', 'Open its chart', 'Trade'],
+  lens: [']', 'Turn the chart to the next lens', 'Chart'], lensBefore: ['[', 'Turn it to the lens before', 'Chart'], studies: ['i', 'Choose the chart’s studies', 'Chart'], draw: ['t', 'Bring out the drawing tools, or put them away', 'Chart'],
   zoom: ['z', 'Give this pane the whole desk, or give it back', 'Panes'], flip: ['f', 'Turn this pane to its numbers, or back', 'Panes'], close: ['Shift+x', 'Close this pane', 'Panes'],
   left: ['Shift+ArrowLeft', 'Go to the pane on the left', 'Panes'], right: ['Shift+ArrowRight', 'Go to the pane on the right', 'Panes'], up: ['Shift+ArrowUp', 'Go to the pane above', 'Panes'], down: ['Shift+ArrowDown', 'Go to the pane below', 'Panes'],
   moveLeft: ['Mod+Shift+ArrowLeft', 'Move this pane left', 'Panes'], moveRight: ['Mod+Shift+ArrowRight', 'Move this pane right', 'Panes'], moveUp: ['Mod+Shift+ArrowUp', 'Move this pane up', 'Panes'], moveDown: ['Mod+Shift+ArrowDown', 'Move this pane down', 'Panes'],

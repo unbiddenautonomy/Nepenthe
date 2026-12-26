@@ -5,6 +5,7 @@ import '../look/desk.css';
 import '../look/ui.css';
 import '../look/shell.css';
 import '../look/panes.css';
+import '../look/chart.css';
 import '../look/pocket.css';
 import { render } from 'solid-js/web';
 import { fromLink } from './desk/saved.ts';

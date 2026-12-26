@@ -3,6 +3,7 @@ import { createEffect, createSignal, For, on, Show, type JSX } from 'solid-js';
 import { coming, happened, today } from '../desk/happened.ts';
 import { timeText } from '../desk/table.ts';
 import { createOrder, keyOf, LASTS, money, PRODUCTS, TYPES, whole } from '../panes/order.ts';
+import { CompareMenu, LensMenu, StudiesMenu, TypeMenu } from '../panes/chart-menus.tsx';
 import { ListMenu } from '../panes/lists.tsx';
 import { LookRows } from '../shell/look.tsx';
 import { useShell, type PaneUse } from '../shell/state.ts';
@@ -77,3 +78,21 @@ export function Account(): JSX.Element {
     </Sheet>
   );
 }
+
+/** Every lens, and what else a chart can be asked for. */
+export function Lens(p: { use: PaneUse }): JSX.Element {
+  const at = useShell(), pocket = usePocket(), close = () => pocket.setSheet(undefined), { id } = p.use, versus = () => at.holds(id).versus ?? [];
+  return (
+    <Sheet title="Lens" class="tall" close={close}>
+      <div class="list">
+        <button class="onward" onClick={() => pocket.setSheet('studies')}><span>Studies under {at.lensOf(id)}</span><small>{at.studiesOn(id).length}</small><Icon of="right" /></button>
+        <button class="onward" onClick={() => pocket.setSheet('compare')}><span>Compare</span><small>{versus().map((v) => named(v)).join(', ') || 'No other name'}</small><Icon of="right" /></button>
+        <LensMenu at={p.use} done={close} />
+        <h4>How the bars are drawn</h4><TypeMenu at={p.use} done={close} />
+        <p class="note">Turn the phone on its side for the drawing tools.</p>
+      </div>
+    </Sheet>
+  );
+}
+export const Studies = (p: { use: PaneUse }): JSX.Element => { const pocket = usePocket(); return <Sheet title="Studies" class="tall" close={() => pocket.setSheet(undefined)}><StudiesMenu at={p.use} done={() => pocket.setSheet(undefined)} /></Sheet>; };
+export const Compare = (p: { use: PaneUse }): JSX.Element => { const pocket = usePocket(); return <Sheet title="Compare" class="tall" close={() => pocket.setSheet(undefined)}><div class="list"><CompareMenu at={p.use} done={() => pocket.setSheet(undefined)} /></div></Sheet>; };

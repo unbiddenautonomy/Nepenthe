@@ -1,0 +1,111 @@
+/* The chart: its header, its rail of tools, the words over the candles, and what rides on its prices. */
+/* The colours of studies, in the order they are given out. The first is the accent, and one that would look like it steps aside. */
+:root{ --s1:var(--acc); --s2:var(--mute); --s3:#ffb454; --s4:#a99bff; --s5:#4fd6ec; --s6:#ff8fb0 }
+:root[data-theme="light"]{ --s3:#935600; --s4:#6350d6; --s5:#00758f; --s6:#a8327a }
+[data-accent="amber"]{ --s3:#5aa9ff }[data-accent="violet"]{ --s4:#5aa9ff }[data-accent="cyan"]{ --s5:#5aa9ff }[data-accent="coral"]{ --s6:#5aa9ff }
+[data-accent="amber"][data-theme="light"]{ --s3:#1766c4 }[data-accent="violet"][data-theme="light"]{ --s4:#1766c4 }[data-accent="cyan"][data-theme="light"]{ --s5:#1766c4 }[data-accent="coral"][data-theme="light"]{ --s6:#1766c4 }
+
+.charting-tools{display:flex;align-items:center;gap:2px;flex:none}
+.charting-tools>.tool{display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.charting-tools>.tool.words{padding:0 5px}
+.charting-tools>.tool i{font:500 11px var(--mono);color:var(--mute)}
+.charting-tools>.tool small{font-size:11.5px;color:var(--mute)}@container (max-width:680px){.charting-tools>.tool small{display:none}}
+.charting-tools>.tool b{font-weight:500;color:var(--fg)}
+.charting-tools>.tool:is([aria-expanded=true],[aria-pressed=true]){color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.charting-tools>.tool .icon:last-child:not(:first-child){width:12px;height:12px;color:var(--mute)}
+@container (max-width:735px){.charting-tools .choice{display:none!important}.charting-tools .which:not(.rare) b{display:inline}}
+@container (max-width:600px){.charting-tools>[data-menu=studies] span{display:none}.charting-tools>[data-menu=studies]::before{content:"ƒ";font:italic 500 13px var(--mono)}}
+@container (max-width:400px){.charting-tools>[data-menu=compare],.charting-tools>[aria-label="Drawing tools"]{display:none}}
+@container (max-width:340px){.charting-tools>[data-menu=type],.frame[data-kind=GP]>header h2{display:none}}
+
+.plot{position:relative;height:100%;display:grid;grid-template-columns:minmax(0,1fr)}
+.plot.railed{grid-template-columns:32px minmax(0,1fr)}
+.plot.signed{grid-template-rows:auto minmax(0,1fr)}
+.edge{position:absolute;left:12px;top:0;width:0;height:0}
+.body.chart{container-type:inline-size}
+.ground{position:relative;min-height:0;overflow:hidden}
+.canvas{position:absolute;inset:0}
+[data-tool] *{cursor:crosshair!important}[data-over] *{cursor:pointer!important}[data-near] *{cursor:ns-resize!important}
+.tools{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 0;border-right:1px solid var(--line);overflow-y:auto;scrollbar-width:none}
+.tools button{flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:5px;color:var(--mute)}
+.tools button:hover:not(:disabled){color:var(--fg);background:var(--pan2)}
+.tools [aria-pressed=true]{color:var(--acc);background:color-mix(in srgb,var(--acc) 13%,transparent)}
+.tools hr{flex:none;width:18px;height:1px;margin:4px 0;border:0;background:var(--line)}
+
+.legend{position:absolute;left:12px;top:7px;z-index:4;display:grid;gap:3px;max-width:calc(100% - var(--scale,68px) - 24px);pointer-events:none;font-size:11.5px;color:var(--soft);white-space:nowrap;text-shadow:0 0 3px var(--pan),0 0 3px var(--pan),0 0 2px var(--pan)}
+.legend p{overflow:hidden;text-overflow:ellipsis}
+.legend .num{font-size:11.5px;color:var(--fg)}
+.legend .ohlc>i{color:var(--mute);margin:0 4px 0 9px}.legend .ohlc>i:first-of-type{margin-left:0}
+.legend b{font-weight:600;color:var(--fg);margin-right:10px}.legend .change{margin-left:8px;font-size:11.5px}
+.legend .up,.legend .down{color:var(--way,inherit)}.legend .change.up{color:var(--up)}.legend .change.down{color:var(--down)}
+.legend em{color:var(--mute);margin-left:8px}
+.legend .num+.num{margin-left:7px}
+.legend .of{pointer-events:auto;font-size:11.5px;color:var(--soft);border-radius:3px}.legend .of:hover{color:var(--fg)}
+.legend .of:hover::after{content:"";display:inline-block;width:5px;height:5px;margin:0 0 2px 5px;border:solid var(--mute);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.legend .beside{display:flex;gap:14px}.legend .beside .name{font-size:11.5px;font-weight:500}.legend .beside .tm{color:var(--mute)}
+.key{display:inline-block;width:10px;height:2px;border-radius:1px;vertical-align:3px;margin-right:6px;background:var(--ink,var(--mute))}
+@container (max-width:640px){.ohlc>.change{display:none}}
+@container (max-width:480px){.legend:not(.over) em{display:none}.legend:not(.lower):not(.over) .ohlc{display:none}}
+.plot .empty{position:absolute;inset:auto 0 45%;text-align:center}
+
+.hinted{position:absolute;left:50%;bottom:44px;z-index:5;transform:translateX(-50%);max-width:92%;padding:6px 12px;border-radius:14px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--soft);background:var(--solid);box-shadow:0 0 0 1px var(--line),0 6px 18px -8px var(--shade)}
+.picked{position:absolute;left:calc(50% - var(--scale,68px)/2);top:calc(var(--foot) - 40px);transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:2px;height:30px;padding:0 4px 0 10px;border-radius:8px;background:var(--solid);box-shadow:0 0 0 1px var(--line),0 6px 18px -8px var(--shade)}
+.picked b{font-weight:500;margin-right:6px;white-space:nowrap}
+.picked input{width:190px;height:22px;outline:0;border-bottom:1px solid var(--line)}.picked input:focus{border-color:var(--acc)}
+.picked [aria-pressed=true]{color:var(--acc)}.picked .words{color:var(--acc)}
+
+/* Orders ride on their prices. */
+.level{right:calc(var(--scale,68px) + 8px);cursor:ns-resize}.level[data-kind=held]{cursor:default}
+.level:focus-visible{outline-offset:2px}
+.chip.draft{--way:var(--acc);--on:var(--acc-ink)}
+.chip em{padding:0 7px 0 0;color:var(--mute)}
+@container (max-width:560px){.level .chip>:is(span:not(.change),em){display:none}}
+
+/* What hangs from the header */
+.panel.lens,.panel.compare{width:320px}
+.panel.studies{width:min(400px,96vw);max-width:none;padding:0;overflow:hidden}
+.listmenu .pick:disabled{opacity:1;color:var(--mute)}.listmenu .pick:disabled:hover{background:none}
+.listmenu .pick.many::before,.listmenu .pick.many[aria-checked=true]::before{border-radius:3px}
+.listmenu .back,.studies .back,.vital .back{margin:4px;color:var(--acc);white-space:normal;text-align:left}
+.lensmenu .pick{height:auto;padding:6px 9px}
+.lensmenu .pick>span{display:grid;gap:1px;white-space:normal}.lensmenu b{font-weight:550}.listmenu.lensmenu .pick small{margin:0;line-height:1.35}
+.studies{display:grid;grid-template-rows:auto minmax(0,1fr);max-height:min(620px,86vh)}
+.panel.studies{display:block}
+.finds{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-bottom:1px solid var(--line);color:var(--mute)}
+.finds input{flex:1;height:36px;font-size:13px;color:var(--fg);outline:0;appearance:none}.finds input::-webkit-search-cancel-button{display:none}
+.studies .all{padding:4px 0 8px}
+.studies h3{margin:0;padding:10px 12px 4px;font-size:11.5px;font-weight:500;color:var(--mute)}
+.studies p.quiet{padding:4px 12px}
+.slot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:6px 8px 8px 12px}.slot+.slot{border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.slot .what{display:flex;align-items:center;gap:8px;height:22px;text-align:left}.slot .what:disabled{opacity:1}.slot .what .key{width:12px;height:3px;margin:0}
+.slot .what b{font-weight:550}.slot .what small{overflow:hidden;text-overflow:ellipsis;font-size:11.5px;color:var(--mute)}
+.slot>p{grid-column:1/-1;padding:0;line-height:1.4;color:var(--soft)}
+.slot .marks{grid-column:1/-1;display:flex;gap:6px;padding-top:2px}
+.slot .marks span{height:17px;padding:0 6px;border-radius:4px;font-size:11px;line-height:17px;color:var(--mute);box-shadow:inset 0 0 0 1px var(--line)}
+.inputs{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;padding:8px 0 4px}
+.inputs label{display:grid;gap:3px;font-size:11.5px;color:var(--mute)}
+.studies .add{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 12px;text-align:left}
+.studies .add:not(:disabled):is(:hover,:focus-visible){background:color-mix(in srgb,var(--acc) 11%,transparent);outline:0}
+.studies .add .icon{width:13px;color:var(--mute)}.studies .add b{font-weight:500}.studies .add span{overflow:hidden;text-overflow:ellipsis;color:var(--mute);font-size:11.5px}
+
+/* Vital signs: what each is called, what it says, and where today stands among the days before. */
+.signs{display:grid;grid-template-columns:repeat(6,auto);justify-content:space-between;gap:0 10px;text-align:left}
+.plot>.signs{grid-column:1/-1;padding:4px 14px 6px 12px;border-bottom:1px solid var(--line)}
+.plot>.signs:is(:hover,[aria-expanded=true]){background:var(--pan2)}
+.sign{display:grid;gap:1px;min-width:0}
+.sign small{font-size:11px;color:var(--mute)}
+.sign b{font-size:12px;font-weight:500;color:var(--fg);white-space:nowrap}
+:is(.sign,.signlist) b.up{color:var(--up)}:is(.sign,.signlist) b.down{color:var(--down)}
+:is(.sign,.signlist) b:is(.up,.down)::before{content:"";display:inline-block;border:solid transparent;border-width:0 3.5px 5px;border-bottom-color:currentColor;margin-right:5px;vertical-align:1.5px}
+:is(.sign,.signlist) b.down::before{border-width:5px 3.5px 0;border-top-color:currentColor;border-bottom-color:transparent}
+.among{position:relative;display:block;height:2px;margin-top:3px;border-radius:1px;background:var(--line)}
+.among::after{content:"";position:absolute;left:clamp(0px,calc(var(--at) - 3px),calc(100% - 6px));top:-1px;width:6px;height:4px;border-radius:2px;background:var(--fg)}
+.among.none{opacity:.5}.among.none::after{display:none}
+.signs:focus-visible{outline-offset:-2px}
+.signs.small{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 16px;margin:8px 0 10px}
+.panel.vital{width:470px;max-width:96vw;padding:10px 14px 8px}.panel.vital p{padding:0}
+.signlist{margin:8px 0 0}
+.signlist>div{display:grid;grid-template-columns:82px minmax(0,1fr);padding:7px 0;border-top:1px solid var(--line)}
+.signlist dt{color:var(--mute);font-size:12px;line-height:18px}.signlist dd{margin:0}
+.signlist b{font-weight:600;line-height:18px}.signlist p{margin:0;font-size:12px;line-height:1.45;color:var(--mute)}.signlist p span{color:var(--soft)}
+.signlist .among{margin:6px 0 5px}

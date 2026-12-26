@@ -3,6 +3,8 @@ import type { ChartOptions, CandlestickSeriesPartialOptions, DeepPartial } from 
 /** The colours a canvas needs, read from the page's tokens. A canvas cannot use a CSS variable itself. */
 export interface Inks {
   panel: string; ink: string; soft: string; mute: string; line: string; grid: string; accent: string; onAccent: string; up: string; down: string; upWash: string; downWash: string;
+  /** The colours of the studies on one chart, in the order they are given out. */
+  series: readonly string[];
   sans: string; mono: string;
 }
 
@@ -24,7 +26,7 @@ export function readInks(at: Element): Inks {
   const inks = {
     panel: colour('var(--pan)'), ink: colour('var(--fg)'), soft: colour('var(--soft)'), mute: colour('var(--mute)'), line: colour('var(--line)'),
     grid: colour('var(--grid)'), accent: colour('var(--acc)'), onAccent: colour('var(--acc-ink)'), up: colour('var(--up)'), down: colour('var(--down)'),
-    upWash: colour('var(--up-wash)'), downWash: colour('var(--down-wash)'), sans: style.getPropertyValue('--sans'), mono: style.getPropertyValue('--mono'),
+    upWash: colour('var(--up-wash)'), downWash: colour('var(--down-wash)'), series: [1, 2, 3, 4, 5, 6].map((n) => colour(`var(--s${n})`)), sans: style.getPropertyValue('--sans'), mono: style.getPropertyValue('--mono'),
   };
   holder.remove();
   return inks;

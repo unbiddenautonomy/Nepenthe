@@ -48,10 +48,11 @@ export interface Quote {
 export interface Level { px: Paise; qty: number; orders: number }
 export interface Print { time: Time; px: Paise; qty: number; /** Who arrived. `cross` is an auction, where nobody did. */ side: 'buy' | 'sell' | 'cross' }
 
-export const INTERVALS = ['1m', '3m', '5m', '10m', '15m', '30m', '1h', '1d', '1w'] as const;
+/** The last is a hundred trades to a bar, however long they take. Trades are only known for today. */
+export const INTERVALS = ['1m', '3m', '5m', '10m', '15m', '30m', '1h', '1d', '1w', '100t'] as const;
 export type Interval = (typeof INTERVALS)[number];
-/** `time` is when the bar starts. */
-export interface Candle { time: Time; open: Paise; high: Paise; low: Paise; close: Paise; volume: number }
+/** `time` is when the bar starts. Of two that start in one second, the later is told a thousandth after. */
+export interface Candle { time: Time; open: Paise; high: Paise; low: Paise; close: Paise; volume: number; /** Shares for which the buyer arrived, and for which the seller did, when the feed knows it of the whole bar. */ bought?: number; sold?: number }
 
 export type Fixture = 'weekly expiry' | 'monthly expiry' | 'policy' | 'budget' | 'rebalance' | 'auto sales' | 'results season';
 export interface CalendarEvent { date: string; what: Fixture }

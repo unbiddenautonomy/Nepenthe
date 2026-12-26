@@ -1,5 +1,5 @@
 /** One bar. `time` is in seconds, and reads as Indian wall-clock time when shown as if it were UTC, which is how the chart library shows it. */
-export interface Bar { time: number; open: number; high: number; low: number; close: number; volume: number }
+export interface Bar { time: number; open: number; high: number; low: number; close: number; volume: number; /** Shares for which the buyer arrived, and the seller, where the feed knows. */ bought?: number | undefined; sold?: number | undefined }
 
 const DAY = 86_400;
 /** Continuous trading starts at 09:15, and bars of any length are counted from it. */

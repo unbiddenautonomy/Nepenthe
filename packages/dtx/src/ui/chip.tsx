@@ -1,7 +1,7 @@
 import { Show, type JSX } from 'solid-js';
 import { count, rupees } from './figures.tsx';
 
-export interface Working { id: number; side: 'B' | 'S'; qty: number; type: 'Limit' | 'Stop' | 'Target'; price: number }
+export interface Working { id: number; side: 'B' | 'S'; qty: number; type: 'Limit' | 'Stop' | 'Stop limit' | 'Target'; price: number }
 
 /** One order, drawn the same way in the ladder, on the chart and in the blotter. */
 export function OrderChip(p: { order: Working; bare?: boolean; drop?: () => void }): JSX.Element {

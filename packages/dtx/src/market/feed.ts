@@ -10,8 +10,13 @@ const PAST = { days: 500, minutes: 30 };
 const KEPT = 8;
 /** How far ahead the calendar looks, in sessions. */
 const AHEAD = 60;
-const LENGTHS: Record<Exclude<Interval, '1d' | '1w'>, number> = { '1m': 1, '3m': 3, '5m': 5, '10m': 10, '15m': 15, '30m': 30, '1h': 60 };
+/** Trades in one bar of the interval that counts them. */
+const TRADES = 100;
+const LENGTHS: Record<Exclude<Interval, '1d' | '1w' | '100t'>, number> = { '1m': 1, '3m': 3, '5m': 5, '10m': 10, '15m': 15, '30m': 30, '1h': 60 };
 const INDEX_TICK = 5;
+
+/** Today's trades of one company, gathered as they come: by the minute, who arrived in each minute, and by the hundred. */
+interface Today { bars: MinuteBars; seen: number; sides: Map<number, { bought: number; sold: number }>; counted: Candle[]; /** Trades in the last of those. */ many: number }
 
 /** The simulated market, seen through the feed contract. */
 export class SimFeed {
@@ -19,7 +24,7 @@ export class SimFeed {
   private readonly market: Market;
   private readonly history: History;
   private readonly at: DayTime;
-  private readonly today = new Map<string, { bars: MinuteBars; seen: number }>();
+  private readonly today = new Map<string, Today>();
   private readonly minutes = new Map<string, Bar[]>();
   private readonly days = new Map<string, Bar[]>();
 
@@ -64,21 +69,23 @@ export class SimFeed {
 
   candles(id: string, interval: Interval, from: Time, to: Time): Candle[] {
     if (!this.isShare(id)) return [];
+    if (interval === '100t') { this.live(id); return this.today.get(id)!.counted.filter((c) => c.time >= from && c.time < to).map((c) => ({ ...c })); }
     // Whoever asks for no more than today is not kept waiting while the past is drawn.
-    const today = this.live(id), past = from < dayStart(this.at(0)), bars = interval === '1d' || interval === '1w'
+    const today = this.live(id), past = from < dayStart(this.at(0)), long = interval === '1d' || interval === '1w', bars = long
       ? [...this.kept(this.days, id, () => this.history.days(id, PAST.days)), ...(today.length ? [join(today)] : [])]
       : [...(past ? this.kept(this.minutes, id, () => this.history.minutes(id, PAST.minutes)) : []), ...today];
-    return grouped(bars, interval).map((g) => this.candle(g)).filter((c) => c.time >= from && c.time < to);
+    return grouped(bars, interval).map((g) => this.candle(g, id, long)).filter((c) => c.time >= from && c.time < to);
   }
 
   /** The bar that is forming now, or the day's last one. With a time, it is every bar of today from the one that starts then. */
   forming(id: string, interval: Interval, since?: Time): Candle[] {
     const today = this.isShare(id) ? this.live(id) : [];
     if (!today.length) return [];
-    if (interval === '1d') return [this.candle([join(today)])];
-    if (interval === '1w') return [this.candle(grouped([...this.kept(this.days, id, () => this.history.days(id, PAST.days)).slice(-7), join(today)], interval).at(-1)!)];
+    if (interval === '100t') { const { counted } = this.today.get(id)!; return (since === undefined ? counted.slice(-1) : counted.filter((c) => c.time >= since)).map((c) => ({ ...c })); }
+    if (interval === '1d') return [this.candle([join(today)], id, true)];
+    if (interval === '1w') return [this.candle(grouped([...this.kept(this.days, id, () => this.history.days(id, PAST.days)).slice(-7), join(today)], interval).at(-1)!, id, true)];
     const bars = since === undefined ? today.slice(-LENGTHS[interval]) : today.filter((b) => this.at(b.tick) >= since);
-    return grouped(bars, interval).slice(since === undefined ? -1 : 0).map((g) => this.candle(g));
+    return grouped(bars, interval).slice(since === undefined ? -1 : 0).map((g) => this.candle(g, id, false));
   }
 
   private isShare(id: string): boolean {
@@ -88,9 +95,17 @@ export class SimFeed {
   }
 
   private live(id: string): Bar[] {
-    const { view } = this.market, mine = this.today.get(id) ?? { bars: new MinuteBars(view.date), seen: 0 };
+    const { view } = this.market, mine: Today = this.today.get(id) ?? { bars: new MinuteBars(view.date), seen: 0, sides: new Map(), counted: [], many: 0 };
     this.today.set(id, mine);
-    for (const t of view.trades(id, mine.seen)) mine.bars.add(t.tick, t.px, t.qty);
+    for (const { tick, px, qty, side } of view.trades(id, mine.seen)) {
+      mine.bars.add(tick, px, qty);
+      const starts = mine.bars.bars.at(-1)!.tick, sides = mine.sides.get(starts) ?? { bought: 0, sold: 0 }, bought = side === 'buy' ? qty : 0, sold = side === 'sell' ? qty : 0;
+      mine.sides.set(starts, { bought: sides.bought + bought, sold: sides.sold + sold });
+      let bar = mine.counted.at(-1);
+      if (!bar || mine.many === TRADES) { bar = { time: Math.max(this.at(tick), (bar?.time ?? 0) + 0.001), open: px, high: px, low: px, close: px, volume: 0, bought: 0, sold: 0 }; mine.counted.push(bar); mine.many = 0; }
+      Object.assign(bar, { high: Math.max(bar.high, px), low: Math.min(bar.low, px), close: px, volume: bar.volume + qty, bought: bar.bought! + bought, sold: bar.sold! + sold });
+      mine.many++;
+    }
     mine.seen = view.tick;
     return mine.bars.bars;
   }
@@ -103,9 +118,12 @@ export class SimFeed {
     return bars;
   }
 
-  private candle(bars: Bar[]): Candle {
-    const { date, tick, open, high, low, close, volume } = join(bars);
-    return { time: timeOf(date)(tick), open, high, low, close, volume };
+  /** `whole` is a bar of a day or more, which holds all of today and not only the minute it starts in. */
+  private candle(bars: Bar[], id: string, whole: boolean): Candle {
+    const { date, tick, open, high, low, close, volume } = join(bars), sides = date === this.market.view.date ? this.today.get(id)?.sides : undefined, end = bars[bars.length - 1]!.tick;
+    let bought = 0, sold = 0;
+    if (sides) for (const [starts, s] of sides) if (whole || (starts >= tick && starts <= end)) { bought += s.bought; sold += s.sold; }
+    return { time: timeOf(date)(tick), open, high, low, close, volume, ...(sides ? { bought, sold } : {}) };
   }
 }
 
@@ -118,7 +136,7 @@ function levelOf({ level, of }: (typeof INDICES)[number], price: (id: string) =>
 }
 
 /** Bars that share an interval. Those inside a day are counted from the open, as the exchange's own charts do, and a week starts on Monday. */
-function grouped(bars: readonly Bar[], interval: Interval): Bar[][] {
+function grouped(bars: readonly Bar[], interval: Exclude<Interval, '100t'>): Bar[][] {
   const place = (b: Bar): string | number => (interval === '1d' ? b.date : interval === '1w' ? dayNumber(b.date) - weekday(b.date) : `${b.date} ${Math.floor(minuteOf(b.tick) / LENGTHS[interval])}`), out: Bar[][] = [];
   let last: string | number | undefined;
   for (const b of bars) { const now = place(b); if (now === last) out[out.length - 1]!.push(b); else out.push([b]); last = now; }

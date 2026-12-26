@@ -1,6 +1,6 @@
 /** The other face of a pane: its numbers in rows. Prices are whole paise until they are shown, so that a file holds plain rupees. */
 export type Cell = string | number;
-export interface Head { name: string; /** How its numbers read. `name` puts the mark on, and text is left as it is. */ as: 'text' | 'name' | 'price' | 'count' | 'percent' | 'time' }
+export interface Head { name: string; /** How its numbers read. `name` puts the mark on, and text is left as it is. */ as: 'text' | 'name' | 'price' | 'count' | 'number' | 'percent' | 'time' }
 export interface Rows { title: string; /** The instrument all of it is about, whose name comes before the title. */ of?: string; heads: Head[]; rows: Cell[][] }
 
 const two = (n: number) => String(n).padStart(2, '0');
@@ -16,7 +16,7 @@ export function brieflyAt(time: number): string { const d = new Date(time * 1000
 function plain(cell: Cell, as: Head['as'], simulated: boolean): string {
   if (as === 'name') return `${cell}${simulated ? '-TM' : ''}`;
   if (typeof cell === 'string') return cell;
-  return as === 'price' ? (cell / 100).toFixed(2) : as === 'percent' ? cell.toFixed(2) : as === 'time' ? timeText(cell) : String(cell);
+  return as === 'price' ? (cell / 100).toFixed(2) : as === 'percent' || as === 'number' ? cell.toFixed(2) : as === 'time' ? timeText(cell) : String(cell);
 }
 /** `tab` is what a spreadsheet takes from the clipboard. In a file, a cell is quoted when it needs it, and never starts a formula. */
 export function toText({ heads, rows }: Rows, simulated: boolean, between: ',' | '\t'): string {

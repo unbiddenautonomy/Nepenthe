@@ -2,14 +2,18 @@
 import { createEffect, createSignal, onCleanup, onMount, Show, type JSX } from 'solid-js';
 import type { Candle, Level } from '../contract/feed.ts';
 import { Depth } from '../panes/quote.tsx';
+import { createSigns, SignCells } from '../panes/signs.tsx';
 import { Change, Name, Price, Real } from '../ui/figures.tsx';
 import { Spark } from '../ui/spark.tsx';
 import { useShell } from './state.ts';
 
+/** The most room a card takes, in pixels. */
+const HIGH = 356;
+
 export function Peek(): JSX.Element {
-  const at = useShell(), [on, setOn] = createSignal<{ id: string; x: number; y: number }>();
+  const at = useShell(), [on, setOn] = createSignal<{ id: string; x: number; top?: string; bottom?: string }>();
   let over: Element | null = null, alt = false, press: ReturnType<typeof setTimeout> | undefined;
-  const see = () => { const el = over?.closest<HTMLElement>('[data-id]'), id = el?.dataset['id']; if (!alt || !el || !id || !at.has(id)) { setOn(undefined); return; } const r = el.getBoundingClientRect(); setOn({ id, x: Math.min(r.left, innerWidth - 296), y: r.bottom + 268 > innerHeight ? Math.max(6, r.top - 266) : r.bottom + 6 }); };
+  const see = () => { const el = over?.closest<HTMLElement>('[data-id]'), id = el?.dataset['id']; if (!alt || !el || !id || !at.has(id)) { setOn(undefined); return; } const r = el.getBoundingClientRect(); setOn({ id, x: Math.max(6, Math.min(r.left, innerWidth - 296)), ...(r.bottom + HIGH <= innerHeight || r.top < innerHeight - r.bottom ? { top: `${Math.max(6, Math.min(r.bottom + 6, innerHeight - HIGH))}px` } : { bottom: `${Math.max(6, Math.min(innerHeight - r.top + 6, innerHeight - HIGH))}px` }) }); };
   /** The finger that held the card leaves a click behind. It was for the card, and not for what is under it. */
   const swallow = () => { const eat = (e: Event) => { e.preventDefault(); e.stopPropagation(); }; addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => { removeEventListener('click', eat, { capture: true }); }, 350); };
   onMount(() => {
@@ -19,11 +23,11 @@ export function Peek(): JSX.Element {
     addEventListener('pointermove', move); addEventListener('keydown', key); addEventListener('keyup', key); addEventListener('pointerdown', touch); addEventListener('pointerup', lift); addEventListener('pointercancel', lift); addEventListener('blur', away);
     onCleanup(() => { removeEventListener('pointermove', move); removeEventListener('keydown', key); removeEventListener('keyup', key); removeEventListener('pointerdown', touch); removeEventListener('pointerup', lift); removeEventListener('pointercancel', lift); removeEventListener('blur', away); clearTimeout(press); });
   });
-  return <Show when={on()?.id} keyed>{(id) => <Card id={id} place={() => on() ?? { x: 0, y: 0 }} />}</Show>;
+  return <Show when={on()?.id} keyed>{(id) => <Card id={id} place={() => on() ?? { x: 0 }} />}</Show>;
 }
 
-function Card(p: { id: string; place: () => { x: number; y: number } }): JSX.Element {
-  const at = useShell(), i = at.instrument(p.id), quote = at.quoteOf(p.id), [bars, setBars] = createSignal<Candle[]>([]), [book, setBook] = createSignal<{ bids: Level[]; asks: Level[] }>();
+function Card(p: { id: string; place: () => { x: number; top?: string; bottom?: string } }): JSX.Element {
+  const at = useShell(), i = at.instrument(p.id), quote = at.quoteOf(p.id), [bars, setBars] = createSignal<Candle[]>([]), [book, setBook] = createSignal<{ bids: Level[]; asks: Level[] }>(), signs = createSigns(() => p.id, () => true);
   createEffect(() => {
     const { time } = at.feed.clock(), today = Math.floor(time / 86_400) * 86_400;
     let gone = false;
@@ -33,11 +37,12 @@ function Card(p: { id: string; place: () => { x: number; y: number } }): JSX.Ele
   });
   const change = () => { const q = quote(); return q ? (q.last / i.previousClose - 1) * 100 : 0; };
   return (
-    <div class="peek" role="tooltip" style={{ left: `${p.place().x}px`, top: `${p.place().y}px` }}>
+    <div class="peek" role="tooltip" style={{ left: `${p.place().x}px`, top: p.place().top, bottom: p.place().bottom }}>
       <header><Name of={p.id} /><Show when={quote()}>{(q) => <><Price of={q().last / 100} /><Change of={change()} after="%" /></>}</Show></header>
       <p>{i.kind === 'index' ? 'Index' : <><Real name={i.name} />, <Real name={i.industry} /></>}</p>
       <Show when={bars().length > 1}><Spark of={bars().map((b) => b.close)} way={change()} w={250} h={56} /></Show>
-      <Show when={book()?.bids.length || book()?.asks.length}><Depth bids={book()!.bids} asks={book()!.asks} levels={5} /></Show>
+      <Show when={i.kind === 'share'}><div class="signs small"><SignCells of={signs()} /></div></Show>
+      <Show when={book()?.bids.length || book()?.asks.length}><Depth bids={book()!.bids} asks={book()!.asks} levels={3} /></Show>
     </div>
   );
 }

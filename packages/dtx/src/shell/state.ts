@@ -3,6 +3,7 @@ import { batch, createContext, createEffect, createMemo, createSignal, getOwner,
 import type { Account } from '../contract/broker.ts';
 import type { Desk } from '../contract/connect.ts';
 import type { Clock, Instrument, Interval, Quote, Time } from '../contract/feed.ts';
+import { lensNames, studiesOf, type Drawing, type StudyAt } from '../desk/charts.ts';
 import type { Draft } from '../desk/command.ts';
 import { functionOf } from '../desk/functions.ts';
 import { again, back, fresh, note, type History } from '../desk/history.ts';
@@ -40,7 +41,7 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
   const dusk = matchMedia('(prefers-color-scheme: dark)'), [dark, setDark] = createSignal(dusk.matches), turned = () => setDark(dusk.matches);
   dusk.addEventListener('change', turned);
   onCleanup(() => dusk.removeEventListener('change', turned));
-  const look = () => arranged().look, night = createMemo(() => (look().theme === 'system' ? dark() : look().theme === 'night')), asMade = createMemo(() => { const { density } = look(); return SPACES.map((_, i) => spaceAsMade(i + 1, density)); });
+  const look = createMemo(() => arranged().look), night = createMemo(() => (look().theme === 'system' ? dark() : look().theme === 'night')), asMade = createMemo(() => { const { density } = look(); return SPACES.map((_, i) => spaceAsMade(i + 1, density)); });
   const holds = (id: string): Content => ({ ...asMade().find((s) => s.content[id])?.content[id], ...content()[id] }), hold = (id: string, to: Content) => setContent((all) => ({ ...all, [id]: { ...all[id], ...to } }));
 
   createEffect(() => { groupBy(look().grouping); });
@@ -65,6 +66,18 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
   /** Puts a name on one of the visitor's lists, or takes it off. */
   function list(name: string, id: string): void { const { lists } = arranged(), had = lists.find((l) => l.name === name)?.ids.includes(id); alter(had ? 'took a name off a list' : 'put a name on a list', { lists: lists.map((l) => (l.name !== name ? l : { ...l, ids: had ? l.ids.filter((x) => x !== id) : [...l.ids, id] })) }); }
 
+  // A chart's lens is a way of looking, and undo leaves it alone. The studies under a lens and what is drawn on a name are work, and undo covers them.
+  const lensOf = (id: string): string => { const { lens } = holds(id); return lens && lensNames(arranged().lenses).includes(lens) ? lens : 'Price'; }, studiesOn = (id: string, lens = lensOf(id)): readonly StudyAt[] => arranged().studies[`${id}/${lens}`] ?? studiesOf(lens, arranged().lenses);
+  /** Changes the studies under a chart's lens. Without any, the lens is again as it was made. */
+  function restudy(id: string, what: string, to: readonly StudyAt[] | undefined, run = false): void { const { [`${id}/${lensOf(id)}`]: _, ...others } = arranged().studies; alter(what, { studies: to ? { ...others, [`${id}/${lensOf(id)}`]: [...to] } : others }, run); }
+  /** Keeps what a chart shows as a lens of the visitor's own, and turns the chart to it. */
+  function keepLens(id: string, name: string): void { const studies = [...studiesOn(id)], { lenses } = arranged(); batch(() => { restudy(id, 'kept a lens', undefined); setArranged((a) => ({ ...a, lenses: [...lenses.filter((l) => l.name !== name), { name, studies }] })); hold(id, { lens: name }); }); }
+  function dropLens(name: string): void { alter('took away a lens', { lenses: arranged().lenses.filter((l) => l.name !== name) }); }
+  const drawingsOn = (name: string): readonly Drawing[] => arranged().drawings[name] ?? [], draw = (name: string, what: string, to: Drawing[], run = false) => { const { [name]: _, ...others } = arranged().drawings; alter(what, { drawings: to.length ? { ...others, [name]: to } : others }, run); };
+
+  /** The order on a ticket that is open, for the charts of its name. A chart may move its price. */
+  const [writing, setWriting] = createSignal<{ order: Draft; move: (to: { price?: number; trigger?: number }) => void }>();
+
   const freshId = () => `p${Date.now().toString(36)}-${++made}`;
   /** Where a new pane goes. The ticket stands at the edge of the desk, the account keeps together, and the rest join the pane that has the keyboard. */
   function placed(now: Node | undefined, pane: PaneAt, from: PaneAt | undefined, apart = false): Node {
@@ -84,6 +97,8 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
       else {
         const pane: PaneAt = { id, kind, link: from?.link || (kind === 'POS' || kind === 'FUNDS' ? 0 : 1) };
         arrange(`opened ${functionOf(kind)?.name.toLowerCase() ?? kind}`, placed(now, pane, from, more.apart));
+        // One that is opened beside another of its kind begins as that one is, down to what was changed under its lenses.
+        if (more.apart && from?.kind === kind) { hold(id, content()[from.id] ?? {}); const mine = Object.entries(arranged().studies).filter(([k]) => k.startsWith(`${from.id}/`)).map(([k, s]) => [`${id}/${k.slice(from.id.length + 1)}`, s] as const); if (mine.length) setArranged((a) => ({ ...a, studies: { ...a.studies, ...Object.fromEntries(mine) } })); }
       }
       if (zoomed()) setZoomed(id);
       setFocused(id);
@@ -138,10 +153,19 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
     return line;
   }
 
+  /** What a kept layout says of its panes goes where each part belongs. The studies are part of the change that laid it. */
+  function unpack({ content: held }: Space): void {
+    setContent((all) => ({ ...all, ...Object.fromEntries(Object.entries(held).map(([id, { sets: _, ...rest }]) => [id, rest])) }));
+    const studies = Object.fromEntries(Object.entries(held).flatMap(([id, { sets }]) => Object.entries(sets ?? {}).map(([lens, s]) => [`${id}/${lens}`, s])));
+    // A lens of somebody else's comes with their layout, and joins the visitor's own.
+    const known = lensNames(arranged().lenses), theirs = new Map(Object.values(held).flatMap(({ lens, sets }) => (lens && sets?.[lens] && !known.includes(lens) ? [[lens, sets[lens]] as const] : [])));
+    if (Object.keys(studies).length) setArranged((a) => ({ ...a, studies: { ...a.studies, ...studies }, lenses: [...a.lenses, ...[...theirs].map(([name, s]) => ({ name, studies: [...s] }))] }));
+  }
+
   const run = (to: number) => { if (!controls) { say('This feed runs on its own clock'); return; } if (to > 0) speed = to; controls.speed(to); };
   return {
     feed, broker, controls, about, simulated: about.simulated, instrument: (id: string): Instrument => instruments.get(id)!, has: (id: string) => instruments.has(id),
-    arranged, look, night, root, space, visited, rootOf, focused, zoomed, flipped, said, clock, account, draft, groups, holds, hold, say, alter, list, arrange, front, open, shut, pick, paneOf, here, nameIn, intervalOf, setIntervalOf, fill, write, quoteOf, sparkOf, setFocused, freshId, dressed,
+    arranged, look, night, root, space, visited, rootOf, focused, zoomed, flipped, said, clock, account, draft, groups, holds, hold, say, alter, list, arrange, front, open, shut, pick, paneOf, here, nameIn, intervalOf, setIntervalOf, fill, write, writing, setWriting, lensOf, studiesOn, restudy, keepLens, dropLens, drawingsOn, draw, quoteOf, sparkOf, setFocused, freshId, dressed,
     /** Said once the page has its new colours, so that a canvas can read them. */
     dressedNow: () => setDressed((n) => n + 1),
     /** Turns to a workspace. */
@@ -154,9 +178,9 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
     zoom: (id = focused()) => { if (paneOf(id)) batch(() => { front(id); setFocused(id); setZoomed(zoomed() ? undefined : id); }); },
     flip: (id = focused()) => { if (paneOf(id)) setFlipped((was) => { const now = new Set(was); if (!now.delete(id)) now.add(id); return now; }); },
     /** Puts a layout on the workspace that is open, under ids of its own. */
-    lay: (what: string, laid: Space) => { const mine = renamed(laid, freshId()); batch(() => { setContent((all) => ({ ...all, ...mine.content })); arrange(what, mine.root); setZoomed(undefined); setFocused(panesOf(mine.root)[0]?.id ?? ''); }); },
+    lay: (what: string, laid: Space) => { const mine = renamed(laid, freshId()); batch(() => { arrange(what, mine.root); unpack(mine); setZoomed(undefined); setFocused(panesOf(mine.root)[0]?.id ?? ''); }); },
     /** The workspace as it stands, to be kept or sent. */
-    laid: (): Space | undefined => { const now = root(); return now && { root: now, content: Object.fromEntries(panesOf(now).flatMap((p) => { const c = holds(p.id); return Object.keys(c).length ? [[p.id, c]] : []; })) }; },
+    laid: (): Space | undefined => { const now = root(); return now && { root: now, content: Object.fromEntries(panesOf(now).flatMap((p) => { const sets = Object.fromEntries(Object.entries(arranged().studies).flatMap(([k, s]) => (k.startsWith(`${p.id}/`) ? [[k.slice(p.id.length + 1), s]] : []))), lens = lensOf(p.id); if (arranged().lenses.some((l) => l.name === lens)) sets[lens] = [...studiesOn(p.id)]; const c = { ...holds(p.id), ...(Object.keys(sets).length ? { sets } : {}) }; return Object.keys(c).length ? [[p.id, c]] : []; })) }; },
     paused: () => clock().speed === 0, pause: () => run(clock().speed === 0 ? speed : 0), run,
     pace: (way: 1 | -1) => { const at = SPEEDS.indexOf(speed as (typeof SPEEDS)[number]); run(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, at + way))]!); },
     step: (seconds: number) => { if (controls) { if (clock().speed) controls.speed(0); controls.step(seconds); } },
@@ -165,7 +189,7 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
     point: (id: string, at: { time: Time; price: number } | undefined) => { const link = untrack(() => paneOf(id)?.link); if (link) setCross((all) => ({ ...all, [link]: at && { ...at, by: id } })); },
     range: (id: string): Range | undefined => { const p = paneOf(id), r = p?.link ? range()[p.link] : undefined; return p?.link && arranged().carries[p.link].range && r?.by !== id ? r : undefined; },
     rangeTo: (id: string, from: Time, to: Time) => { const link = untrack(() => paneOf(id)?.link); if (link) setRange((all) => ({ ...all, [link]: { from, to, by: id } })); },
-    start: () => { if (link) { const mine = renamed(link, freshId()); setContent((all) => ({ ...all, ...mine.content })); arrange('opened a layout from a link', mine.root); say('This layout came with the link. Undo gives yours back'); } setFocused(panesOf(root()).find((p) => p.kind === 'WL')?.id ?? panesOf(root())[0]?.id ?? ''); if (controls) run(speed); },
+    start: () => { if (link) { const mine = renamed(link, freshId()); batch(() => { arrange('opened a layout from a link', mine.root); unpack(mine); }); say('This layout came with the link. Undo gives yours back'); } setFocused(panesOf(root()).find((p) => p.kind === 'WL')?.id ?? panesOf(root())[0]?.id ?? ''); if (controls) run(speed); },
   };
 }
 export type Shell = ReturnType<typeof createShell>;

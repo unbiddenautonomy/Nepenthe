@@ -1,5 +1,7 @@
 import type { OrderRequest, OrderType, Product, Side } from '../contract/broker.ts';
 import { INTERVALS, type Instrument, type Interval } from '../contract/feed.ts';
+import { STUDIES } from '../study/studies.ts';
+import { LENSES } from './charts.ts';
 import { FUNCTIONS, functionOf, type DeskFunction } from './functions.ts';
 
 /**
@@ -11,8 +13,11 @@ export type Hit =
   | { do: 'name'; id: string; interval?: Interval }
   | { do: 'function'; of: DeskFunction; id?: string; interval?: Interval }
   | { do: 'order'; order: Draft }
-  | { do: 'space'; at: number };
-export interface Known { instruments: readonly Instrument[]; /** The name an order is for when it gives none. */ now?: string; spaces: readonly string[] }
+  | { do: 'space'; at: number }
+  /** A study for the chart, with its inputs when they were typed. */
+  | { do: 'study'; key: string; with?: number[] }
+  | { do: 'lens'; name: string };
+export interface Known { instruments: readonly Instrument[]; /** The name an order is for when it gives none. */ now?: string; spaces: readonly string[]; /** Lenses of the visitor's own. Without this, studies and lenses are not looked for. */ lenses?: readonly string[] }
 
 const SIDES: Record<string, Side> = { B: 'buy', BUY: 'buy', S: 'sell', SELL: 'sell' };
 const PRODUCTS: Record<string, Product> = { INTRADAY: 'intraday', MIS: 'intraday', DELIVERY: 'delivery', CNC: 'delivery' };
@@ -92,6 +97,13 @@ export function hits(text: string, known: Known, most = 8): Hit[] {
   for (const i of known.instruments) { const fit = fits(whole, i.id, i.name, i.industry); if (fit) found.push([fit + (i.weight ?? 0) / 100 + (i.kind === 'share' ? 1 : 0), { do: 'name', id: i.id, ...extra }, fit === SLIP]); }
   if (!interval) for (const of of FUNCTIONS) { const fit = fits(asked, of.code, of.name, of.words); if (fit) found.push([fit - (of.later ? 20 : 0), { do: 'function', of }, fit === SLIP]); }
   known.spaces.forEach((name, i) => { const fit = fits(asked, name.toUpperCase(), name); if (fit > 60) found.push([fit - 6, { do: 'space', at: i + 1 }]); });
+  if (known.lenses) {
+    // `EMA 50` and `MACD 5 35 5` carry their inputs with them.
+    const given = words.slice(1).map(Number), typed = words.length > 1 && given.every((n) => Number.isFinite(n)), what = typed ? words[0]! : asked;
+    for (const s of STUDIES) { const fit = fits(what, s.key, s.short, `${s.name} ${s.words ?? ''}`), own = typed ? given.slice(0, s.inputs.length) : []; if (fit && (!typed || (fit > 70 && own.length))) found.push([fit - 7, { do: 'study', key: s.key, ...(own.length ? { with: s.inputs.map((i, n) => Math.max(i.least, Math.min(i.most, own[n] ?? i.at))) } : {}) }, fit === SLIP]); }
+    const asks = words[0] === 'LENS' && words.length > 1, after = asks ? words.slice(1).join(' ') : asked;
+    for (const name of [...LENSES.map((l) => l.name), ...known.lenses]) { const fit = fits(after, name.toUpperCase(), name); if (fit > SLIP) found.push([asks ? 160 : fit - 5, { do: 'lens', name }]); }
+  }
   // What was typed is taken as it stands when something starts with it, and as a slip only when nothing does.
   const meant = found.some(([fit, , slip]) => !slip && fit > 70);
   return found.filter(([, , slip]) => !(slip && meant)).sort((a, b) => b[0] - a[0]).slice(0, most).map(([, hit]) => hit);

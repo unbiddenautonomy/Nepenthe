@@ -72,7 +72,7 @@ async function trading(): Promise<void> {
   await page.getByRole('radio', { name: 'All fifty' }).tap(); await rest(page);
   const card = (await page.locator('[data-row=TITAN]').boundingBox().catch(() => null)) ?? (await page.locator('.name-row').nth(4).boundingBox())!, press = (type: string) => page.evaluate(([t, x, y]) => { const el = document.elementFromPoint(x as number, y as number)!; el.dispatchEvent(new PointerEvent(t as string, { bubbles: true, pointerType: 'touch', clientX: x as number, clientY: y as number })); if (t === 'pointerup') (el.closest('button') ?? el as HTMLElement).click(); }, [type, 40, Math.min(card.y, 600) + 20] as const);
   await press('pointerdown'); await rest(page, 700); const shows = await page.locator('.peek .level').count(); await press('pointerup'); await rest(page);
-  want('a finger held on a name shows its card, and letting go opens nothing', shows === 5 && await page.locator('.peek').count() === 0 && await page.locator('.markets').isVisible(), `${shows} levels`);
+  want('a finger held on a name shows its card, and letting go opens nothing', shows === 3 && await page.locator('.peek').count() === 0 && await page.locator('.markets').isVisible(), `${shows} levels`);
   const canvas = await page.locator('.plot canvas').first().elementHandle();
   await page.locator('[data-row=TITAN]').tap();
   want('a name opens its chart', await chart.textContent() === 'TITAN™' && await page.locator('.plot').isVisible());

@@ -6,7 +6,7 @@ import { useShell } from './state.ts';
 export const onMac = /Mac|iPhone|iPad/.test(navigator.platform);
 export const KeyFor = (p: { of: Action }): JSX.Element => { const at = useShell(); return <kbd>{written(keyFor(p.of, at.arranged().keys), onMac)}</kbd>; };
 
-const PARTS = ['Trade', 'Panes', 'Time', 'Desk'] as const;
+const PARTS = ['Trade', 'Chart', 'Panes', 'Time', 'Desk'] as const;
 export function KeyList(p: { fixed?: boolean }): JSX.Element {
   const at = useShell(), [waits, setWaits] = createSignal<Action>(), [wrong, setWrong] = createSignal('');
   const take = (action: Action) => (e: KeyboardEvent) => {

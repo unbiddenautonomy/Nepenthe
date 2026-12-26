@@ -1,4 +1,5 @@
 import { INTERVALS, type Interval } from '../contract/feed.ts';
+import { AIDS, lensName, readDrawings, readLenses, readSets, readStudies, TYPES, type Drawing, type MyLens, type StudyAt } from './charts.ts';
 import { ACTION_NAMES, type Keys } from './keys.ts';
 import { stacksOf, type Group, type Node, type PaneAt, type Part } from './layout.ts';
 import { listName, type MyList } from './lists.ts';
@@ -11,7 +12,7 @@ export interface Carries { interval: boolean; crosshair: boolean; range: boolean
 export interface Kept { name: string; space: Space }
 
 /** All that undo covers. A workspace that nobody has touched is left out, and comes as it was made. */
-export interface Arranged { look: Look; keys: Keys; carries: Record<Exclude<Group, 0>, Carries>; spaces: Record<number, Node | null>; mine: Kept[]; /** The visitor's own lists of names. */ lists: MyList[] }
+export interface Arranged { look: Look; keys: Keys; carries: Record<Exclude<Group, 0>, Carries>; spaces: Record<number, Node | null>; mine: Kept[]; /** The visitor's own lists of names. */ lists: MyList[]; /** Studies a visitor changed, by chart and lens, their own lenses, and what they drew on each name. */ studies: Record<string, StudyAt[]>; lenses: MyLens[]; drawings: Record<string, Drawing[]> }
 /** All that is kept on the device. */
 export interface Saved { v: 1; arranged: Arranged; /** What each pane holds, and what each group is on. Picking a name is no change to the desk, so undo leaves these alone. */ content: Record<string, Content>; groups: Record<Exclude<Group, 0>, { name: string; interval: Interval }>; space: number }
 
@@ -19,7 +20,7 @@ const only: Carries = { interval: false, crosshair: false, range: false };
 export const LOOK: Look = { theme: 'system', accent: 'blue', density: 'comfortable', grouping: 'lakh', send: 'slide' };
 /** The second group comes with its crosshair linked, because the Charts workspace shows one name four ways. */
 export const asMade = (name: string): Saved => ({
-  v: 1, arranged: { look: LOOK, keys: {}, carries: { 1: only, 2: { ...only, crosshair: true }, 3: only, 4: only }, spaces: {}, mine: [], lists: [] },
+  v: 1, arranged: { look: LOOK, keys: {}, carries: { 1: only, 2: { ...only, crosshair: true }, 3: only, 4: only }, spaces: {}, mine: [], lists: [], studies: {}, lenses: [], drawings: {} },
   content: {}, groups: { 1: { name, interval: '1m' }, 2: { name, interval: '5m' }, 3: { name, interval: '15m' }, 4: { name, interval: '1d' } }, space: 1,
 });
 
@@ -30,7 +31,7 @@ const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 const oneOf = <T>(x: unknown, of: readonly T[]): T | undefined => of.find((o) => o === x);
 const NAME = /^[A-Z0-9][A-Z0-9&-]{0,23}$/, ID = /^[a-z0-9-]{1,40}$/;
 const text = (x: unknown, shape: RegExp): string | undefined => (typeof x === 'string' && shape.test(x) ? x : undefined);
-const LIMITS = { depth: 8, panes: 24, kept: 40, lists: 20, names: 60 };
+const LIMITS = { depth: 8, panes: 24, kept: 40, lists: 20, names: 60, versus: 4 };
 
 function readNode(x: unknown, seen: Set<string>, depth = 0): Node | undefined {
   const o = thing(x), id = text(o['id'], ID);
@@ -53,7 +54,9 @@ function readNode(x: unknown, seen: Set<string>, depth = 0): Node | undefined {
 function readContent(x: unknown): Record<string, Content> {
   return Object.fromEntries(Object.entries(thing(x)).filter(([id]) => ID.test(id)).slice(0, 400).map(([id, c]) => {
     const o = thing(c), name = text(o['name'], NAME), interval = oneOf(o['interval'], INTERVALS), choice = text(o['choice'], /^[+#]?[\p{L}\p{N}_][\p{L}\p{M}\p{N}_ ,&'’().-]{0,47}$/u), sort = text(o['sort'], /^-?[a-z]{1,12}$/);
-    return [id, { ...(name ? { name } : {}), ...(interval ? { interval } : {}), ...(choice ? { choice } : {}), ...(sort ? { sort } : {}) }];
+    const type = oneOf(o['type'], TYPES), lens = typeof o['lens'] === 'string' ? lensName(o['lens']) : undefined, versus = list(o['versus']).flatMap((n) => text(n, NAME) ?? []).slice(0, LIMITS.versus), aids = AIDS.filter((a) => list(o['aids']).includes(a));
+    const sets = Object.fromEntries(Object.entries(thing(o['sets'])).slice(0, 40).flatMap(([l, s]) => (lensName(l) === l ? [[l, readStudies(s)]] : [])));
+    return [id, { ...(Object.keys(sets).length ? { sets } : {}), ...(typeof o['tools'] === 'boolean' ? { tools: o['tools'] } : {}), ...(typeof o['signs'] === 'boolean' ? { signs: o['signs'] } : {}), ...(type ? { type } : {}), ...(lens ? { lens } : {}), ...(versus.length ? { versus } : {}), ...(aids.length ? { aids } : {}), ...(name ? { name } : {}), ...(interval ? { interval } : {}), ...(choice ? { choice } : {}), ...(sort ? { sort } : {}) }];
   }));
 }
 const readSpace = (x: unknown): Space | undefined => { const o = thing(x), root = readNode(o['root'], new Set()); return root && { root, content: readContent(o['content']) }; };
@@ -78,12 +81,13 @@ export function read(written: string | null | undefined, name: string): Saved {
       spaces: Object.fromEntries(SPACES.flatMap((_, i): [number, Node | null][] => { const at = i + 1, was = spaces[at]; if (was === null) return [[at, null]]; const root = readNode(was, new Set()); return root ? [[at, root]] : []; })),
       mine: list(a['mine']).slice(0, LIMITS.kept).flatMap((m) => { const l = thing(m), called = text(l['name'], /^.{1,40}$/), space = readSpace(l['space']); return called && space ? [{ name: called, space }] : []; }),
       lists: list(a['lists']).slice(0, LIMITS.lists).flatMap((m) => { const l = thing(m), called = typeof l['name'] === 'string' ? listName(l['name']) : undefined; return called ? [{ name: called, ids: [...new Set(list(l['ids']).flatMap((i) => text(i, NAME) ?? []))].slice(0, LIMITS.names) }] : []; }),
+      studies: readSets(a['studies']), lenses: readLenses(a['lenses']), drawings: readDrawings(a['drawings']),
     },
   };
 }
 
 /** A layout as a piece of a web address, and back. It holds the arrangement and nothing of the account. */
-export const toLink = (space: Space): string => btoa(JSON.stringify(space)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+export const toLink = (space: Space): string => btoa(JSON.stringify(space).replaceAll(/[\u0080-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 export function fromLink(code: string): Space | undefined {
   if (code.length > 20_000) return undefined;
   try { return readSpace(JSON.parse(atob(code.replaceAll('-', '+').replaceAll('_', '/')))); } catch { return undefined; }

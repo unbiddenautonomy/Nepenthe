@@ -1,8 +1,9 @@
 import type { Group, Least, Node, PaneAt, Part, Stack } from './layout.ts';
 import type { Interval } from '../contract/feed.ts';
+import type { Aid, ChartType, StudyAt } from './charts.ts';
 
 /** What a pane remembers of its own, for when no link says otherwise. */
-export interface Content { name?: string; interval?: Interval; /** A choice inside the pane, such as which list it shows. */ choice?: string; /** The column its rows are in order of, with a minus for the largest first. */ sort?: string }
+export interface Content { name?: string; interval?: Interval; /** A choice inside the pane, such as which list it shows. */ choice?: string; /** How a chart draws its bars, the lens it is on, the names it compares with, and the drawing aids that are on. */ type?: ChartType; lens?: string; versus?: readonly string[]; aids?: readonly Aid[]; /** Whether its drawing tools and its vital signs are out, once a hand has said so. */ tools?: boolean; signs?: boolean; /** The studies changed under each lens. They are here only while a layout is kept or sent, and otherwise where undo can reach them. */ sets?: Readonly<Record<string, StudyAt[]>>; /** The column its rows are in order of, with a minus for the largest first. */ sort?: string }
 export type Density = 'comfortable' | 'compact' | 'pro';
 
 export const SPACES = ['Trade', 'Charts', 'Options', 'Flow', 'Markets', 'News', 'Study', 'Play'] as const;

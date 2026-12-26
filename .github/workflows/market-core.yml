@@ -40,6 +40,8 @@ jobs:
         run: for engine in chromium firefox webkit; do npm run shell-test -w @nepenthe/dtx -- $engine || exit 1; done
       - name: Orders, drawings and special bars on the chart library
         run: npm run chart-test -w @nepenthe/dtx
+      - name: The desk's own chart, its lenses, studies, drawings, orders and vital signs
+        run: for engine in chromium firefox webkit; do npm run graph-test -w @nepenthe/dtx -- $engine || exit 1; done
       - name: The phone's desk, at three widths and on its side
         run: npm run pocket-test -w @nepenthe/dtx -- chromium && npm run pocket-test -w @nepenthe/dtx -- webkit
   measures:

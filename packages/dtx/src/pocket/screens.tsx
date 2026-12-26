@@ -5,7 +5,7 @@ import type { Quote } from '../contract/feed.ts';
 import { hits } from '../desk/command.ts';
 import { timeText } from '../desk/table.ts';
 import { held, LIVE, profit, PRODUCT, STATE, termsOf, working } from '../panes/blotter.tsx';
-import { Chart, Intervals } from '../panes/chart.tsx';
+import { Chart, Intervals, LensChips } from '../panes/chart.tsx';
 import { WAITING } from '../panes/desk.tsx';
 import { createList, listTitle } from '../panes/lists.tsx';
 import { LastOf } from '../panes/parts.tsx';
@@ -16,6 +16,7 @@ import { Icon } from '../ui/icons.tsx';
 import { named } from '../ui/mark.ts';
 import { Choice } from '../ui/pane.tsx';
 import { Spark } from '../ui/spark.tsx';
+import { createSigns, SignList } from '../panes/signs.tsx';
 import { BOOKS, PAGES, usePocket, type Page } from './state.ts';
 
 /** The three lists at hand. The rest, and the visitor's own, are on the sheet beside them. */
@@ -63,7 +64,7 @@ export function Deck(p: { shown: () => boolean }): JSX.Element {
       onPointerUp={(e) => { if (!from) return; const x = e.clientX - from.x, y = e.clientY - from.y; from = undefined; if (Math.abs(x) > SWIPE && Math.abs(x) > 2 * Math.abs(y)) turn(x < 0 ? 1 : -1); }}>
       <header class="title"><Name of={pocket.name()} /><span class="tally"><LastOf id={pocket.name()} /></span></header>
       <div class="pages" role="tablist" aria-label="Pages for this name" ref={tabs} onKeyDown={key}><For each={PAGES}>{(n) => <button role="tab" aria-selected={pocket.page() === n} tabindex={pocket.page() === n ? 0 : -1} onClick={() => pocket.setPage(n)}>{n}</button>}</For></div>
-      <div class="page chart-page" hidden={pocket.page() !== 'Chart'}><div class="lenses"><Intervals at={chart} /></div><div class="chart"><Chart at={chart} /></div></div>
+      <div class="page chart-page" hidden={pocket.page() !== 'Chart'}><LensChips at={chart} more={() => pocket.setSheet('lens')} /><div class="chart"><Chart at={chart} phone /><Intervals at={chart} phone /></div></div>
       <Show when={pocket.page() === 'Depth'}><div class="page quote"><Depth at={depth} phone /></div></Show>
       <Show when={pocket.page() === 'About'}><About id={pocket.name()} /></Show>
       <Show when={LATER[pocket.page()]}>{(what) => <div class="page later"><p>{what()}</p></div>}</Show>
@@ -76,13 +77,14 @@ const YEAR = 250;
 /** Who the company is, how far it has ranged, and who it is measured against. */
 function About(p: { id: string }): JSX.Element {
   return <Show when={p.id} keyed>{(id) => {
-    const at = useShell(), i = at.instrument(id), quote = at.quoteOf(id), peers = at.about.instruments.filter((x) => x.industry && x.industry === i.industry && x.id !== id), [year, setYear] = createSignal<{ low: number; high: number }>();
+    const at = useShell(), i = at.instrument(id), quote = at.quoteOf(id), signs = createSigns(() => id, () => true), peers = at.about.instruments.filter((x) => x.industry && x.industry === i.industry && x.id !== id), [year, setYear] = createSignal<{ low: number; high: number }>();
     createEffect(() => { let gone = false; onCleanup(() => { gone = true; }); void at.feed.candles(id, '1d', 0, Infinity).then((all) => { const last = all.slice(-YEAR); if (!gone && last.length) setYear({ low: Math.min(...last.map((c) => c.low)), high: Math.max(...last.map((c) => c.high)) }); }); });
     const place = () => { const y = year(), now = quote()?.last ?? i.previousClose; return y ? Math.max(0, Math.min(1, (now - y.low) / (y.high - y.low || 1))) : 0; }, fact = (name: string, value: JSX.Element) => <div><dt>{name}</dt><dd>{value}</dd></div>;
     return (
       <div class="page about-page">
         <h3><Real name={i.name} /></h3><Show when={i.industry}><p><Real name={i.industry} /></p></Show>
         <Show when={year()}>{(y) => <div class="range"><span><small>A year’s low</small><Price of={y().low / 100} /></span><i style={{ '--at': `${place() * 100}%` }} aria-hidden="true" /><span><small>A year’s high</small><Price of={y().high / 100} /></span></div>}</Show>
+        <Show when={i.kind === 'share'}><h4>Vital signs</h4><SignList of={signs()} name={id} /></Show>
         <dl class="facts-list">
           <Show when={i.weight}>{(w) => fact('Share of the index', <span class="num">{w().toFixed(2)}%</span>)}</Show>
           {fact('Previous close', <Price of={i.previousClose / 100} />)}

@@ -3,11 +3,14 @@ import { createMemo, createSignal, For, onCleanup, onMount, Show, type JSX } fro
 import type { Draft } from '../desk/command.ts';
 import { hits, type Hit } from '../desk/command.ts';
 import { functionOf } from '../desk/functions.ts';
+import { studyOf } from '../study/studies.ts';
+import { LENSES } from '../desk/charts.ts';
 import { SPACES } from '../desk/spaces.ts';
 import { Change, count, Name, Price, Real, rupees } from '../ui/figures.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { named } from '../ui/mark.ts';
 import { KeyFor } from './keys.tsx';
+import { openFunction, openLens, openStudy } from './open.ts';
 import { useShell } from './state.ts';
 
 export const orderText = (o: Draft): string => `${o.side === 'buy' ? 'Buy' : 'Sell'} ${o.qty ? count(o.qty) : ''}`.trimEnd();
@@ -22,7 +25,7 @@ export function CommandLine(): JSX.Element {
   const at = useShell(), [text, setText] = createSignal(''), [open, setOpen] = createSignal(false), [on, setOn] = createSignal(0);
   let input!: HTMLInputElement, before: Element | null = null;
   const name = () => at.nameIn(at.here()), starts = (): Hit[] => ['GP', 'Q', 'TICKET', 'POS', 'KEYS'].map((code) => ({ do: 'function', of: functionOf(code)!, ...(code === 'POS' || code === 'KEYS' ? {} : { id: name() }) }));
-  const found = createMemo((): Hit[] => (!open() ? [] : text().trim() ? hits(text(), { instruments: at.about.instruments, now: name(), spaces: SPACES }) : starts()));
+  const found = createMemo((): Hit[] => (!open() ? [] : text().trim() ? hits(text(), { instruments: at.about.instruments, now: name(), spaces: SPACES, lenses: at.arranged().lenses.map((l) => l.name) }) : starts()));
   const close = (back = true) => { setOpen(false); setText(''); setOn(0); if (back) { input.blur(); if (before instanceof HTMLElement && before !== document.body && before.isConnected) before.focus({ preventScroll: true }); } };
   onMount(() => {
     const call = () => { if (document.activeElement !== input) before = document.activeElement; input.focus(); };
@@ -37,9 +40,9 @@ export function CommandLine(): JSX.Element {
     if (hit.do === 'space') at.go(hit.at);
     else if (hit.do === 'name') { if (hit.interval || apart) at.open('GP', { name: hit.id, apart, ...(hit.interval ? { interval: hit.interval } : {}) }); else at.pick(hit.id); }
     else if (hit.do === 'order') at.write(hit.order);
-    else if (hit.of.code === 'B') at.write({ instrument: hit.id ?? name(), side: 'buy', type: 'market' });
-    else if (hit.of.code === 'DATA') at.flip();
-    else at.open(hit.of.code, { apart, ...(hit.id ? { name: hit.id } : {}), ...(hit.interval ? { interval: hit.interval } : {}) });
+    else if (hit.do === 'study') openStudy(at, hit.key, hit.with);
+    else if (hit.do === 'lens') openLens(at, hit.name);
+    else openFunction(at, hit.of.code, { apart, ...(hit.id ? { name: hit.id } : {}), ...(hit.interval ? { interval: hit.interval } : {}) });
   }
   const keyed = (e: KeyboardEvent) => {
     const n = found().length, step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
@@ -54,6 +57,8 @@ export function CommandLine(): JSX.Element {
       case 'name': return <><b><Name of={hit.id} />{hit.interval ? ` ${hit.interval}` : ''}</b><span>{at.instrument(hit.id).kind === 'index' ? 'Index' : <Real name={at.instrument(hit.id).name} />}</span><Last id={hit.id} /></>;
       case 'order': return <><b classList={{ up: hit.order.side === 'buy', down: hit.order.side === 'sell' }}>{orderText(hit.order)} <Name of={hit.order.instrument} /></b><span>{hit.order.qty ? terms(hit.order) : 'Open the ticket'}</span><small>Fills the ticket</small></>;
       case 'space': return <><b>{SPACES[hit.at - 1]}</b><span>Workspace</span><kbd>{hit.at}</kbd></>;
+      case 'study': { const s = studyOf(hit.key)!; return <><b>{s.short}{hit.with ? ` ${hit.with.join(' ')}` : ''}</b><span>{s.name}</span><small>Goes on the chart</small></>; }
+      case 'lens': return <><b>{hit.name}</b><span>{LENSES.find((l) => l.name === hit.name)?.asks ?? 'A lens of your own'}</span><small>Lens</small></>;
       default: return <><b>{hit.id ? <Name of={hit.id} /> : null} {hit.of.name}</b><span class="code">{hit.of.code}</span><Show when={hit.of.later}><small>{hit.of.later}</small></Show></>;
     }
   };

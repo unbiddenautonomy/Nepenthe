@@ -99,6 +99,10 @@ test('charts join history to the live day without a seam, on every interval', ()
   }
   const volume = (interval: '1m' | '15m' | '1h') => feed.candles(id, interval, ...ALL).reduce((a, c) => a + c.volume, 0);
   assert.deepEqual([volume('15m'), volume('1h')], [volume('1m'), volume('1m')]);
+  // Who arrived is known for today and not for the days before, and it adds up on every interval.
+  const prints = feed.prints(id, 0), arrived = (side: 'buy' | 'sell') => prints.reduce((a, t) => a + (t.side === side ? t.qty : 0), 0);
+  for (const interval of ['1m', '15m', '1d', '100t'] as const) { const bars = feed.candles(id, interval, ...ALL).filter((c) => c.bought !== undefined), sum = (of: 'bought' | 'sold') => bars.reduce((a, c) => a + c[of]!, 0); assert.deepEqual([sum('bought'), sum('sold')], [arrived('buy'), arrived('sell')], interval); assert.ok(bars.every((c) => clockOf(c.time) >= DATE)); }
+  const counted = feed.candles(id, '100t', ...ALL); assert.ok(counted.length === Math.ceil(prints.length / 100) && sound(counted) && counted.reduce((a, c) => a + c.volume, 0) === prints.reduce((a, t) => a + t.qty, 0));
   assert.deepEqual(feed.candles(id, '1h', ...ALL).slice(-4).map((c) => clockOf(c.time).slice(11)), ['09:15', '10:15', '11:15', '12:15']);
   assert.equal(feed.candles(id, '1d', ...ALL).length, 501);
   assert.ok(feed.candles(id, '1w', ...ALL).every((c, i, all) => i === 0 || c.time - all[i - 1]!.time >= 3 * 86_400));

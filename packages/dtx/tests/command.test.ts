@@ -11,12 +11,13 @@ import { COMPANIES } from '@nepenthe/market-core';
 
 const instruments: readonly Instrument[] = deskOf('command', undefined, COMPANIES.map((c) => c.id)).feed.about.instruments;
 const known = { instruments, now: 'RELIANCE', spaces: SPACES };
-const says = (h: Hit | undefined): string => (!h ? 'nothing' : h.do === 'name' ? `${h.id}${h.interval ? ` ${h.interval}` : ''}` : h.do === 'function' ? `${h.of.code}${h.id ? ` of ${h.id}` : ''}${h.interval ? ` ${h.interval}` : ''}` : h.do === 'space' ? `space ${h.at}` : JSON.stringify(h.order));
+const says = (h: Hit | undefined): string => (!h ? 'nothing' : h.do === 'name' ? `${h.id}${h.interval ? ` ${h.interval}` : ''}` : h.do === 'function' ? `${h.of.code}${h.id ? ` of ${h.id}` : ''}${h.interval ? ` ${h.interval}` : ''}` : h.do === 'space' ? `space ${h.at}` : h.do === 'order' ? JSON.stringify(h.order) : h.do);
 const first = (text: string) => says(hits(text, known)[0]);
 
-test('there are 104 functions, in the plan’s ten groups, and every pane but one opens from one', () => {
-  assert.deepEqual(GROUPS.map((g) => FUNCTIONS.filter((f) => f.group === g).length), [10, 9, 17, 7, 8, 7, 13, 17, 6, 10]);
-  assert.equal(new Set(FUNCTIONS.map((f) => f.code)).size, 104);
+test('there are 111 functions, in the plan’s ten groups, and every pane but one opens from one', () => {
+  assert.deepEqual(GROUPS.map((g) => FUNCTIONS.filter((f) => f.group === g).length), [11, 9, 17, 7, 10, 7, 14, 19, 7, 10]);
+  assert.equal(new Set(FUNCTIONS.map((f) => f.code)).size, 111);
+  assert.deepEqual(FUNCTIONS.filter((f) => !f.later !== !!f.takes).map((f) => f.code), [], 'what can be opened says what may be typed beside it');
   assert.deepEqual(Object.keys(KINDS).filter((k) => !functionOf(k) || functionOf(k)!.later), ['SOON']);
 });
 
@@ -29,6 +30,12 @@ test('the line finds a name, a function, or both, in plain words and with a slip
   assert.ok(hits('b', known).some((h) => h.do === 'name' && h.id === 'BEL'), 'a side alone may be the start of a name');
   assert.ok(hits('tata', known).every((h) => h.do === 'name'), 'TATA is not a slip for DATA');
   assert.ok(hits('bank', known).length > 3 && hits('bank', known, 3).length === 3);
+});
+
+test('a study or a lens can be typed, and its lengths with it', () => {
+  const chart = { ...known, lenses: ['My own'] }, top = (text: string) => { const h = hits(text, chart)[0]; return h?.do === 'study' ? [h.key, ...(h.with ?? [])].join(' ') : h?.do === 'lens' ? `lens ${h.name}` : says(h); };
+  for (const [text, want] of [['rsi', 'RSI'], ['ema 50', 'EMA 50'], ['macd 5 35 5', 'MACD 5 35 5'], ['rsi 9999', 'RSI 400'], ['bollinger bands', 'BB'], ['supertrend', 'ST'], ['lens trend', 'lens Trend'], ['momentum', 'lens Momentum'], ['my own', 'lens My own'], ['CMP TCS', 'CMP of TCS'], ['INFY', 'INFY'], ['indicators', 'IND']] as const) assert.equal(top(text), want, text);
+  assert.ok(hits('rsi', known).every((h) => h.do !== 'study'), 'nothing looks for studies where there is no chart');
 });
 
 test('an order can be typed whole', () => {

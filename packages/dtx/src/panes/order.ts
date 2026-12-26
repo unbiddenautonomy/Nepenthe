@@ -1,5 +1,5 @@
 /** The order being written. The laptop's ticket and the phone's are two faces of this, and so is its line on a chart. */
-import { createEffect, createMemo, createSignal, on, untrack, type Accessor } from 'solid-js';
+import { createEffect, createMemo, createSignal, on, onCleanup, untrack, type Accessor } from 'solid-js';
 import type { MarginQuote, OrderRequest, OrderType, Product, Side } from '../contract/broker.ts';
 import { useShell } from '../shell/state.ts';
 import { count, rupees } from '../ui/figures.tsx';
@@ -12,7 +12,7 @@ export const keyOf = <T extends string>(of: Record<T, string>, v: string): T => 
 export function createOrder(name: Accessor<string>, shown: Accessor<boolean>, written?: () => void) {
   const at = useShell(), quote = createMemo(() => at.quoteOf(name())), i = () => at.instrument(name());
   const [side, setSide] = createSignal<Side>('buy'), [product, setProduct] = createSignal<Product>('intraday'), [type, setType] = createSignal<OrderType>('market'), [qty, setQty] = createSignal(100), [price, setPrice] = createSignal(0), [trigger, setTrigger] = createSignal(0), [validity, setValidity] = createSignal<OrderRequest['validity']>('day');
-  const [needs, setNeeds] = createSignal<MarginQuote>(), [answer, setAnswer] = createSignal<{ good: boolean; says: string }>();
+  const [needs, setNeeds] = createSignal<MarginQuote>(), [answer, setAnswer] = createSignal<{ good: boolean; says: string }>(), [sent, setSent] = createSignal<OrderRequest>();
   const last = () => quote()()?.last ?? i().previousClose, snap = (n: number) => Math.round(n / i().tick) * i().tick, priced = () => type() === 'limit' || type() === 'stop limit', waits = () => type() === 'stop' || type() === 'stop limit';
   /** Prices to begin from: a limit where the order would rest, and a stop half a percent beyond the last price. */
   const suggest = () => { const way = side() === 'buy' ? 1 : -1, q = quote()(), stop = snap(last() * (1 + way * 0.005)); setTrigger(stop); setPrice(type() === 'stop limit' ? stop + way * 2 * i().tick : (side() === 'buy' ? q?.bid : q?.ask) || last()); };
@@ -24,12 +24,15 @@ export function createOrder(name: Accessor<string>, shown: Accessor<boolean>, wr
   let asked = 0;
   createEffect(() => { const o = order(); at.account(); quote()()?.last; if (!shown()) return; const mine = ++asked; void at.broker.margin([o]).then((m) => { if (mine === asked) setNeeds(m); }); });
 
+  // Its price stands on every chart of the name while the ticket is open, and may be moved from there. An order at market has none, and one that has been sent stands there as itself.
+  createEffect(() => { const o = order(), there = shown() && o.type !== 'market' && o !== sent(); if (!there) return; at.setWriting({ order: o, move: (to) => { if (to.price) setPrice(to.price); if (to.trigger) setTrigger(to.trigger); } }); onCleanup(() => at.setWriting(undefined)); });
+
   const words = () => `${side() === 'buy' ? 'Buy' : 'Sell'} ${count(qty())} ${type() === 'market' ? 'at market' : type() === 'stop' ? `past ${rupees(trigger() / 100)}` : `at ${rupees(price() / 100)}`}`;
   /** Sends it, and says whether the broker took it. */
   async function send(): Promise<boolean> {
     const o = untrack(order), text = `${words()}, ${named(o.instrument)}`, ack = await at.broker.place(o);
     setAnswer(ack.ok ? { good: true, says: `Sent: ${text}` } : { good: false, says: ack.refusal.says });
-    if (ack.ok) at.say(`Sent: ${text}`);
+    if (ack.ok) { setSent(o); at.say(`Sent: ${text}`); }
     return ack.ok;
   }
   return {

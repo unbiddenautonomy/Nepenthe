@@ -8,7 +8,7 @@ import { gather, renko, TimeLine, type Bar } from '../src/chart/bars.ts';
 import { Footprint } from '../src/chart/footprint.ts';
 import { Level } from '../src/chart/level.ts';
 import { candleLook, chartLook, readInks } from '../src/chart/theme.ts';
-import { TrendLine } from '../src/chart/trend-line.ts';
+import { TrendLine } from './trend-line.ts';
 import { minutes, split, weekdays } from './sample.ts';
 
 const inks = readInks(document.body), TICK = 0.1;

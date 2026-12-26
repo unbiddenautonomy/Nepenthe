@@ -34,7 +34,8 @@ export function spaceAsMade(at: number, density: Density): Space {
     if (at === 1 && density === 'comfortable') return split('row', [only('WL', 1), 304, 'px'], [split('column', [only('GP', 1), 1], [only('POS', 0), 56, 'px']), 1], [only('TICKET', 1), 296, 'px']);
     if (at === 1) return split('row', [only('WL', 1), 304, 'px'], [split('column', [only('GP', 1), 1], [stack(pane('POS', 0), pane('ORD', 0), pane('TRD', 0), pane('FUNDS', 0)), 172, 'px']), 1], [split('column', [only('TICKET', 1), 352, 'px'], [only('Q', 1), 1]), 306, 'px']);
     if (at === 2) {
-      const grid = (a: Interval, b: Interval) => split('column', [only('GP', 2, { interval: a }), 1], [only('GP', 2, { interval: b }), 1]);
+      // Four charts of one name would say its vital signs four times.
+      const one = (interval: Interval) => only('GP', 2, { interval, signs: false }), grid = (a: Interval, b: Interval) => split('column', [one(a), 1], [one(b), 1]);
       return split('row', [only('WL', 2), 248, 'px'], [grid('1m', '5m'), 1], [grid('15m', '1d'), 1]);
     }
     if (at === 4) return split('row', [only('Q', 1), 320, 'px'], [split('column', [only('GP', 1), 1], [only('POS', 0), 56, 'px']), 1], [only('TAPE', 1), 280, 'px']);

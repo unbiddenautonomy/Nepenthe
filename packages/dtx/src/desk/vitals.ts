@@ -22,6 +22,8 @@ export interface Sign {
   name: (typeof SIGNS)[number];
   /** As few words as will do, and the same said in full. */
   brief: string; says: string;
+  /** When it began, for a sign that knows. */
+  since?: string;
   /** The numbers it comes from. */
   why: string;
   way: -1 | 0 | 1;
@@ -124,7 +126,7 @@ export class Past {
       { name: 'Activity', more: 'Busier', ...volume, ...(volume.rank === undefined ? { ...unread, why: few(volume.cases) } : { way: 0, brief: `${times}× usual`, says: `${times} times usual`, why: `${brief(mine.volume)} shares by ${at}, where ${brief(usual)} is usual.` }) },
       { name: 'Cost', more: 'Cheaper', ...cost, ...(cheap === undefined ? { ...unread, ...(known(mine.perTick) ? { why: gap + few(cost.cases) } : { brief: 'Too quiet', says: 'Too quiet to say', why: `${gap}The price has not moved in the last half hour.` }) } : { way: 0, brief: cheap, says: cheap === 'Usual' ? 'About what it usually costs to trade' : `${cheap} to trade today`, why: `${gap}In the last half hour ₹${brief(mine.perTick / 100)} traded for each tick it moved.` }) },
       { name: 'Pressure', more: 'Stronger', cases: 0, ...pushed(undefined) },
-      { name: 'State', ...(state?.is === 'volatile' ? { more: 'Wider', ...span } : { more: 'Straighter', ...straight }), ...(state && going ? { way: state.is === 'up' ? 1 : state.is === 'down' ? -1 : 0, brief: `${going} since ${clock(state.since)}`, says: `${going} since ${clock(state.since)}`, why: `Of the ground it covered in the last half hour, ${Math.round(mine.straight * 100)}% led somewhere, and a third makes a trend. Its range is ${(mine.span / this.usualSpan(by)).toFixed(1)} times what is usual now, and ${WILD} is volatile.` } : { way: 0, brief: 'Too early', says: 'Too early to say', why: `It takes ${LEAST} minutes from the open.` }) },
+      { name: 'State', ...(state?.is === 'volatile' ? { more: 'Wider', ...span } : { more: 'Straighter', ...straight }), ...(state && going ? { way: state.is === 'up' ? 1 : state.is === 'down' ? -1 : 0, brief: going, since: clock(state.since), says: `${going} since ${clock(state.since)}`, why: `Of the ground it covered in the last half hour, ${Math.round(mine.straight * 100)}% led somewhere, and a third makes a trend. Its range is ${(mine.span / this.usualSpan(by)).toFixed(1)} times what is usual now, and ${WILD} is volatile.` } : { way: 0, brief: 'Too early', says: 'Too early to say', why: `It takes ${LEAST} minutes from the open.` }) },
     ] };
   }
 }

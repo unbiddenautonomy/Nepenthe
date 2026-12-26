@@ -207,7 +207,10 @@ async function signs(): Promise<void> {
   const peek = await page.locator('.peek .sign b').allTextContents(), box = (await page.locator('.peek').boundingBox())!;
   want('the Peek card has them too, and stays on the screen', peek.length === 6 && !peek.slice(0, 4).includes('…') && box.y >= 0 && box.y + box.height <= 900, `${peek.join(', ')}, ${Math.round(box.height)} px tall`);
   await page.keyboard.up('Alt'); await page.keyboard.press('2'); await page.waitForTimeout(500);
-  want('four small charts keep their room for the bars', await page.locator('.plot>.signs:visible').count() === 0);
+  want('four charts of one name do not say it four times', await page.locator('.plot>.signs:visible').count() === 0);
+  await page.keyboard.press('1'); await page.setViewportSize({ width: 1180, height: 700 }); await page.waitForTimeout(500); await read();
+  const row = await page.locator('.plot>.signs').evaluate((e) => { const all = [...e.children].map((c) => c.getBoundingClientRect()), r = e.getBoundingClientRect(); return { wide: Math.round(r.width), over: Math.round(all.at(-1)!.right - r.right), least: Math.round(Math.min(...all.slice(1).map((c, i) => c.left - all[i]!.right))) }; });
+  want('and they fit over the chart of a small laptop', row.over <= 0 && row.least >= 6, `${row.wide} px wide, at least ${row.least} px between two`);
   await page.context().close();
   const small = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, ...(engine === 'firefox' ? {} : { isMobile: true }) });
   await small.getByRole('tab', { name: 'About' }).tap(); await small.locator('.about-page .signlist').waitFor();

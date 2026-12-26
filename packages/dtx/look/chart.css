@@ -98,6 +98,7 @@
 :is(.sign,.signlist) b.up{color:var(--up)}:is(.sign,.signlist) b.down{color:var(--down)}
 :is(.sign,.signlist) b:is(.up,.down)::before{content:"";display:inline-block;border:solid transparent;border-width:0 3.5px 5px;border-bottom-color:currentColor;margin-right:5px;vertical-align:1.5px}
 :is(.sign,.signlist) b.down::before{border-width:5px 3.5px 0;border-top-color:currentColor;border-bottom-color:transparent}
+.sign em{font-style:normal}@container (max-width:600px){.plot>.signs{gap:0 8px;padding:4px 10px 6px}.plot>.signs em{display:none}}
 .among{position:relative;display:block;height:2px;margin-top:3px;border-radius:1px;background:var(--line)}
 .among::after{content:"";position:absolute;left:clamp(0px,calc(var(--at) - 3px),calc(100% - 6px));top:-1px;width:6px;height:4px;border-radius:2px;background:var(--fg)}
 .among.none{opacity:.5}.among.none::after{display:none}

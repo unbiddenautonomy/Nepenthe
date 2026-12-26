@@ -66,7 +66,7 @@ const wayOf = (s: Sign | undefined) => (s?.way ? (s.way > 0 ? 'up' : 'down') : '
 
 /** Six cells, each a word or two. Pressing them says all there is to say. */
 export function SignCells(p: { of: Vitals | undefined }): JSX.Element {
-  return <For each={SIGNS}>{(name, i) => { const sign = () => p.of?.signs[i()]; return <span class="sign"><small>{name}</small><b class={wayOf(sign())}>{sign()?.brief ?? '…'}</b><Among of={sign()} /></span>; }}</For>;
+  return <For each={SIGNS}>{(name, i) => { const sign = () => p.of?.signs[i()]; return <span class="sign"><small>{name}</small><b class={wayOf(sign())}>{sign()?.brief ?? '…'}<Show when={sign()?.since}>{(t) => <em> since {t()}</em>}</Show></b><Among of={sign()} /></span>; }}</For>;
 }
 /** Each sign in full, the numbers behind it, and where it ranks. */
 export function SignList(p: { of: Vitals | undefined; name: string }): JSX.Element {

@@ -89,8 +89,8 @@ const inRupees = (c: Candle): Bar => ({ time: c.time, open: c.open / 100, high: 
 const BEAT = 250;
 /** How far a finger goes across the lens before it turns to the next, in pixels. */
 const SWIPE = 36;
-/** The room a chart needs before its drawing tools come out by themselves, and the height for its vital signs, in pixels. */
-const WIDE = 640, TALL = 340;
+/** The room a chart needs before its drawing tools come out by themselves, and the least it needs for its vital signs, in pixels. */
+const WIDE = 640, SIGNED = { wide: 480, tall: 340 };
 
 export function Chart(p: { at: PaneUse; phone?: boolean }): JSX.Element {
   const shell = useShell(), { id } = p.at, chart = chartAt(id), [ready, setReady] = createSignal(false), [loaded, setLoaded] = createSignal(0), [under, setUnder] = createSignal<number>(), [tops, setTops] = createSignal<readonly number[]>([]), [inks, setInks] = createSignal<Inks>(), [picked, setPicked] = createSignal<string>(), [byHand, setByHand] = createSignal(false);
@@ -107,7 +107,7 @@ export function Chart(p: { at: PaneUse; phone?: boolean }): JSX.Element {
       // Only what a hand does here is passed on. What came along the link is not sent back.
       see: (i, price, hand) => { setUnder(i); if (hand) shell.point(id, i === undefined || price === undefined ? undefined : { time: view.bars[i]!.time, price }); },
       range: (from, to) => { if (inside) shell.rangeTo(id, from, to); },
-      framed: () => { setTops(view.tops()); chart.setWide(root.clientWidth >= WIDE); chart.setRoomy(root.clientWidth >= WIDE && root.clientHeight >= TALL); holder.parentElement!.style.setProperty('--scale', `${view.chart.priceScale('right').width()}px`); chart.setBeat((n) => n + 1); },
+      framed: () => { setTops(view.tops()); chart.setWide(root.clientWidth >= WIDE); chart.setRoomy(root.clientWidth >= SIGNED.wide && root.clientHeight >= SIGNED.tall); holder.parentElement!.style.setProperty('--scale', `${view.chart.priceScale('right').width()}px`); chart.setBeat((n) => n + 1); },
       rupees, numbers,
     }, p.phone);
     board = new Board(view, first, {

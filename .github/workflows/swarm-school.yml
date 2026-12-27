@@ -21,10 +21,24 @@ jobs:
         run: |
           npx playwright-core install --with-deps chromium
           npm run parity -w @nepenthe/swarm-school
-      - name: The room, opened with a software GPU and with WebGPU switched off
-        run: npm run acceptance -w @nepenthe/swarm-school
       - name: How fast the CPU twin is on this machine
         run: npm run speed -w @nepenthe/swarm-school
+
+  # The room, opened the way a visitor does. A software GPU takes a whole machine, so that visit gets one to itself.
+  visits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix: { visits: ["gpu", "cpu,draw", "recorded"] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build -w @nepenthe/swarm-school
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run acceptance -w @nepenthe/swarm-school -- --visits ${{ matrix.visits }}
 
   # Records made anywhere are checked here: a few cheap ones are made again, others each day.
   records:

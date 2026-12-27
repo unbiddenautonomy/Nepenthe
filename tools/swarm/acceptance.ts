@@ -21,6 +21,8 @@ if (shots) mkdirSync(shots, { recursive: true });
 const home = fileURLToPath(new URL('../../public', import.meta.url)), PATH = '/play/swarm-school/', TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json' };
 const serve: Serve = (path) => { const file = join(home, path.endsWith('/') ? `${path}index.html` : path); return path.startsWith(PATH) && existsSync(file) ? { type: TYPES[file.split('.').at(-1)!] ?? 'application/octet-stream', body: readFileSync(file) } : path === '/favicon.ico' ? { type: 'image/x-icon', body: '' } : null; };
 
+/** Milliseconds. A shared machine without a GPU of its own can be ten times slower than a laptop's processor. */
+const PATIENCE = 120_000;
 const watch = () => {
   const counts = { gpu: 0, threads: 0, messages: 0 };
   Object.assign(globalThis, { sent: counts });
@@ -71,10 +73,10 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     say(await page.evaluate(() => document.activeElement?.id === 'play'), 'the first stop of the Tab key is Play');
     await page.keyboard.press('Space');
     await page.waitForFunction(() => room.lesson?.playing);
-    await page.waitForFunction(() => room.lesson!.curve.length >= 3 && room.lesson!.showing!.at > 400 && room.lesson!.showing!.at < 700, undefined, { timeout: 60_000 });
+    await page.waitForFunction(() => room.lesson!.curve.length >= 3 && room.lesson!.showing!.at > 400 && room.lesson!.showing!.at < 700, undefined, { timeout: PATIENCE });
     const running = await look(page, `${kind}-2-early`);
     say(running > still, `the replay is drawn (${(100 * running).toFixed(1)}% of the field is inked)`);
-    await page.waitForFunction(() => room.lesson!.curve.some((g) => g.walking >= 0.5), undefined, { timeout: 150_000 });
+    await page.waitForFunction(() => room.lesson!.curve.some((g) => g.walking >= 0.5), undefined, { timeout: 2 * PATIENCE });
     const curve = await page.evaluate(() => room.lesson!.curve.map((g) => g.median));
     say(curve.at(-1)! > curve[0]! + 2, `the curve rises: the middle of the swarm went from ${curve[0]!.toFixed(1)} to ${curve.at(-1)!.toFixed(1)} body lengths in ${curve.length} generations`);
     await page.waitForFunction(() => /Half the swarm walks/.test(document.querySelector('#spoken')!.textContent!), undefined, { timeout: 5000 });

@@ -8,7 +8,7 @@ Endless house music, worked out in the visitor's browser. A catalogue number suc
 | `styles` | House, as data: tempo, chords, rhythms, who plays when, and three flavours |
 | `synth` | Seven instruments, the room, the echo, the mix and the file writer |
 | `engine` | The band on the browser's sound thread, and the page's side of it: the first tap, pausing, phone calls, slow devices |
-| `room` | The page: the moving paper roll, the card the visitor punches, and the buttons. Every colour and size is in `look.css` |
+| `room` | The page: the moving paper roll (sideways on a laptop, down on a phone), the card the visitor punches, the tempo and a volume for each player. Every colour and size is in `look.css` |
 | `golden` | Fingerprints of twenty tracks, their notes and their sound files. A change to either fails a check |
 
 The first three folders hold plain arithmetic with nothing from a browser in it. `scripts/check-rules.ts` enforces that, and stops anything browsers may round differently.

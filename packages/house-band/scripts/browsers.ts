@@ -77,6 +77,16 @@ async function visit(name: Name, browser: Browser, url: string): Promise<void> {
   await page.click('#undo'); await page.click('#clear');
   const cleared = await state();
   check(name, 'undoes and clears', cleared.yours === 0 && cleared.hash === '#h1-9f96', cleared.hash);
+  const set = (what: string, to: number) => page.locator(what).evaluate((e, v) => { (e as HTMLInputElement).value = String(v); e.dispatchEvent(new Event('input')); }, to);
+  const pace = () => page.evaluate(() => { const { band } = window as unknown as { band: { listener: { step(s: { bar: number; step: number; at: number }): void } } }, own = band.listener.step, at: number[] = []; return new Promise<number>((done) => { band.listener.step = (s) => { own(s as never); if (s.step % 4) return; at.push(s.at); if (at.length === 5) { band.listener.step = own; done(240 / (at[4]! - at[0]!)); } }; }); });
+  await set('#tempo', 100); await page.waitForTimeout(700);
+  const slow = await pace();
+  check(name, 'the tempo bar changes the tempo while it plays', Math.abs(slow - 100) < 0.05 && (await page.textContent('#bpm')) === '100 BPM', `${slow.toFixed(2)} beats a minute`);
+  await set('[aria-label="Volume of the hats"]', 0); await page.click('[aria-label="Turn off the bass"]');
+  const offs = await page.evaluate(() => [...document.querySelectorAll('.voice [aria-pressed=true]')].map((b) => b.textContent).join(' '));
+  await page.click('#reset'); await page.waitForTimeout(700);
+  const back = await pace(), left = await page.evaluate(() => document.querySelectorAll('.voice [aria-pressed=true]').length);
+  check(name, 'a volume at zero and a tapped name both turn a player off, and Reset puts all of it back', offs === 'Bass Hats' && !left && Math.abs(back - 123) < 0.05, `${offs}, then ${back.toFixed(2)} beats a minute`);
   await page.click('#next'); await page.waitForTimeout(1500);
   const next = await state();
   check(name, 'New track gives another track', next.name !== first.name && next.state === 'playing', next.name);

@@ -3,7 +3,7 @@
  * picks up again after a phone call.
  */
 import type { Card } from '../core/link.ts';
-import type { Player as Hand } from '../core/style.ts';
+import type { Mix } from '../core/style.ts';
 import { makeKit, type Kit } from '../synth/drums.ts';
 import type { Asked, FromThread, KitMade, KitWanted, ToThread } from './messages.ts';
 
@@ -23,7 +23,7 @@ export class Player {
   state: PlayerState = 'silent';
   private readonly files: Files; private readonly listener: Listener;
   private context: AudioContext | null = null; private node: AudioWorkletNode | null = null; private setting: Promise<void> | null = null;
-  private wants: Asked | null = null; private silent: readonly Hand[] = []; private on = false; private timer = 0;
+  private wants: Asked | null = null; private levels: Mix = {}; private on = false; private timer = 0;
   /** How far the sound being heard is ahead of the wall clock, and when that was last asked. */
   private lag: { asked: number; since: number; ahead: number } | null = null;
   /** Whether the sound thread has still to hear of the last track asked for. */
@@ -57,8 +57,10 @@ export class Player {
     if (!this.on) { clearTimeout(this.timer); this.timer = setTimeout(() => this.rest(), RING) as unknown as number; void this.context?.resume().catch(() => {}); }
     if (this.node || (await this.open())) this.send({ kind: 'tap', number, lane, length });
   }
-  /** Leaves these players out until told otherwise. */
-  silence(players: readonly Hand[]): void { this.silent = players; this.send({ kind: 'silence', players }); }
+  /** Sets how loud each voice is, from now on and in every track after this one. */
+  mix(mix: Mix): void { this.levels = { ...this.levels, ...mix }; this.send({ kind: 'mix', mix: this.levels }); }
+  /** Changes the tempo from the next beat. */
+  tempo(tempo: number): void { if (this.wants) this.wants = { ...this.wants, tempo }; this.send({ kind: 'tempo', tempo }); }
   /** Fades out and rests. The place in the track is kept. */
   pause(): void {
     if (!this.on) return;
@@ -124,7 +126,7 @@ export class Player {
     node.connect(context.destination);
     this.node = node;
     this.send({ kind: 'kit', kit });
-    if (this.silent.length) this.send({ kind: 'silence', players: this.silent });
+    this.send({ kind: 'mix', mix: this.levels });
   }
   private kit(rate: number): Promise<Kit> {
     let kit = this.kits.get(rate);

@@ -14,6 +14,11 @@ export type HandRhythm = string;
 
 export const PLAYERS = ['kick', 'clap', 'hats', 'hands', 'bass', 'chords', 'tune'] as const;
 export type Player = (typeof PLAYERS)[number];
+/** Everything with a volume of its own: the seven players, and the notes the visitor punches. */
+export const VOICES = [...PLAYERS, 'yours'] as const;
+export type Voice = (typeof VOICES)[number];
+/** How loud each voice is, where 1 is how the band mixed it and 0 is off. Voices left out stay as they are. */
+export type Mix = Partial<Record<Voice, number>>;
 /** Everything that can be brought in or left out of a section. Some players hold more than one. */
 export type Part = 'kick' | 'clap' | 'rim' | 'open' | 'closed' | 'shaker' | 'hands' | 'bass' | 'stabs' | 'pad' | 'tune';
 export type SectionName = 'Opening' | 'Groove' | 'Tune' | 'Full' | 'Break' | 'Build' | 'Drop' | 'Wind-down';

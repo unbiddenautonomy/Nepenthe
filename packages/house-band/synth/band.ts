@@ -4,13 +4,13 @@
  */
 import { compose, type Bar, type Note } from '../core/composer.ts';
 import { gain } from '../core/maths.ts';
-import type { Card } from '../core/link.ts';
-import { PLAYERS, type Flavour, type Player } from '../core/style.ts';
+import { STEPS, type Card } from '../core/link.ts';
+import { PLAYERS, VOICES, type Flavour, type Mix, type Player, type Voice } from '../core/style.ts';
 import type { Track } from '../core/track.ts';
 import { laneKey } from '../core/tune.ts';
 import { Bass } from './bass.ts';
 import { Chords } from './chords.ts';
-import { clockOf, type Clock } from './clock.ts';
+import { clockOf, SLOWEST, Timeline, type Clock } from './clock.ts';
 import { Drums, makeKit, Rise, type Kit } from './drums.ts';
 import { Filter, type Stereo } from './parts.ts';
 import { Dip, Echo, Finish, Room } from './space.ts';
@@ -39,9 +39,15 @@ const TAPPED = 0.85, TOP = 0.67, QUIETEST = -3, HIT: Partial<Record<Note['sound'
   kick: [1, 0], clap: [1, 0], rim: [0.55, 0.18], closed: [0.75, 0.22], open: [0.8, -0.08], shaker: [0.8, -0.3], crash: [0.7, 0], low: [1, -0.25], high: [0.95, 0.3], slap: [0.9, 0.12], touch: [0.8, -0.05],
 };
 
-interface Event { at: number; notes: Note[] }
-interface Strip { out: Stereo; channel: Channel; level: number; cuts: [Filter, Filter] }
+interface Event { step: number; notes: Note[] }
+/** `fader` is where the visitor's volume stands, and `to` is where it is going. */
+interface Strip { out: Stereo; channel: Channel; level: number; cuts: [Filter, Filter]; fader: number; to: number }
+/** How much of the way a volume moves in each block, which is quick to the hand and too slow to click. */
+const GLIDE = 0.16, NEAR = 0.0005;
+/** The echo repeats three quarters of a beat later. */
+const echoOf = (clock: Clock): number => { const beat = clock.step(4) - clock.step(0); return beat - Math.round(beat / 4); };
 
+const BEAT = 4;
 export const BLOCK = 128;
 export class Band {
   readonly track: Track;
@@ -49,31 +55,36 @@ export class Band {
   now: Bar;
   /** The visitor's card. A new one is heard from the next bar line. */
   card: Card | null;
-  private readonly clock: Clock; private readonly start: number; private readonly ends: number; private silent: ReadonlySet<Player>;
+  /** Where every step falls, for anyone who wants to follow along. Bars count from the one the band started in. */
+  readonly line: Timeline;
+  private clock: Clock; private wanted: number | null = null; private readonly start: number; private readonly ends: number; private readonly silent: ReadonlySet<Player>;
   private readonly drums: Record<'kick' | 'clap' | 'hats' | 'hands', Drums>; private readonly rise: Rise; private readonly bass: Bass; private readonly chords: Chords; private readonly tune: Tune; private guests: Guests | null = null; private readonly rate: number;
-  private readonly strips: Record<Player, Strip>; private readonly roomIn = new Float32Array(BLOCK); private readonly echoIn = new Float32Array(BLOCK); private readonly wet: Stereo = { left: new Float32Array(BLOCK), right: new Float32Array(BLOCK) };
+  private readonly strips: Record<Voice, Strip>; private readonly roomIn = new Float32Array(BLOCK); private readonly echoIn = new Float32Array(BLOCK); private readonly wet: Stereo = { left: new Float32Array(BLOCK), right: new Float32Array(BLOCK) };
   private readonly dips = new Float32Array(BLOCK); private readonly room: Room; private readonly echo: Echo; private readonly finish: Finish; private readonly dip: Dip; private readonly level: number;
   private sample = 0; private events: Event[] = []; private barAt = 0; private barEnds = 0; private space = 0; private lift = 1;
 
   /** Starts at any sixteenth note, and plays on for good or for a number of bars. `only` leaves one player, or a few, sounding. */
-  constructor(track: Track, rate: number, { from = 0, step = 0, bars = Infinity, only, card = null, kit = makeKit(rate) }: { from?: number; step?: number; bars?: number; only?: readonly Player[]; card?: Card | null; kit?: Kit } = {}) {
+  constructor(track: Track, rate: number, { from = 0, step = 0, bars = Infinity, only, card = null, tempo, mix = {}, kit = makeKit(rate) }: { from?: number; step?: number; bars?: number; only?: readonly Player[]; card?: Card | null; tempo?: number | null; mix?: Mix; kit?: Kit } = {}) {
     const { flavour, tone } = track;
     this.card = card; this.rate = rate;
-    this.track = track; this.start = from; this.ends = bars; this.clock = clockOf(track.tempo, track.swing, rate);
+    this.track = track; this.start = from; this.ends = bars; this.line = new Timeline(tempo ?? track.tempo, track.swing, rate); this.clock = this.line.clock;
     this.silent = new Set(only ? PLAYERS.filter((p) => !only.includes(p)) : []);
     this.drums = { kick: new Drums(kit, rate), clap: new Drums(kit, rate), hats: new Drums(kit, rate), hands: new Drums(kit, rate) };
     this.rise = new Rise(rate); this.bass = new Bass(flavour.bass, rate, tone.bright); this.chords = new Chords(flavour.chords, rate, tone.bright); this.tune = makeTune(flavour.tune, rate, tone.bright);
-    const strip = (channel: Channel): Strip => ({ out: { left: new Float32Array(BLOCK), right: new Float32Array(BLOCK) }, channel, level: gain(channel.level), cuts: [new Filter(rate, channel.cut || 20, 0), new Filter(rate, channel.cut || 20, 0)] });
-    this.strips = { kick: strip(DRUMS.kick), clap: strip(DRUMS.clap), hats: strip(DRUMS.hats), hands: strip(DRUMS.hands), bass: strip(BASSES[flavour.bass]), chords: strip(CHORDS[flavour.chords]), tune: strip(TUNES[flavour.tune]) };
-    this.room = new Room(rate, 0.25 + 0.6 * tone.room); this.echo = new Echo(rate, this.clock.step(4) - this.clock.step(0) - Math.round((this.clock.step(4) - this.clock.step(0)) / 4), 0.34 + 0.2 * tone.echo);
+    const strip = (channel: Channel): Strip => ({ out: { left: new Float32Array(BLOCK), right: new Float32Array(BLOCK) }, channel, level: gain(channel.level), cuts: [new Filter(rate, channel.cut || 20, 0), new Filter(rate, channel.cut || 20, 0)], fader: 1, to: 1 });
+    this.strips = { kick: strip(DRUMS.kick), clap: strip(DRUMS.clap), hats: strip(DRUMS.hats), hands: strip(DRUMS.hands), bass: strip(BASSES[flavour.bass]), chords: strip(CHORDS[flavour.chords]), tune: strip(TUNES[flavour.tune]), yours: strip(TUNES[flavour.tune]) };
+    this.mix(mix); for (const v of VOICES) this.strips[v].fader = this.strips[v].to;
+    this.room = new Room(rate, 0.25 + 0.6 * tone.room); this.echo = new Echo(rate, echoOf(this.clock), 0.34 + 0.2 * tone.echo, echoOf(clockOf(Math.min(SLOWEST, track.tempo), track.swing, rate)));
     this.finish = new Finish(rate, TOP); this.dip = new Dip(rate, flavour.duck.depth, flavour.duck.back); this.level = gain(LEVELS[flavour.name] ?? 0);
     this.now = this.open(0);
-    if (step) { this.sample = this.clock.step(step); this.events = this.events.filter((e) => e.at >= this.sample); }
+    if (step) { this.sample = this.clock.step(step); this.events = this.events.filter((e) => e.step >= step); }
     this.space = this.now.space; this.lift = gain(QUIETEST * (1 - this.now.energy));
   }
 
-  /** Leaves these players out from their next note on. The others still dip under a silent kick. */
-  silence(players: readonly Player[]): void { this.silent = new Set(players); }
+  /** Sets how loud each voice is. One that is turned off plays on unheard, so that it is back at once, and the others still dip under a silent kick. */
+  mix(levels: Mix): void { for (const v of VOICES) this.strips[v].to = levels[v] ?? this.strips[v].to; }
+  /** Asks for another tempo, which is heard from the next beat. */
+  set tempo(tempo: number) { this.wanted = tempo; }
   /** How many samples have gone by since the bar the band started in. */
   get played(): number { return this.sample; }
   /** For a device that cannot keep up. 1 thins the chords, and 2 also shortens the room. The notes stay the same. */
@@ -98,10 +109,22 @@ export class Band {
 
   private open(bar: number): Bar {
     const written = compose(this.track, this.start + bar, this.card), b = bar < this.ends ? written : { ...written, notes: [] }, at = new Map<number, Note[]>();
-    this.barAt = this.clock.bar(bar); this.barEnds = this.clock.bar(bar + 1);
-    for (const n of b.notes) { const s = this.barAt + this.clock.step(n.step), list = at.get(s); if (list) list.push(n); else at.set(s, [n]); }
-    this.events = [...at].map(([s, notes]) => ({ at: s, notes }));
+    this.barAt = this.line.at(bar); this.barEnds = this.line.at(bar + 1);
+    for (const n of b.notes) { const list = at.get(n.step); if (list) list.push(n); else at.set(n.step, [n]); }
+    this.events = [...at].map(([step, notes]) => ({ step, notes }));
     return b;
+  }
+  /** Changes to the tempo asked for if this sample is on a beat, and otherwise says when the next beat is. */
+  private turn(at: number): number {
+    let step = 0;
+    while (step < STEPS && this.barAt + this.clock.step(step) < at) step += BEAT;
+    const beat = step < STEPS ? this.barAt + this.clock.step(step) : this.barEnds;
+    if (beat > at || this.wanted === null) return beat;
+    const bar = this.now.bar - this.start;
+    this.line.turn(bar, step, this.wanted); this.wanted = null; this.clock = this.line.clock;
+    this.barAt = this.line.at(bar, step) - this.clock.step(step); this.barEnds = this.line.at(bar + 1);
+    this.echo.turn(echoOf(this.clock));
+    return Infinity;
   }
   private play(notes: readonly Note[]): void {
     const length = (n: Note) => this.clock.step(n.step + n.length) - this.clock.step(n.step), stab: number[] = [], pad: number[] = [];
@@ -124,33 +147,37 @@ export class Band {
 
   private block(n: number): void {
     const { strips, wet, roomIn, echoIn, dips } = this;
-    for (const p of PLAYERS) { strips[p].out.left.fill(0); strips[p].out.right.fill(0); }
+    for (const v of VOICES) { strips[v].out.left.fill(0); strips[v].out.right.fill(0); }
     wet.left.fill(0); wet.right.fill(0); roomIn.fill(0); echoIn.fill(0);
     for (let from = 0; from < n;) {
       const at = this.sample + from;
       if (at >= this.barEnds) this.now = this.open(this.now.bar - this.start + 1);
-      while (this.events.length && this.events[0]!.at <= at) this.play(this.events.shift()!.notes);
-      const until = Math.min(n, (this.events[0]?.at ?? this.barEnds) - this.sample, this.barEnds - this.sample);
+      const beat = this.wanted === null ? Infinity : this.turn(at), due = () => (this.events.length ? this.barAt + this.clock.step(this.events[0]!.step) : this.barEnds);
+      while (this.events.length && due() <= at) this.play(this.events.shift()!.notes);
+      const until = Math.min(n, due() - this.sample, this.barEnds - this.sample, beat - this.sample);
       const way = (at - this.barAt) / (this.barEnds - this.barAt), [shut, open] = this.now.filter;
       for (const p of ['kick', 'clap', 'hats', 'hands'] as const) this.drums[p].render(strips[p].out, from, until);
       this.rise.render(strips.hats.out, from, until);
       this.bass.render(strips.bass.out, from, until);
       this.chords.render(strips.chords.out, from, until, shut + (open - shut) * way);
       this.tune.render(strips.tune.out, from, until);
-      this.guests?.render(strips.tune.out, from, until);
+      this.guests?.render(strips.yours.out, from, until);
       for (let i = from; i < until; i++) dips[i] = this.dip.next();
       from = until;
     }
     this.space += (this.now.space - this.space) * 0.004;
     // The arranger's energy also sets how hard the band plays, so that a drop lands over everything before it.
     this.lift += (gain(QUIETEST * (1 - this.now.energy)) - this.lift) * 0.02;
-    for (const p of PLAYERS) {
-      const { out: { left, right }, channel, level, cuts: [a, b] } = strips[p], room = channel.room * this.space * 2, echo = channel.echo * this.space * 2;
+    for (const v of VOICES) {
+      if (v === 'yours' && !this.guests) continue;
+      const strip = strips[v], { out: { left, right }, channel, level, cuts: [a, b], fader, to } = strip, room = channel.room * this.space * 2, echo = channel.echo * this.space * 2;
+      const next = strip.fader = Math.abs(to - fader) < NEAR ? to : fader + (to - fader) * GLIDE, moved = fader !== 1 || next !== 1;
       for (let i = 0; i < n; i++) {
         let l = left[i]! * level, r = right[i]! * level;
         if (channel.cut) { a.run(l); b.run(r); l = a.high; r = b.high; }
         const dip = 1 - channel.dips * (1 - dips[i]!);
         l *= dip; r *= dip;
+        if (moved) { const f = fader + ((next - fader) * (i + 1)) / n; l *= f; r *= f; }
         wet.left[i]! += l; wet.right[i]! += r;
         roomIn[i]! += (l + r) * 0.5 * room; echoIn[i]! += (l + r) * 0.5 * echo;
       }

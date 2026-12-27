@@ -1,4 +1,7 @@
-/** The card the visitor punches. It is a grid of real buttons: arrow keys move, Space punches, and every cell says where it is. */
+/**
+ * The card the visitor punches. It is a grid of real buttons: arrow keys move, Space punches, and every cell says
+ * where it is. It lies the way the paper runs: sideways on a laptop, with high notes at the top, and down on a phone.
+ */
 import { CARD_BARS, LANES, MOST_HOLES, STEPS, type Card, type Hole } from '../core/link.ts';
 import { FIVE } from '../core/tune.ts';
 import { narrow } from './look.ts';
@@ -17,7 +20,9 @@ const button = (text: string, press: () => void): HTMLButtonElement => { const b
 
 export class CardSheet {
   private state: State = { bars: 2, holes: [] }; private before: State[] = []; private all = false; private fine = false; private page = 0; private names: readonly string[] = []; private at = -1;
-  private readonly listener: CardListener; private cells: HTMLButtonElement[][] = []; private rows: { step: number; row: HTMLElement }[] = []; private focus = [0, 0];
+  private readonly listener: CardListener; 
+  /** The buttons by their place in time and then by their lane, whichever way the card lies. */
+  private cells: HTMLButtonElement[][] = []; private steps: number[] = []; private focus = [0, 0];
   constructor(listener: CardListener) {
     this.listener = listener;
     $('all').onclick = () => { this.all = !this.all; this.build(); };
@@ -46,7 +51,7 @@ export class CardSheet {
     if (at === this.at) return;
     this.at = at;
     const each = this.each;
-    for (const { step, row } of this.rows) row.classList.toggle('now', at >= step && at < step + each);
+    this.steps.forEach((step, i) => { const now = at >= step && at < step + each; for (const cell of this.cells[i]!) cell.classList.toggle('now', now); });
   }
 
   private get each(): number { return narrow.matches && !this.fine && this.state.holes.every((h) => h.step % EIGHTH === 0) ? EIGHTH : 1; }
@@ -61,39 +66,41 @@ export class CardSheet {
   private tell(): void { this.listener.changed(this.card); }
 
   private move(e: KeyboardEvent): void {
-    const by = ({ ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] } as Record<string, [number, number]>)[e.key];
+    const moves: Record<string, [time: number, lane: number]> = narrow.matches ? { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] } : { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowDown: [0, -1], ArrowUp: [0, 1] }, by = moves[e.key];
     if (!by) return;
-    const [row, lane] = this.focus as [number, number], next = this.cells[row + by[0]]?.[lane + by[1]];
+    const [time, lane] = this.focus as [number, number], next = this.cells[time + by[0]]?.[lane + by[1]];
     e.preventDefault();
-    if (next) { this.cells[row]![lane]!.tabIndex = -1; this.focus = [row + by[0], lane + by[1]]; next.tabIndex = 0; next.focus(); }
+    if (next) { this.cells[time]![lane]!.tabIndex = -1; this.focus = [time + by[0], lane + by[1]]; next.tabIndex = 0; next.focus(); }
   }
   private build(): void {
     const { state: { bars, holes }, lanes, each, perPage } = this, sheet = $('sheet'), had = sheet.contains(document.activeElement), pages = Math.ceil(bars / perPage), page = Math.min(this.page, pages - 1);
-    this.page = page; this.at = -1; this.cells = []; this.rows = [];
+    this.page = page; this.at = -1; this.cells = []; this.steps = [];
     for (const b of $('bars').querySelectorAll('button')) b.ariaPressed = String(b.dataset['bars'] === String(bars));
     $('all').ariaPressed = String(lanes.length === LANES); $('fine').ariaPressed = String(each === 1); $('fine').hidden = !narrow.matches;
     $<HTMLButtonElement>('undo').disabled = !this.before.length; $<HTMLButtonElement>('clear').disabled = !holes.length;
     $('tabs').hidden = pages < 2;
     $('tabs').replaceChildren(...Array.from({ length: pages }, (_, i) => { const b = button(perPage === 1 ? `Bar ${i + 1}` : `Bars ${i * perPage + 1} to ${(i + 1) * perPage}`, () => { this.page = i; this.focus = [0, 0]; this.build(); }); b.ariaCurrent = String(i === page); return b; }));
-    const has = new Set(holes.map((h) => h.step * LANES + h.lane));
-    sheet.style.setProperty('--lanes', String(lanes.length)); sheet.style.setProperty('--cell', narrow.matches ? '44px' : '24px');
-    sheet.replaceChildren(...Array.from({ length: Math.min(perPage, bars - page * perPage) }, (_, i) => {
-      const bar = page * perPage + i, block = document.createElement('div'), title = document.createElement('h3'), head = document.createElement('div');
+    const has = new Set(holes.map((h) => h.step * LANES + h.lane)), down = narrow.matches, name = (lane: number) => this.names[lane % this.names.length] ?? '';
+    const names = document.createElement('div');
+    names.className = 'lanes'; names.ariaHidden = 'true';
+    names.append(...(down ? lanes : [...lanes].reverse()).map((l) => { const s = document.createElement('span'); s.textContent = name(l); return s; }));
+    sheet.style.setProperty('--lanes', String(lanes.length)); sheet.style.setProperty('--steps', String(STEPS / each));
+    sheet.replaceChildren(names, ...Array.from({ length: Math.min(perPage, bars - page * perPage) }, (_, i) => {
+      const bar = page * perPage + i, block = document.createElement('div'), from = this.cells.length;
       block.className = 'bar'; block.role = 'group'; block.ariaLabel = `Bar ${bar + 1}`;
-      title.textContent = `Bar ${bar + 1}`; title.hidden = perPage === 1;
-      head.className = 'lanes'; head.ariaHidden = 'true'; head.append(...lanes.map((l) => { const s = document.createElement('span'); s.textContent = this.names[l % this.names.length] ?? ''; return s; }));
-      block.append(title, head);
       for (let s = 0; s < STEPS; s += each) {
-        const step = bar * STEPS + s, row = document.createElement('div');
-        row.className = `row${s % 4 === 0 ? ' beat' : ''}${Math.floor(s / 4) % 2 ? ' off' : ''}`;
-        this.cells.push(lanes.map((lane) => {
-          const cell = button('', () => { this.focus = [r, lanes.indexOf(lane)]; this.toggle(step, lane); }), r = this.cells.length;
+        const step = bar * STEPS + s, time = this.cells.length;
+        this.steps.push(step);
+        this.cells.push(lanes.map((lane, l) => {
+          const cell = button('', () => { this.focus = [time, l]; this.toggle(step, lane); });
+          cell.className = `${s % 4 === 0 ? 'beat ' : ''}${Math.floor(s / 4) % 2 ? 'off' : ''}`;
           cell.tabIndex = -1; cell.ariaPressed = String(has.has(step * LANES + lane));
-          cell.ariaLabel = `Bar ${bar + 1}, beat ${Math.floor(s / 4) + 1}${PARTS[s % 4]}, ${this.names[lane % this.names.length] ?? ''}${lane >= this.names.length ? ' high' : ''}`;
+          cell.ariaLabel = `Bar ${bar + 1}, beat ${Math.floor(s / 4) + 1}${PARTS[s % 4]}, ${name(lane)}${lane >= this.names.length ? ' high' : ''}`;
           return cell;
         }));
-        row.append(...this.cells.at(-1)!); block.append(row); this.rows.push({ step, row });
       }
+      const mine = this.cells.slice(from);
+      block.append(...(down ? mine.flat() : lanes.map((_, l) => mine.map((cells) => cells[lanes.length - 1 - l]!)).flat()));
       return block;
     }));
     this.focus = [Math.min(this.focus[0]!, this.cells.length - 1), Math.min(this.focus[1]!, lanes.length - 1)];

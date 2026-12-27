@@ -1,15 +1,15 @@
 /** The arithmetic the sound thread uses to report on itself. None of it touches the music. */
 import { STEPS } from '../core/link.ts';
-import type { Clock } from '../synth/clock.ts';
+import type { Timeline } from '../synth/clock.ts';
 
 /** Finds the sixteenth notes that begin inside a stretch of samples. */
 export class Steps {
-  private bar = 0; private step: number; private readonly clock: Clock;
-  constructor(clock: Clock, step = 0) { this.clock = clock; this.step = step; }
+  private bar = 0; private step: number; private readonly line: Timeline;
+  constructor(line: Timeline, step = 0) { this.line = line; this.step = step; }
   /** Calls back for each step that starts before `until`, with the sample it starts on. Bars count from where the band began. */
   before(until: number, found: (bar: number, step: number, at: number) => void): void {
     for (;;) {
-      const at = this.clock.bar(this.bar) + this.clock.step(this.step);
+      const at = this.line.at(this.bar, this.step);
       if (at >= until) return;
       found(this.bar, this.step, at);
       if (++this.step === STEPS) { this.step = 0; this.bar++; }

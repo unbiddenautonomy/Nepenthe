@@ -2,11 +2,10 @@
  * The band on the browser's sound thread. It asks the composer for each bar as that bar begins, and never waits for
  * the page, so a stutter in the page cannot be heard.
  */
-import type { Player } from '../core/style.ts';
+import type { Mix } from '../core/style.ts';
 import { trackOf } from '../core/track.ts';
 import { house } from '../styles/house.ts';
 import { Band } from '../synth/band.ts';
-import { clockOf } from '../synth/clock.ts';
 import { makeKit, type Kit } from '../synth/drums.ts';
 import type { Asked, FromThread, ToThread } from './messages.ts';
 import { Easing, Gaps, Steps } from './watch.ts';
@@ -20,7 +19,7 @@ const FADE = 0.15;
 /** Seconds a punched note is given to ring while the band rests. */
 const RING = 2.5;
 class BandThread extends AudioWorkletProcessor {
-  private kit: Kit | null = null; private band: Band | null = null; private steps: Steps | null = null; private asked: Asked | null = null; private playing: Asked | null = null; private resting = false; private silent: readonly Player[] = [];
+  private kit: Kit | null = null; private band: Band | null = null; private steps: Steps | null = null; private asked: Asked | null = null; private playing: Asked | null = null; private resting = false; private mix: Mix = {};
   /** A band with nothing to play, which sounds the visitor's taps while the real one rests. */
   private bell: Band | null = null; private ringing = 0;
   private level = 1; private to = 1; private frames = 0; private spent = 0; private readonly gaps = new Gaps(); private readonly easing = new Easing();
@@ -29,7 +28,8 @@ class BandThread extends AudioWorkletProcessor {
     this.port.onmessage = ({ data }: MessageEvent<ToThread>) => {
       if (data.kind === 'kit') { this.kit = data.kit; return; }
       if (data.kind === 'tap') { this.tap(data.number, data.lane, data.length); return; }
-      if (data.kind === 'silence') { this.silent = data.players; this.band?.silence(data.players); return; }
+      if (data.kind === 'mix') { this.mix = data.mix; this.band?.mix(data.mix); return; }
+      if (data.kind === 'tempo') { if (this.asked) this.asked = { ...this.asked, tempo: data.tempo }; if (this.band) this.band.tempo = data.tempo; return; }
       if (data.kind === 'card') { if (this.asked) this.asked = { ...this.asked, card: data.card }; if (this.band) this.band.card = data.card; return; }
       this.resting = data.kind === 'hush';
       const quiet = !this.band || this.level === 0;
@@ -49,9 +49,9 @@ class BandThread extends AudioWorkletProcessor {
   private begin(): void {
     const next = this.asked!, track = trackOf(next.number, house);
     this.asked = null; this.playing = next;
-    this.band = new Band(track, sampleRate, { from: next.bar, step: next.step, card: next.card, kit: (this.kit ??= makeKit(sampleRate)) });
-    this.band.ease(this.easing.level); this.band.silence(this.silent);
-    this.steps = new Steps(clockOf(track.tempo, track.swing, sampleRate), next.step);
+    this.band = new Band(track, sampleRate, { from: next.bar, step: next.step, card: next.card, tempo: next.tempo, mix: this.mix, kit: (this.kit ??= makeKit(sampleRate)) });
+    this.band.ease(this.easing.level);
+    this.steps = new Steps(this.band.line, next.step);
     this.level = this.to = 1; this.gaps.settle();
   }
 
@@ -65,7 +65,7 @@ class BandThread extends AudioWorkletProcessor {
     this.ringing = 0;
     const began = Date.now(), from = band.played;
     band.render(left, right);
-    this.steps!.before(band.played, (bar, step, at) => this.say({ kind: 'step', number: playing.number, bar: playing.bar + bar, step, at: (currentFrame + at - from) / sampleRate }));
+    this.steps!.before(band.played, (bar, step, at) => this.say({ kind: 'step', number: playing.number, bar: playing.bar + bar, step, at: (currentFrame + at - from) / sampleRate, tempo: band.line.tempo(bar, step) }));
     if (this.level !== this.to) {
       const by = Math.sign(this.to - this.level) / (FADE * sampleRate);
       for (let i = 0; i < left.length; i++) {

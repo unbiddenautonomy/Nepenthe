@@ -66,17 +66,26 @@ export class Room {
   }
 }
 
+/** Seconds the echo takes to move to another tempo. */
+const TURNING = 0.06;
 /** Repeats in time with the track, first on one side and then on the other, each a little duller than the last. */
 export class Echo {
-  private readonly one: Line; private readonly two: Line; private readonly length: number; private readonly keep: number; private readonly low: Filter[]; private readonly high: Filter[];
-  constructor(rate: number, samples: number, keep: number) {
-    this.length = samples; this.keep = keep; this.one = new Line(samples); this.two = new Line(samples);
+  private readonly one: Line; private readonly two: Line; private length: number; private before: number; private mix = 1; private readonly rate: number; private readonly keep: number; private readonly low: Filter[]; private readonly high: Filter[];
+  /** `longest` is the most it will ever be asked for, when the tempo changes. */
+  constructor(rate: number, samples: number, keep: number, longest = samples) {
+    this.rate = rate; this.length = this.before = samples; this.keep = keep; this.one = new Line(longest); this.two = new Line(longest);
     this.low = [new Filter(rate, 3400, 0), new Filter(rate, 3400, 0)]; this.high = [new Filter(rate, 320, 0), new Filter(rate, 320, 0)];
   }
+  /** Moves to another tempo. The old repeats fade into the new ones, so that no click is heard. */
+  turn(samples: number): void { this.before = this.length; this.length = samples; this.mix = 0; }
   render(heard: Float32Array, { left, right }: Stereo, room: Float32Array, from: number, to: number): void {
     const [la, lb] = this.low as [Filter, Filter], [ha, hb] = this.high as [Filter, Filter];
     for (let i = from; i < to; i++) {
-      const a = this.one.whole(this.length), b = this.two.whole(this.length);
+      let a = this.one.whole(this.length), b = this.two.whole(this.length);
+      if (this.mix < 1) {
+        this.mix = Math.min(1, this.mix + 1 / (TURNING * this.rate));
+        a = this.one.whole(this.before) * (1 - this.mix) + a * this.mix; b = this.two.whole(this.before) * (1 - this.mix) + b * this.mix;
+      }
       la.run(b); ha.run(la.low); lb.run(a); hb.run(lb.low);
       this.one.write(soften(heard[i]! + ha.high * this.keep)); this.two.write(hb.high);
       left[i]! += a; right[i]! += b; room[i]! += (a + b) * 0.12;

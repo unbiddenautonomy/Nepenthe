@@ -19,11 +19,15 @@
   --round-small: 8px;
   --gap: 8px;
   --touch: 48px;
-  --margin-wide: 92px;
+  --cell: 25px;
+  --names: 148px;
+  --lane-names: 44px;
+  --margin-wide: 44px;
   --margin-narrow: 52px;
-  --roll-tall: 620px;
-  --bars-wide: 7;
+  --roll-tall: 396px;
+  --bars-wide: 6;
   --bars-narrow: 4;
 }
+@media (max-width: 860px) { :root { --cell: 44px; } }
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }

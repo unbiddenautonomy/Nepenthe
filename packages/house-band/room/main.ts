@@ -2,31 +2,35 @@
 import { compose, explain, type Bar } from '../core/composer.ts';
 import { keyName, noteName, SEVEN } from '../core/harmony.ts';
 import { DEALT, nextNumber, readLink, readNumber, STEPS, trackName, writeLink, type Card } from '../core/link.ts';
-import type { Player as Hand } from '../core/style.ts';
+import { VOICES } from '../core/style.ts';
 import { placeOf, SECTION, SIDE, trackOf, type Track } from '../core/track.ts';
 import { Player, type PlayerState } from '../engine/player.ts';
 import { house } from '../styles/house.ts';
 import { CardSheet } from './card.ts';
-import { still, watchLook } from './look.ts';
+import { narrow, still, watchLook } from './look.ts';
+import { Mixer, NAMES } from './mixer.ts';
 import { Roll } from './roll.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const button = (text: string, press: () => void): HTMLButtonElement => { const b = document.createElement('button'); b.textContent = text; b.onclick = press; return b; };
 /** The page opens on a finished groove, and not on a lone kick. */
-const OPENS_AT = 8, KEPT = 12, NAMES: Record<Hand, string> = { kick: 'Kick', clap: 'Clap', hats: 'Hats', hands: 'Hands', bass: 'Bass', chords: 'Chords', tune: 'Tune' };
+const OPENS_AT = 8, KEPT = 12;
 
 let track: Track, side = -1, section = '', eased = 0;
 /** The place in the track, in sixteenths, while no sound is moving it. */
 let held = OPENS_AT * STEPS;
+/** The place last worked out, from which the paper goes on when its pace changes. */
+let shown = held;
 /** While the page is silent the paper moves by the wall clock. */
 let since = performance.now();
-/** The last bar the sound thread reported, and when it began on the sound's own clock. */
-let heard: { bar: number; began: number } | null = null;
+/** The last bar the sound thread reported, when it began on the sound's own clock, and its tempo. */
+let heard: { bar: number; began: number; tempo: number } | null = null;
 /** Each card the visitor has had on this track, and the bar it is heard from. */
 let cards: { from: number; card: Card | null }[] = [];
-const bars = new Map<number, Bar>(), silent = new Set<Hand>(), past: number[] = [];
+const bars = new Map<number, Bar>(), past: number[] = [];
 
-const seconds = () => 15 / track.tempo;
+/** How long a sixteenth note lasts. */
+const seconds = (tempo: number) => 15 / tempo;
 const barOf = (bar: number): Bar => {
   let known = bars.get(bar);
   if (!known) { if (bars.size > 256) bars.clear(); bars.set(bar, known = compose(track, bar, cards.findLast((c) => c.from <= bar)?.card ?? null)); }
@@ -35,16 +39,22 @@ const barOf = (bar: number): Bar => {
 const roll = new Roll($<HTMLCanvasElement>('roll'), barOf);
 const player = new Player({ thread: 'band-thread.js', kit: 'band-kit.js' }, {
   state: (state) => { if (state !== 'playing') heard = null; tell(state); },
-  step: (s) => { if (s.number === track.number) heard = { bar: s.bar, began: s.at - (Math.floor(s.step / 2) * 2 + (s.step % 2 ? track.swing / 50 : 0)) * seconds() }; },
+  step: (s) => { if (s.number === track.number) heard = { bar: s.bar, began: s.at - (Math.floor(s.step / 2) * 2 + (s.step % 2 ? track.swing / 50 : 0)) * seconds(s.tempo), tempo: s.tempo }; },
   load: (l) => { played += 0.5; eased = l.eased; work(l.load, l.late); },
+});
+const mixer = new Mixer({
+  // On a silent page the paper goes on from where it is, at the new pace.
+  tempo: (tempo) => { held = shown; since = performance.now(); player.tempo(tempo); },
+  mix: (mix) => { player.mix(mix); roll.quieten(VOICES.filter((v) => mixer.off(v))); },
 });
 // For the checks in scripts/browsers.ts, to see what a visitor hears.
 Object.assign(window, { band: player });
 
 /** The sixteenth being heard now. */
-function now(): number {
-  if (player.state === 'playing' && heard) return (held = Math.max(held, heard.bar * STEPS + (player.heard() - heard.began) / seconds()));
-  return player.state === 'silent' && !still.matches ? held + (performance.now() - since) / 1000 / seconds() : held;
+const now = (): number => (shown = place());
+function place(): number {
+  if (player.state === 'playing' && heard) return (held = Math.max(held, heard.bar * STEPS + (player.heard() - heard.began) / seconds(heard.tempo)));
+  return player.state === 'silent' && !still.matches ? held + (performance.now() - since) / 1000 / seconds(mixer.tempo) : held;
 }
 function tell(state: PlayerState): void {
   $('play').textContent = state === 'playing' || state === 'starting' ? 'Pause' : 'Play';
@@ -58,18 +68,18 @@ function work(load: number, late: number): void {
 
 /** Puts a track on the page at a bar, and starts it when asked. */
 function turnTo(number: number, start: boolean, bar: number): void {
-  const card = sheet.card;
-  track = trackOf(number, house); held = bar * STEPS; since = performance.now(); heard = null; side = -1; section = '';
+  const card = sheet.card, tempo = track?.number === number ? mixer.tempo : null;
+  track = trackOf(number, house); if (tempo === null) mixer.track(track.tempo); held = bar * STEPS; since = performance.now(); heard = null; side = -1; section = '';
   bars.clear(); cards = [{ from: 0, card }]; roll.show(track);
   $('name').textContent = trackName('h', number);
-  $('what').textContent = `${track.flavour.name}, ${keyName(track.key)}, ${track.tempo} BPM`;
-  $('why').textContent = 'Tap a hole in the paper to see why the band chose that note. Tap a player’s name to silence it.';
+  $('what').textContent = `${track.flavour.name}, ${keyName(track.key)}`;
+  $('why').textContent = 'Tap a note on the paper to see why the band chose it. Tap a player’s name to turn it off.';
   sheet.name(Array.from({ length: SEVEN }, (_, i) => noteName(track.key, i)));
   link();
   if (!start) return;
   if (!past.includes(number)) { past.unshift(number); past.splice(KEPT); $('past').replaceChildren(...past.map((n) => button(trackName('h', n), () => turnTo(n, true, 0)))); }
-  $('live').textContent = `${trackName('h', number)}, ${$('what').textContent}`;
-  void player.play({ number, bar, step: 0, card });
+  $('live').textContent = `${trackName('h', number)}, ${$('what').textContent}, ${mixer.tempo} beats a minute`;
+  void player.play({ number, bar, step: 0, card, tempo });
 }
 /** The address always holds the track and the card, so that a copied link brings back both. */
 const link = () => history.replaceState(null, '', `#${writeLink({ style: 'h', number: track.number, side: 1, card: sheet.card })}`);
@@ -94,7 +104,7 @@ $('play').onclick = () => {
     const at = Math.ceil(now()), number = track.number;
     held = at; since = performance.now();
     if (!past.includes(number)) { past.unshift(number); $('past').append(button(trackName('h', number), () => turnTo(number, true, 0))); }
-    void player.play({ number, bar: Math.floor(at / STEPS), step: at % STEPS, card: sheet.card });
+    void player.play({ number, bar: Math.floor(at / STEPS), step: at % STEPS, card: sheet.card, tempo: mixer.tempo });
   }
 };
 $('next').onclick = () => turnTo(nextNumber(track.number), true, 0);
@@ -111,15 +121,12 @@ $('roll').onclick = (e) => {
   // With a mouse, paper still to come can be punched as well.
   else if (lane !== null && step > now() && (e as PointerEvent).pointerType === 'mouse') sheet.toggle(step % ((sheet.card?.bars ?? 2) * STEPS), lane);
 };
-/** The players' names over their columns. A tap silences one. */
+/** Each player's name and volume, beside its part of the paper. A phone has no room there, so they stand in a panel of their own. */
 function heads(): void {
-  const spare = document.createElement('span');
-  $('names').style.gridTemplateColumns = roll.template;
-  $('names').replaceChildren(spare, ...roll.players.map((p) => {
-    const b = button(NAMES[p], () => { if (silent.has(p)) silent.delete(p); else silent.add(p); b.ariaPressed = String(silent.has(p)); player.silence([...silent]); });
-    b.ariaPressed = String(silent.has(p)); b.ariaLabel = `Silence the ${NAMES[p].toLowerCase()}`;
-    return b;
-  }));
+  const names = $('names'), spare = document.createElement('span');
+  names.style.gridTemplateRows = narrow.matches ? '' : roll.template; names.style.gridTemplateColumns = narrow.matches ? roll.template : '';
+  names.replaceChildren(spare, ...roll.players.map((p) => { const part = document.createElement('div'); if (narrow.matches) part.textContent = NAMES[p]; else part.append(...mixer.controls(p)); return part; }));
+  $('mix').replaceChildren(...(narrow.matches ? roll.players.flatMap((p) => mixer.controls(p)) : []));
 }
 
 let template = '';

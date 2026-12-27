@@ -6,7 +6,7 @@ import type { FromThread, ToThread } from '../../engine/messages.ts';
 import { Steps } from '../../engine/watch.ts';
 import { house } from '../../styles/house.ts';
 import { Band, renderBars } from '../../synth/band.ts';
-import { clockOf } from '../../synth/clock.ts';
+import { Timeline } from '../../synth/clock.ts';
 import { makeKit, type Kit } from '../../synth/drums.ts';
 import { fileHash, wavFile } from '../../synth/wav.ts';
 
@@ -26,10 +26,10 @@ async function thread(number: number, bar: number, step: number, seconds: number
   const node = new AudioWorkletNode(context, 'house-band', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
   const last = new Promise<void>((done) => { node.port.onmessage = ({ data }: MessageEvent<FromThread>) => { if (data.kind === 'step') steps.push(data); if (steps.length === wanted.length) done(); }; });
   const wanted: { bar: number; step: number; at: number }[] = [];
-  const clock = clockOf(track.tempo, track.swing, RATE), late = clock.step(step);
-  new Steps(clock, step).before(late + RATE * seconds, (b, s, at) => wanted.push({ bar: bar + b, step: s, at: (at - late) / RATE }));
+  const line = new Timeline(track.tempo, track.swing, RATE), late = line.at(0, step);
+  new Steps(line, step).before(late + RATE * seconds, (b, s, at) => wanted.push({ bar: bar + b, step: s, at: (at - late) / RATE }));
   node.connect(context.destination);
-  node.port.postMessage({ kind: 'play', style: 'h', number, bar, step, card } satisfies ToThread);
+  node.port.postMessage({ kind: 'play', style: 'h', number, bar, step, card, tempo: null } satisfies ToThread);
   // The message has to reach the sound thread before it is asked for sound.
   await new Promise((r) => setTimeout(r, 1500));
   const heard = await context.startRendering(), left = new Float32Array(RATE * seconds), right = new Float32Array(RATE * seconds);

@@ -6,12 +6,12 @@ import { trackOf } from '../core/track.ts';
 import { Easing, Gaps, Steps } from '../engine/watch.ts';
 import { house } from '../styles/house.ts';
 import { Band } from '../synth/band.ts';
-import { clockOf } from '../synth/clock.ts';
+import { clockOf, Timeline } from '../synth/clock.ts';
 import { makeKit } from '../synth/drums.ts';
 
 test('every sixteenth note is reported once, in order, for a thousand bars', () => {
   for (const [tempo, rate] of [[120, 48000], [123, 44100], [125, 48000]] as const) {
-    const clock = clockOf(tempo, 56, rate), steps = new Steps(clock), end = clock.bar(1000);
+    const clock = clockOf(tempo, 56, rate), steps = new Steps(new Timeline(tempo, 56, rate)), end = clock.bar(1000);
     let count = 0;
     for (let until = 128; until < end + 128; until += 128) steps.before(until, (bar, step, at) => {
       if (bar * 16 + step !== count++ || at < until - 128 || at >= until || at !== clock.bar(bar) + clock.step(step)) assert.fail(`bar ${bar} step ${step} came at ${at}`);
@@ -29,6 +29,42 @@ test('after a thousand bars of playing, the kick still sounds where the clock sa
   const onset = kick(long, size);
   assert.ok(onset >= 0);
   assert.equal(onset, kick(new Band(track, rate, { from: 1024, only: ['kick'] }), 0));
+});
+
+test('a new tempo starts on the next beat, moves nothing before it, and is kept to the sample from there on', () => {
+  const rate = 6000, track = trackOf(0, house), plain = new Timeline(track.tempo, track.swing, rate), size = 64, turned = plain.at(2, 8), asked = plain.at(2, 5);
+  const band = new Band(track, rate, { only: ['kick'] }), steps = new Steps(band.line), heard: number[] = [], whole: number[] = [], out = new Float32Array(size);
+  for (let i = 0; i * size < rate * 40; i++) {
+    if (i === Math.ceil(asked / size)) band.tempo = 96;
+    band.render(out, new Float32Array(size)); whole.push(...out);
+    steps.before(band.played, (bar, step, at) => { assert.equal(heard.length, bar * 16 + step); heard.push(at); });
+  }
+  heard.forEach((at, i) => assert.equal(at, i < 40 ? plain.at(Math.floor(i / 16), i % 16) : at));
+  assert.equal(heard[40], turned);
+  // From the turn on, every beat is 60 / 96 of a second, however many bars go by.
+  for (let i = 40; i < heard.length; i += 4) assert.ok(Math.abs(heard[i]! - turned - ((i - 40) / 4) * (60 / 96) * rate) <= 1, `beat ${(i - 40) / 4}`);
+  const loud = (at: number) => Math.max(...whole.slice(at, at + 200).map(Math.abs)), before = (at: number) => Math.max(...whole.slice(at - 120, at - 4).map(Math.abs));
+  for (const i of [36, 40, 44, 80]) assert.ok(loud(heard[i]!) > 4 * before(heard[i]!), `a kick on beat ${i / 4}`);
+});
+
+test('a volume glides without a click, reaches silence, comes back, and at its usual place changes nothing', () => {
+  const rate = 24000, kit = makeKit(rate), track = trackOf(12345, house), half = rate, play = (band: Band, n: number) => { const l = new Float32Array(n); band.render(l, new Float32Array(n)); return l; };
+  const jump = (x: Float32Array) => x.reduce((most, v, i) => (i ? Math.max(most, Math.abs(v - x[i - 1]!)) : most), 0), only = ['chords'] as const;
+  const plain = new Band(track, rate, { from: 24, kit, only }), moved = new Band(track, rate, { from: 24, kit, only, mix: { chords: 1, kick: 1 } });
+  assert.deepEqual(play(moved, half), play(plain, half));
+  moved.mix({ chords: 0 });
+  const down = play(moved, half * 4), own = play(plain, half * 4);
+  assert.ok(jump(down) <= jump(own) * 1.05, `${jump(down)} against ${jump(own)}`);
+  assert.ok(Math.max(...down.subarray(half * 3).map(Math.abs)) < 0.01 * Math.max(...own.subarray(half * 3).map(Math.abs)));
+  moved.mix({ chords: 1 });
+  assert.ok(Math.max(...play(moved, half).map(Math.abs)) > 0.3 * Math.max(...play(plain, half).map(Math.abs)));
+});
+
+test('the visitor’s notes have a volume of their own', () => {
+  const rate = 24000, kit = makeKit(rate), track = trackOf(12345, house), card = { bars: 1, holes: [{ step: 0, lane: 4, length: 4 }, { step: 8, lane: 7, length: 4 }] } as const;
+  const loud = (mix: object) => { const n = rate * 4, l = new Float32Array(n); new Band(track, rate, { from: 24, kit, card, only: ['tune'], mix }).render(l, new Float32Array(n)); return Math.max(...l.map(Math.abs)); };
+  assert.ok(loud({ tune: 0 }) > 0.02);
+  assert.equal(loud({ yours: 0, tune: 0 }), 0);
 });
 
 test('a gap in the sound is counted once, and a burst, a drifting clock or a phone call is not', () => {

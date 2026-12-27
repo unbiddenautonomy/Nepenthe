@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>House band live</title>
-<meta name="claude:search" content="Endless house music made live in the browser, with no recordings. A paper roll moves past with every note punched in it, and a card beside it takes notes of your own, which the band changes its chords and bass to fit. New track and a box for a track number such as H-9F96. White laboratory panels with blue light. A player piano, step sequencer, music machine or generative radio.">
+<meta name="claude:search" content="Endless house music made live in the browser, with no recordings. A paper roll moves past with every note punched in it, and a grid under it takes notes of your own, which the band changes its chords and bass to fit. New track and a box for a track number such as H-9F96. White laboratory panels with blue light. A player piano, step sequencer, music machine or generative radio.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="look.css"><link rel="stylesheet" href="room.css">
@@ -12,18 +12,22 @@
 <body><main>
 <section class="head">
   <div><h1 id="name">&nbsp;</h1><p id="what"></p></div>
+  <div class="tempo"><label for="tempo">Tempo</label><input id="tempo" type="range"><output id="bpm" for="tempo"></output><button id="reset" disabled title="Put the tempo and every volume back">Reset</button></div>
   <div class="keys"><button id="play">Play</button><button id="next">New track</button></div>
   <form id="ask"><label>Track <input id="number" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="H-9F96"></label><button>Go</button></form>
   <p id="say" role="status"></p>
 </section>
 <section class="reading">
   <div id="parts" role="group" aria-label="Jump to a part of the track"></div>
-  <div id="names" role="group" aria-label="Silence a player"></div>
-  <canvas id="roll" role="img" aria-label="The band's notes on a moving paper roll"></canvas>
-  <p id="why" role="status">Tap a hole in the paper to see why the band chose that note. Tap a player's name to silence it.</p>
+  <div class="paper">
+    <div id="names" role="group" aria-label="The players and their volumes"></div>
+    <canvas id="roll" role="img" aria-label="The band's notes on a moving paper roll"></canvas>
+  </div>
+  <p id="why" role="status">Tap a note on the paper to see why the band chose it. Tap a player's name to turn it off.</p>
 </section>
+<section id="mix" role="group" aria-label="The players and their volumes"></section>
 <section class="punch">
-  <div><h2>Your notes</h2><p>Tap a few squares. Your notes come round again and again, and the band changes to fit them.</p></div>
+  <div><h2>Your notes</h2><p>Tap a few squares. They repeat, and the band changes to fit them.</p></div>
   <div class="tools">
     <fieldset id="bars"><legend>Bars</legend></fieldset>
     <button id="all" aria-pressed="false">All notes</button><button id="fine" aria-pressed="false">Fine</button>

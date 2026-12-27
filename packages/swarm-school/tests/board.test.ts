@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { BOARD, GROUPS, SEEDS, type BoardRecord } from '../board/plan.ts';
 import type { Middle, Results } from '../board/results.ts';
-import { num, ranking, rowsOf, said, type Choice, type Ran } from '../board/rows.ts';
+import { num, owned, ranking, rowsOf, said, type Choice, type Ran } from '../board/rows.ts';
 import { estimate, interquartileMean, profile, TIMES } from '../board/stats.ts';
 import { frameOf, problemsWith } from '../core/body.ts';
 import { groundOf } from '../core/ground.ts';
@@ -54,6 +54,9 @@ const results = read<Results>('../board/results.json'), rows = rowsOf(results), 
 test('a verdict follows from the intervals alone', () => {
   assert.equal(ranking([{ name: 'the cat', middle: m(3, 2.5, 3.5) }, { name: 'the dog', middle: m(5, 4, 6) }, { name: 'the hen', middle: m(1, 0.5, 1.5) }]), 'The dog went 5.0 body lengths, the cat 3.0 and the hen 1.0. No two of the intervals overlap.');
   assert.equal(ranking([{ name: 'the cat', middle: m(4.5, 3.9, 5) }, { name: 'the dog', middle: m(5, 4, 6) }, { name: 'the hen', middle: m(1, 0.5, 1.5) }]), 'The dog went 5.0 body lengths, the cat 4.5 and the hen 1.0. The dog and the cat are too close to call, because the intervals overlap.');
+  // The room admits it when its own method is beaten, and only then.
+  const of = (es: Middle, ars: Middle) => owned({ rivals: { es: { all: es, each: {} }, ars: { all: ars, each: {} } }, brains: { 'one-layer': { all: m(5), each: {} } } });
+  assert.match(of(m(5, 4.8, 5.2), m(6, 5.8, 6.2)), /its own method is not the best one here/); assert.equal(of(m(5, 4.8, 5.9), m(6, 5.8, 6.2)), ''); assert.equal(of(m(7, 6.8, 7.2), m(6, 5.8, 6.2)), '');
   assert.equal(said(m(49.04, 40, null), 0), '49 (40 to never)'); assert.equal(said(m(null)), 'never'); assert.equal(num(-0.04), '0.0'); assert.equal(num(-1.25, 2), '−1.25');
 });
 

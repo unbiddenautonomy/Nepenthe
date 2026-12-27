@@ -46,6 +46,15 @@ export function ranking(of: readonly { name: string; middle: Middle }[]): string
   return `${start(first!.name)} went ${num(at(first!.middle))} body lengths, ${list(rest.map((r) => `${r.name} ${num(at(r.middle))}`))}. ${close.length ? `${start(list(close))} are too close to call, because the intervals overlap.` : 'No two of the intervals overlap.'}`;
 }
 
+/** The room teaches by the evolution strategy, so it says so when another method does better at the same price. */
+export function owned({ rivals, brains }: Pick<Results, 'rivals' | 'brains'>): string {
+  const mine = rivals['es']!.all, best = Object.values(rivals).map((r) => r.all).toSorted((a, b) => at(b) - at(a))[0]!;
+  if (best === mine || overlap(best, mine)) return '';
+  // Simple random search has a brain of one layer. The evolution strategy was given one too, which tells the two apart.
+  const same = brains['one-layer']!.all, because = best === rivals['ars']?.all && !overlap(same, best) ? ` The brain is not the reason: with the one-layer brain that simple random search has, the evolution strategy goes ${num(at(same))}.` : '';
+  return ` This room teaches by the evolution strategy, so its own method is not the best one here.${because}`;
+}
+
 const METHODS = { es: 'the evolution strategy', ars: 'simple random search', random: 'blind guessing' } as const satisfies Record<Method, string>;
 const BRAINS = { network: 'the network', 'one-layer': 'the one-layer brain', 'no-metronome': 'the network without its metronome' } as const satisfies Record<BrainKind, string>;
 const FLOORS: Record<string, string> = Object.fromEntries(BOARD.floors.map((f) => [floorName(f), f.kind === 'tilt' ? `${Math.abs(f.degrees)} degrees ${f.degrees > 0 ? 'up' : 'down'}` : { steps: 'steps', gap: 'a gap', ice: 'an ice patch' }[f.kind]]));
@@ -62,10 +71,10 @@ export function rowsOf(results: Results): Row[] {
   };
   const seedsAt = (ran: Ran, of: readonly (number | null)[]) => of[seeds.indexOf(ran.seed)], two = (title: string, unit: string, names: readonly [string, string], { values, middles }: Two, series: readonly [number, number]): Strips => ({ title, unit, places: 1, lines: names.map((name, i) => ({ name, values: values[i]!, middle: middles[i]!, series: series[i]! })) });
   /** Three methods or three brains at the same price. */
-  const contest = <K extends string>(id: string, question: string, note: string, names: Record<K, string>, of: Record<string, Results['rivals'][string]>, setup: (key: K) => Partial<Choice>): Row => {
+  const contest = <K extends string>(id: string, question: string, note: string, names: Record<K, string>, of: Record<string, Results['rivals'][string]>, setup: (key: K) => Partial<Choice>, more = ''): Row => {
     const keys = Object.keys(names) as K[];
     return {
-      id, question, note, says: ranking(keys.map((k) => ({ name: names[k], middle: of[k]!.all }))),
+      id, question, note, says: `${ranking(keys.map((k) => ({ name: names[k], middle: of[k]!.all })))}${more}`,
       strips: (creature) => ({ title: `${start(named(creature))}'s champion after ${BOARD.generations} generations`, unit: 'body lengths', places: 1, lines: keys.map((k, i) => ({ name: start(names[k]), values: of[k]!.each[creature]!.ends, middle: of[k]!.each[creature]!.middle, series: i })) }),
       curve: (creature) => ({ title: `${start(named(creature))}'s champion, generation by generation`, from: 1, lines: keys.map((k, i) => ({ name: start(names[k]), series: i, band: of[k]!.each[creature]!.band })) }),
       choices: (body) => keys.map((k) => ({ ...usual, name: start(names[k]), body, ...setup(k) })),
@@ -87,7 +96,7 @@ export function rowsOf(results: Results): Row[] {
       choices: (body) => [{ ...usual, name: start(named(body)), body, untilHalfWalks: true }],
       mine: (ran, { body }) => ({ curves: [{ name: 'This device', values: ran.median }], dots: [{ line: creatures.findIndex((c) => c.id === body), value: ran.reached }], says: `${on(ran)}, ${ran.reached === null ? `half the swarm never walked in ${BOARD.generations} generations` : `half the swarm walked after ${ran.reached} generations and ${num(ran.untilWalked, 0)} seconds`}.${beside(ran.reached, seedsAt(ran, results.learning[body]!.reached), ran, 'took %', 0)}` }),
     },
-    contest('rivals', 'Does it beat its rivals?', `Each spends the same ${count(millions(BOARD.n, BOARD.generations))} million creature-steps a run. Simple random search is the V1-t form of its paper, which has a brain of one layer and leaves its inputs as they are. Blind guessing keeps the best of all the brains it has tried.`, METHODS, results.rivals, (method) => (method === 'ars' ? { method, brain: 'one-layer' } : { method })),
+    contest('rivals', 'Does it beat its rivals?', `Each spends the same ${count(millions(BOARD.n, BOARD.generations))} million creature-steps a run. Simple random search is the V1-t form of its paper, which has a brain of one layer and leaves its inputs as they are. Blind guessing keeps the best of all the brains it has tried.`, METHODS, results.rivals, (method) => (method === 'ars' ? { method, brain: 'one-layer' } : { method }), owned(results)),
     contest('brains', 'Does the brain matter?', `All three learn by the evolution strategy. The network has ${SPEC.brain.hidden} cells between what it feels and its muscles, and the one-layer brain has none. The metronome is a steady beat that the brain can hear.`, BRAINS, results.brains, (brain) => ({ brain })),
     {
       id: 'sizes', question: 'How large should a swarm be?', says: cheapest.join(' '), note: `A creature-step is one creature for ${SPEC.world.dt * 1000} thousandths of a second. A processor pays for each one, and a GPU works out thousands at a time, so there a large swarm costs less time than its creature-steps say.`,

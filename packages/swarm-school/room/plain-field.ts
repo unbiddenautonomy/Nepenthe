@@ -32,7 +32,7 @@ function fleshOf(frame: Frame): (readonly [number, number, number])[] {
 /** Clears the canvas and lays the floor. Returns the pen, and where a place in the world lies on the canvas. */
 function lay(canvas: HTMLCanvasElement, floor: Ground | Track, view: View, ink: Pick<Ink, 'floor' | 'edge' | 'ice' | 'line' | 'pale'>) {
   const pen = canvas.getContext('2d')!, { width, height } = canvas, one = width / view.wide, x = (at: number) => width / 2 + (at - view.x) * one, y = (at: number) => height / 2 - (at - view.y) * one;
-  pen.clearRect(0, 0, width, height); pen.lineCap = pen.lineJoin = 'round';
+  pen.clearRect(0, 0, width, height); pen.globalAlpha = 1; pen.lineCap = pen.lineJoin = 'round';
   const first = Math.floor((view.x - view.wide / 2 - start) / cell), row = Array.from({ length: Math.ceil(view.wide / cell) + 2 }, (_, k) => { const { ground, at, up } = under(floor, first + k), high = ground.height[at]! + up; return { left: x(start + (first + k) * cell), right: x(start + (first + k + 1) * cell), high: y(high), then: y(high + ground.rise[at]!), icy: ground.slide[at]! > 0.5 }; });
   for (const icy of [false, true]) {
     pen.fillStyle = css(icy ? ink.ice : ink.floor); pen.beginPath();

@@ -90,6 +90,8 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     await page.waitForFunction(() => room.lesson!.curve.length >= 3 && room.lesson!.showing!.at > 400 && room.lesson!.showing!.at < 700, undefined, { timeout: PATIENCE });
     const running = await look(page, `${kind}-2-early`);
     say(running.field > 0.0005 && running.strip > still.strip, `the one that walks is seen on the field (${(100 * running.field).toFixed(1)}% of it is inked), and the swarm in its strip (${(100 * running.strip).toFixed(1)}%)`);
+    // The dog has joints and lives like an animal, so 256 of them take over a hundred generations. The tent takes about ten.
+    await page.check('#zoo input[value=tent]'); await page.waitForFunction(() => room.lesson?.playing && room.lesson.curve.length < 3, undefined, { timeout: PATIENCE });
     // The learner gets a share of each frame, and a processor that plays the GPU spends most of a frame on drawing. So while the swarm learns to walk the window is small and nothing moves in it: 25 generations took GitHub's machines from 3 to over 8 minutes at full size.
     await page.emulateMedia({ reducedMotion: 'reduce' }); await page.setViewportSize({ width: 480, height: 480 });
     await page.waitForFunction(() => room.lesson!.curve.some((g) => g.walking >= 0.5), undefined, { timeout: 4 * PATIENCE }).catch(async (e: Error) => { throw new Error(`After ${await page.evaluate(() => room.lesson!.curve.length)} generations half the swarm does not walk. ${e.message}`); });

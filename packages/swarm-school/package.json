@@ -1,0 +1,10 @@
+{
+  "name": "@nepenthe/swarm-school",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/check-rules.ts && tsc -p .",
+    "test": "node --test \"tests/*.test.ts\""
+  }
+}

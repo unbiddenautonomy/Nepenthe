@@ -1,0 +1,19 @@
+name: Swarm school
+# The room's own rules and tests. They run only when this room's files change, and are held under six minutes.
+on:
+  push:
+    paths: ["packages/swarm-school/**", "tools/swarm/**", ".github/workflows/swarm-school.yml"]
+  workflow_dispatch:
+concurrency: { group: "swarm-school-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build -w @nepenthe/swarm-school
+      - run: npm test -w @nepenthe/swarm-school

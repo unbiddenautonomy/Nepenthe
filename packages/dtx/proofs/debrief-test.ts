@@ -114,6 +114,8 @@ async function phone(): Promise<void> {
   const page = await open('the phone', { viewport: { width: 390, height: 844 }, hasTouch: true, ...(engine === 'firefox' ? {} : { isMobile: true }) });
   const small = (of: string) => page.locator(of).evaluateAll((all) => all.filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.height < 43.5 || r.width < 43.5); }).map((e) => e.textContent)), wide = () => page.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('.stagecard,.stagecard>.scroll')].map((e) => e.scrollWidth - e.clientWidth)));
   await page.locator('.phone').waitFor(); await page.getByRole('tab', { name: 'Play' }).click();
+  want('Play says where the X-ray is, without a scroll', await page.locator('.way-in').evaluate((e) => e.getBoundingClientRect().bottom <= document.querySelector('.foot')!.getBoundingClientRect().top) && /opens when your day ends/.test(await text(page, '.way-in')) && !(await small('.way-in button')).length && await wide() <= 0);
+  await picture(page, 'phone-play');
   await start(page, 'true-or-false');
   await page.locator('button.trade').click(); await page.locator('.slide button').press('Enter'); await beat(page, 3500);
   await page.locator('.meter').click(); await page.locator('.goalpanel .plain').click(); await page.locator('.ending').waitFor();
@@ -130,10 +132,19 @@ async function phone(): Promise<void> {
   await page.locator('.every').click();
   want('and the rest on a press', await page.locator('.scorecard section:not(.known) .tile').count() === 13 && await wide() <= 0);
   await page.locator('.shut').click(); await page.locator('.debrief').waitFor({ state: 'detached' });
-  await page.getByRole('tab', { name: 'Play' }).click(); await page.getByRole('button', { name: 'Back to the market' }).click(); await until(page, () => document.querySelectorAll('.meter').length === 0);
+  await page.getByRole('tab', { name: 'Play' }).click(); await page.locator('.way-in .ready').click();
+  want('and Play leads back to it', await page.locator('.debrief').waitFor().then(() => true, () => false));
+  await page.locator('.shut').click(); await page.locator('.debrief').waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: 'Back to the market' }).click(); await until(page, () => document.querySelectorAll('.meter').length === 0);
   await page.locator('.nifty').click(); await page.locator('.rising.day').waitFor();
   await page.locator('.day [data-end]').scrollIntoViewIfNeeded(); await page.locator('.day [data-end]').click(); await page.locator('.day [data-end]').click();
   want('a day of free play ends from its sheet', await page.locator('.ending').waitFor().then(() => true, () => false) && /The day is over/.test(await text(page, '.ending')));
+  await page.locator('.ending').getByRole('button', { name: 'Start another day' }).click(); await page.locator('.ending').waitFor({ state: 'detached' });
+  await page.getByRole('tab', { name: 'Play' }).click(); await start(page, 'true-or-false'); await page.getByRole('tab', { name: 'Play' }).click();
+  await page.locator('.way-in [data-end]').click(); await beat(page, 200);
+  want('a scene is not finished by one press on Play', await page.locator('.ending').count() === 0 && /Press again/.test(await text(page, '.way-in [data-end]')));
+  await page.locator('.way-in [data-end]').click();
+  want('and is by the second', await page.locator('.ending').waitFor().then(() => true, () => false));
   await page.context().close();
 }
 

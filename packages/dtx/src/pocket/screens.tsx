@@ -128,4 +128,4 @@ export function Positions(): JSX.Element {
 }
 
 /** Its job: start something that fits the time you have. */
-export const Play = (): JSX.Element => <section class="screen play" aria-label="Play"><div class="top"><h3>Scenes</h3></div><div class="list"><SceneCards /></div></section>;
+export const Play = (): JSX.Element => <section class="screen play" aria-label="Play"><div class="top"><h3>Play</h3></div><div class="list"><SceneCards phone /></div></section>;

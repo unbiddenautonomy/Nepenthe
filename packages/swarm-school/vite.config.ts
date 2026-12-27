@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 /** The zoo's files and the Board are fetched when somebody opens them, so each gets a folder and a budget of its own. */
-const folderOf = (files: readonly string[]) => (files.some((f) => /\/zoo\/(lessons\/)?\w+\.json$/.test(f)) ? 'zoo' : files.some((f) => /\/board\/results\.json$/.test(f)) ? 'board' : 'assets');
+const folderOf = (files: readonly string[]) => (files.some((f) => /\/zoo\/(lessons\/\w+|champions)\.json$/.test(f)) ? 'zoo' : files.some((f) => /\/board\/results\.json$/.test(f)) ? 'board' : 'assets');
 
 export default defineConfig({
   base: '/play/swarm-school/',

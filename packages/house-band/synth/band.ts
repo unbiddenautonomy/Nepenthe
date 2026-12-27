@@ -66,6 +66,14 @@ export class Band {
     this.space = this.now.space; this.lift = gain(QUIETEST * (1 - this.now.energy));
   }
 
+  /** How many samples have been played since the band started. */
+  get played(): number { return this.sample; }
+  /** For a device that cannot keep up. 1 thins the chords, and 2 also shortens the room. The notes stay the same. */
+  ease(by: number): void {
+    if (by >= 1) this.chords.thin();
+    if (by >= 2) this.room.short = true;
+  }
+
   /** Fills both sides with the next stretch of sound. */
   render(left: Float32Array, right: Float32Array): void {
     for (let done = 0; done < left.length;) {

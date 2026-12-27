@@ -20,3 +20,18 @@ jobs:
       - run: npm test
       - name: Twenty whole sound files, byte for byte, and how loud each is
         run: npm run sound
+
+  # Chrome, Firefox and Safari's engine each play the band and are held against the same recorded fingerprints.
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { engine: [chromium, firefox, webkit] } }
+    defaults: { run: { working-directory: packages/house-band } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+        working-directory: .
+      - run: npx playwright-core install --with-deps ${{ matrix.engine }}
+      - run: npm run browsers -- ${{ matrix.engine }}

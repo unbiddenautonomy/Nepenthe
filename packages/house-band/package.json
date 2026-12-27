@@ -4,9 +4,10 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "build": "node scripts/check-rules.ts && tsc -p .",
+    "build": "node scripts/check-rules.ts && tsc -p . && tsc -p tsconfig.page.json && node scripts/page.ts",
     "golden": "node scripts/golden.ts",
     "sound": "node scripts/golden-sound.ts",
+    "browsers": "node scripts/browsers.ts",
     "test": "node --test \"tests/*.test.ts\""
   }
 }

@@ -23,6 +23,8 @@ export class Room {
   private readonly smears: Smear[]; private readonly wait: Line; private readonly waits: number; private readonly size: number; private readonly keep: number; private readonly dull: number; private readonly step: number;
   private readonly a1: Smear; private readonly a2: Line; private readonly a3: Smear; private readonly a4: Line; private readonly b1: Smear; private readonly b2: Line; private readonly b3: Smear; private readonly b4: Line;
   private softA = 0; private softB = 0; private endA = 0; private endB = 0; private into = 0; private sway = 0; private readonly cut: Filter;
+  /** A slow device lets the long tail die away and keeps only the first few reflections, which cost less. */
+  short = false; private tail = 1;
   /** `large` runs from 0, a small room, to 1, a hall. */
   constructor(rate: number, large: number) {
     const size = this.size = (rate / PLATE) * (0.62 + 0.38 * large), line = (n: number) => new Line(Math.ceil(n * size));
@@ -42,6 +44,13 @@ export class Room {
       this.into += (this.wait.whole(this.waits) - this.into) * 0.75;
       let x = this.into;
       for (const s of this.smears) x = s.run(x);
+      if (this.short) {
+        this.tail = Math.max(0, this.tail - this.step);
+        const near = x * level * 0.8 * (1 - this.tail);
+        left[i]! += near; right[i]! += this.smears[3]!.tap(lf) * level * 0.8 * (1 - this.tail);
+        if (!this.tail) continue;
+      }
+      const tail = level * this.tail;
       this.sway += this.step; if (this.sway >= 1) this.sway -= 1;
       const moved = 9 * size * quickSine(this.sway), other = 9 * size * quickSine(this.sway + 0.25);
       this.a2.write(this.a1.sway(x + keep * this.endB, moved + 9 * size));
@@ -51,8 +60,8 @@ export class Room {
       this.softB += (this.b2.whole(b2) - this.softB) * dull;
       this.b4.write(this.b3.run(this.softB * keep));
       this.endA = this.a4.whole(a4); this.endB = this.b4.whole(b4);
-      left[i]! += level * (this.b2.whole(la) + this.b2.whole(lb) - this.b3.tap(lc) + this.b4.whole(ld) - this.a2.whole(le) - this.a3.tap(lf) - this.a4.whole(lg));
-      right[i]! += level * (this.a2.whole(ra) + this.a2.whole(rb) - this.a3.tap(rc) + this.a4.whole(rd) - this.b2.whole(re) - this.b3.tap(rf) - this.b4.whole(rg));
+      left[i]! += tail * (this.b2.whole(la) + this.b2.whole(lb) - this.b3.tap(lc) + this.b4.whole(ld) - this.a2.whole(le) - this.a3.tap(lf) - this.a4.whole(lg));
+      right[i]! += tail * (this.a2.whole(ra) + this.a2.whole(rb) - this.a3.tap(rc) + this.a4.whole(rd) - this.b2.whole(re) - this.b3.tap(rf) - this.b4.whole(rg));
     }
   }
 }

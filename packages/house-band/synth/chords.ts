@@ -36,13 +36,19 @@ class Press {
 class Layer {
   private readonly p: Patch; private readonly rate: number; private readonly noise = new Noise(40); private turn = 0;
   private readonly presses: Press[]; private thrown = 0; private readonly filters: Filter[];
-  private readonly pans: { left: number; right: number }[];
+  private readonly pans: { left: number; right: number }[]; private readonly spare: boolean[]; private readonly fuller: number;
+  /** Leaves out the strands a slow device can do without, and lifts the rest to the same loudness. */
+  thin = false;
   private readonly left = new Float64Array(CONTROL); private readonly right = new Float64Array(CONTROL); private readonly waveLeft = new Float64Array(CONTROL); private readonly waveRight = new Float64Array(CONTROL);
   constructor(patch: Patch, rate: number, presses: number) {
     this.p = patch; this.rate = rate;
     this.presses = Array.from({ length: presses }, () => new Press(HANDS * patch.strands.length * 2));
     this.filters = [0, 1, 2, 3].map(() => new Filter(rate));
     this.pans = patch.strands.map((s) => ({ left: s.loud * Math.sqrt((1 - s.pan) / 2), right: s.loud * Math.sqrt((1 + s.pan) / 2) }));
+    // The second pair of each octave can go. The outer pair keeps the width.
+    this.spare = patch.strands.map((s, i) => [2, 3].includes(i - patch.strands.findIndex((x) => x.up === s.up)));
+    const power = (list: readonly Strand[]) => list.reduce((sum, s) => sum + s.loud * s.loud, 0);
+    this.fuller = Math.sqrt(power(patch.strands) / power(patch.strands.filter((_, i) => !this.spare[i])));
   }
   start(keys: readonly number[], loud: number, samples: number): void {
     const press = this.presses[this.turn++ % this.presses.length]!, { strands: list } = this.p;
@@ -68,10 +74,11 @@ class Layer {
       this.left.fill(0); this.right.fill(0);
       for (const press of this.presses) if (press.left > 0 || press.level >= 0.0001) {
         this.strike(press, end - start);
+        const full = this.thin ? this.fuller : 1;
         for (let i = 0; i < end - start; i++) {
           if (press.left > 0) { press.left--; press.level += (press.loud - press.level) * attack; } else press.level *= leave;
           press.sunk += (p.holds - press.sunk) * sink;
-          const level = press.level * press.sunk;
+          const level = press.level * press.sunk * full;
           this.left[i]! += this.waveLeft[i]! * level; this.right[i]! += this.waveRight[i]! * level;
         }
       }
@@ -88,6 +95,7 @@ class Layer {
     if (wave === 'electric piano') { for (let i = 0; i < n; i++) l[i] = r[i] = this.piano(press); return; }
     l.fill(0); r.fill(0);
     for (let s = 0, at = 0; at < press.steps.length; s++, at += 2) {
+      if (this.thin && this.spare[s % pans.length]) continue;
       const step = press.steps[at]!, pan = pans[s % pans.length]!, toLeft = pan.left, toRight = pan.right;
       let phase = press.phases[at]!;
       for (let i = 0; i < n; i++) {
@@ -139,6 +147,7 @@ export class Chords {
     this.stabs = new Layer(STABS[patch], rate, 3); this.held = new Layer(HELD[patch], rate, 2); this.bright = bright;
     this.sway = patch === 'electric piano' ? new Sway(rate, 0.0016, 0.6) : null;
   }
+  thin(): void { this.stabs.thin = this.held.thin = true; }
   stab(keys: readonly number[], loud: number, samples: number): void { this.stabs.start(keys, loud, samples); }
   hold(keys: readonly number[], loud: number, samples: number): void { this.held.start(keys, loud, samples); }
   render(out: Stereo, from: number, to: number, open: number): void {

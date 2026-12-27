@@ -29,6 +29,20 @@ const decode = (text: string): number => [...text].reduce((n, c) => n * 32 + ALP
 /** The name printed on a ticket, such as H-7K3F. */
 export const trackName = (style: StyleLetter, number: number): string => `${style}-${encode(number, 4)}`.toUpperCase();
 
+/** Numbers from here up, the ones that begin with Z, are kept back for the House's own use and are never dealt. */
+export const DEALT = 31 * 32 ** 3;
+/** The number New track moves to. Going on from any number passes through every other one before it comes round again. */
+export function nextNumber(number: number): number {
+  let n = number;
+  do n = (n * 55797 + 221595) % TRACKS; while (n >= DEALT);
+  return n;
+}
+/** Reads a track's name as people type it: H-7K3F, h7k3f or just 7k3f. */
+export function readNumber(text: string): number | null {
+  const plain = text.trim().toLowerCase().replace(/^h(?=[\s-]|[0-9a-z]{4}$)/, '').replaceAll(/[\s-]/g, '').replaceAll('o', '0').replaceAll(/[il]/g, '1');
+  return /^[0-9a-hjkmnp-tv-z]{4}$/.test(plain) ? decode(plain) : null;
+}
+
 const LONGEST = STEPS;
 export function writeLink({ style, number, side, card }: Link): string {
   const holes = card ? [...card.holes].sort((a, b) => a.step - b.step || a.lane - b.lane) : [];

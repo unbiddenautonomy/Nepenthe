@@ -4,8 +4,17 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "dev": "vite",
+    "build": "node scripts/check-rules.ts && tsc -p . && vite build --logLevel warn",
     "golden": "node scripts/golden.ts",
     "speed": "node ../../tools/robot/speed.ts",
-    "test": "node --test \"tests/*.test.ts\""
+    "demos": "node ../../tools/robot/make-demos.ts",
+    "check-human": "node ../../tools/robot/check-human.ts",
+    "test": "node --test \"tests/*.test.ts\"",
+    "visit": "node ../../tools/robot/visit.ts"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6",
+    "wabt": "^1.0.39"
   }
 }

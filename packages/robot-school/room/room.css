@@ -1,0 +1,16 @@
+/* Placeholders until the look is settled in slice 11. */
+:root { color-scheme: light dark; --bg: light-dark(#f6f4ef, #1c1a22); --ink: light-dark(#23202b, #eceaf2); --soft: light-dark(#6a6577, #a9a4b8); --line: light-dark(#d5d0c4, #3a3645); --go: #2f7d4f; --warn: light-dark(#b1481a, #f0935f); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+button { font: inherit; color: inherit; background: none; border: 1px solid var(--soft); border-radius: 8px; padding: 10px 16px; min-height: 44px; cursor: pointer; }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, summary:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+.table { display: block; width: 100%; aspect-ratio: 1; border-radius: 12px; touch-action: none; user-select: none; cursor: crosshair; }
+.record { display: grid; grid-template-columns: minmax(0, min(calc(100vh - 48px), 62vw)) minmax(280px, 1fr); gap: 32px; padding: 24px; max-width: 1400px; margin: auto; }
+.record h1 { font-size: 26px; line-height: 1.2; margin: 0 0 12px; }
+.says { min-height: 4.5em; margin: 0 0 12px; font-size: 18px; }
+.bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-bottom: 20px; } .bar i { display: block; height: 100%; width: 0; background: var(--soft); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+.counts { margin-bottom: 20px; } .counts strong { font-size: 20px; } .counts dl { margin: 8px 0 0; } .counts dl div { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding: 5px 0; } .counts dt { color: var(--soft); } .counts dd { margin: 0; text-align: right; }
+.warn { color: var(--warn); }
+@media (max-width: 760px) { .record { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 16px; } }

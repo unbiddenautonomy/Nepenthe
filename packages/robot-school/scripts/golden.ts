@@ -5,7 +5,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { start } from '../core/layout.ts';
-import { LESSONS, SPEC, SPEC_HASH } from '../core/spec.ts';
+import { LESSONS, SPEC, TABLE_HASH } from '../core/spec.ts';
 import { move } from '../core/step.ts';
 import { AT, fingerprintOf } from '../core/world.ts';
 import { wildMoves } from './random-moves.ts';
@@ -20,7 +20,7 @@ export function goldenEpisodes(): Golden {
     for (let m = 0; m < SPEC.time.moves; m++) move(world, ...next(world, m));
     return { lesson, layout: i, thali: [world[AT.thali + 1]!, world[AT.thali + 2]!] as [number, number], ended: fingerprintOf(world) };
   });
-  return { spec: SPEC_HASH, episodes };
+  return { spec: TABLE_HASH, episodes };
 }
 
 if (import.meta.main) {

@@ -39,3 +39,32 @@ export function logOfPart(n: number): number {
   r = f32(L5 + f32(q * r)); r = f32(L3 + f32(q * r)); r = f32(L1 + f32(q * r));
   return f32(f32(e * LN2) + f32(s * r));
 }
+
+/**
+ * Angles for the planner, in 64 bits and from the same exact operations, because a browser may round its own sine as
+ * it likes. They are good to about a billionth, which is far finer than a push.
+ */
+export const PI = 3.141592653589793;
+/** The angle of a direction, from -pi to pi. */
+export function angleOf(x: number, y: number): number {
+  const ax = Math.abs(x), ay = Math.abs(y), low = Math.min(ax, ay), high = Math.max(ax, ay);
+  if (high === 0) return 0;
+  let t = low / high, add = 0;
+  if (t > 0.41421356) { add = PI / 4; t = (t - 1) / (t + 1); }
+  const q = t * t;
+  let sum = 0;
+  for (let k = 21; k >= 1; k -= 2) sum = 1 / k - q * sum;
+  let angle = add + t * sum;
+  if (ay > ax) angle = PI / 2 - angle;
+  if (x < 0) angle = PI - angle;
+  return y < 0 ? -angle : angle;
+}
+/** An angle brought between -pi and pi. */
+export const wrap = (a: number): number => a - 2 * PI * Math.floor((a + PI) / (2 * PI));
+/** The cosine and the sine of an angle. */
+export function pointAt(angle: number): [number, number] {
+  const x = wrap(angle) / 16, q = x * x;
+  let s = x * (1 - (q / 6) * (1 - (q / 20) * (1 - (q / 42) * (1 - q / 72)))), c = 1 - (q / 2) * (1 - (q / 12) * (1 - (q / 30) * (1 - q / 56)));
+  for (let i = 0; i < 4; i++) { const next = 2 * s * c; c = c * c - s * s; s = next; }
+  return [c, s];
+}

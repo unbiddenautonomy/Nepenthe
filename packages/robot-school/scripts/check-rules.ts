@@ -20,7 +20,7 @@ const BANNED = new Set(['Date', 'performance', 'crypto', 'Temporal', 'Intl', 'gl
 /** Each pure folder, and the folders it may import from. */
 const MAY_IMPORT: Record<string, string[]> = { core: ['core'] };
 /** The commands that teach, tune or choose, from the repository's root. */
-const TUNERS: readonly string[] = [];
+const TUNERS: readonly string[] = ['tools/robot/make-demos.ts'];
 
 export function checkFile(name: string, text: string): string[] {
   const source = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true), problems: string[] = [];
@@ -52,7 +52,7 @@ export function checkFile(name: string, text: string): string[] {
 
 const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const path = join(dir, f); return statSync(path).isDirectory() ? walk(path) : [path]; });
 export function checkTuner(name: string, text: string): string[] {
-  return /\bmayTune\(/.test(text) ? [] : [`${name} teaches, tunes or chooses, and does not pass its layouts through mayTune`];
+  return /\bmayTune\(|\(mayTune\)/.test(text) ? [] : [`${name} teaches, tunes or chooses, and does not pass its layouts through mayTune`];
 }
 export function checkAll(root = resolve(dirname(fileURLToPath(import.meta.url)), '..')): string[] {
   return [...Object.keys(MAY_IMPORT).map((f) => join(root, f)).filter((f) => existsSync(f)).flatMap(walk).filter((f) => f.endsWith('.ts'))

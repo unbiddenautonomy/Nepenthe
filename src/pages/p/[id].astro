@@ -5,4 +5,4 @@ import { data } from '../../lib/data.ts';
 export const getStaticPaths = () => data.paged.map((project) => ({ params: { id: project.id }, props: { project } }));
 const { project: p } = Astro.props;
 ---
-<Page title={`${p.title}: ${p.plain ?? p.why}`} description={p.about ?? `${p.plain ?? p.title}. ${p.why}`} alone><Detail project={p} /></Page>
+<Page title={`${p.title}: ${p.plain ?? p.why}`} description={p.about ?? `${p.plain ?? p.title}. ${p.why}`} alone here={`/p/${p.id}`} card={p.id}><Detail project={p} /></Page>

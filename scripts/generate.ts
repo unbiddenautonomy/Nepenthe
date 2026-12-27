@@ -1,8 +1,9 @@
-/** Checks every data file, then writes what the pages need: posters, loops and fonts. */
+/** Checks every data file, then writes what the pages need: posters, loops, fonts and the pictures for shared links. */
 import { cpSync, mkdirSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { DataError, loadAll } from '../src/lib/load.ts';
+import { drawCards } from './cards.ts';
 
 let d: ReturnType<typeof loadAll>;
 try {
@@ -23,4 +24,5 @@ await Promise.all(d.projects.flatMap((p) => {
 }));
 mkdirSync('public/fonts', { recursive: true });
 for (const name of ['inter', 'jetbrains-mono']) cpSync(`node_modules/@fontsource-variable/${name}/files/${name}-latin-wght-normal.woff2`, `public/fonts/${name}.woff2`);
+await drawCards(d, (p) => find('posters', p.poster));
 console.log(`${d.projects.length} project files checked. ${d.projects.filter((p) => p.status === 'live').length} live, ${d.slider.length} in the slider.`);

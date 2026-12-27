@@ -4,7 +4,7 @@ import type { Swarm } from '../core/engine.ts';
 import { frameOf } from '../core/body.ts';
 import { groundOf } from '../core/ground.ts';
 import { brainSize } from '../core/brain.ts';
-import { sliceFor, speedOf } from '../gpu/bench.ts';
+import { sliceFor, speedOf, type Speed } from '../gpu/bench.ts';
 import { compile, GpuEngine, openDevice, roomFor, type Pipelines } from '../gpu/engine.ts';
 import { GpuField } from '../gpu/field.ts';
 import type { Pair } from '../gpu/scheduler.ts';
@@ -37,14 +37,14 @@ export function cpuPair(): Swarms { const { thread, learner, replay } = twin(); 
 /** One swarm on the twin, to play a recorded lesson with. */
 export const player = (): Swarm => twin().replay;
 
-/** Creature-steps a second, from a short run of this body. It takes well under a second. */
-export async function measure({ device, pipelines }: Extract<Stage, { kind: 'gpu' }>, body: Body): Promise<number> {
-  const engine = new GpuEngine(device, pipelines), ground = groundOf({ kind: 'flat' }), at = async (n: number, slice: number, time: number) => { await engine.setup({ body, ground, brain: 'network', method: 'es', n, seed: 1 }); engine.perturb(1); return (await speedOf(engine, n, slice, time)).stepsASecond; };
-  let rate = await at(256, SPEC.world.tick, 80);
-  const next = sliceFor(rate, 1024);
-  if (next && roomFor(device, brainSize('network', frameOf(body))) >= 1024) rate = await at(1024, next, 200);
+/** This device's speed, from a short run of this body. It takes well under a second. */
+export async function measure({ device, pipelines }: Extract<Stage, { kind: 'gpu' }>, body: Body): Promise<Speed> {
+  const engine = new GpuEngine(device, pipelines), ground = groundOf({ kind: 'flat' }), at = async (n: number, slice: number, time: number) => { await engine.setup({ body, ground, brain: 'network', method: 'es', n, seed: 1 }); engine.perturb(1); return speedOf(engine, n, slice, time); };
+  let speed = await at(256, SPEC.world.tick, 80);
+  const next = sliceFor(speed.own, 1024);
+  if (next && roomFor(device, brainSize('network', frameOf(body))) >= 1024) speed = await at(1024, next, 200);
   engine.dispose();
-  return rate;
+  return speed;
 }
 
 /** The same for the twin: 64 creatures for one episode, on one core. */
@@ -57,10 +57,10 @@ export async function twinSpeed(body: Body): Promise<number> {
   thread.terminate(); return (1000 * n * episode) / ms;
 }
 
-/** The swarms this device may be offered, no larger than the setting file allows, and the one it opens with: the largest that finishes two generations a second in half of every frame. */
-export function swarmsFor(stage: Stage, body: Body, rate: number, most: number): { offered: readonly number[]; opening: number } {
-  if (stage.kind === 'cpu') return { offered: [SWARMS[0]], opening: SWARMS[0] };
+/** The swarms this device can carry, no larger than the setting file allows, those of them that learn at least as fast as they walk, which the room offers, and the one it opens with: the largest that finishes two generations a second in half of every frame. */
+export function swarmsFor(stage: Stage, body: Body, rate: number, most: number): { carried: readonly number[]; offered: readonly number[]; opening: number } {
+  if (stage.kind === 'cpu') return { carried: SWARMS.slice(0, 2), offered: [SWARMS[0]], opening: SWARMS[0] };
   const room = roomFor(stage.device, brainSize('network', frameOf(body))) / 2, { episode } = SPEC.world;
-  const offered = SWARMS.filter((n) => n === SWARMS[0] || (n <= Math.min(room, most) && sliceFor(rate, n) !== null && rate >= n / SPEC.world.dt));
-  return { offered, opening: offered.filter((n) => n <= 4096 && (0.48 * rate) / (n * episode) >= 2).at(-1) ?? SWARMS[0] };
+  const carried = SWARMS.filter((n) => n === SWARMS[0] || (n <= Math.min(room, most) && sliceFor(rate, n) !== null)), offered = carried.filter((n) => n === SWARMS[0] || rate >= n / SPEC.world.dt);
+  return { carried, offered, opening: offered.filter((n) => n <= 4096 && (0.48 * rate) / (n * episode) >= 2).at(-1) ?? SWARMS[0] };
 }

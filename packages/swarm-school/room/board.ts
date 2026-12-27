@@ -15,7 +15,7 @@ export interface Host {
   /** Both swarms on this device's engine, and again after a device was lost. */
   open: (losses: number) => Promise<Pair>;
   /** The swarms that this device can train, for this body. */
-  offered: (body: Body) => Promise<readonly number[]>;
+  carried: (body: Body) => Promise<readonly number[]>;
   /** Creature-steps a second of the GPU, or null without one, and of the twin. */
   speeds: (body: Body) => Promise<{ gpu: number | null; twin: number }>;
   /** Whether runs may be made here at all. The room's own lesson makes way for one. */
@@ -51,7 +51,7 @@ export function openBoard(into: HTMLElement, host: Host): OpenBoard {
       const choice = chosen(), body = bodyOf(choice.body), number = told.seeds[seed++ % told.seeds.length]!;
       run.dataset['going'] = ''; run.textContent = 'Stop'; said.textContent = 'Getting ready.';
       void take(async (stop) => {
-        const most = Math.max(...(await host.offered(body))); stop.throwIfAborted();
+        const most = Math.max(...(await host.carried(body))); stop.throwIfAborted();
         if (choice.n > most) { said.textContent = `${count(choice.n)} creatures are too many for this device. It can take ${count(most)}.`; return true; }
         const one = await tryRun({ open: host.open, body, choice, seed: number, stop, each: ({ done, of, curve }) => { said.textContent = `Seed ${count(number)}, generation ${done} of ${choice.untilHalfWalks ? 'at most ' : ''}${of}. The champion is at ${num(curve.at(-1)?.champion ?? 0)} body lengths, and ${Math.round(100 * (curve.at(-1)?.walking ?? 0))}% of the swarm walks.`; } });
         // The same run answers every row that asks for it, but one that stopped early cannot answer for a whole one.

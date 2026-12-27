@@ -52,8 +52,10 @@ let picked: Body = body;
 /** Whether anything may learn here at all, and whether the visitor asked for this creature's recorded lesson. */
 let setting = readSetting(null), asked = false;
 let stage: Stage, lesson: Lesson | Recording | null = null, turn = 0, race: { view: RaceView; brain: LinkBrain; floor: Floor } | null = null, canvas = $<HTMLCanvasElement>('gpu'), swarm = 0;
-/** Creature-steps a second: what the lesson makes now, which it shares with the replay and the pictures, and what this device can do, once that is measured. Only the second one says which swarms it can carry. */
-let rate = 3e5, able = 0;
+/** Creature-steps a second of a device that is not measured yet. */
+const GUESS = 3e5;
+/** Creature-steps a second: what the lesson makes now, which it shares with the replay and the pictures, and what this device can do, once that is measured. A lesson is planned with the second one, which also says what swarms the device can carry. */
+let rate = GUESS, able = 0;
 /** Where the last look at the replay found the middle of the swarm, and where the camera is on its way there. */
 let middle = frame.startX, camera = frame.startX;
 /** The generation whose end has been looked at. With reduced motion only that moment is drawn, once and from the right place. */
@@ -179,7 +181,7 @@ function opener(): (losses: number) => Promise<Pair> {
   return async (losses) => {
     if (losses && mine === stage && stage.kind === 'gpu') stage = await (opening ??= (async (): Promise<Stage> => (losses > 1 ? { kind: 'cpu', why: 'The GPU was lost twice' } : ((await openGpu(canvas)) ?? { kind: 'cpu', why: 'The GPU was lost' })))().finally(() => { opening = null; }));
     mine = stage; const at: Swarms = stage.kind === 'gpu' ? gpuPair(stage) : cpuPair();
-    return { ...at, ...(stage.kind === 'gpu' ? { stepsASecond: rate, budget: BUDGET } : { stepsASecond: 3e5, budget: TWIN_BUDGET }) };
+    return { ...at, ...(stage.kind === 'gpu' ? { stepsASecond: able || GUESS, budget: BUDGET } : { stepsASecond: GUESS, budget: TWIN_BUDGET }) };
   };
 }
 /** The room's own swarm is made smaller where the twin has to carry it. */
@@ -210,7 +212,7 @@ async function recall(): Promise<void> {
 /** From here on nothing learns. A creature without a recorded lesson makes way for the one picked last. */
 function giveUp(why: string): void { setting = { ...setting, level: 'recorded' }; tell(why); if (!LESSONS[body.id]) put(picked, null); }
 /** The short measurement, once a visit. */
-async function gauge(): Promise<void> { if (stage.kind === 'gpu' && !able) { note.write(true); rate = able = await measure(stage, body); note.write(false); } }
+async function gauge(): Promise<void> { if (stage.kind === 'gpu' && !able) { note.write(true); rate = able = (await measure(stage, body)).own; note.write(false); } }
 const swarms = (of: Body) => swarmsFor(stage, of, able, setting.largest[Math.min(screen.width, screen.height) < SIZE.wideFrom ? 'phone' : 'laptop']);
 /** The largest swarm on offer that is no larger than the one asked for. */
 const held = (offered: readonly number[], asked: number): number => offered.filter((n) => n <= asked).at(-1) ?? offered[0]!;
@@ -266,8 +268,8 @@ async function openBoard(): Promise<void> {
   openPanel(null); board ??= (await import('./board.ts')).openBoard($('board-rows'), {
     creature: LESSONS[body.id] ? body.id : picked.id, live: setting.runs === 'live', ink: () => ink, still, resting: () => resting, open: (losses) => { boards ??= opener(); return boards(losses); },
     begins: () => { boards = null; lesson?.pause(); rest(); }, ends: show,
-    offered: async (of) => { await gauge(); return stage.kind === 'gpu' ? swarms(of).offered : SWARMS.slice(0, 2); },
-    speeds: async (of) => ({ gpu: stage.kind === 'gpu' ? await measure(stage, of) : null, twin: await twinSpeed(of) }),
+    carried: async (of) => { await gauge(); return swarms(of).carried; },
+    speeds: async (of) => ({ gpu: stage.kind === 'gpu' ? (await measure(stage, of)).stepsASecond : null, twin: await twinSpeed(of) }),
   });
   $('board-title').scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' }); $('board-title').focus({ preventScroll: true });
 }

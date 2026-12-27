@@ -7,6 +7,7 @@ import { readCity, type City, type Columns, type League, type Place, type Today 
 import { HOUR, hourAt, LAST, readLayer, startOf, wettest, widest, type Forecast, type Model } from '../core/weather.ts';
 import { Charts, type Ours } from './charts.ts';
 import { allBets, betOn, hasSeen, keepBet, sawForecast } from './keep.ts';
+import { Lab } from './lab.ts';
 import { byId, choice, html, say } from './make.ts';
 import { WeatherMap, type Colour } from './map.ts';
 import { PastDays } from './past.ts';
@@ -29,7 +30,7 @@ async function open(): Promise<void> {
 
 class Room {
   readonly #files: Files; readonly #today: Today; readonly #forecast: Forecast; readonly #map: WeatherMap; readonly #charts: Charts; readonly #past: PastDays; readonly #histories = new Map<string, Promise<City>>();
-  #league: League | null = null; #city: number; #hour: number; #days = 5; #playing = false; #last = 0;
+  #league: League | null = null; #lab: Lab | null = null; #city: number; #hour: number; #days = 5; #playing = false; #last = 0;
 
   constructor(files: Files, today: Today, forecast: Forecast) {
     this.#files = files; this.#today = today; this.#forecast = forecast;
@@ -49,14 +50,18 @@ class Room {
     hour.addEventListener('input', () => { this.#stop(); this.#at(Number(hour.value), true); });
     byId('play').addEventListener('click', () => { if (this.#playing) this.#stop(); else { this.#playing = true; say(byId('play'), 'Pause'); if (this.#hour >= LAST - 1) this.#at(this.#now()); } });
     byId('go').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); const city = byId('city'); city.focus({ preventScroll: true }); city.scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' }); });
-    new MutationObserver(() => { this.#map.recolour(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    new MutationObserver(() => { this.#map.recolour(); this.#lab?.recolour(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
     this.#welcome();
     this.#open(this.#city);
     this.#at(this.#hour);
     this.#map.set({ hour: this.#hour });
     requestAnimationFrame((time) => { this.#last = time; this.#tick(time); });
-    void files.json<League>('league.json').then((league) => { this.#league = league; this.#trust(); }, () => {});
+    void files.json<League>('league.json').then((grades) => {
+      this.#league = grades;
+      this.#trust();
+      this.#lab = new Lab({ files, today, grades, places, city: this.#city, now, still: () => still.matches, history: (id) => this.#history(id), open: (n) => { this.#open(n); this.#map.near(n); }, may: (n) => this.#may(n), see: (n) => { sawForecast(openDay(now()), places[n]!.id); this.#open(n); } });
+    }).catch((error: unknown) => { console.warn('The league could not be shown.', error); });
     void this.#record();
     document.documentElement.dataset['ready'] = '';
   }
@@ -89,6 +94,7 @@ class Room {
     this.#map.set({ city: n });
     this.#past.move(this.#place);
     this.#showBet();
+    this.#lab?.move(n);
     this.#trust();
   }
 
@@ -114,6 +120,9 @@ class Room {
     this.#map.frame(passed);
     requestAnimationFrame(this.#tick);
   };
+
+  /** Whether what is said of a city's tomorrow may be on screen. With no bet to place there is nothing to keep back. */
+  #may(n: number): boolean { const day = openDay(now()), id = places[n]!.id; return hasSeen(day, id) || !!betOn(day, id) || !spoken(this.#today, n, now()); }
 
   // --- The bet on tomorrow -----------------------------------------------------------------------------------------------
   #showBet(): void {
@@ -143,13 +152,14 @@ class Room {
       meter.root,
       ...(place.rain ? [html('div', { class: 'rain-bet' }, html('label', { for: 'chance' }, 'How likely is rain?'), told, chance)] : []),
       html('div', { class: 'row' }, lock, ...(saw ? [] : [skip])));
-    skip.addEventListener('click', () => { sawForecast(day, place.id); this.#showBet(); });
+    skip.addEventListener('click', () => { sawForecast(day, place.id); this.#showBet(); this.#lab?.move(city); });
     lock.addEventListener('click', () => {
       // Midnight may have passed while the page stood open.
       if (openDay(now()) !== day) { this.#showBet(); return; }
       const bet: Bet = { day, city: place.id, temp: meter.temp, rain: place.rain ? Number(chance.value) / 100 : null, saw: saw || hasSeen(day, place.id) };
       keepBet(bet);
       this.#showBet();
+      this.#lab?.move(city);
       byId('bet').querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
       void this.#record();
     });

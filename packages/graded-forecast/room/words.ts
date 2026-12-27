@@ -8,6 +8,8 @@ export const num = (x: number | null | undefined, places = 0): string => {
   const text = x.toFixed(places);
   return Number(text) === 0 ? text.replace('-', '') : text.replace('-', '−');
 };
+/** With a plus sign before anything above zero. */
+export const signed = (x: number, places = 0): string => (x >= 0.5 * 10 ** -places ? `+${num(x, places)}` : num(x, places));
 export const degrees = (x: number | null | undefined, places = 0): string => (x === null || x === undefined || Number.isNaN(x) ? '–' : `${num(x, places)}°`);
 export const percent = (x: number | null | undefined): string => (x === null || x === undefined ? '–' : `${Math.round(x * 100)}%`);
 
@@ -26,6 +28,3 @@ export const monthOf = (day: number): string => MONTH.format(noon(day));
 
 export const NAMES: Record<Player, string> = { you: 'You', ai: 'AI model', physics: 'Physics model', ours: 'Our correction', before: 'Same as the evening before' };
 export const PLAYERS: readonly Player[] = ['you', ...RIVALS, 'before'];
-/** The number behind a dash of the wind, in words. */
-const POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
-export const from = (direction: number): string => POINTS[Math.round(direction / 45) % 8]!;

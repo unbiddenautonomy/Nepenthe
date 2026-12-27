@@ -44,6 +44,41 @@
 </div>
 </div>
 </section>
+<section id="lab" class="plate" aria-labelledby="lab-title" hidden>
+<h2 id="lab-title">Change the judge, and the winner changes</h2>
+<p class="lead">Every forecaster, graded on the same days. Pick one to see what it is, and what moved its forecast. Ours are small enough to open.</p>
+<div class="bar"><div class="choice" id="topic" role="group" aria-label="What is forecast"></div><div class="choice" id="lead-of" role="group" aria-label="Which day"></div></div>
+<div class="halves">
+<div id="league">
+<div class="row"><div class="choice" id="judge" role="group" aria-label="Who judges"></div><div class="choice" id="where-of" role="group" aria-label="Which cities"></div></div>
+<p class="soft" id="rank"></p>
+<div id="ranks" role="group" aria-label="Forecasters, best first"></div>
+<p id="verdict" role="status"></p>
+<div id="each"><div id="each-dots" role="group" aria-label="Who is closer in each city"></div><p class="soft" id="each-says"></p></div>
+<div class="row"><button id="again" type="button" class="btn"></button></div><p class="soft" id="again-says" role="status"></p>
+</div>
+<div id="inside">
+<div class="row"><label class="unseen" for="lab-city">City</label><select id="lab-city" class="btn"></select><div class="choice" id="hour-of" role="group" aria-label="Which hour"></div></div>
+<header><h3 id="model-name" tabindex="-1"></h3><p id="model-says"></p><p id="chosen" class="soft"></p></header>
+<p id="how"></p>
+<dl id="facts"></dl>
+<div id="gate"><p class="soft">Its forecast for this city stays closed until you have placed your bet, so that your guess stays your own.</p><button id="see" type="button" class="btn"></button></div>
+<div id="why"></div>
+<div id="changes"></div>
+</div>
+</div>
+<div id="big-picture" hidden><h3>The big picture</h3><p id="swarm-says" class="soft"></p><p class="soft">Each dot is one of 500 past forecasts. To the right of the line, that input pushed the forecast up. The colour says whether the input was<i class="ramp"></i>low or high.<span id="ring"> The ring is the forecast that is open.</span></p><canvas id="swarm" role="img" aria-label="How far each input moved 500 past forecasts"></canvas></div>
+</section>
+<section id="bench" class="plate" aria-labelledby="bench-title" hidden>
+<h2 id="bench-title">How much of the past should a correction remember?</h2>
+<p class="lead">The simplest fix there is: take the AI model, and add what it has missed by on average lately. Turn the dial to say how long “lately” is. The fix is worked out again on the city’s whole history as you turn.</p>
+<div id="bench-body">
+<div id="turn"><label for="dial">Its memory</label><output id="dial-says" for="dial"></output><input id="dial" type="range" step="1"></div>
+<p id="bench-says" role="status"></p>
+<div class="halves"><div><h3>Average miss, by length of memory</h3><svg id="curve" role="img" aria-label="Average miss for every length of memory"></svg></div><div><h3>What it missed, and what the fix added</h3><svg id="chase" role="img"></svg></div></div>
+<p class="soft">In the second picture each dot is one evening. Above zero, the AI model was too cold. The line is what the fix added in time for that evening.</p>
+</div>
+</section>
 <section id="past" class="plate" aria-labelledby="past-title"><h2 id="past-title">Ten days from the past</h2><div id="past-body"></div></section>
 <section id="mine" class="plate" aria-labelledby="mine-title" hidden><h2 id="mine-title">Your bets</h2><div id="mine-body"></div></section>
 <footer><p>This is a scoreboard and not a forecast service. For warnings and advice, go to the <a href="https://mausam.imd.gov.in/">India Meteorological Department</a>. Forecasts: © ECMWF, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, reduced to thirty points and a map. Airport readings: NOAA and the US Aviation Weather Center. Coastline: Natural Earth.</p></footer>

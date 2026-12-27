@@ -165,7 +165,7 @@ def table_of(loss: np.ndarray, names: tuple, places: int) -> dict:
 
 
 def cities_of(loss: np.ndarray, names: tuple, places: int) -> dict:
-    """Each city's own averages [forecaster][lead][city], and for three pairs whether the gap can be believed there: 1 when
+    """How many forecasts were graded in each city [lead][city], its own averages [forecaster][lead][city], and for three pairs whether the gap can be believed there: 1 when
     the first forecaster misses by less, 2 when the second does, 0 when it cannot be told, None with too few days."""
     there = ~np.isnan(loss)
     with np.errstate(invalid="ignore"):
@@ -189,7 +189,7 @@ def cities_of(loss: np.ndarray, names: tuple, places: int) -> dict:
                     row[n] = 0 if not believed else 1 if s.mean() < 0 else 2
             rows.append(row)
         better[f"{a}-{b}"] = rows
-    return {"average": tidy(average.transpose(0, 2, 1), places), "better": better}
+    return {"n": there[0].sum(axis=(1, 3)).T.tolist(), "average": tidy(average.transpose(0, 2, 1), places), "better": better}
 
 
 def band_of(t: Table, given: np.ndarray, truth: np.ndarray, runs: np.ndarray) -> dict:

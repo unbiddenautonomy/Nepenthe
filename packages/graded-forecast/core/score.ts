@@ -4,7 +4,7 @@
  */
 import { dayOf } from './days.ts';
 import { dice } from './dice.ts';
-import { LEADS, RAIN, SLOTS, TEMPERATURE, type City, type Judge, type Period, type Place } from './pack.ts';
+import { LEADS, RAIN, SLOTS, TEMPERATURE, type City, type Judge, type Period, type Place, type Slot } from './pack.ts';
 import { running, same, usual } from './running.ts';
 
 const REPLAYED_FROM = dayOf('2025-06-01'), BLOCK = 20, RESAMPLES = 2000, FEWEST_DAYS = 60, WET_MM = 1;
@@ -13,7 +13,7 @@ const REPLAYED_FROM = dayOf('2025-06-01'), BLOCK = 20, RESAMPLES = 2000, FEWEST_
 export interface Losses { names: readonly string[]; first: number; total: Float64Array[]; count: Float64Array }
 
 /** Whether each run belongs to a period. */
-const belongs = (city: City, period: Period) => {
+export const belongs = (city: City, period: Period) => {
   const live = city.column('live');
   return (run: number) => (period === 'live' ? live[run] === 1 : live[run] !== 1 && city.first + run >= REPLAYED_FROM);
 };
@@ -30,11 +30,12 @@ function fair(city: City, names: readonly string[], period: Period, lead: number
   return out;
 }
 
+/** What every forecaster says at one hour, in the order of `TEMPERATURE`. */
+export const everyone = (city: City, place: Pick<Place, 'live'>, slot: Slot, lead: number): Float64Array[] =>
+  TEMPERATURE.map((name) => (name === 'same' ? same(city, place, slot) : name === 'running' ? running(city, place, slot, lead, 30) : city.column(`${name}_${slot}_${lead}`)));
+
 export function temperature(city: City, place: Pick<Place, 'live'>, judge: Judge, period: Period, lead: number): Losses {
-  return fair(city, TEMPERATURE, period, lead, SLOTS.map((slot) => ({
-    said: TEMPERATURE.map((name) => (name === 'same' ? same(city, place, slot) : name === 'running' ? running(city, place, slot, lead, 30) : city.column(`${name}_${slot}_${lead}`))),
-    happened: city.column(`${judge}_${slot}`),
-  })), (said, happened) => Math.abs(said - happened));
+  return fair(city, TEMPERATURE, period, lead, SLOTS.map((slot) => ({ said: everyone(city, place, slot, lead), happened: city.column(`${judge}_${slot}`) })), (said, happened) => Math.abs(said - happened));
 }
 
 export function rain(city: City, place: Pick<Place, 'live'>, period: Period, lead: number): Losses {

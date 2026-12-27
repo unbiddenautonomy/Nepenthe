@@ -20,7 +20,7 @@ A room where a visitor bets on tomorrow's weather in an Indian city against ECMW
 
 `core` is the page's side of the same sums, in plain TypeScript without a browser. It reads the packed files, scores any row of the Board again, refits the 30-day fix with any memory, runs the month's trees, and works out SHAP values, which say how far each input moved a forecast. A test packs a small world and holds the two languages to the same numbers, and the SHAP values to LightGBM's own.
 
-`room` is the page. A map of India and the forecast of one city share one time. A visitor bets on tomorrow at 5:30 PM in that city, and until the bet is locked the page neither shows nor reads out what the forecasters say of it. A visitor who would rather look first can, and the bet then says so. The first bet on a city and a day stands. Ten old days from the archive are graded at once. Bets are kept on the visitor's own device. The coastline is Natural Earth's, and no country's border is drawn.
+`room` is the page. A map of India and the forecast of one city share one time. A visitor bets on tomorrow at 5:30 PM in that city, and until the bet is locked the page neither shows nor reads out what the forecasters say of it. A visitor who would rather look first can, and the bet then says so. The first bet on a city and a day stands. Until then the models' own part of the page keeps its forecast for that city closed too. Ten old days from the archive are graded at once. Bets are kept on the visitor's own device. The coastline is Natural Earth's, and no country's border is drawn.
 
 | File in `room` | Does |
 | --- | --- |
@@ -28,6 +28,10 @@ A room where a visitor bets on tomorrow's weather in an Indian city against ECMW
 | `map.ts` | The painted map, its moving wind and the cities on it |
 | `charts.ts` | The city's six strips |
 | `thermometer.ts` | The slider to bet on, and everyone's marks once the bet is locked |
+| `lab.ts` | The league, the open model and the bench. They share one city, one day ahead and one model |
+| `league.ts` | Every forecaster's average miss, by either judge. Any row can be worked out again in the tab from the raw numbers |
+| `explorer.ts`, `swarm.ts`, `about.ts` | A model opened up: what it is, what moved its forecast, what it would have said if told something else, and 500 past forecasts at once |
+| `bench.ts` | One dial for how many days the fix remembers |
 | `past.ts`, `scores.ts` | Ten old days, and the bars of everyone's average miss |
 | `keep.ts` | What the visitor's device remembers |
 

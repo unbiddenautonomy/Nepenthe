@@ -1,9 +1,9 @@
 /**
  * Opens the built room the way a visitor does, with a few of one real night's files behind it. The first three visits bet
  * by mouse, by touch on a phone, and by keys alone. The fourth comes back two days after a bet and finds it graded. The
- * last ones come when a file is missing, when nothing can be loaded, and when the newest run is too old.
+ * fifth goes through the league, the models and the bench. The last ones come when a file is missing, when nothing can be loaded, and when the newest run is too old.
  *   npm run build -w @nepenthe/graded-forecast && npm run acceptance -w @nepenthe/graded-forecast
- *   --shots <folder> keeps pictures of what it saw, and --visits mouse,touch,keys,graded,trouble picks what to run
+ *   --shots <folder> keeps pictures of what it saw, and --visits mouse,touch,keys,graded,models,trouble picks what to run
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -12,11 +12,11 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright-core';
 import { dayOf, textOf } from '../../packages/graded-forecast/core/days.ts';
-import type { Today } from '../../packages/graded-forecast/core/pack.ts';
+import type { League, Today } from '../../packages/graded-forecast/core/pack.ts';
 import type { Forecast } from '../../packages/graded-forecast/core/weather.ts';
 import places from '../../packages/graded-forecast/places.json' with { type: 'json' };
 
-const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'mouse,touch,keys,graded,trouble' } } });
+const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'mouse,touch,keys,graded,models,trouble' } } });
 if (shots) mkdirSync(shots, { recursive: true });
 const PATH = '/play/graded-forecast/', DATA = `${PATH}data/`, room = process.env['OUT_DIR'] ?? join(import.meta.dirname, '../../public', PATH), night = join(import.meta.dirname, '../../packages/graded-forecast/tests/fixture');
 const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2' };
@@ -64,25 +64,32 @@ async function open(options: BrowserContextOptions, now: string, theme: 'light' 
 }
 const picture = async (page: Page, name: string): Promise<void> => { if (!shots) return; await page.waitForTimeout(900); await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true }); };
 
-/** All that the city's part of the page shows, or tells a screen reader. */
+/** All that the city's part of the page and the models' part show, or tell a screen reader. */
 const told = (page: Page): Promise<string> => page.evaluate(() => {
-  const root = document.querySelector<HTMLElement>('#city')!, out = [root.innerText];
-  for (const e of root.querySelectorAll('*')) if (e.checkVisibility()) for (const name of ['aria-label', 'aria-valuetext', 'title', 'alt']) out.push(e.getAttribute(name) ?? '');
+  const out: string[] = [];
+  for (const root of document.querySelectorAll<HTMLElement>('#city, #lab')) {
+    out.push(root.innerText);
+    for (const e of root.querySelectorAll('*')) if (e.checkVisibility()) for (const name of ['aria-label', 'aria-valuetext', 'title', 'alt']) out.push(e.getAttribute(name) ?? '');
+  }
   return out.join('\n');
 });
 /** What the forecasters say of tomorrow evening in Delhi, as the page writes it. */
 const spoken = (ahead = 1): string[] => (['ai', 'physics', 'ours'] as const).map((who) => `${today.pm[who][delhi]![ahead - 1]!.toFixed(1)}°`);
+/** Goes down to the models, and waits until they are open. */
+const arrive = async (page: Page): Promise<void> => { await page.locator('#lab').scrollIntoViewIfNeeded(); await page.waitForSelector('#big-picture:not([hidden])'); };
 const sideways = (page: Page): Promise<number> => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const kept = (page: Page): Promise<{ day: number; city: string; temp: number; saw: boolean }[]> => page.evaluate(() => JSON.parse(localStorage.getItem('graded-forecast:bets') ?? '[]'));
 
 const VISITS: Record<string, () => Promise<void>> = {
   async mouse() {
     const say = says('By mouse'), { page, wrong } = await open({ viewport: { width: 1280, height: 900 } }, at(run, '21:30'));
+    await arrive(page);
     const before = await told(page), numbers = spoken();
     say(numbers.every((n) => !before.includes(n)) && !(await page.isVisible('#look')) && !(await page.locator('.said li').count()), 'no forecaster’s number for tomorrow is on screen or read out before the bet');
     await page.waitForFunction(() => { const c = document.querySelector<HTMLCanvasElement>('#map canvas')!; return c.width > 0 && new Set(c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data).size > 100; });
     say(true, 'the map is painted');
     await picture(page, 'laptop-1-bet');
+    await page.locator('.thermometer').scrollIntoViewIfNeeded();
     const slider = (await page.locator('.thermometer input').boundingBox())!, shown = () => page.innerText('.thermometer output'), first = await shown();
     await page.mouse.move(slider.x + slider.width / 2, slider.y + slider.height / 2); await page.mouse.down(); await page.mouse.move(slider.x + slider.width * 0.7, slider.y + slider.height / 2, { steps: 5 }); await page.mouse.up();
     const bet = await shown();
@@ -170,6 +177,48 @@ const VISITS: Record<string, () => Promise<void>> = {
     const read = today.last!.airport[1][delhi]!, mine = await page.innerText('#mine li');
     say(mine.includes(`You said ${bet!.temp.toFixed(1)}° and the airport read ${read}°: off by ${Math.abs(bet!.temp - read).toFixed(1)}°`), mine);
     await picture(page, 'laptop-3-graded');
+    say(!wrong.length, wrong.length ? wrong.join(' | ') : 'nothing went wrong');
+  },
+
+  async models() {
+    const say = says('Through the models'), { page, wrong } = await open({ viewport: { width: 1280, height: 900 } }, at(run, '21:30'));
+    await arrive(page);
+    const order = () => page.$$eval('#ranks button', (all) => all.map((b) => (b as HTMLElement).dataset['name']!)), stands = async (a: string, b: string) => { const all = await order(); return all.indexOf(a) < all.indexOf(b); };
+    const byAirport = await stands('ai', 'physics');
+    await page.click('#judge button:nth-child(2)');
+    say(byAirport && (await stands('physics', 'ai')), `another judge puts the physics model in front: ${(await order()).join(', ')}`);
+    await page.click('#judge button:nth-child(1)'); await page.click('#where-of button:nth-child(2)');
+    for (const topic of ['Temperature', 'Rain']) {
+      await page.click(`#topic button:text-is("${topic}")`); await page.click('#again');
+      await page.waitForFunction(() => document.querySelector('#again-says')!.textContent!.startsWith('Worked out'));
+      const told = await page.innerText('#again-says');
+      say(told.includes('the job’s own'), `${topic} in Delhi, again from the raw numbers. ${told}`);
+    }
+    await page.click('#topic button:nth-child(1)');
+    say(await page.isVisible('#gate') && !(await page.isVisible('#why')), 'the open model keeps its forecast to itself before the bet');
+    await page.click('#see');
+    const says_ = () => page.evaluate(() => document.querySelector('#model-says')!.firstChild!.textContent!);
+    for (const who of ['ours', 'line', 'running', 'ai', 'physics', 'same'] as const) {
+      await page.click(`#ranks [data-name=${who}]`);
+      const saved = today.pm[who][delhi]![0]!, shows = parseFloat(await says_());
+      if (Math.abs(shows - saved) > 0.06) say(false, `${who} shows ${shows}, and the job saved ${saved}`);
+    }
+    say(true, 'all six say what the job saved for them');
+    await page.click('#ranks [data-name=ours]');
+    const stairs = await page.$$eval('#why .stairs li:not(.end) b', (all) => all.map((b) => parseFloat(b.textContent!.replace('−', '-')))), ends = await page.$$eval('#why .stairs .end b', (all) => all.map((b) => parseFloat(b.textContent!)));
+    say(stairs.length > 6 && Math.abs(ends[0]! + stairs.reduce((a, b) => a + b, 0) - ends[1]!) < 0.15, `${stairs.length} steps lead from ${ends[0]}° to ${ends[1]}°`);
+    const first = await says_();
+    await page.focus('#told-ai'); for (let n = 0; n < 40; n++) await page.keyboard.press('ArrowRight');
+    say((await says_()) !== first && (await page.innerText('#model-says')).includes('if it had been told that'), `told a warmer AI forecast, the trees move from ${first} to ${await says_()}`);
+    await page.click('#changes button'); say((await says_()) === first, 'and back again');
+    await page.locator('#bench').scrollIntoViewIfNeeded();
+    const bench = () => page.innerText('#bench-says'), thirty = await bench(), miss = (JSON.parse(readFileSync(join(night, 'league.json'), 'utf8')) as League).temperature.replayed.airport.cities.average[4]![0]![delhi]!;
+    say(thirty.includes(`With 30 days of memory, the fix misses by ${miss.toFixed(2)}°`), 'with 30 days the bench has the league’s own number');
+    await page.focus('#dial'); await page.keyboard.press('Home'); const short = await bench(); await page.keyboard.press('End'); const long = await bench();
+    say(short.includes('chases the noise') && long.includes('has gone'), 'a short memory and a long one both say what is wrong with them');
+    await page.click('[data-city=mumbai]');
+    say((await bench()).includes('Mumbai') && (await page.isVisible('#gate')), 'another city moves the whole page, and its forecast is closed again');
+    await picture(page, 'laptop-4-models');
     say(!wrong.length, wrong.length ? wrong.join(' | ') : 'nothing went wrong');
   },
 

@@ -94,6 +94,7 @@ def test_the_averages_are_those_of_the_days_that_all_have():
         misses = [abs(getattr(t, name)[n, r, 0, s] - t.truth[n, r + 1, s]) for n, r, s in np.argwhere(keep)]
         assert got["average"][0][i] == pytest.approx(np.mean(misses), abs=6e-5)
     of_city = [abs(t.ai[7, r, 4, s] - t.truth[7, r + 5, s]) for r in range(t.runs) for s in range(2)]
+    assert got["cities"]["n"][0][3] == 2 * t.runs - 1 and got["cities"]["n"][0][5] == 2 * t.runs - 2 and got["cities"]["n"][4][7] == 2 * t.runs
     assert got["cities"]["average"][2][4][7] == pytest.approx(np.mean(of_city), abs=6e-4)
     assert got["rank"][0][:3] == [6, 5, 4] and [a for a in got["gaps"][0] if a[:2] == ["ai", "ours"]][0][3] > 0
     assert set(got["cities"]["better"]["ai-ours"][0]) == {2}

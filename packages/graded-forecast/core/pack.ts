@@ -28,8 +28,8 @@ export interface Table<N extends string> {
   forecasters: N[]; n: number[]; days: number[];
   /** One entry for each day ahead. Without enough days there is no interval, and so no rank. */
   average: (number[] | null)[]; rank: (number[] | null)[]; gaps: (Gap<N>[] | null)[];
-  /** `average` by forecaster, days ahead and city. `better` by pair, days ahead and city: 1 for the first, 2 for the second, 0 when it cannot be told. */
-  cities: { average: Maybe[][][]; better: Record<string, Maybe[][]> };
+  /** `n` by days ahead and city. `average` by forecaster, days ahead and city. `better` by pair, days ahead and city: 1 for the first, 2 for the second, 0 when it cannot be told. */
+  cities: { n: number[][]; average: Maybe[][][]; better: Record<string, Maybe[][]> };
 }
 export interface Curve { off: number; told: number; unknown: number; curve: [from: number, to: number, rained: number, days: number][] }
 export interface League {

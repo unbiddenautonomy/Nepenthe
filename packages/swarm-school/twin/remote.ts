@@ -4,7 +4,7 @@ import type { World } from '../core/world.ts';
 
 type Go =
   | { go: 'setup'; setup: Setup } | { go: 'world'; world: World } | { go: 'perturb'; generation: number } | { go: 'step'; steps: number }
-  | { go: 'update'; weights: Float32Array } | { go: 'put'; brain: Float32Array } | { go: 'shove'; creature: number; push: number } | { go: 'reset' | 'take' | 'scores' | 'middle' | 'state' };
+  | { go: 'update'; weights: Float32Array } | { go: 'put'; brain: Float32Array } | { go: 'reset' | 'take' | 'scores' | 'middle' | 'state' };
 export type Asked = Go & { swarm: 0 | 1; id: number; timed: boolean };
 export interface Told { id: number; numbers?: Float32Array; ms?: number }
 
@@ -25,7 +25,6 @@ class RemoteSwarm implements Swarm {
   update(weights: Float32Array): void { this.#work({ go: 'update', weights }); }
   /** The thread holds two swarms, so the other one is the only one there is. */
   take(): void { this.#ask({ go: 'take' }); }
-  shove(creature: number, push: number): void { this.#ask({ go: 'shove', creature, push }); }
   setMiddle(brain: Float32Array): void { this.#ask({ go: 'put', brain }); }
   scores(): Promise<Float32Array> { return this.#read('scores'); }
   middle(): Promise<Float32Array> { return this.#read('middle'); }

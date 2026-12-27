@@ -41,12 +41,14 @@ export const SIZE = {
 export const TIME = {
   /** Frames between two looks at how far the replay has got. */
   look: 6,
-  /** The share of the way to the middle of the swarm that the camera goes in a frame. */
+  /** The share of the way to the walker that the camera goes in a frame. */
   follow: 0.08,
   /** Milliseconds between two writes of the counters, so that they can be read. */
   counters: 250,
   /** Milliseconds that the button says a link was copied. */
   copied: 2000,
+  /** Steps in which a swarm that starts its test comes up. */
+  up: 75,
   /** Milliseconds between two generations of a recorded lesson. */
   between: 500,
 } as const;

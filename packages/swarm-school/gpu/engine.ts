@@ -44,7 +44,7 @@ export class GpuEngine implements Swarm {
   readonly workgroup: number;
   readonly clock: GpuClock;
   at = 0;
-  #pipelines: Pipelines; #setup!: Setup; #frame!: Frame; #size = 0; #world!: World; #waiting = false; #generation = 0; #shoved = false; #fades = { fade1: 1, fade2: 1 };
+  #pipelines: Pipelines; #setup!: Setup; #frame!: Frame; #size = 0; #world!: World; #waiting = false; #generation = 0; #fades = { fade1: 1, fade2: 1 };
   #buffers: Record<string, GPUBuffer> = {}; #binds!: Record<Program, GPUBindGroup>;
 
   constructor(device: GPUDevice, pipelines: Pipelines, workgroup = 64) { this.device = device; this.#pipelines = pipelines; this.workgroup = workgroup; this.clock = new GpuClock(device); }
@@ -93,15 +93,12 @@ export class GpuEngine implements Swarm {
 
   reset(): void {
     if (this.#waiting) { this.#write('ground', groundData(this.#world.ground)); this.#write('body', this.#bodyData()); this.#waiting = false; }
-    this.#shoved = false;
     if (!isFree(this.#world.limits)) this.#write('limits', this.#limitsData());
     this.at = 0;
     this.#dispatch('reset', Math.ceil(this.#setup.n / this.workgroup));
   }
 
   step(steps: number): void { this.#slice(steps); }
-  /** Only the program with limits knows shoves, so a free swarm goes over to it until its next reset. */
-  shove(creature: number, push: number): void { this.#shoved = true; this.#write('limits', this.#limitsData({ creature, push })); }
   /** The same, and how many milliseconds of the GPU's time it took. */
   timed(steps: number): Promise<number> {
     const timing = this.clock.time();
@@ -115,7 +112,7 @@ export class GpuEngine implements Swarm {
   /** Any number of steps, for the parity check alone. */
   run(steps: number, timing?: Timing): void {
     this.#write('call', Uint32Array.of(this.at, steps, 0, 0).buffer);
-    this.#dispatch(isFree(this.#world.limits) && !this.#shoved ? 'simulate' : 'limited', Math.ceil(this.#setup.n / this.workgroup), 1, timing);
+    this.#dispatch(isFree(this.#world.limits) ? 'simulate' : 'limited', Math.ceil(this.#setup.n / this.workgroup), 1, timing);
     this.at += steps;
   }
 
@@ -176,10 +173,10 @@ export class GpuEngine implements Swarm {
     return data.buffer;
   }
   /** Follows runnerFor(). A shader need not know infinity, so a limit that is off is the largest number there is. */
-  #limitsData(one?: { creature: number; push: number }): ArrayBuffer {
+  #limitsData(): ArrayBuffer {
     const { limits } = this.#world, { tank, hard, foot } = endsOf(this.#frame, limits), most = f32(3.4e38), data = new DataView(new ArrayBuffer(64));
     [f32(SPEC.world.dt * limits.weight), Math.min(tank, most), Math.min(hard, most), Math.max(...this.#frame.y)].forEach((n, i) => data.setFloat32(4 * i, n, true));
-    [foot.reduce((bits, is, p) => bits | (is << p), 0), one?.creature ?? 0, one ? this.at : NEVER].forEach((n, i) => data.setUint32(16 + 4 * i, n, true)); data.setFloat32(28, one?.push ?? 0, true);
+    data.setUint32(16, foot.reduce((bits, is, p) => bits | (is << p), 0), true);
     const shoves = limits.shoves ? shovesOf(this.#setup.seed, this.#generation) : null;
     for (let i = 0; i < SHOVE.count; i++) { data.setUint32(32 + 4 * i, shoves ? shoves.at[i]! : NEVER, true); data.setFloat32(48 + 4 * i, shoves ? shoves.push[i]! : 0, true); }
     return data.buffer;

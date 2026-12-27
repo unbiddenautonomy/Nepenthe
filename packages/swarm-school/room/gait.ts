@@ -49,7 +49,7 @@ export const GRAPH_NAMES: Readonly<Record<string, string>> = { distance: 'Distan
 const mark = (top: number): number => [0.2, 0.5, 1, 2, 5, 10, 20, 50].findLast((n) => n <= 0.8 * top) ?? 0.1;
 
 export class GaitPanel {
-  #walks = new Map<number, Walked>(); #frame: Frame | null = null; #says: HTMLElement; #facts: HTMLElement[]; #falls: SVGSVGElement; #cursor = svg('path', { class: 'now' }); #shown: Gait | null = null; #graphs: { svg: SVGSVGElement; value: HTMLElement }[]; #title: HTMLElement;
+  #walks = new Map<number, Walked>(); #frame: Frame | null = null; #says: HTMLElement; #facts: HTMLElement[]; #falls: SVGSVGElement; #cursor = svg('path', { class: 'now' }); #bars: SVGPathElement[] = []; #shown: Gait | null = null; #graphs: { svg: SVGSVGElement; value: HTMLElement }[]; #title: HTMLElement;
 
   constructor({ title, says, facts, falls, graphs }: { title: HTMLElement; says: HTMLElement; facts: HTMLElement; falls: SVGSVGElement; graphs: HTMLElement }) {
     this.#title = title; this.#says = says; this.#falls = falls;
@@ -100,17 +100,22 @@ export class GaitPanel {
       shaken.falls += fallsWhenShoved(frame, world, 'network', brain, Array.from({ length: SHAKE.together }, (_, i) => shaken.walks + i)); shaken.walks += SHAKE.together; this.#shake(walked);
     }, SHAKE.rest);
   }
-  /** A line through the footfalls, where the champion on the field is now. */
-  follow(showing: { generation: number; at: number } | null): void { const on = showing && this.at?.generation === showing.generation; this.#cursor.setAttribute('d', on ? `M${showing.at} 0V100` : ''); }
+  /** The last four seconds of the creature that walks on, written over and over from left to right. The line is where it is now. */
+  live(falls: readonly Uint8Array[], at: number): void { this.#fill(falls); this.#cursor.setAttribute('d', `M${at % episode} 0V100`); }
 
   /** One bar a foot, from hind to fore, filled while that foot is down. */
   #rows(falls: readonly Uint8Array[]): void {
     const high = 100 / falls.length, down = falls.map((f) => f.reduce((n, on) => n + on, 0) / f.length);
-    this.#falls.setAttribute('viewBox', `0 0 ${episode} 100`); this.#falls.style.height = `${falls.length * 16}px`;
+    this.#falls.setAttribute('viewBox', `0 0 ${episode} 100`); this.#falls.style.height = `${falls.length * 16}px`; this.#cursor.setAttribute('d', '');
     this.#falls.setAttribute('aria-label', `How long each foot is on the ground, from hind to fore: ${down.map(percent).join(', ')} of the time`);
-    this.#falls.replaceChildren(...falls.flatMap((f, row) => {
+    this.#bars = falls.map(() => svg('path', { class: 'down' }));
+    this.#falls.replaceChildren(...falls.map((_, row) => svg('rect', { class: 'track', x: 0, width: episode, y: row * high + 0.12 * high, height: 0.76 * high })), ...this.#bars, this.#cursor); this.#fill(falls);
+  }
+  #fill(falls: readonly Uint8Array[]): void {
+    const high = 100 / falls.length;
+    falls.forEach((f, row) => {
       let d = ''; for (let from = 0, i = 1; i <= f.length; i++) if (i === f.length || f[i] !== f[from]) { if (f[from]) d += `M${from} ${(row * high + 0.12 * high).toFixed(1)}h${i - from}v${(0.76 * high).toFixed(1)}h${from - i}z`; from = i; }
-      return [svg('rect', { class: 'track', x: 0, width: episode, y: row * high + 0.12 * high, height: 0.76 * high }), svg('path', { class: 'down', d })];
-    }), this.#cursor);
+      this.#bars[row]!.setAttribute('d', d);
+    });
   }
 }

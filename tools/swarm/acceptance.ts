@@ -47,11 +47,11 @@ const says = (who: string) => (ok: boolean, text: string): void => { if (!ok) pr
 /** How much of the field is painted, as a share, and a picture of it. A GPU's canvas can only be read in the same breath as it is drawn. */
 const look = async (page: Page, name: string, flat = true): Promise<number> => {
   const { inked, solid, picture } = await page.evaluate(() => {
-    const [gpu, plain] = [document.querySelector<HTMLCanvasElement>('#gpu')!, document.querySelector<HTMLCanvasElement>('#plain')!], from = gpu.hidden ? plain : gpu, copy = document.createElement('canvas'), pen = copy.getContext('2d')!;
-    copy.width = from.width; copy.height = from.height;
+    const [gpu, plain] = [document.querySelector<HTMLCanvasElement>('#gpu')!, document.querySelector<HTMLCanvasElement>('#plain')!], copy = document.createElement('canvas'), pen = copy.getContext('2d')!;
+    copy.width = plain.width; copy.height = plain.height;
     const { stage, lesson } = room;
     if (!gpu.hidden && stage.kind === 'gpu' && lesson?.replay) stage.field.again();
-    pen.drawImage(from, 0, 0);
+    for (const from of [gpu, plain]) if (!from.hidden) pen.drawImage(from, 0, 0);
     // Only the part above the floor counts, because the floor is always there.
     const { data } = pen.getImageData(0, 0, copy.width, Math.floor(copy.height * 0.75)); let some = 0;
     for (let i = 3; i < data.length; i += 4) if (data[i]! > 8) some++;
@@ -102,6 +102,14 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     const same = await page.waitForFunction(() => room.gait.at?.generation === room.lesson!.showing!.generation, undefined, { timeout: 10_000 }).then(() => true, () => false), drawn = await page.locator('#graphs svg').evaluateAll((all) => all.every((g) => g.querySelector('path')!.getAttribute('d')!.length > 20));
     say(same && drawn, `the gait is measured for the generation on screen, and all four graphs are drawn: "${await page.textContent('#gait-says')}"`);
 
+    // Its test starts again with every generation, and the champion in front does not.
+    const on = await page.evaluate(async () => {
+      let last = room.walker.lengths, leap = 0, tests = 0, { showing } = room.lesson!; const from = last, start = room.walker.at;
+      while (tests < 1 || room.walker.at < start + 1500) { await new Promise(requestAnimationFrame); const { lengths } = room.walker; leap = Math.max(leap, Math.abs(lengths - last)); last = lengths; if (room.lesson!.showing !== showing) { tests++; ({ showing } = room.lesson!); } }
+      return { came: last - from, leap, tests, lamps: document.querySelectorAll('.bay.on').length };
+    });
+    say(on.came > 4 && on.leap < 0.6 && on.tests >= 1 && on.lamps > 0, `the one in front walks on while the test starts again ${on.tests === 1 ? 'once' : `${on.tests} times`} around it: ${on.came.toFixed(1)} body lengths, and never more than ${on.leap.toFixed(2)} in one picture`);
+
     const names = await page.locator('main').ariaSnapshot();
     say(['button "Pause"', 'slider "Replay generation'].every((n) => names.includes(n)) && !/^\s*- (button|slider|radio|img)\s*$/m.test(names), 'every control and picture has a name'); if (shots) writeFileSync(join(shots, `${kind}-names.txt`), names);
 
@@ -119,7 +127,7 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     const again = await page.evaluate(() => room.lesson!.showing!.generation), traced = await inkOf('#traces'), alone = await page.textContent('#solo-says'); if (shots) await page.screenshot({ path: join(shots, `${kind}-solo.png`), fullPage: true });
     await page.click('#back'); const free = await page.evaluate(() => room.solo === null && !room.lesson!.held && document.activeElement?.id === 'follow');
     await page.waitForFunction(() => room.lesson!.showing!.at > 200 && room.lesson!.showing!.at < 600, undefined, { timeout: PATIENCE });
-    // The middle of the swarm is in the middle of the field, a little above the floor.
+    // The one in front is in the middle of the field, a little above the floor.
     const box = (await page.locator('#field').boundingBox())!; await page.locator('#field').click({ position: { x: box.width / 2, y: box.height * 0.74 } });
     const tapped = await page.waitForFunction(() => room.solo !== null, undefined, { timeout: 10_000 }).then(() => true, () => false); if (tapped) await page.click('#back');
     say(held.solo === 0 && held.focus === 'back' && again === held.generation && traced && free && tapped, `one creature can be followed, by keyboard or with a tap, and its generation walks again: "${alone}"`);
@@ -242,14 +250,16 @@ async function recorded(): Promise<void> {
     const told = await page.evaluate(() => { const { falls, ...rest } = room.gait.at!.gait; return JSON.stringify([rest, falls.map((f) => f.join(''))]); }), stored = JSON.parse(readFileSync(new URL('../../packages/swarm-school/zoo/lessons/dog.json', import.meta.url), 'utf8')) as StoredLesson, { falls, ...rest } = gaitOf(frameOf(house[0]!), worldOf(groundOf({ kind: 'flat' })), 'network', floatsFromText(stored.middles.at(-1)!));
     const graphs = () => page.locator('#graphs figure').evaluateAll((all) => all.filter((g) => g.checkVisibility() && g.querySelector('path')!.getAttribute('d')!.length > 50).map((g) => (g as HTMLElement).dataset['graph']!)), first = await graphs(); await page.check('#which label:nth-of-type(3) input'); await page.waitForFunction(() => document.querySelector('#air-graph path')?.getAttribute('d'), undefined, { timeout: 5000 });
     say(told === JSON.stringify([rest, falls.map((f) => f.join(''))]) && first.join() === 'distance' && (await graphs()).join() === 'air', `the gait of generation 40 is what Node measures, to the bit: "${await page.textContent('#gait-says')}" A phone shows one graph at a time`);
-    await page.waitForFunction(() => !room.lesson!.playing, undefined, { timeout: PATIENCE }); const ended = await page.textContent('#play');
+    // The last generation's test starts again and again, and its champion walks on.
+    const come = await page.evaluate(() => { const { showing } = room.lesson!; return { showing: showing!.at, from: room.walker.lengths }; }); await page.waitForFunction((at) => room.lesson!.showing!.at < at, come.showing, { timeout: PATIENCE }); await page.waitForFunction((from) => room.walker.lengths > from + 5, come.from, { timeout: PATIENCE });
+    await page.tap('#restart'); const opened = await page.evaluate(() => room.lesson!.showing!.generation); await page.fill('#time', '40'); await page.tap('#play');
     // A graph that is picked now is drawn too, though the lesson stands still.
-    await page.check('#which label:nth-of-type(4) input'); say((await graphs()).join() === 'jolts', 'another graph can be picked after the lesson is over');
-    // Another creature waits at rest, because this lesson was over. Then the race, which a recorded creature runs against the next one.
+    await page.check('#which label:nth-of-type(4) input'); say((await graphs()).join() === 'jolts', 'another graph can be picked while the lesson stands still');
+    // Another creature waits at rest, because this lesson stood still. Then the race, which a recorded creature runs against the next one.
     const next = page.locator('#zoo input').nth(1); await next.check(); const waits = await page.evaluate(() => room.lesson === null);
     await page.tap('#play'); await page.waitForFunction(() => room.lesson?.showing?.at, undefined, { timeout: PATIENCE });
     await page.tap('#race'); await page.waitForFunction(() => room.race?.race.over, undefined, { timeout: PATIENCE });
-    say(ended === 'Play' && waits, `the lesson ends by itself, another creature can be picked, and it races: "${await page.textContent('#showing')}"`);
+    say(opened === 1 && waits, `after its last generation the champion walks on, the lesson can start again, another creature can be picked, and it races: "${await page.textContent('#showing')}"`);
     say(await page.evaluate(() => sent.gpu === 0), 'no work was given to a GPU, though this browser has one');
     await page.close();
   }, true);
@@ -393,12 +403,11 @@ async function world(kind: 'gpu' | 'cpu'): Promise<void> {
     await friend.click('#race'); await friend.waitForFunction(() => room.race?.race.over, undefined, { timeout: PATIENCE }); const there = await friend.evaluate(() => room.race!.race.distances());
     say(reads === 'Your own: food 32, 1.5× as heavy, a fall ends its run, not all muscles whole' && JSON.stringify(there) === JSON.stringify(ran), `a link brings its world along, "${reads}", and the race under it is the same to the bit`); await friend.close(); await page.click('#back');
 
-    // One shove changes this walk and nothing that is learned.
-    await page.click('#play'); await page.click('#follow'); await page.waitForFunction(() => room.lesson!.showing!.at > 100 && room.lesson!.showing!.at < 600, undefined, { timeout: PATIENCE });
-    const generation = await page.evaluate(() => { (room.lesson as { proven: unknown }).proven = null; document.querySelector<HTMLButtonElement>('#shove')!.click(); return room.lesson!.showing!.generation; });
-    await page.waitForFunction(() => room.lesson!.showing!.at === 1000, undefined, { timeout: PATIENCE }); const silent = await page.evaluate(() => room.lesson!.proven === null);
+    // One shove changes the walk in front and nothing that is learned.
+    await page.click('#play'); await page.click('#follow'); await page.waitForFunction(() => room.lesson!.showing!.at < 600 && room.walker.brain, undefined, { timeout: PATIENCE });
+    const speeds = await page.evaluate(() => { const speed = () => { let sum = 0; for (let p = 0; p < 11; p++) sum += room.walker.state[4 * p + 2]!; return sum / 11; }, before = speed(); (room.lesson as { proven: unknown }).proven = null; document.querySelector<HTMLButtonElement>('#shove')!.click(); return [before, speed()]; });
     await page.waitForFunction(() => room.lesson!.proven !== null, undefined, { timeout: PATIENCE }); const after = await page.evaluate(() => room.lesson!.proven!);
-    say(silent && after.same && after.generation === generation, 'a creature that is shoved walks another way that once, and its next walk is the one that was scored'); await page.click('#back');
+    say(speeds[1]! > speeds[0]! + 0.2 && after.same, 'the creature that is followed can be shoved, and the test around it scores what it scored before'); await page.click('#back');
 
     // From nothing in the same world, and then in the setting of an animal. The curve before stays in sight.
     const walked = await page.evaluate(() => room.lesson!.curve.length); await page.click('#anew'); await page.waitForFunction(() => room.lesson!.curve.length === 2, undefined, { timeout: PATIENCE });

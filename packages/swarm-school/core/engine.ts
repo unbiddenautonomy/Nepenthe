@@ -49,6 +49,4 @@ export interface Swarm extends Engine {
   spent: ((milliseconds: number) => void) | null;
   /** Takes over the brains of another swarm on the same device, as many as fit, and its world from its next reset on. */
   take(from: this): void;
-  /** One shove for one creature, right now, at a speed. It is over with the next reset, and nothing that is learned depends on it. */
-  shove(creature: number, push: number): void;
 }

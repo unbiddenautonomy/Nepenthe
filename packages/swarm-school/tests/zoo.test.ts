@@ -9,6 +9,7 @@ import { fingerprint } from '../core/rng.ts';
 import { SPEC, specText } from '../core/spec.ts';
 import { wobble } from '../core/wobble.ts';
 import { LESSONS } from '../room/lessons.ts';
+import type { Showing } from '../gpu/scheduler.ts';
 import { Recording } from '../room/recording.ts';
 import { readSetting } from '../room/setting.ts';
 import { CpuEngine } from '../twin/engine.ts';
@@ -61,8 +62,7 @@ test('a creature that lives like an animal has a lesson and a champion from its 
 test('a lesson with a change in it is played back in both of its worlds, to the bit', async () => {
   const lesson = new Recording(new Quick(), stored('dog_lame'), house[0]!, groundOf({ kind: 'steps' })); await lesson.start();
   for (const g of [40, 41, 80]) { lesson.show(g); assert.equal(lesson.showing!.generation, g); assert.equal(lesson.worldAt(g).pull === null, g < LAME.from); lesson.proven = null; await watch(lesson, () => lesson.proven !== null); assert.deepEqual(lesson.proven, { generation: g, same: true }); }
-  // A shove makes a walk of its own, which is held against nothing.
-  lesson.show(40); lesson.proven = null; await watch(lesson, () => lesson.showing!.at > 200); lesson.shove(3, 0.5); await watch(lesson, () => lesson.showing!.generation !== 40); assert.equal(lesson.proven, null); lesson.dispose();
+  lesson.dispose();
 });
 
 test('every house creature passed the learning check, in this world', () => {
@@ -80,12 +80,12 @@ test('a recorded lesson walks as it was recorded, to the bit, on every kind of f
   }
 });
 
-test('the player goes through a lesson once, stops, and starts again', async () => {
-  const body = house[0]!, lesson = new Recording(new Quick(), stored(body.id), body, flat), seen: number[] = [];
-  await lesson.start(); lesson.show(36);
-  await watch(lesson, () => { const g = lesson.showing!.generation; if (seen.at(-1) !== g) seen.push(g); return !lesson.playing; });
-  assert.deepEqual(seen, [37, 40]); assert.equal(lesson.showing!.at, episode);
-  lesson.play(); assert.deepEqual(lesson.showing, { generation: 1, at: 0 });
+test('the player goes through a lesson, and then its last generation walks again and again', async () => {
+  const body = house[0]!, lesson = new Recording(new Quick(), stored(body.id), body, flat), seen: Showing[] = [];
+  await lesson.start(); lesson.show(36); assert.equal(lesson.over, false);
+  await watch(lesson, () => { if (seen.at(-1) !== lesson.showing) seen.push(lesson.showing!); return seen.length === 4; });
+  assert.deepEqual(seen.map((s) => s.generation), [37, 40, 40, 40]); assert.ok(lesson.over && lesson.playing);
+  lesson.show(1); assert.deepEqual(lesson.showing, { generation: 1, at: 0 });
   // A hidden page and a paused lesson stand still, and another floor starts the generation again.
   await watch(lesson, () => lesson.showing!.at > 100); const { at } = lesson.showing!;
   lesson.hide(true); for (let f = 0; f < 60; f++) lesson.frame((now += 16)); lesson.hide(false); lesson.pause(); for (let f = 0; f < 60; f++) lesson.frame((now += 16));

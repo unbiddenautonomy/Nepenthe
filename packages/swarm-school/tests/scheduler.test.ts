@@ -186,11 +186,6 @@ test('a generation that is held walks again and again, and learning goes on besi
   await bench.frame(lesson, (now += 1000 / 60)); lesson.held = true;
   const { generation } = lesson.showing!, first = await walk(), learned = lesson.generation, second = await walk();
   assert.deepEqual(second, first); assert.equal(lesson.showing!.generation, generation); assert.ok(lesson.generation > learned);
-  // A shove makes this walk another one, which proves nothing. The walk after it is the scored one again.
-  for (let f = 0; f < 20; f++) await bench.frame(lesson, (now += 1000 / 60));
-  lesson.proven = null; lesson.shove(0, 0.6); const shoved = await walk();
-  assert.notEqual(shoved[0], first[0]); assert.deepEqual(shoved.slice(1), first.slice(1)); assert.equal(lesson.proven, null);
-  await walk(); await settle(); assert.deepEqual(lesson.proven, { generation, same: true });
   lesson.held = false;
   for (let f = 0; f < 1000 && lesson.showing!.generation === generation; f++) await bench.frame(lesson, (now += 1000 / 60));
   assert.ok(lesson.showing!.generation > generation, 'let go, the replay shows what is new');

@@ -1,0 +1,86 @@
+/**
+ * One creature that walks on for as long as anybody watches, on a floor without an end. A new brain takes over in
+ * mid-stride. It runs on the twin and nothing learns from it: the learner has its own test, which always starts from
+ * rest and always takes the same time.
+ */
+import type { BrainKind } from './brain.ts';
+import type { Frame } from './body.ts';
+import { GAIT, feetOf } from './gait.ts';
+import { floorHeight, trackOf, type Track } from './ground.ts';
+import { MARK, marksAt, PLACE, rest, runnerFor, shove, stateSize, STEP, type Runner } from './sim.ts';
+import { SPEC } from './spec.ts';
+import { shovesOf, type World } from './world.ts';
+
+const { episode, tick } = SPEC.world, { cell, start, gapCells: DEEP } = SPEC.floor;
+/** The steps that it lies where it fell. Then the share of the way its brain makes in a test that it has to keep up, or it is set on its feet. */
+export const RISE = { after: 200, share: 0.5 } as const;
+
+export class Walker {
+  readonly frame: Frame;
+  /** One creature's state, laid out as in a swarm. A stretch of the floor is left behind now and then, so its places are small numbers and stay exact. */
+  readonly state: Float32Array;
+  /** What has to be added to a place in the state: the floor that it has left behind, and how much that floor climbed. */
+  gone = 0; climbed = 0;
+  /** Steps since it set out, and how often it was set on its feet again. */
+  at = 0; rose = 0;
+  /** For each foot, from hind to fore, whether it was down at each step of the last four seconds. Step `at` is at `at % 1000`. */
+  readonly falls: Uint8Array[];
+  track!: Track; brain: Float32Array | null = null; world: World | null = null;
+  /** How many body lengths its brain makes in a test, or 0 while that is not known. */
+  due = 0;
+  #kind: BrainKind; #run!: Runner; #feet: number[]; #seed: number; #since = 0; #from = 0; #fell = 0;
+
+  constructor(frame: Frame, kind: BrainKind, seed: number) {
+    this.frame = frame; this.#kind = kind; this.#seed = seed; this.state = new Float32Array(stateSize(frame, 1)); rest(frame, this.state, 0);
+    this.#feet = feetOf(frame); this.falls = this.#feet.map(() => new Uint8Array(episode));
+  }
+
+  /** Where the middle of its body is, in the state's own places. */
+  get x(): number { let sum = 0; for (let p = 0; p < this.frame.points; p++) sum += this.state[p * PLACE]!; return sum / this.frame.points; }
+  /** Body lengths since it set out. */
+  get lengths(): number { return (this.gone + this.x - this.frame.startX) / this.frame.length; }
+  get #down(): boolean { return this.state[marksAt(this.frame) + MARK.over]! > 0; }
+
+  /** Another world. A new floor begins with its start pad under the creature's feet. */
+  live(world: World): void {
+    const { ground, limits, pull } = world, floor = this.world?.ground !== ground; this.world = world;
+    if (floor) { if (this.track) this.#move(this.x - this.frame.startX, floorHeight(this.track.ground, this.x)); this.track = trackOf(ground); }
+    this.#run = runnerFor(this.frame, this.track.ground, this.#kind, { after: (step) => this.#feel(step) }, { ...STEP, limits: { ...limits, food: null, shoves: false }, pull });
+  }
+  /** Another brain, in mid-stride. */
+  learn(brain: Float32Array): void { if (this.at - this.#since >= episode / 2) this.#check(); this.brain = brain; this.#again(); }
+  /** Goes on as a creature of a swarm, from where that one is in its test. Its floor lies `gone` and `climbed` away. */
+  become(state: Float32Array, at: number, gone: number, climbed: number): void { this.state.set(state); this.at = at; this.gone = gone; this.climbed = climbed; this.#wrap(); this.#again(); }
+  shove(push: number): void { shove(this.frame, this.state, 0, push); }
+
+  /** A multiple of 5 steps. */
+  step(steps: number): void {
+    if (!this.brain) return;
+    for (const end = this.at + steps; this.at < end; ) {
+      if (this.world!.limits.shoves) { const { at, push } = shovesOf(this.#seed, 1 + Math.floor(this.at / episode)); at.forEach((step, i) => { if (step === this.at % episode) this.shove(push[i]!); }); }
+      this.#run(this.brain, this.state, 0, this.at, tick); this.at += tick;
+      if (this.#down) { this.#fell ||= this.at; if (this.at - this.#fell >= RISE.after) this.#stand(); }
+      else if (this.at - this.#since >= episode) this.#check();
+      this.#wrap();
+    }
+  }
+
+  #feel(step: number): void { this.#feet.forEach((p, row) => { this.falls[row]![step % episode] = Number(this.state[p * PLACE + 1]! - floorHeight(this.track.ground, this.state[p * PLACE]!) < GAIT.near); }); }
+  /** A brain that got further in its test than this has lost its feet, or its way. */
+  #check(): void { const share = (this.at - this.#since) / episode; if (this.due > 0 && this.lengths - this.#from < RISE.share * share * this.due) this.#stand(); else this.#again(); }
+  #again(): void { this.#since = this.at; this.#from = this.lengths; this.#fell = 0; }
+  /** On its feet and at rest where it is, or just past the pit or the ice that it stood on. */
+  #stand(): void {
+    const { frame, state } = this, { ground } = this.track, under = (p: number, x: number) => floorHeight(ground, x + frame.x[p]!), bad = (x: number) => { const i = Math.floor((x - start) / cell); return ground.slide[i]! > 0.5 || ground.height[i]! < ground.height[i - DEEP]! - PIT; };
+    let x = this.x - frame.startX; while (this.#feet.some((p) => bad(x + frame.x[p]!))) x += cell;
+    const y = Math.max(...frame.x.map((_, p) => under(p, x) - frame.y[p]!)); rest(frame, state, 0); this.rose++;
+    for (let p = 0; p < frame.points; p++) { state[p * PLACE] = state[p * PLACE]! + x; state[p * PLACE + 1] = state[p * PLACE + 1]! + y; }
+    this.#again();
+  }
+  /** Leaves a stretch of the floor behind, or goes back over one. */
+  #wrap(): void { const { long, climb } = this.track, x = this.x; if (x > long + EDGE) this.#move(long, climb); else if (x < -2 * EDGE) this.#move(-long, -climb); }
+  #move(x: number, y: number): void { this.gone += x; this.climbed += y; for (let p = 0; p < this.frame.points; p++) { this.state[p * PLACE] = this.state[p * PLACE]! - x; this.state[p * PLACE + 1] = this.state[p * PLACE + 1]! - y; } }
+}
+/** How far past a stretch's end it goes before the stretch is left behind, and how deep a hole is a pit, in the world's units. */
+const EDGE = 0.1, PIT = 0.1;
+

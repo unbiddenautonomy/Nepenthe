@@ -46,6 +46,7 @@
 <p id="notice" hidden></p>
 <div id="dock">
 <button id="play" type="button" class="btn fill" disabled>Getting ready</button>
+<button id="restart" type="button" class="btn" hidden>From the start</button>
 <button id="draw" type="button" class="btn">Draw<span class="more">&nbsp;a creature</span></button>
 <button id="race" type="button" class="btn" disabled>Race<span class="more">&nbsp;the dog</span></button>
 <button id="follow" type="button" class="btn" disabled>Follow<span class="more">&nbsp;one</span></button>
@@ -54,8 +55,8 @@
 <section id="solo" class="plate" aria-labelledby="solo-title" hidden>
 <div class="row"><h2 id="solo-title">One creature</h2><button id="shove" type="button" class="btn">Shove it</button><button id="another" type="button" class="btn">The next best</button></div>
 <p id="solo-says"></p>
-<canvas id="traces" role="img" aria-label="How hard each muscle pulls, over the four seconds"></canvas>
-<p class="soft">Each line is one muscle through the four seconds. It goes up as the muscle shortens and down as it stretches.</p>
+<canvas id="traces" role="img" aria-label="How hard each muscle pulls, over the last four seconds"></canvas>
+<p class="soft">Each line is one muscle, over four seconds. It goes up as the muscle shortens and down as it stretches.</p>
 </section>
 <details id="world" class="plate">
 <summary><h2>Its world</h2><span id="world-now" class="soft"></span></summary>
@@ -80,7 +81,7 @@
 <div id="charts">
 <section class="plate" aria-labelledby="bar-title">
 <p class="kicker">On screen</p>
-<h2 id="bar-title">How far they have got, in body lengths</h2>
+<h2 id="bar-title">How far they got in this test, in body lengths</h2>
 <svg id="bar" role="img" aria-labelledby="bar-title bar-text" preserveAspectRatio="none"></svg>
 <p id="bar-text"></p>
 </section>
@@ -89,7 +90,7 @@
 <h2 id="gait-title">The Gait</h2>
 <p id="gait-says"></p>
 <svg id="falls" role="img" preserveAspectRatio="none"></svg>
-<p class="soft ends"><span>Hind feet at the top, fore feet below</span><span>4 seconds</span></p>
+<p class="soft ends"><span>Hind feet at the top, fore feet below</span><span>The last 4 seconds</span></p>
 <dl id="gait-facts"></dl>
 </section>
 <section id="so-far" class="plate" aria-labelledby="curve-title">

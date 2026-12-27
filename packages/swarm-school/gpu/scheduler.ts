@@ -99,7 +99,7 @@ export interface Pair {
 }
 export interface Showing { generation: number; at: number }
 /** One generation's scores from both swarms. They should be the same bits. */
-interface Proof { generation: number; learner: Float32Array | null; replay: Float32Array | null; /** Somebody gave a creature a shove, so this walk is not the one that was scored. */ shoved?: boolean }
+interface Proof { generation: number; learner: Float32Array | null; replay: Float32Array | null; }
 type Phase = 'make' | 'run' | 'read' | 'move';
 export interface LessonOptions {
   /** Nobody watches a replay, so the learner gets the whole of the frame's budget. */
@@ -164,8 +164,6 @@ export class Lesson {
   }
   /** Replays the generation nearest to g that can be rebuilt. */
   show(g: number): void { this.#asked = [...this.#checkpoints.keys()].reduce((best, c) => (Math.abs(c + 1 - g) < Math.abs(best + 1 - g) ? c : best), 0); }
-  /** One shove for one creature on the screen. The walk is then no longer the one that was scored, so it proves nothing. */
-  shove(creature: number, push: number): void { if (!this.showing || this.showing.at === episode) return; if (this.#proof) this.#proof.shoved = true; this.#pair?.replay.shove(creature, push); }
   dispose(): void { this.#life++; this.playing = false; this.#pair?.learner.dispose(); this.#pair?.replay.dispose(); this.#pair = null; }
 
   /** Sends one frame's work. `now` is the frame's own time, in milliseconds. */
@@ -186,7 +184,7 @@ export class Lesson {
     if (!showing || !steps) return;
     showing.at += steps; this.#send('show', replay, this.#shown, steps, () => replay.step(steps));
     const proof = this.#proof;
-    if (showing.at === episode && proof && !proof.shoved) replay.scores().then((scores) => { proof.replay = scores; this.#compare(proof); }, () => {});
+    if (showing.at === episode && proof) replay.scores().then((scores) => { proof.replay = scores; this.#compare(proof); }, () => {});
   }
 
   /** One piece of the learner's work. False when the frame has no more room, or an answer is awaited. */

@@ -6,10 +6,7 @@ struct Limits {
   hard: f32,       // the square of the speed at which a landing is too hard
   top: f32,        // the highest point at rest
   feet: u32,       // one bit for each point that may touch the floor
-  one: u32,        // a creature that is shoved by hand, the step, and the speed it gives
-  when: u32,
-  by: f32,
-  at: vec4u,       // the step of each shove that everybody gets
+  at: vec4u,       // the step of each shove, which everybody gets
   push: vec4f,     // and its speed
 }
 @group(0) @binding(7) var<uniform> limits: Limits;
@@ -34,7 +31,6 @@ var<private> before: array<f32, MOST_SPRINGS>;    // how far each muscle had got
         // A creature whose run is over lets go of every muscle, and drops where it is.
         for (var m = 0u; m < shape.muscles; m++) { signal[m] = 0f; }
       } else {
-        if (limits.one == creature && limits.when == step) { shove(limits.by); }
         for (var k = 0u; k < SHOVES; k++) {
           if (limits.at[k] == step) { shove(limits.push[k]); }
         }

@@ -24,7 +24,7 @@ export class Recording {
   readonly brains: ReadonlyMap<number, Float32Array>;
   showing: Showing | null = null; playing = false; hidden = false; held = false; trouble: Error | null = null;
   proven: { generation: number; same: boolean } | null = null;
-  #body: Body; #swarm: Swarm | null; #worlds: Laid[]; #shows: readonly number[]; #middles: Float32Array[]; #pace = new Pace(); #at = 0; #rested = 0; #busy = false; #shoved = false;
+  #body: Body; #swarm: Swarm | null; #worlds: Laid[]; #shows: readonly number[]; #middles: Float32Array[]; #pace = new Pace(); #at = 0; #rested = 0; #busy = false;
 
   constructor(swarm: Swarm, stored: StoredLesson, body: Body, ground: Ground) {
     this.#swarm = swarm; this.stored = stored; this.#body = body; this.#worlds = laid(stored.worlds ?? [{ from: 1, limits: FREE }], ground); this.#shows = stored.shows ?? LESSON.shows; this.#middles = stored.middles.map(floatsFromText); this.brains = new Map(this.#shows.map((g, i) => [g, this.#middles[i]!]));
@@ -32,6 +32,8 @@ export class Recording {
   }
   /** The last generation of the run. */
   get generation(): number { return this.curve.length; }
+  /** Whether it has come to its last generation. */
+  get over(): boolean { return this.#at === this.#shows.length - 1; }
   get replay(): Swarm | null { return this.#swarm; }
   /** It learned on the flat, and every generation is shown on the floor that is there now. */
   get worlds(): readonly Laid[] { return this.#worlds; }
@@ -40,16 +42,13 @@ export class Recording {
   champion(): Promise<{ generation: number; brain: Float32Array }> { return Promise.resolve({ generation: this.#shows.at(-1)! - 1, brain: this.#middles.at(-1)! }); }
 
   async start(): Promise<void> { await this.#swarm?.setup({ ...setupOf(this.#body, this.stored.seed), ...this.#worlds[0]! }); this.#begin(0); this.play(); }
-  /** From the first generation again, once the last one has been shown. */
-  play(): void { if (this.#at === this.#shows.length - 1 && this.showing?.at === episode) this.#begin(0); this.playing = true; this.#pace.rest(); }
+  play(): void { this.playing = true; this.#pace.rest(); }
   pause(): void { this.playing = false; }
   hide(hidden: boolean): void { this.hidden = hidden; this.#pace.rest(); }
   /** Only the floor can be changed. */
   setWorld({ ground }: Partial<World>): void { if (ground) this.#worlds = this.#worlds.map((w) => ({ ...w, ground })); if (this.showing) this.#begin(this.#at); }
   /** The recorded generation nearest to g. */
   show(g: number): void { this.#begin(this.#shows.reduce((best, s, i) => (Math.abs(s - g) < Math.abs(this.#shows[best]! - g) ? i : best), 0)); }
-  /** One shove for one creature on the screen. Its walk is then no longer the recorded one, so it proves nothing. */
-  shove(creature: number, push: number): void { if (!this.showing || this.showing.at === episode) return; this.#shoved = true; this.#swarm?.shove(creature, push); }
   dispose(): void { this.playing = false; this.#swarm?.dispose(); this.#swarm = null; }
 
   frame(now: number): void {
@@ -57,20 +56,20 @@ export class Recording {
     if (!this.playing || this.hidden || !swarm || !showing || this.#busy) return;
     if (showing.at === episode) {
       this.#rested ||= now;
-      if (this.held) { if (now - this.#rested > TIME.between) this.#begin(this.#at); }
-      else if (this.#at === this.#shows.length - 1) this.playing = false; else if (now - this.#rested > TIME.between) this.#begin(this.#at + 1);
+      // The last generation walks again and again, and so does one that is held.
+      if (now - this.#rested > TIME.between) this.#begin(this.held || this.over ? this.#at : this.#at + 1);
       return;
     }
     const steps = this.#pace.due(now, episode - showing.at);
     if (steps < tick) return;
     // One piece at a time, so that a slow device shows the lesson slowly and never falls behind.
     this.#busy = true; swarm.spent = () => { this.#busy = false; }; swarm.step(steps); swarm.spent = null; showing.at += steps;
-    if (showing.at === episode && !this.#shoved) this.#prove(swarm, showing.generation);
+    if (showing.at === episode) this.#prove(swarm, showing.generation);
   }
   #begin(at: number): void {
     const swarm = this.#swarm, generation = this.#shows[at]!;
     if (!swarm) return;
-    this.#at = at; this.#rested = 0; this.#shoved = false; this.showing = { generation, at: 0 }; this.#pace.again();
+    this.#at = at; this.#rested = 0; this.showing = { generation, at: 0 }; this.#pace.again();
     swarm.setWorld(this.worldAt(generation)); swarm.setMiddle(this.#middles[at]!); swarm.perturb(generation); swarm.reset();
   }
   /** The creatures scored what the recording says they did, to the bit, or they did not. */

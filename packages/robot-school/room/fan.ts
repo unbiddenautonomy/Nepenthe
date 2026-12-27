@@ -1,7 +1,7 @@
 /** Draws what the policy is weighing: every candidate at every step of its refinement, and the one that it takes. */
 import type { Plan } from '../core/episode.ts';
 import { SPEC } from '../core/spec.ts';
-import { LOOK } from './look.ts';
+import { INK, LOOK } from './look.ts';
 
 const { plans, outputs } = SPEC.policy;
 /** A line through the fingertip and a plan's sixteen targets, eased round each. */
@@ -19,13 +19,13 @@ export function drawFan(pen: CanvasRenderingContext2D, { plan, steps, carries, f
   pen.lineCap = pen.lineJoin = 'round';
   if (fan && fade > 0) {
     const many = fan.length / outputs / (steps + 1), at = Math.min(steps, formed * steps), low = Math.min(steps - 1, Math.floor(at)), part = at - low;
-    pen.strokeStyle = LOOK.fan.others; pen.lineWidth = LOOK.fan.thin; pen.globalAlpha = LOOK.fan.faint * fade;
+    pen.strokeStyle = INK.others; pen.lineWidth = LOOK.fan.thin; pen.globalAlpha = LOOK.fan.faint * fade;
     for (let c = 1; c < many; c++) { const a = (low * many + c) * outputs, b = a + many * outputs; line(pen, x, y, (j) => fan[a + j]! + (fan[b + j]! - fan[a + j]!) * part); }
-    if (!done) { pen.strokeStyle = LOOK.fan.taken; pen.globalAlpha = LOOK.fan.faint + (1 - LOOK.fan.faint) * formed * formed; const a = low * many * outputs, b = a + many * outputs; line(pen, x, y, (j) => fan[a + j]! + (fan[b + j]! - fan[a + j]!) * part); }
+    if (!done) { pen.strokeStyle = INK.taken; pen.globalAlpha = LOOK.fan.faint + (1 - LOOK.fan.faint) * formed * formed; const a = low * many * outputs, b = a + many * outputs; line(pen, x, y, (j) => fan[a + j]! + (fan[b + j]! - fan[a + j]!) * part); }
   }
   if (done || !fan) {
     // The part it will carry out is solid, and the rest of the plan is dashed: it will have planned again by then.
-    pen.globalAlpha = fan ? 1 : formed; pen.strokeStyle = LOOK.fan.taken; pen.lineWidth = LOOK.fan.thick;
+    pen.globalAlpha = fan ? 1 : formed; pen.strokeStyle = INK.taken; pen.lineWidth = LOOK.fan.thick;
     line(pen, x, y, (j) => moves[j]!, 0, carries);
     if (carries < plans) { pen.globalAlpha *= 0.6; pen.lineWidth = LOOK.fan.thin; pen.setLineDash(LOOK.dash as unknown as number[]); line(pen, x, y, (j) => moves[j]!, carries, plans); pen.setLineDash([]); }
   }

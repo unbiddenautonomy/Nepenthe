@@ -10,7 +10,7 @@ import { SPEC, TABLE_HASH, type Lesson } from '../core/spec.ts';
 import { step } from '../core/step.ts';
 import { count, succeeded } from '../core/task.ts';
 import { AT, type World } from '../core/world.ts';
-import { LOOK } from './look.ts';
+import { INK, LOOK } from './look.ts';
 import { asFile, MANY, nextLesson, readKept, tally, WARM_UPS, WANTED, type Kept } from './record-set.ts';
 import { tableView } from './table.ts';
 import { button, el } from './dom.ts';
@@ -27,7 +27,7 @@ export function recordMode(root: HTMLElement): void {
   says.setAttribute('role', 'status');
   const skip = button('Skip this one', () => { pass(); next(); }), undo = button('Undo the last one', () => { kept.demos.pop(); keep(); refresh(); say('The last one is gone.'); }), save = button('Save human.json', () => void hand()), again = button('Copy instead', () => void copy());
   root.append(el('main', { className: 'record' }, canvas, el('section', {}, el('h1', {}, 'Teach by hand'), says, bar, el('div', { className: 'row' }, skip, undo), counts, el('div', { className: 'row' }, save, again), el('details', {}, el('summary', {}, 'What makes a good one'), el('ul', {}, ...[
-    'Look first and decide. The clock starts when you first move.', 'One go, at an easy pace: 10 to 25 seconds. The limit is 30.', 'Never stand still. A pause teaches it to wait.', 'Keep the pointer close to the fingertip. The thread between them turns orange when it is stretched.',
+    'Look first and decide. The clock starts when you first move.', 'One go, at an easy pace: 10 to 25 seconds. The limit is 30.', 'Never stand still. A pause teaches it to wait.', 'Keep the pointer close to the fingertip. The thread between them turns red when it is stretched.',
     'Pass the tumbler with a clear gap, on either side.', 'Push the thali from behind, through its middle. Turn the spoon by a push near one end, then slide it by a push at its middle.', 'When a push slides off line, step back behind it and carry on. Those corrections are worth having.',
   ].map((t) => el('li', {}, t)))))));
 
@@ -82,9 +82,9 @@ export function recordMode(root: HTMLElement): void {
     if (state === 'going') for (clock += passed; clock >= TICK; clock -= TICK) tick();
     (bar.firstChild as HTMLElement).style.width = `${(100 * moves.length) / MOST}%`;
     view.draw(world, (pen) => {
-      if (state === 'waiting' || state === 'held') { pen.beginPath(); pen.arc(finger[0], finger[1], LOOK.take, 0, 2 * Math.PI); pen.lineWidth = LOOK.line * 1.5; pen.strokeStyle = state === 'held' ? LOOK.done : LOOK.stretched; pen.stroke(); }
+      if (state === 'waiting' || state === 'held') { pen.beginPath(); pen.arc(finger[0], finger[1], LOOK.take, 0, 2 * Math.PI); pen.lineWidth = LOOK.line * 1.5; pen.strokeStyle = state === 'held' ? INK.done : INK.stretched; pen.stroke(); }
       if (state !== 'going' || !pointer) return;
-      const [x, y] = pointer, long = far(pointer, finger) > LEAD; pen.strokeStyle = long ? LOOK.stretched : LOOK.thread; pen.lineWidth = LOOK.line * (long ? 2 : 1); pen.beginPath(); pen.moveTo(finger[0], finger[1]); pen.lineTo(x, y); pen.stroke();
+      const [x, y] = pointer, long = far(pointer, finger) > LEAD; pen.strokeStyle = long ? INK.stretched : INK.thread; pen.lineWidth = LOOK.line * (long ? 2 : 1); pen.beginPath(); pen.moveTo(finger[0], finger[1]); pen.lineTo(x, y); pen.stroke();
       pen.beginPath(); pen.arc(x, y, 0.008, 0, 2 * Math.PI); pen.stroke();
     });
     requestAnimationFrame(frame);

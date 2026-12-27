@@ -121,6 +121,19 @@ const VISITS: Record<string, (browser: Browser, address: string) => Promise<void
     await broken.getByText('Move things with the keyboard').focus(); await broken.keyboard.press('Enter'); await until(broken, 'a move', (x) => x.move > 1); await broken.getByRole('button', { name: 'Move the thali' }).focus(); await broken.keyboard.press('ArrowUp'); await broken.keyboard.press('ArrowUp'); await broken.keyboard.press('Enter'); await until(broken, 'a change', (x) => x.changes === 1);
     assert.deepEqual(wrong, []);
   },
+  /** The recorded floor: one word in the setting file, and the room plays its recorded episodes and never fetches a network. */
+  async recorded(browser, address) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }), wrong: string[] = [], fetched: string[] = []; page.on('pageerror', (e) => wrong.push(e.message)); page.on('request', (r) => fetched.push(r.url()));
+    await page.route('**/setting.json', (route) => route.fulfill({ json: { v: 1, level: 'recorded', thinking: 'live' } }));
+    const probe = () => page.evaluate(() => { const r = (globalThis as unknown as { robotSchool: RoomProbe | null }).robotSchool; return r && { ...r, world: [...r.world] }; }), until = async (what: string, is: (r: RoomProbe) => boolean) => { for (const end = Date.now() + 60000; Date.now() < end; await page.waitForTimeout(30)) { const r = (await probe()) as unknown as RoomProbe | null; if (r && is(r)) return r; } throw new Error(`Never saw ${what}.`); };
+    await page.goto(address); await until('twelve recorded plans', (r) => r.candidates === 12);
+    assert.match((await page.locator('.recorded').textContent())!, /^Recorded on \d+ \w+ \d{4}\./); assert.ok(await page.getByRole('button', { name: 'Put a tumbler in the way' }).isHidden()); assert.ok(await page.getByRole('radio', { name: '4', exact: true }).isDisabled());
+    await page.getByRole('radio', { name: 'Thali', exact: true }).check(); const end = await until('an end', (r) => r.lesson === 'A' && r.last !== null && r.ended > 0 && r.phase === 'over');
+    assert.deepEqual(end.last, play(episodeOf({ lesson: 'A', layout: end.layout, method: 'flow' }), shipped('flow')), 'the recording ends where the network would have');
+    await page.getByRole('radio', { name: 'Plain regression' }).check(); await until('regression', (r) => r.method === 'regression' && r.candidates === 1);
+    if (flag('shots')) await page.screenshot({ path: `${flag('shots')}/recorded.png` });
+    assert.deepEqual(fetched.filter((u) => u.endsWith('.rsw')), []); assert.deepEqual(wrong, []);
+  },
 };
 
 const chosen = flag('visits')?.split(',') ?? Object.keys(VISITS), name = (process.env['BROWSER'] ?? 'chromium') as BrowserName;

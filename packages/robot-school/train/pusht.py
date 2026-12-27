@@ -21,7 +21,7 @@ import train as room
 DATA = 'https://huggingface.co/datasets/lerobot/pusht_keypoints/resolve/main/data/chunk-000/file-000.parquet'
 SHA = '8b4d978eeeb99254ddead01e79ee70d95a0416e27438ca9438c89a1682598ae0'
 WIDE, PLANS, CARRIES, KEYPOINTS, SEEN, FIRST_SEED = 512, OUTPUTS // 2, 8, 8, 36, 100000
-STEPS = {'flow': (1, 2, 4, 8), 'direction': (4, 8), 'diffusion': (4, 8, 16, 100), 'regression': (1,)}
+STEPS = {'flow': (1, 2, 4, 8), 'direction': (4, 8), 'diffusion': (4, 8, 16, 100), 'diffusion-plan': (4, 8, 16, 100), 'regression': (1,)}
 
 
 def seen_rows(before, now):
@@ -58,12 +58,12 @@ def plan(net, method, steps, seen, draw):
     if method == 'regression':
         return net(input_rows(None, None, seen))
     x = torch.randn(n, OUTPUTS, generator=draw)
-    if method == 'diffusion':
+    if method.startswith('diffusion'):
         levels = room.SPEC['diffusion_levels'][str(steps)]
         for j, level in enumerate(levels):
             a, to = kept[level], kept[levels[j + 1]] if j + 1 < steps else torch.tensor(1.0)
             named = net(input_rows(x, torch.full((n,), float(level)), seen))
-            clean = ((x - (1 - a).sqrt() * named) / a.sqrt()).clamp(-room.SPEC['most'], room.SPEC['most'])
+            clean = (named if method == 'diffusion-plan' else (x - (1 - a).sqrt() * named) / a.sqrt()).clamp(-room.SPEC['most'], room.SPEC['most'])
             x = to.sqrt() * clean + (1 - to).sqrt() * (x - a.sqrt() * clean) / (1 - a).sqrt()
         return x
     for j in range(steps):

@@ -7,6 +7,7 @@
  *   npm run demos -w @nepenthe/robot-school -- --many 800 --from 4000 --learner /tmp/flow.rsw --out /tmp/corrected.jsonl
  *
  * With a learner, the policy that was taught so far has a go first, and the planner takes its hand again and again.
+ * `--lessons D` keeps to one lesson, or to some.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -82,9 +83,9 @@ function lessonOf({ lesson, many }: { lesson: Lesson; many: number }): { demos: 
 
 if (import.meta.main || !isMainThread) {
   const many = Number(flag('many') ?? 300), out = flag('out') ?? fileURLToPath(new URL('../../packages/robot-school/demos/planner.jsonl', import.meta.url));
-  const each = await shared(fileURLToPath(import.meta.url), LESSONS.map((lesson, i) => ({ lesson, many: Math.floor((many + LESSONS.length - 1 - i) / LESSONS.length) })), lessonOf);
+  const only = LESSONS.filter((l) => (flag('lessons') ?? LESSONS.join('')).includes(l)), each = await shared(fileURLToPath(import.meta.url), only.map((lesson, i) => ({ lesson, many: Math.floor((many + only.length - 1 - i) / only.length) })), lessonOf);
   // One of each lesson in turn, so that the first part of the file is a balanced set too.
-  const lines = Array.from({ length: Math.ceil(many / LESSONS.length) }, (_, i) => each.flatMap(({ demos }) => demos[i] ?? [])).flat();
+  const lines = Array.from({ length: Math.ceil(many / only.length) }, (_, i) => each.flatMap(({ demos }) => demos[i] ?? [])).flat();
   writeFileSync(out, lines.map((d) => `${JSON.stringify(d)}\n`).join(''));
-  console.log(`${lines.length} demonstrations, ${lines.reduce((sum, d) => sum + d.moves.length, 0)} moves. Tried ${LESSONS.map((l, i) => `${l} ${each[i]!.tried}`).join(', ')}.`);
+  console.log(`${lines.length} demonstrations, ${lines.reduce((sum, d) => sum + d.moves.length, 0)} moves. Tried ${only.map((l, i) => `${l} ${each[i]!.tried}`).join(', ')}.`);
 }

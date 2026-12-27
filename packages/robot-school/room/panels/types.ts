@@ -20,6 +20,8 @@ export interface BoardFile {
   steps: { method: 'flow' | 'diffusion'; steps: number; bar: Bar }[];
   teaching: { demos: number; bar: Bar }[];
   commits: { carries: number; bar: Bar }[];
+  /** The same two rules, asked for the finished plan or for what their papers ask for. */
+  naming: { method: 'flow' | 'diffusion'; names: 'the plan' | 'the direction' | 'the noise'; steps: number; bar: Bar }[];
   shrink: { method: Method; small: number; full: number; layouts: number }[];
   pusht: { rows: { method: Method; steps: number; success: Bar; coverage: Bar }[]; episodes: number; training: number; minutes: number; networks: number } | null;
   replay: Partial<Record<Method, Partial<Record<Lesson, Recorded>>>>;

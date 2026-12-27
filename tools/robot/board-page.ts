@@ -65,7 +65,7 @@ function pusht(): BoardFile['pusht'] {
   const file = room('board/pusht.jsonl'); if (!existsSync(file)) return null;
   interface Line { method: string; train_seed: number; train_steps: number; episodes: number; minutes: number; at: Record<string, { success: number; coverage: number }> }
   const lines = readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Line).sort((a, b) => a.train_seed - b.train_seed), rows = LEARNED.flatMap((method) => {
-    const mine = lines.filter((l) => l.method === method), of = (get: (l: Line) => number): Bar => { const dots = mine.map(get), i = interval(dots.map((d) => [d])); return { mean: short(i.mean), low: short(i.low), high: short(i.high), dots: dots.map(short) }; };
+    const mine = lines.filter((l) => l.method === (method === 'diffusion' ? 'diffusion-plan' : method)), of = (get: (l: Line) => number): Bar => { const dots = mine.map(get), i = interval(dots.map((d) => [d])); return { mean: short(i.mean), low: short(i.low), high: short(i.high), dots: dots.map(short) }; };
     return Object.keys(mine[0]?.at ?? {}).map(Number).sort((a, b) => a - b).map((k) => ({ method, steps: k, success: of((l) => l.at[k]!.success), coverage: of((l) => l.at[k]!.coverage) }));
   });
   return { rows, episodes: lines[0]!.episodes, training: lines[0]!.train_steps, minutes: Number(lines.reduce((s, l) => s + l.minutes, 0).toFixed(1)), networks: lines.length };
@@ -80,6 +80,10 @@ const board: BoardFile = {
   shoved: SPEC.shove.far.map((far) => ({ far, rows: METHODS.map((m) => row(m, ask({ shove: far }))) })), steps,
   teaching: COUNTS.map((demos) => ({ demos, bar: success(answers(seedsOf(`taught-${demos}`, 3), ask())) })),
   commits: COMMITS.map((carries) => ({ carries, bar: success(answers(seedsOf('flow'), ask({ carries }))) })),
+  naming: [
+    { method: 'flow', names: 'the plan', steps: 4, bar: success(answers(seedsOf('flow', 3), ask())) }, { method: 'flow', names: 'the direction', steps: 4, bar: success(answers(seedsOf('direction', 3), ask())) },
+    { method: 'diffusion', names: 'the plan', steps: 4, bar: success(answers(seedsOf('diffusion', 3), ask())) }, { method: 'diffusion', names: 'the noise', steps: 4, bar: success(answers(seedsOf('noise', 3), ask())) }, { method: 'diffusion', names: 'the noise', steps: 100, bar: success(answers(seedsOf('noise', 3), ask({ steps: 100 }))) },
+  ],
   shrink: LEARNED.map((method) => { const small = checking(`${method}-0`), full = checking(`${method}-0-full`); return { method, small: small.share, full: full.share, layouts: small.layouts }; }),
   pusht: pusht(),
   replay: Object.fromEntries(METHODS.map((m) => [m, Object.fromEntries(LESSONS.map((lesson) => { const s = answers([`${m}-0`], ask({ lesson }))[0]!; return [lesson, { ends: s.ends, moves: s.moves, prints: s.prints! }]; }))])),

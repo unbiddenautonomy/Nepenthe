@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { episodeOf, play, type Outcome } from '../core/episode.ts';
+import { episodeOf, play, Run, type Outcome, type Plan } from '../core/episode.ts';
+import { KEPT, readFloor, writeFloor } from '../core/floor.ts';
+import { start } from '../core/layout.ts';
+import { readSetting, USUAL } from '../room/setting.ts';
+import { shipped } from '../scripts/golden.ts';
 import { planner } from '../core/planner.ts';
 import { MOST_CHANGES, readLink, writeLink } from '../core/link.ts';
 import { LESSONS } from '../core/spec.ts';
@@ -58,4 +63,20 @@ test('a hand takes the nearest thing under it, and nothing moves until it lets g
   const { world } = new Player(episodeOf({ lesson: 'D', layout: 100310, method: 'planner' }), () => planner, 'live', 0, 1).run, before = snapshot(world), x = world[AT.tumbler + 1]!, y = world[AT.tumbler + 2]!;
   const held = under(world, x + 0.01, y, 0.004)!; assert.equal(held.body, 'tumbler'); assert.equal(under(world, world[AT.finger]!, world[AT.finger + 1]!, 0.001), null);
   const shown = withHeld(world, { ...held, x: 0.5, y: 0.5 }); assert.ok(Math.abs(shown[AT.tumbler + 1]! - 0.49) < 1e-9); assert.deepEqual(world, before);
+});
+
+test('a recorded episode plays to the same end without its network, and its plans are the ones that were weighed', () => {
+  const actor = shipped('flow'), episode = episodeOf({ lesson: 'B', layout: 100103, method: 'flow' }), run = new Run(episode, () => actor, 30), plans: { move: number; plan: Plan; candidates: number }[] = [];
+  while (!run.over) { const plan = run.think(); if (plans.at(-1)?.plan !== plan) plans.push({ move: run.move, plan, candidates: 30 }); run.next(); }
+  const file = writeFloor('2026-12-27', [{ about: { link: writeLink(episode), fingerprint: run.outcome().fingerprint, steps: 4 }, plans }]), floor = readFloor(file), [kept] = floor.episodes;
+  assert.deepEqual(play(kept!.episode, kept!.actor), run.outcome()); assert.equal(kept!.fingerprint, run.outcome().fingerprint); assert.equal(floor.recorded, '2026-12-27');
+  const world = start('B', 100103), { fan } = kept!.actor.plan(world, world, { seed: 100103, move: 0, steps: 4, candidates: 30 }), was = plans[0]!.plan.fan!;
+  for (let k = 0; k <= 4; k++) for (let c = 0; c < KEPT; c++) for (let j = 0; j < 32; j++) { const v = was[(k * 30 + c) * 32 + j]!; if (v > -0.5 && v < 1.5) assert.ok(Math.abs(fan![(k * KEPT + c) * 32 + j]! - v) < 0.0003); }
+  assert.throws(() => readFloor(file.slice(0, -3)), /not as long/); assert.throws(() => readFloor(new Uint8Array(9)), /does not begin/);
+});
+
+test('a setting that is missing or damaged changes nothing', () => {
+  for (const bad of [null, 7, {}, { v: 2, level: 'recorded' }, { v: 1, level: 'x', candidates: { phone: -3, laptop: 1e9 }, thinking: 'never' }]) assert.deepEqual(readSetting(bad), USUAL);
+  assert.deepEqual(readSetting(JSON.parse(readFileSync(new URL('../public/setting.json', import.meta.url), 'utf8'))), USUAL);
+  assert.deepEqual(readSetting({ v: 1, level: 'recorded', candidates: { phone: 10 }, thinking: 'live' }), { level: 'recorded', candidates: { phone: 10, laptop: 30 }, thinking: 'live', runs: 'recorded' });
 });

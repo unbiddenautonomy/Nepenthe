@@ -46,7 +46,7 @@ export function loadAll(root = process.cwd(), env: Env = process.env) {
   const wordsPath = [at('words'), ...(env.WORDS_DIR ? [env.WORDS_DIR] : [])].map((d) => join(d, `${site.words}.yaml`)).find(existsSync);
   if (!wordsPath) throw new DataError(`site.yaml: words/${site.words}.yaml does not exist here. README, "The words", says where the other files are kept`);
   const words = read(wordsPath, WordsFile, fill);
-  const address = env.SITE_ADDRESS ?? (site.address || (site.workers_dev ? `https://plaiground.${site.workers_dev}.workers.dev` : ''));
+  const address = env.SITE_ADDRESS?.replace(/\/$/, '') ?? (site.address || (site.workers_dev ? `https://plaiground.${site.workers_dev}.workers.dev` : ''));
   if (words.voice === 'we' && PERSONAL.test(`${site.workers_dev} ${address}`)) throw new DataError(`site.yaml: visitors would see a personal name in the address ${address}`);
   const chart = read(at('paint.yaml'), ChartFile);
   const floors = read(at('floors.yaml'), z.array(Floor));

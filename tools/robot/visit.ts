@@ -121,6 +121,26 @@ const VISITS: Record<string, (browser: Browser, address: string) => Promise<void
     await broken.getByText('Move things with the keyboard').focus(); await broken.keyboard.press('Enter'); await until(broken, 'a move', (x) => x.move > 1); await broken.getByRole('button', { name: 'Move the thali' }).focus(); await broken.keyboard.press('ArrowUp'); await broken.keyboard.press('ArrowUp'); await broken.keyboard.press('Enter'); await until(broken, 'a change', (x) => x.changes === 1);
     assert.deepEqual(wrong, []);
   },
+  /** The Board: it opens, every row has a dot for each network, layouts that nothing was taught on end here as their records say, and an episode from each gallery plays. The other three panels open too. */
+  async board(browser, address) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }), wrong: string[] = []; page.on('pageerror', (e) => wrong.push(e.message));
+    await page.goto(address); await page.waitForFunction(() => (globalThis as unknown as { robotSchool: RoomProbe | null }).robotSchool?.phase === 'moving');
+    await page.getByRole('radio', { name: 'Live', exact: true }).check(); const open = (name: string) => page.getByRole('button', { name, exact: true }).click();
+    await open('Board'); await page.getByRole('heading', { name: 'How often does it set the whole tray?' }).waitFor();
+    assert.ok(await page.locator('.strips .dot').count() > 100, 'a dot for every network');
+    if (flag('shots')) await page.screenshot({ path: `${flag('shots')}/board.png`, fullPage: true });
+    for (const [method, lesson, layout] of [['flow', 'A', 7], ['regression', 'B', 3], ['planner', 'A', 2], ['diffusion', 'A', 11]] as const) {
+      await page.locator('#board-method').selectOption(method); await page.locator('#board-lesson').selectOption(lesson); await page.locator('#board-layout').fill(String(layout));
+      await open('Run it here'); await page.waitForFunction(() => /Here:|not play/.test(document.querySelector('.ran')!.textContent!), null, { timeout: 90000 });
+      assert.match((await page.locator('.ran').textContent())!, /They agree to the last bit/, `${method} on layout ${layout} of lesson ${lesson}`);
+    }
+    // The first tray that plain regression tips, played from its link.
+    const told = (await page.locator('.kept li').first().textContent())!, tips = Number(/tips the tumbler at move (\d+)/.exec(told)![1]); await page.locator('.kept button').first().click();
+    await page.waitForFunction(() => { const r = (globalThis as unknown as { robotSchool: RoomProbe }).robotSchool; return r.phase === 'over' && r.method === 'regression'; }, null, { timeout: 90000 });
+    const { last } = await page.evaluate(() => { const { last } = (globalThis as unknown as { robotSchool: RoomProbe }).robotSchool; return { last }; }); assert.ok(last!.tipped); assert.equal(last!.moves, tips);
+    for (const name of ['Card', 'Trace', 'Ledger']) { await open(name); await page.locator('#panel h2', { hasText: name }).waitFor(); if (flag('shots')) await page.screenshot({ path: `${flag('shots')}/${name.toLowerCase()}.png` }); }
+    assert.deepEqual(wrong, []);
+  },
   /** The recorded floor: one word in the setting file, and the room plays its recorded episodes and never fetches a network. */
   async recorded(browser, address) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }), wrong: string[] = [], fetched: string[] = []; page.on('pageerror', (e) => wrong.push(e.message)); page.on('request', (r) => fetched.push(r.url()));

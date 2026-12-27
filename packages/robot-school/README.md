@@ -6,11 +6,12 @@ A small policy pushes a thali and a spoon into place on a tray, and the visitor 
 | --- | --- |
 | `core` | The table, the layouts, the task, the planner and the links, as plain arithmetic that every device rounds the same way. `spec.ts` holds every constant once |
 | `demos` | `planner.jsonl`, 300 demonstrations by the planner. Each is a layout number and the fingertip's targets, and replays exactly |
-| `train` | `train.py` trains the one network by any of the three rules, on rows that the room's own code wrote. Python never runs the table |
+| `train` | `train.py` trains the one network by any of the rules, on rows that the room's own code wrote. Python never runs the table. `pusht.py` teaches the same network Push-T and scores it in its official simulator. `learners` keeps the networks whose mistakes the planner put right, so that every demonstration can be made again |
+| `board` | The Board's records: one file for each trained network, with how every layout ended. `pusht.jsonl` holds Push-T's |
 | `golden` | Where twelve pushed-about tables end, and twenty episodes of each method, to the bit. A change to the arithmetic fails a check |
-| `public/weights` | The networks that ship, one file for each method |
-| `room` | The page. `player.ts` plays an episode against the clock, and `fan.ts` draws the plans that are weighed, and `hand.ts` is what a visitor's hand does. `?record` opens the tool a person teaches with, and `?bench` measures a device |
-| `scripts` | `check-rules.ts` stops a clock, unseeded random numbers, or a maths function that devices round differently from entering an episode. It also stops a command that tunes from reading the test's layouts |
+| `public` | What is fetched when it is needed: `weights`, one network for each method, `board.json`, `recorded/floor.bin`, and `setting.json` |
+| `room` | The page. `player.ts` plays an episode against the clock, and `fan.ts` draws the plans that are weighed, and `hand.ts` is what a visitor's hand does. `panels` holds the Board, the Card, the Trace and the Ledger, and `site.ts` speaks with the site. `?record` opens the tool a person teaches with, and `?bench` measures a device |
+| `scripts` | `check-rules.ts` stops a clock, unseeded random numbers, or a maths function that devices round differently from entering an episode. It also stops a command that tunes from reading the test's layouts. `check-budgets.ts` stops a page that has grown too heavy |
 | `tests` | Node's test runner. `npm test` |
 
 ```sh
@@ -25,6 +26,11 @@ npm run golden -w @nepenthe/robot-school -- --write     # record them again, aft
 npm run demos -w @nepenthe/robot-school                 # the planner's 300 again. The same command writes the same file
 npm run rows -w @nepenthe/robot-school -- --out /tmp/rows.bin   # demonstrations to training rows
 npm run score -w @nepenthe/robot-school -- --weights /tmp/flow.rsw   # plays the checking layouts, never the test
+npm run board -w @nepenthe/robot-school                 # trains and scores whatever the Board still lacks, and picks up where it stopped
+npm run board -w @nepenthe/robot-school -- --check      # plays three recorded answers again and compares them
+npm run board-page -w @nepenthe/robot-school            # the records to public/board.json
+npm run floor -w @nepenthe/robot-school                 # records the episodes that play when the room is resting
+npm run loop -w @nepenthe/robot-school                  # films the loop and the poster that the site shows. It needs ffmpeg
 npm run check-human -w @nepenthe/robot-school -- human.json --write   # a set recorded by hand: checks it, and keeps what replays
 ```
 
@@ -43,6 +49,18 @@ python -m venv /tmp/venv && /tmp/venv/bin/pip install -r packages/robot-school/t
 
 It needs no GPU. `spec.json` carries every number that Python needs, and a test compares it with `core/spec.ts`.
 
+## The Board
+
+`tools/robot/board-plan.ts` lists every network and every question that each one is asked, and `npm run board` answers whatever has no record yet. Set `PYTHON` to a Python with the packages in `train/requirements.txt`. Training is on a processor. Scoring runs the room's own code on layouts 200,000 to 200,499, which no command that teaches, tunes or chooses will read. An interval is made from 2,000 resamples of both the seeds and the layouts. The network that the room runs is seed 0, settled before it was trained.
+
+A training is the same only on the same machine, because PyTorch promises no more. The records say which machine it was. Scoring is the same everywhere, to the bit, so CI plays three of the records again on every push, and a visitor can do the same for any layout.
+
+After new weights: `npm run golden -- --write`, `npm run board-page`, `npm run floor`, `npm run build`, `npm run loop`.
+
+## The setting
+
+`public/setting.json` can be changed without a build. `level` set to `recorded` plays the recorded episodes and fetches no network. `candidates` sets how many plans are drawn on a phone and on a laptop. `board_runs` set to `recorded` takes "Run it here" away.
+
 ## What this build changed from the plan
 
 - **Where the tumbler starts.** In a third of layouts it is in the thali's way, in a third in the fingertip's, and in a third anywhere. The plan had two halves. The fork that a visitor sees is about the fingertip.
@@ -54,3 +72,8 @@ It needs no GPU. `spec.json` carries every number that Python needs, and a test 
 - **Diffusion** uses Diffusion Policy's own schedule, a squared cosine, and not evenly rising noise.
 - **Training rows** stop where everything first lies in place, are turned and mirrored as the table allows, and every kind of row is drawn equally often: pushing each thing, the spoon's last stretch, walking, and having the tumbler in the way.
 - **Corrections.** Half of the demonstrations begin with the policy that was taught so far. The planner takes its hand and shows how to go on, as in DAgger and HG-DAgger. The policy's own moves are never learned from. `npm run teach` does the whole of it.
+- **The policy plans again every four moves,** where Diffusion Policy carries out eight. Four was chosen on the checking layouts, and the Board shows 1, 2, 4, 8 and 16.
+- **Diffusion names the finished plan,** as flow matching does here. Asked for the noise, as in the paper, it does not set one full tray at this size and with this training. The Board shows both.
+- **Training is longer,** 60,000 steps of 512 rows. It mattered more than twice the demonstrations did.
+- **The first moves of a plan count for more in training,** halving with every four moves, because only the first four are carried out. On the checking layouts this took the full tray from 56% to 70% with everything else the same.
+- **A tumbler comes down in some lessons,** because that is what a visitor is asked to do.

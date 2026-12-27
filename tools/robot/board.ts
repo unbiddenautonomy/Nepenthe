@@ -3,7 +3,8 @@
  * layouts with it through the room's own code, and writes one record for each network. It picks up where it stopped.
  *
  *   npm run board -w @nepenthe/robot-school                         # everything that is missing
- *   npm run board -w @nepenthe/robot-school -- --only flow-0,flow-1  # a part, as one machine of many would
+ *   npm run board -w @nepenthe/robot-school -- --only flow-0,flow-1  # some of it
+ *   npm run board -w @nepenthe/robot-school -- --part 3/14          # a fair share, as one machine of many
  *   npm run board -w @nepenthe/robot-school -- --check               # play three recorded answers again, and compare
  *
  * PYTHON names the Python that has torch. Networks other than the three that ship are kept in `.board/`, outside git.
@@ -96,7 +97,9 @@ async function train(run: Run): Promise<void> {
 }
 
 if (import.meta.main && isMainThread) {
-  const only = flag('only')?.split(','), runs = RUNS.filter((r) => !only || only.includes(r.name)), lanes = Number(flag('lanes') ?? availableParallelism());
+  const only = flag('only')?.split(','), [part, parts] = (flag('part') ?? '1/1').split('/').map(Number) as [number, number];
+  // A network at full precision comes out of the same training as its small twin, so the two stay together.
+  const twin = (name: string) => name.replace(/-full$/, ''), names = [...new Set(RUNS.map((r) => twin(r.name)))], runs = RUNS.filter((r) => (!only || only.includes(r.name)) && names.indexOf(twin(r.name)) % parts === part - 1), lanes = Number(flag('lanes') ?? availableParallelism());
   if (process.argv.includes('--check')) {
     // The networks that ship are in git, so anybody can play their answers again.
     for (const name of SHIPPED) {

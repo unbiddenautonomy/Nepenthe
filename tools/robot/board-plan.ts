@@ -33,7 +33,7 @@ export const LESSON: { shown: number; corrected: readonly Correction[] } = {
   ],
 };
 /** Steps of training, for the room's own lesson and for the row that counts demonstrations, and how many rows each step sees. */
-export const TRAINING = { lesson: 60000, count: 20000, batch: 512, near: 1 } as const;
+export const TRAINING = { lesson: 60000, count: 20000, batch: 512, near: 16 } as const;
 export const SEEDS = 5, COUNTS = [50, 100, 200, 400, 800, 1600, 3200] as const, COMMITS = [1, 2, 4, 8, 16] as const;
 
 const ask = (some: Partial<Question> = {}): Question => ({ set: 'test', lesson: 'D', ...OPENING, shove: 0, ...some }), seeds = (many: number) => Array.from({ length: many }, (_, i) => i);

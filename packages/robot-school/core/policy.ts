@@ -1,0 +1,134 @@
+/**
+ * The learned policies. One network, trained three ways, reads the table and writes the fingertip's next sixteen
+ * targets.
+ *
+ * - Flow matching starts from noise. At each step the network names a finished plan, and the candidate moves part of
+ *   the way along the straight line toward it. The last step lands on it. Naming the finished plan, and not the
+ *   direction to it, is the same line written another way; Li and He argue for that form in "Back to basics" (2025).
+ * - Diffusion starts from noise too. The network names the noise that was added, as in Diffusion Policy, and DDIM
+ *   (Song and others, 2020) walks back through the levels.
+ * - Plain regression writes its plan in one pass.
+ */
+import { bench, type Bench, type Layer } from './kernel.ts';
+import type { Actor, Plan, PlanKey } from './episode.ts';
+import { FIRST, fromNet, observe, SEEN } from './observe.ts';
+import type { World } from './world.ts';
+import { candidateKey, noiseAt } from './rng.ts';
+import { METHODS, SPEC, SPEC_HASH, type Method } from './spec.ts';
+
+export interface WeightsHead {
+  v: 1; spec: string; method: Exclude<Method, 'planner'> | 'direction';
+  inputs: number; hidden: number; blocks: number; outputs: number;
+  trained: { rows: string; demos: { planner: number; human: number }; seed: number; steps: number; minutes: number; machine: string };
+  layers: { in: number; out: number; scale: number }[];
+  /** Rows of time inputs after the layers, and then numbers for the diffusion sampler. */
+  times: number; sampler: number;
+}
+export interface Weights { head: WeightsHead; layers: Layer[]; times: Float32Array; sampler: Float32Array }
+
+const f32 = Math.fround;
+/** Reads a `.rsw` file: "RSW1", the length of its heading, the heading as JSON, then the numbers. */
+export function readWeights(file: Uint8Array): Weights {
+  const view = new DataView(file.buffer, file.byteOffset, file.byteLength), no = (why: string) => new Error(`This is not a weights file for this room: ${why}.`);
+  if (file.length < 8 || String.fromCharCode(...file.subarray(0, 4)) !== 'RSW1') throw no('it does not begin like one');
+  const size = view.getUint32(4, true);
+  if (8 + size > file.length) throw no('it was cut short');
+  let text = ''; for (const b of file.subarray(8, 8 + size)) text += String.fromCharCode(b);
+  const head = JSON.parse(text) as WeightsHead, { inputs, blocks, outputs } = SPEC.policy, { hidden } = head;
+  if (head.v !== 1 || head.spec !== SPEC_HASH) throw no('it was made for a table or a frame with other rules');
+  if (head.inputs !== inputs || head.outputs !== outputs || head.blocks !== blocks || hidden % 16 || hidden < 16 || hidden > 1024) throw no('its network has another shape');
+  const wanted = 1 + 2 * blocks + 1, floats = (n: number) => { const a = new Float32Array(n); for (let i = 0; i < n; i++, at += 4) a[i] = view.getFloat32(at, true); return a; };
+  if (head.layers.length !== wanted) throw no('it has the wrong number of layers');
+  let at = 8 + size;
+  if (at + head.layers.reduce((sum, l) => sum + (l.scale ? 1 : 4) * l.in * l.out + 4 * l.out, 0) + 4 * (head.times * SPEC.policy.times + head.sampler) !== file.length) throw no('it is not as long as it says');
+  const layers = head.layers.map((l, n): Layer => {
+    if (l.in !== (n ? hidden : inputs) || l.out !== (n === wanted - 1 ? outputs : hidden)) throw no('one of its layers has another shape');
+    // A scale of 0 marks a layer kept at full precision, which only the Board's Shrink row uses.
+    const weights = l.scale ? new Float32Array(l.in * l.out) : floats(l.in * l.out);
+    if (l.scale) for (let i = 0; i < weights.length; i++) weights[i] = f32(view.getInt8(at++) * f32(l.scale));
+    return { in: l.in, out: l.out, weights, bias: floats(l.out) };
+  });
+  return { head, layers, times: floats(head.times * SPEC.policy.times), sampler: floats(head.sampler) };
+}
+
+/** The levels that diffusion visits in this many steps, from the noisiest down, evenly spaced. */
+export const levelsFor = (steps: number): number[] => Array.from({ length: steps }, (_, j) => Math.round(((steps - j) * SPEC.policy.levels) / steps) - 1);
+
+export class Policy implements Actor {
+  readonly method: Exclude<Method, 'planner'>;
+  readonly weights: Weights;
+  private readonly at: Bench;
+  private readonly most: number;
+  private readonly seen = new Float32Array(SEEN);
+
+  constructor(weights: Weights, most: number = SPEC.policy.candidates, plain = false) {
+    const { hidden, method } = weights.head, { inputs, outputs } = SPEC.policy;
+    this.weights = weights; this.most = most; this.method = method === 'direction' ? 'flow' : (METHODS.find((m) => m === method) as Exclude<Method, 'planner'>);
+    this.at = bench(weights.layers, [inputs, hidden, hidden, hidden, outputs], most, plain);
+  }
+  get fast(): boolean { return this.at.fast; }
+  /** The network's input rows and output rows, one for each candidate. */
+  get input(): Float32Array { return this.at.rows[0]!; }
+  get output(): Float32Array { return this.at.rows[4]!; }
+
+  /** One pass: the first layer, four blocks that each add to their own input, and the last layer. */
+  pass(batch: number): void {
+    const { at } = this, { hidden } = this.weights.head, n = batch * hidden;
+    at.dense(0, 0, 1, batch, true);
+    let here = 1, next = 3, layer = 1;
+    for (let b = 0; b < SPEC.policy.blocks; b++) {
+      at.dense(layer++, here, 2, batch, true); at.dense(layer++, 2, next, batch, false);
+      const h = at.rows[here]!, y = at.rows[next]!;
+      for (let i = 0; i < n; i++) { const s = f32(y[i]! + h[i]!); y[i] = s < 0 ? 0 : s; }
+      [here, next] = [next, here];
+    }
+    at.dense(layer, here, 4, batch, false);
+  }
+
+  /** Writes one row of time inputs into every candidate's row. */
+  private setTime(row: number, batch: number): void {
+    const { inputs, outputs, times } = SPEC.policy, from = this.weights.times.subarray(row * times, (row + 1) * times);
+    for (let c = 0; c < batch; c++) this.input.set(from, c * inputs + outputs);
+  }
+
+  plan(before: World, now: World, key: PlanKey): Plan {
+    const { inputs, outputs } = SPEC.policy, batch = Math.min(key.candidates, this.most), x = this.input, y = this.output, { method } = this.weights.head;
+    /** What the network wrote, as places on the table. */
+    const placed = (from: Float32Array, to: Float32Array, at = 0) => { fromNet(now, from, to, at); return to; };
+    observe(before, now, this.seen);
+    x.fill(0, 0, batch * inputs);
+    for (let c = 0; c < batch; c++) x.set(this.seen, c * inputs + FIRST);
+    if (method === 'regression') { this.pass(1); return { moves: placed(y, new Float32Array(outputs)) }; }
+    for (let c = 0; c < batch; c++) { const k = candidateKey(key.seed, key.move, c); for (let j = 0; j < outputs; j++) x[c * inputs + j] = noiseAt(k, j); }
+    const K = key.steps, fan = batch > 1 ? new Float32Array((K + 1) * batch * outputs) : null, keep = (step: number) => { if (fan) for (let c = 0; c < batch; c++) placed(x.subarray(c * inputs), fan, (step * batch + c) * outputs); };
+    keep(0);
+    if (method === 'diffusion') this.walkBack(K, batch, keep); else for (let step = 0; step < K; step++) {
+      const left = f32(1 - step / K);
+      this.setTime((step * SPEC.policy.finest) / K, batch); this.pass(batch);
+      for (let c = 0; c < batch; c++) for (let j = 0; j < outputs; j++) {
+        const i = c * inputs + j, named = y[c * outputs + j]!;
+        x[i] = method === 'direction' ? f32(x[i]! + f32(named / K)) : step === K - 1 ? named : f32(x[i]! + f32(f32(f32(named - x[i]!) / left) / K));
+      }
+      keep(step + 1);
+    }
+    const plan: Plan = { moves: placed(x, new Float32Array(outputs)) };
+    if (fan) plan.fan = fan;
+    return plan;
+  }
+
+  /** DDIM with nothing random added: name the noise, take it off, and put less of it back. */
+  private walkBack(K: number, batch: number, keep: (step: number) => void): void {
+    const { inputs, outputs, most } = SPEC.policy, x = this.input, y = this.output, kept = this.weights.sampler, levels = levelsFor(K);
+    levels.forEach((level, step) => {
+      this.setTime(level, batch); this.pass(batch);
+      const signal = f32(Math.sqrt(kept[level]!)), noise = f32(Math.sqrt(f32(1 - kept[level]!))), to = step + 1 < K ? kept[levels[step + 1]!]! : 1, nextSignal = f32(Math.sqrt(to)), nextNoise = f32(Math.sqrt(f32(1 - to)));
+      for (let c = 0; c < batch; c++) for (let j = 0; j < outputs; j++) {
+        const i = c * inputs + j, eps = y[c * outputs + j]!, raw = f32(f32(x[i]! - f32(noise * eps)) / signal), clean = raw > most ? most : raw < -most ? -most : raw;
+        // The finished plan is held within reach, so the noise that goes with it is worked out again from that.
+        const again = f32(f32(x[i]! - f32(signal * clean)) / noise);
+        x[i] = f32(f32(nextSignal * clean) + f32(nextNoise * again));
+      }
+      keep(step + 1);
+    });
+  }
+}

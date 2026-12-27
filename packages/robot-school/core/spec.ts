@@ -29,7 +29,9 @@ export const SPEC = {
   shove: { move: 40, far: [0.03, 0.06, 0.12] },
   /** The layouts, cut into three sets before anything was taught. From, and up to but not including. */
   sets: { teaching: [0, 100000], checking: [100000, 100400], test: [200000, 200500], end: 1000000 },
-  policy: { sees: 2, plans: 16, carries: 8, candidates: 30, inputs: 96, hidden: 256, blocks: 4, outputs: 32, times: 32, finest: 8, levels: 100 },
+  policy: { sees: 2, seen: 41, plans: 16, carries: 8, candidates: 30, inputs: 96, hidden: 256, blocks: 4, outputs: 32, times: 16, finest: 8, levels: 100,
+    /** How the policy's numbers are scaled: a distance, a change since the last move, and how far ahead a move usually is: the first, and more for each one after it. */
+    scale: { reach: 3, step: 10, first: 0.08, more: 0.012 }, most: 4 },
 } as const;
 
 const { policy: _policy, ...rules } = SPEC;

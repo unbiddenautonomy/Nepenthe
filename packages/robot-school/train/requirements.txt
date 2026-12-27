@@ -1,0 +1,6 @@
+torch==2.16.0
+numpy
+# For Push-T only
+gym-pusht==0.1.8
+pandas
+pyarrow

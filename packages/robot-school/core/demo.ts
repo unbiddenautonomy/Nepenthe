@@ -13,6 +13,8 @@ export interface Demo {
   /** What the planner's coins were seeded with. A person has none. */
   stream?: number;
   moves: [number, number][];
+  /** Where the planner's hand was jogged: the first move of each jog, and how many. What it does next shows how to recover. */
+  jogs?: [number, number][];
   /** The move at which everything had stayed in place for long enough. It is the last one. */
   success_at: number;
 }

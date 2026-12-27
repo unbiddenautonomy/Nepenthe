@@ -6,6 +6,7 @@ A small policy pushes a thali and a spoon into place on a tray, and the visitor 
 | --- | --- |
 | `core` | The table, the layouts, the task, the planner and the links, as plain arithmetic that every device rounds the same way. `spec.ts` holds every constant once |
 | `demos` | `planner.jsonl`, 300 demonstrations by the planner. Each is a layout number and the fingertip's targets, and replays exactly |
+| `train` | `train.py` trains the one network by any of the three rules, on rows that the room's own code wrote. Python never runs the table |
 | `golden` | Where twelve pushed-about tables end, to the bit. A change to the table's arithmetic fails a check |
 | `room` | The page. `record.ts` is the tool a person teaches with, opened with `?record` |
 | `scripts` | `check-rules.ts` stops a clock, unseeded random numbers, or a maths function that devices round differently from entering an episode. It also stops a command that tunes from reading the test's layouts |
@@ -21,12 +22,25 @@ npm run speed -w @nepenthe/robot-school -- --soak 10000 # and ten thousand wild 
 npm run golden -w @nepenthe/robot-school                # do the twelve episodes still end where they were recorded?
 npm run golden -w @nepenthe/robot-school -- --write     # record them again, after a change that raised `edition` in spec.ts
 npm run demos -w @nepenthe/robot-school                 # the planner's 300 again. The same command writes the same file
+npm run rows -w @nepenthe/robot-school -- --out /tmp/rows.bin   # demonstrations to training rows
+npm run score -w @nepenthe/robot-school -- --weights /tmp/flow.rsw   # plays the checking layouts, never the test
 npm run check-human -w @nepenthe/robot-school -- human.json --write   # a set recorded by hand: checks it, and keeps what replays
 ```
 
 ## The planner
 
-It is ordinary code with no learning in it, and a function of the table and one number alone. It walks round whatever is in the way, and a coin settles the side when both are as good. It pushes the thali from behind. It drives the spoon like a car that cannot turn sharply, and near the outline it tries short strokes on copies of the table and keeps the best. Only its successes are kept as demonstrations.
+It is ordinary code with no learning in it, and a function of the table and one number alone. It walks round whatever is in the way, and a coin settles the side when both are as good. It pushes the thali from behind. It drives the spoon like a car that cannot turn sharply, and near the outline it turns it, slides it and nudges it by its end. Now and then its hand is jogged, so that what it does next shows how to recover. Only its successes are kept as demonstrations.
+
+## Training
+
+```sh
+python -m venv /tmp/venv && /tmp/venv/bin/pip install -r packages/robot-school/train/requirements.txt
+/tmp/venv/bin/python packages/robot-school/train/train.py --rows /tmp/rows.bin --method flow --seed 0 --out /tmp/flow.rsw
+/tmp/venv/bin/python packages/robot-school/train/check_export.py /tmp/flow.rsw   # Node and PyTorch give the same numbers
+/tmp/venv/bin/python packages/robot-school/train/check_toy.py                    # flow and diffusion find both of two clusters, regression their middle
+```
+
+It needs no GPU. `spec.json` carries every number that Python needs, and a test compares it with `core/spec.ts`.
 
 ## What this build changed from the plan
 
@@ -34,3 +48,7 @@ It is ordinary code with no learning in it, and a function of the table and one 
 - **The tray** is one piece, turned by up to 15 degrees, and objects start clear of both outlines and at least 0.08 from a wall, so the fingertip can get behind them.
 - **A demonstration ends** when everything has been in place for five moves, and those five are kept.
 - **The head-on layouts** come from teaching layouts 10,000 to 49,999, which nothing is taught on. The checking range holds too few with room for a tumbler dead ahead.
+- **What the policy sees** is 41 numbers told from the fingertip, and turned to lie along the spoon when there is one. The plan began with 29 places on the table and allowed this change if the learning check needed it. The plan it writes is told the same way.
+- **The time** is 16 numbers and not 32, to make room for those.
+- **Diffusion** uses Diffusion Policy's own schedule, a squared cosine, and not evenly rising noise.
+- **Training rows** stop where everything first lies in place, are turned and mirrored as the table allows, and every kind of row is drawn equally often: pushing each thing, the spoon's last stretch, walking, and walking near the tumbler.

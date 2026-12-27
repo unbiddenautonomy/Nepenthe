@@ -20,7 +20,7 @@ const BANNED = new Set(['Date', 'performance', 'crypto', 'Temporal', 'Intl', 'gl
 /** Each pure folder, and the folders it may import from. */
 const MAY_IMPORT: Record<string, string[]> = { core: ['core'] };
 /** The commands that teach, tune or choose, from the repository's root. */
-const TUNERS: readonly string[] = ['tools/robot/make-demos.ts'];
+const TUNERS: readonly string[] = ['tools/robot/make-demos.ts', 'tools/robot/demos-to-rows.ts', 'tools/robot/score.ts'];
 
 export function checkFile(name: string, text: string): string[] {
   const source = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true), problems: string[] = [];

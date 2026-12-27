@@ -7,6 +7,7 @@ import { readCity, type City, type Columns, type League, type Place, type Today 
 import { HOUR, hourAt, LAST, readLayer, startOf, wettest, widest, type Forecast, type Model } from '../core/weather.ts';
 import { Charts, type Ours } from './charts.ts';
 import { allBets, betOn, hasSeen, keepBet, sawForecast } from './keep.ts';
+import { sendBets } from './crowd.ts';
 import { Lab } from './lab.ts';
 import { byId, choice, html, say } from './make.ts';
 import { WeatherMap, type Colour } from './map.ts';
@@ -63,6 +64,7 @@ class Room {
       this.#lab = new Lab({ files, today, grades, places, city: this.#city, now, still: () => still.matches, history: (id) => this.#history(id), open: (n) => { this.#open(n); this.#map.near(n); }, may: (n) => this.#may(n), see: (n) => { sawForecast(openDay(now()), places[n]!.id); this.#open(n); } });
     }).catch((error: unknown) => { console.warn('The league could not be shown.', error); });
     void this.#record();
+    void sendBets(now());
     document.documentElement.dataset['ready'] = '';
   }
 
@@ -151,13 +153,15 @@ class Room {
       html('p', { class: 'soft' }, `${dayText(day)}.${before === null ? '' : ` ${last!.day < day - 2 ? 'On ' : ''}${when} at that hour the airport read ${degrees(before)}.`} A locked bet stays as it is.`),
       meter.root,
       ...(place.rain ? [html('div', { class: 'rain-bet' }, html('label', { for: 'chance' }, 'How likely is rain?'), told, chance)] : []),
-      html('div', { class: 'row' }, lock, ...(saw ? [] : [skip])));
+      html('div', { class: 'row' }, lock, ...(saw ? [] : [skip])),
+      html('p', { class: 'soft' }, saw ? 'You have seen the forecast, so this bet counts for you and not for the crowd.' : 'Your bet joins the crowd’s, with a random number and nothing about you.'));
     skip.addEventListener('click', () => { sawForecast(day, place.id); this.#showBet(); this.#lab?.move(city); });
     lock.addEventListener('click', () => {
       // Midnight may have passed while the page stood open.
       if (openDay(now()) !== day) { this.#showBet(); return; }
       const bet: Bet = { day, city: place.id, temp: meter.temp, rain: place.rain ? Number(chance.value) / 100 : null, saw: saw || hasSeen(day, place.id) };
       keepBet(bet);
+      void sendBets(now());
       this.#showBet();
       this.#lab?.move(city);
       byId('bet').querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
@@ -207,12 +211,12 @@ class Room {
     }));
     const graded = known.flatMap(({ bet, outcome }) => (outcome && outcome.temp !== null ? [{ temp: bet.temp, outcome }] : [])), score = tally(graded);
     const line = ({ bet, outcome }: (typeof known)[number]) => {
-      const name = places.find((p) => p.id === bet.city)?.name ?? bet.city;
+      const n = places.findIndex((p) => p.id === bet.city), name = places[n]?.name ?? bet.city, crowd = bet.day === lasted ? this.#today.last?.crowd : null, middle = crowd?.temp[n] ?? null;
       const rain = bet.rain === null || !outcome || outcome.rain === null ? '' : ` You put rain at ${percent(bet.rain)}, and it ${outcome.rain ? 'rained' : 'stayed dry'}.`;
-      return html('li', {}, html('b', {}, `${dayText(bet.day)}, ${name}. `), outcome?.temp !== null && outcome?.temp !== undefined ? `You said ${degrees(bet.temp, 1)} and the airport read ${degrees(outcome.temp)}: off by ${degrees(Math.abs(bet.temp - outcome.temp), 1)}. The AI model was off by ${degrees(outcome.said.ai === null ? null : Math.abs(outcome.said.ai - outcome.temp), 1)}.${rain}`
+      return html('li', {}, html('b', {}, `${dayText(bet.day)}, ${name}. `), outcome?.temp !== null && outcome?.temp !== undefined ? `You said ${degrees(bet.temp, 1)} and the airport read ${degrees(outcome.temp)}: off by ${degrees(Math.abs(bet.temp - outcome.temp), 1)}. The AI model was off by ${degrees(outcome.said.ai === null ? null : Math.abs(outcome.said.ai - outcome.temp), 1)}${middle === null ? '' : `, and the crowd of ${crowd!.n[n]} by ${degrees(Math.abs(middle - outcome.temp), 1)}`}.${rain}`
         : bet.day <= lasted ? `You said ${degrees(bet.temp, 1)}. The airport sent no report for this hour, so nobody is graded.` : `You said ${degrees(bet.temp, 1)}. It is graded on ${dayText(bet.day + 1)}, from about ${GRADED}.`);
     };
-    byId('mine-body').replaceChildren(html('ul', { class: 'bets' }, ...known.slice(0, 12).map(line)), ...(score ? [scores(score)] : []), html('p', { class: 'soft' }, 'Your bets stay on this device.'));
+    byId('mine-body').replaceChildren(html('ul', { class: 'bets' }, ...known.slice(0, 12).map(line)), ...(score ? [scores(score)] : []), html('p', { class: 'soft' }, 'This list is kept on your device only.'));
   }
 }
 

@@ -5,6 +5,7 @@ starts, so only its own bytes are asked for.
 """
 import json
 import math
+import os
 import random
 import threading
 import time
@@ -13,6 +14,8 @@ from dataclasses import dataclass, field
 from datetime import date
 
 import requests
+
+from .places import PLACES
 
 AGENT = "forecast-job/1"   # says what is asking, and names nobody
 
@@ -74,6 +77,29 @@ def amazon(patience: float = 240) -> Host:
     # Its bucket turns most readers away at busy times, whatever their pace, so it is asked one thing at a time and many
     # times. The daily job gives it four minutes of waiting in all.
     return Host("amazon", "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/", 1, tries=30, first_wait=0.5, longest_wait=5, patience=patience)
+
+
+def crowd(day: date) -> dict | None:
+    """What visitors bet on a day that has closed: how many in each city, and the middle bet where there are enough. The site
+    is asked like anyone else asks it, at the address in SITE_URL. None while there is no address, or no such page there."""
+    site = os.environ.get("SITE_URL", "").strip().rstrip("/")
+    if not site.startswith("https://"):
+        return None
+    answer = Host("the site", f"{site}/", 1, tries=3, first_wait=2, longest_wait=5).get(f"api/forecast/crowd?day={day}")
+    return answer and read_crowd(answer, day)
+
+
+def read_crowd(answer: bytes, day: date) -> dict:
+    """Only whole numbers of bets, temperatures and chances get into the archive, whatever the site sends."""
+    try:
+        got = json.loads(answer)
+        n, temp, rain = got["n"], got["temp"], got["rain"]
+        within = lambda values, low, high: len(values) == len(PLACES) and all(v is None or type(v) in (int, float) and low <= v <= high for v in values)
+        if got["day"] == str(day) and None not in n and all(type(v) is int for v in n) and within(n, 0, 1e9) and within(temp, -20, 55) and within(rain, 0, 1):
+            return {"n": n, "temp": temp, "rain": rain}
+    except (ValueError, KeyError, TypeError):
+        pass
+    raise Refused(f"The site's answer about the crowd of {day} is not one")
 
 
 # What is read from a midnight-UTC run, as (name in the file, step). A step is hours from the start of the run.

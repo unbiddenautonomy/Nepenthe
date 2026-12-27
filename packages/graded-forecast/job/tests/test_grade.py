@@ -159,3 +159,31 @@ def test_a_curve_by_hand():
 def test_the_league_is_plain_json():
     import json
     assert json.loads(json.dumps(grade.league(world()), allow_nan=False))["v"] == 1 and monthly.plain(np.array([np.nan, 1.0])) == [None, 1.0]
+
+
+# --- The crowd ----------------------------------------------------------------------------------------------------------
+def test_the_crowd_meets_every_forecaster_on_the_days_it_bet():
+    t = world()
+    t.live[-100:] = True
+    day = np.arange(t.runs) + 1
+    t.bets[:, day, 0] = 5
+    t.bets[:, day, 1] = t.truth[:, day, 1] + 0.25
+    t.bets[:, day, 2] = t.wet[:, day]
+    t.bets[4, :, 1:] = np.nan                                       # a city with too few bets for a middle one
+    got = grade.league(t)["crowd"]
+    warm, wet = got["temperature"], got["rain"]
+    assert (warm["n"], warm["days"], wet["n"]) == (29 * 100, 100, (RAINY.sum() - RAINY[4]) * 100)
+    assert len(warm["average"]) == 7 and warm["average"][-1] == 0.25 and wet["average"][-1] == 0
+    live = grade.league(t)["temperature"]["live"]["airport"]
+    others = [n for n in range(30) if n != 4]
+    ours = np.abs(t.ours[others][:, -100:, 0, 1] - t.truth[others][:, day[-100:], 1]).mean()
+    assert warm["average"][grade.TEMPERATURE.index("ours")] == pytest.approx(ours, abs=1e-4)
+    name, gap, low, high = warm["gaps"][grade.TEMPERATURE.index("ours")]
+    assert name == "ours" and gap == pytest.approx(0.25 - ours, abs=1e-4) and low < gap < high < 0
+    assert live["n"][0] == 2 * 30 * 100                             # the crowd takes no day from the league
+
+
+def test_a_crowd_that_is_not_there():
+    t = world()
+    t.live[-100:] = True
+    assert grade.league(t)["crowd"] == {"bets": 0, "temperature": {"n": 0, "days": 0, "average": None, "gaps": None}, "rain": {"n": 0, "days": 0, "average": None, "gaps": None}}

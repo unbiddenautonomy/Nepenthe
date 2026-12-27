@@ -30,7 +30,8 @@ jobs:
           git -C "$GITHUB_WORKSPACE/archive" config user.name "github-actions[bot]"
           git -C "$GITHUB_WORKSPACE/archive" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           python -m job.daily --archive "$GITHUB_WORKSPACE/archive" --site "$RUNNER_TEMP/site" --days "$DAYS" --push $SNAPSHOT
-        env: { DAYS: "${{ inputs.days || '10' }}", SNAPSHOT: "${{ github.ref == 'refs/heads/main' && '--snapshot forecast-site' || '' }}" }
+        # SITE_URL is a repository variable, such as https://example.com. While it is not set, the site is not asked what its visitors bet.
+        env: { SITE_URL: "${{ vars.SITE_URL }}", DAYS: "${{ inputs.days || '10' }}", SNAPSHOT: "${{ github.ref == 'refs/heads/main' && '--snapshot forecast-site' || '' }}" }
       - name: Fit our corrections, in the first run of a month
         if: always()
         working-directory: packages/graded-forecast

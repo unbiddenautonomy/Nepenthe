@@ -50,6 +50,7 @@ class World:
     hosts: list[sources.Host] = field(default_factory=lambda: [sources.google(patience=240), sources.amazon()])
     noaa: sources.Host = field(default_factory=airports.noaa)
     live: Callable = airports.live
+    crowd: Callable = sources.crowd
 
 
 @dataclass
@@ -275,7 +276,7 @@ def read_live(world: World, since: datetime, log: Log) -> dict[str, dict[date, O
     return {place: believable(place, airports.outcomes(got, days), log) for place, got in reports.items()}
 
 
-def build_day(day: date, before: dict | None, settled: Settled, live: dict[str, dict[date, Outcome]] | None, analysis: dict, now: datetime) -> dict | None:
+def build_day(day: date, before: dict | None, settled: Settled, live: dict[str, dict[date, Outcome]] | None, analysis: dict, now: datetime, crowd: dict | None = None) -> dict | None:
     """The day's file as it can be written now, or None when there is nothing better to write than what is there."""
     covered = [settled.covers(p.id, day) for p in PLACES]
     final = all(covered) or (now - midnight(day) >= SETTLED and sum(covered) >= ENOUGH)
@@ -302,7 +303,7 @@ def build_day(day: date, before: dict | None, settled: Settled, live: dict[str, 
             out[key].append(rounded(row[key]) if key in ("am", "pm") else row[key])
     return {"v": 1, "day": str(day), "state": "final" if final else "early", "graded_at": stamp(now),
             "am": out["am"], "pm": out["pm"], "analysis_am": analysis["analysis_am"], "analysis_pm": analysis["analysis_pm"],
-            "rain": out["rain"], "hours": out["hours"], "by": out["by"], "moved": moved}
+            "rain": out["rain"], "hours": out["hours"], "crowd": crowd, "by": out["by"], "moved": moved}
 
 
 def read_analysis(world: World, day: date, before: dict | None, log: Log) -> dict[str, list]:
@@ -317,6 +318,17 @@ def read_analysis(world: World, day: date, before: dict | None, log: Log) -> dic
     return out
 
 
+def ask_crowd(world: World, day: date, before: dict | None, log: Log) -> dict | None:
+    """What the site's visitors bet on the day. It closed before the day began, so what an earlier grade holds is kept."""
+    if before and before.get("crowd"):
+        return before["crowd"]
+    try:
+        return world.crowd(day)
+    except Refused as error:
+        log.say("notes", str(error))
+        return None
+
+
 def save_days(world: World, archive: Archive, settled: Settled, live, live_since: datetime, days: list[date], log: Log) -> None:
     for day in days:
         before = archive.read("days", day)
@@ -326,7 +338,7 @@ def save_days(world: World, archive: Archive, settled: Settled, live, live_since
         now = world.now()
         if build_day(day, before, settled, live if reaches else None, {"analysis_am": None, "analysis_pm": None}, now) is None:
             continue
-        data = build_day(day, before, settled, live if reaches else None, read_analysis(world, day, before, log), now)
+        data = build_day(day, before, settled, live if reaches else None, read_analysis(world, day, before, log), now, ask_crowd(world, day, before, log))
         archive.save_day(day, data)
         archive.commit(f"{day}, {data['state']} grade")
         graded = sum(a is not None and b is not None for a, b in zip(data["am"], data["pm"]))

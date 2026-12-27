@@ -67,6 +67,7 @@ class Made(daily.World):
         self.now = lambda: self.clock
         self.hosts = [Copy("google", self), Copy("amazon", self)]
         self.noaa, self.station_until, self.live_shut, self.station_shift = self, None, False, 0.0
+        self.bets = {}
 
     # NOAA's station files, which end in the middle of `station_until`
     def get(self, path):
@@ -85,6 +86,11 @@ class Made(daily.World):
         out = io.BytesIO()
         parquet.write_table(pa.Table.from_pylist(rows), out)
         return out.getvalue()
+
+    def crowd(self, day):
+        if isinstance(got := self.bets.get(day), Exception):
+            raise got
+        return got
 
     def live(self, places, since):
         if self.live_shut:
@@ -369,3 +375,37 @@ def test_the_pages_files_go_to_a_branch_of_one_commit_once_a_week(archive, tmp_p
     assert keep("2027-01-04T09:20", "third") == ["third", "1"] and asked[-1] == date(2026, 12, 28)
     assert git("rev-parse", "forecast-archive", at=far) == before and (archive.root / "runs").exists() and not (archive.root / "map").exists()
     assert git("status", "--porcelain").split() == ["??", "runs/"]
+
+
+def test_the_crowd_is_kept_with_the_day_and_asked_for_again_when_the_site_was_shut(archive):
+    world, day = Made("2026-12-21T09:17"), date(2026, 12, 20)
+    world.bets[day] = Refused("The site did not answer")
+    log = job(archive, world)
+    assert log.faults == [] and "The site did not answer" in log.notes
+    assert (archive.read("days", day)["state"], archive.read("days", day)["crowd"]) == ("early", None)
+    first = {"n": [6] + [0] * 29, "temp": [21.5] + [None] * 29, "rain": [0.2] + [None] * 29}
+    world.bets, world.station_until = {day: first}, at("2026-12-22T06:00")
+    job(archive, world, "2026-12-25T01:17")
+    assert (archive.read("days", day)["state"], archive.read("days", day)["crowd"]) == ("final", first)
+    # A day whose crowd is known is not asked about again, and one that had nobody has none.
+    assert archive.read("days", date(2026, 12, 21))["crowd"] is None
+
+
+@pytest.mark.parametrize("change, fine", [
+    ({}, True), ({"n": [1.5] * 30}, False), ({"n": [None] * 30}, False), ({"n": [-1] * 30}, False), ({"temp": [400.0] * 30}, False), ({"temp": ["warm"] * 30}, False),
+    ({"temp": [True] * 30}, False), ({"rain": [2.0] * 30}, False), ({"rain": [0.5] * 29}, False), ({"rain": 5}, False), ({"day": "2026-12-19"}, False)])
+def test_only_a_crowd_gets_into_the_archive(change, fine):
+    answer = {"v": 1, "day": "2026-12-20", "n": [5] * 30, "temp": [21.4] * 30, "rain": [None] * 30, "note": "more"} | change
+    read = lambda: sources.read_crowd(json.dumps(answer).encode(), date(2026, 12, 20))
+    if fine:
+        assert read() == {k: answer[k] for k in ("n", "temp", "rain")}
+    else:
+        with pytest.raises(Refused):
+            read()
+    with pytest.raises(Refused):
+        sources.read_crowd(b"<html>", date(2026, 12, 20))
+
+
+def test_without_an_address_the_site_is_not_asked(monkeypatch):
+    monkeypatch.delenv("SITE_URL", raising=False)
+    assert sources.crowd(date(2026, 12, 20)) is None

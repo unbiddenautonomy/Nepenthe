@@ -31,6 +31,8 @@ const dated = (day: number): Files => (name) => (name === 'today.json' ? JSON.st
 let files: Files = packed;
 /** Every path that was asked for. */
 const asks: string[] = [];
+/** The bets that were sent to the crowd, as they came, and whether the site is too busy to take one. */
+let sent: string[] = [], busy = false;
 
 const says = (who: string) => (ok: boolean, text: string): void => { if (!ok) process.exitCode = 1; console.log(`${ok ? 'pass' : 'FAIL'}  ${who}: ${text}`); };
 /** An hour of a day in India, as the page's test clock takes it. */
@@ -39,6 +41,11 @@ const at = (day: number, time: string): string => new Date(Date.parse(`${textOf(
 const server = createServer((asked, answer) => {
   const path = new URL(asked.url ?? '/', 'http://localhost').pathname, file = join(room, path.slice(PATH.length) || 'index.html');
   asks.push(path);
+  if (path === '/api/forecast/bet' && asked.method === 'POST') {
+    let text = '';
+    asked.on('data', (part: Buffer) => { text += part.toString(); }).on('end', () => { if (!busy) sent.push(text); answer.statusCode = busy ? 429 : 204; answer.end(); });
+    return;
+  }
   const body = path.startsWith(DATA) ? files(path.slice(DATA.length)) : path.startsWith(PATH) && existsSync(file) ? readFileSync(file) : null;
   // A browser asks for the icon by itself.
   answer.statusCode = path === '/favicon.ico' ? 204 : body === null ? 404 : 200;
@@ -98,6 +105,9 @@ const VISITS: Record<string, () => Promise<void>> = {
     const after = await told(page), [stored] = await kept(page);
     say(numbers.every((n) => after.includes(n)) && after.includes(`Locked: ${bet}`), `once it is locked, all three forecasters show: ${numbers.join(', ')}`);
     say(stored?.day === run + 1 && stored.temp === parseFloat(bet) && !stored.saw, 'the bet is kept on the device, for tomorrow');
+    await page.waitForFunction(() => localStorage.getItem('graded-forecast:bets')!.includes('"sent":true'));
+    const { device, ...rest } = JSON.parse(sent[0]!) as Record<string, unknown>;
+    say(sent.length === 1 && /^[0-9a-f]{32}$/.test(String(device)) && JSON.stringify(rest) === JSON.stringify({ v: 1, day: textOf(run + 1), city: 'delhi', temp: parseFloat(bet), rain: 0.2 }), `the crowd gets the bet and a random number: ${sent[0]}`);
     await picture(page, 'laptop-2-locked');
     await page.locator('#strips').scrollIntoViewIfNeeded();
     const when = () => page.innerText('#when'), then = await when(), strips = (await page.locator('#strips').boundingBox())!;
@@ -106,6 +116,10 @@ const VISITS: Record<string, () => Promise<void>> = {
     await page.click('[data-city=mumbai]');
     say((await page.inputValue('#pick')) !== String(delhi) && (await page.innerText('#bet')).includes('Mumbai'), 'a click on a city opens it');
     for (const name of ['Rain', 'Wind', 'Physics model', 'Where they differ', 'Temperature', 'AI model']) await page.click(`.bar button:text-is("${name}")`);
+    // The map has stood on tomorrow, and there it shows every city's forecast.
+    await page.click('text=Bet on Mumbai tomorrow'); await page.click('text=Lock my bet');
+    await page.waitForTimeout(300);
+    say((await kept(page)).length === 2 && sent.length === 1, 'a bet placed after seeing the forecast is kept, and the crowd does not get it');
     await page.click('#play'); await page.waitForTimeout(500); await page.click('#play');
     say(!wrong.length, wrong.length ? wrong.join(' | ') : 'nothing went wrong, and nothing was asked of another site');
   },
@@ -166,16 +180,23 @@ const VISITS: Record<string, () => Promise<void>> = {
   async graded() {
     // The night is dated two days back, so that the bet falls on the last day whose reading is in the city's file.
     const say = says('Coming back'), day = last;
-    files = dated(day - 1);
+    files = dated(day - 1); busy = true;
     const { page, wrong, again } = await open({ viewport: { width: 1280, height: 900 } }, at(day - 1, '21:30'));
     await page.focus('.thermometer input'); await page.keyboard.press('ArrowRight'); await page.click('text=Lock my bet');
     const [bet] = await kept(page);
     say(bet?.day === day && (await page.innerText('#mine')).includes('It is graded on'), `a bet of ${bet?.temp}° for ${textOf(day)} waits for its grade`);
-    files = packed;
+    const early = sent.length;
+    busy = false;
+    await again(at(day - 1, '22:00'));
+    await page.waitForFunction(() => localStorage.getItem('graded-forecast:bets')!.includes('"sent":true'));
+    await again(at(day - 1, '22:30')); await page.waitForTimeout(300);
+    say(early === 0 && sent.length === 1, 'the site was too busy for the bet, so it went to the crowd with the next visit, once');
+    const some = (value: number) => places.map((_, n) => (n === delhi ? value : null)), crowd = { n: places.map((_, n) => (n === delhi ? 7 : 2)), temp: some(20.5), rain: some(0.1) };
+    files = (name) => (name === 'today.json' ? JSON.stringify({ ...today, last: { ...today.last!, crowd } }) : packed(name));
     await again(at(day + 1, '08:00'));
     await page.waitForSelector('#mine .scores');
     const read = today.last!.airport[1][delhi]!, mine = await page.innerText('#mine li');
-    say(mine.includes(`You said ${bet!.temp.toFixed(1)}° and the airport read ${read}°: off by ${Math.abs(bet!.temp - read).toFixed(1)}°`), mine);
+    say(mine.includes(`You said ${bet!.temp.toFixed(1)}° and the airport read ${read}°: off by ${Math.abs(bet!.temp - read).toFixed(1)}°`) && mine.includes(`the crowd of 7 by ${Math.abs(20.5 - read).toFixed(1)}°`), mine);
     await picture(page, 'laptop-3-graded');
     say(!wrong.length, wrong.length ? wrong.join(' | ') : 'nothing went wrong');
   },
@@ -244,5 +265,5 @@ const VISITS: Record<string, () => Promise<void>> = {
 };
 
 try {
-  for (const name of visits!.split(',')) { const visit = VISITS[name]; if (!visit) throw new Error(`There is no visit called ${name}.`); files = packed; await visit(); }
+  for (const name of visits!.split(',')) { const visit = VISITS[name]; if (!visit) throw new Error(`There is no visit called ${name}.`); files = packed; sent = []; busy = false; await visit(); }
 } finally { await browser.close(); server.close(); }

@@ -3,6 +3,7 @@ import type { Topic } from '../core/explain.ts';
 import type { City, Judge, League as Grades, Place, RainName, Name, Table } from '../core/pack.ts';
 import { pool, rain, row, temperature, type Row } from '../core/score.ts';
 import { SHORT, type Any } from './about.ts';
+import { crowdSays } from './crowd.ts';
 import { byId, html, say } from './make.ts';
 import { num } from './words.ts';
 
@@ -57,6 +58,7 @@ export class League {
     say(byId('rank'), n ? `${warm ? `Average miss ${JUDGE[judge]}` : 'Brier score for rain, from 0 to 1'}, ${lead} ${lead > 1 ? 'days' : 'day'} ahead, over ${n.toLocaleString('en-GB')} forecasts ${where}. Shorter is better.` : `Rain is not graded in ${this.#places[city!]!.name}, because its airport does not report round the clock.`);
     this.#verdict();
     this.#each(table);
+    say(byId('crowd'), crowdSays(this.#grades, topic));
     const again = byId<HTMLButtonElement>('again');
     again.hidden = !n;
     say(again, city === null ? `Work it out here, from ${warm ? 30 : this.#places.filter((p) => p.rain).length} files (2 MB)` : 'Work it out here');

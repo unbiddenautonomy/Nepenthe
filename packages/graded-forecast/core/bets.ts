@@ -11,6 +11,8 @@ export interface Bet {
   rain: number | null;
   /** Whether the visitor had already looked at that evening's forecast for that city. Such a bet is not sent to the crowd. */
   saw: boolean;
+  /** Once the site has it. */
+  sent?: boolean;
 }
 export const RIVALS = ['ai', 'physics', 'ours'] as const;
 export type Rival = (typeof RIVALS)[number];
@@ -26,7 +28,7 @@ export function readBets(text: string | null): Bet[] {
     const all = JSON.parse(text ?? '[]') as unknown;
     if (!Array.isArray(all)) return [];
     return all.filter((b): b is Bet => typeof b === 'object' && b !== null && Number.isInteger(b.day) && typeof b.city === 'string' && typeof b.temp === 'number' && b.temp >= COLDEST && b.temp <= WARMEST
-      && (b.rain === null || (typeof b.rain === 'number' && b.rain >= 0 && b.rain <= 1)) && typeof b.saw === 'boolean');
+      && (b.rain === null || (typeof b.rain === 'number' && b.rain >= 0 && b.rain <= 1)) && typeof b.saw === 'boolean' && (b.sent === undefined || typeof b.sent === 'boolean'));
   } catch { return []; }
 }
 /** One bet for each city and day. The first one stands, as a forecast's does: nobody changes theirs after seeing the others. */

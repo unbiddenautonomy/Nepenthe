@@ -20,8 +20,12 @@ export interface Today {
   v: 1; made_at: string; run: string; saved_at: string | null; late: boolean | null; models: string | null;
   am: Said; pm: Said; rain: Record<RainName | 'physics_mm' | 'ai_mm', Maybe[][]>;
   /** The last graded day: the morning's thirty readings and the evening's, and what was said of them the day before. */
-  last?: { day: string; state: 'early' | 'final'; airport: [Maybe[], Maybe[]]; analysis: [Maybe[], Maybe[]]; rain: Maybe[]; said: Record<Name, [Maybe[], Maybe[]]>; said_rain: Record<RainName, Maybe[]> };
+  last?: { day: string; state: 'early' | 'final'; airport: [Maybe[], Maybe[]]; analysis: [Maybe[], Maybe[]]; rain: Maybe[]; said: Record<Name, [Maybe[], Maybe[]]>; said_rain: Record<RainName, Maybe[]>; crowd?: Crowd | null };
 }
+/** What visitors bet, by city: how many, and the middle bet where there were at least five. */
+export interface Crowd { n: number[]; temp: Maybe[]; rain: Maybe[] }
+/** The crowd against every forecaster, on its own city-days. The crowd comes last. Each gap is the crowd's average less the other's. */
+export interface CrowdGrade { n: number; days: number; average: number[] | null; gaps: [name: string, gap: number, low: number, high: number][] | null }
 
 type Gap<N> = [first: N, second: N, gap: number, low: number, high: number];
 export interface Table<N extends string> {
@@ -37,6 +41,7 @@ export interface League {
   temperature: Record<Period, Record<Judge, Table<Name>>>;
   rain: Record<Period, Table<RainName> & { curves: Record<string, (Curve | null)[]> }>;
   band: Record<Period, Record<string, [share: Maybe, n: number][]>>;
+  crowd?: { bets: number; temperature: CrowdGrade; rain: CrowdGrade };
 }
 
 export interface Columns { v: 1; first: string; days: number; missing: number; columns: [name: string, by: number][] }

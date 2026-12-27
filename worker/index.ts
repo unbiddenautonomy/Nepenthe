@@ -1,10 +1,12 @@
-/** The site's only server code: stores a note, shows the stored ones at /desk, and hands out the forecast's files. Pages are static files. */
+/** The site's only server code: stores a note, shows the stored ones at /desk, hands out the forecast's files and keeps bets on it. Pages are static files. */
+import { bets } from './crowd.ts';
 import { forecast } from './forecast.ts';
 
 interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
   CONTACT_LIMIT?: RateLimit;
+  BET_LIMIT?: RateLimit;
   /** The graded forecast's files. While it is missing, that page uses the copy built into the site. */
   FORECAST?: KVNamespace;
   /** Password for /desk. While it is missing, /desk does not exist. */
@@ -90,6 +92,7 @@ export default {
     if (pathname === '/api/contact') return contact(request, env);
     if (pathname === '/desk') return desk(request, env);
     if (pathname.startsWith('/api/forecast/file/')) return forecast(request, env.FORECAST);
+    if (pathname === '/api/forecast/bet' || pathname === '/api/forecast/crowd') return bets(request, env);
     if (pathname.startsWith('/api/')) return json({ error: 'Not found' }, 404);
     return env.ASSETS.fetch(request);
   },

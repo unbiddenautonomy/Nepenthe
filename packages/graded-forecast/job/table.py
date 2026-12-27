@@ -44,6 +44,7 @@ class Table:
     rain_trees: np.ndarray
     rain_same: np.ndarray    # as a run's file has it
     wet: np.ndarray          # 1 or 0 [place, day], NaN where the day is not graded on rain
+    bets: np.ndarray         # the visitors' [place, day, 3]: how many, the middle one in °C, and the middle chance of rain
     live: np.ndarray         # whether a run was saved in time, with our corrections in it [run]
 
     @property
@@ -62,7 +63,7 @@ def empty(first: date, last: date) -> Table:
     runs, n = (last - first).days + 1, len(PLACES)
     hole = lambda *shape: np.full((n, *shape), np.nan)
     return Table(first, *(hole(runs, LEADS, 2) for _ in range(7)), *(hole(runs + LEADS, 2) for _ in range(2)),
-                 *(hole(runs, LEADS) for _ in range(7)), hole(runs + LEADS), np.zeros(runs, dtype=bool))
+                 *(hole(runs, LEADS) for _ in range(7)), hole(runs + LEADS), hole(runs + LEADS, 3), np.zeros(runs, dtype=bool))
 
 
 def numbers(values: list) -> np.ndarray:
@@ -133,4 +134,6 @@ def read(archive: Archive, last: date, first: date = date(2024, 3, 1)) -> Table:
             t.truth[:, d] = numbers([data["am"], data["pm"]]).T
             t.analysis[:, d] = numbers([data["analysis_am"], data["analysis_pm"]]).T
             t.wet[:, d] = numbers(data["rain"])
+            if crowd := data.get("crowd"):
+                t.bets[:, d] = numbers([crowd["n"], crowd["temp"], crowd["rain"]]).T
     return t

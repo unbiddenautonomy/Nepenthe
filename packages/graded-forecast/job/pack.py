@@ -69,6 +69,7 @@ def today(archive: Archive, t: Table) -> dict:
         last = {"day": str(t.day(d)), "state": day.get("state", "final"), "airport": say(t.truth[:, d].T, 1), "analysis": say(t.analysis[:, d].T, 1), "rain": say(t.wet[:, d], 0)}
         last["said"] = {name: say(temperature[i, :, d - 1, 0].T, 2) for i, name in enumerate(grade.TEMPERATURE)}
         last["said_rain"] = {name: say(rain[i, :, d - 1, 0], 3) for i, name in enumerate(grade.RAIN)}
+        last["crowd"] = day.get("crowd")
         out["last"] = last
     return out
 

@@ -205,8 +205,29 @@ def band_of(t: Table, given: np.ndarray, truth: np.ndarray, runs: np.ndarray) ->
     return out
 
 
+def crowd_of(loss: np.ndarray, names: tuple, places: int) -> dict:
+    """The visitors' middle bet against every forecaster, on the city-days that all of them have. `loss` is [forecaster,
+    place, run], and the crowd is the last. Each gap is the crowd's average less the other's, with its interval."""
+    loss = fair(loss)
+    there = ~np.isnan(loss[0])
+    by_day, count = np.where(there, loss, 0).sum(axis=1).T, there.sum(axis=0)
+    n = int(count.sum())
+    average, between = by_day.sum(axis=0) / n if n else None, intervals(by_day[:, -1:] - by_day[:, :-1], count)
+    return {"n": n, "days": int((count > 0).sum()), "average": n and tidy(average, places) or None,
+            "gaps": between and [[a, *tidy([average[-1] - average[i], low, high], places)] for i, (a, low, high) in enumerate(zip(names, *between))]}
+
+
+def crowd(t: Table, temperature: np.ndarray, rain: np.ndarray) -> dict:
+    """The crowd bets on the evening and on the day's rain, one day ahead, and only live runs face it. It has some help:
+    a bet can be placed until midnight in India, some twelve hours after the runs that it is set against came out."""
+    day = np.arange(t.runs) + 1
+    evening = np.abs(np.concatenate([temperature[:, :, :, 0, 1], t.bets[None, :, day, 1]]) - t.truth[:, day, 1])
+    wet = (np.concatenate([rain[:, :, :, 0], t.bets[None, :, day, 2]]) - t.wet[:, day]) ** 2
+    return {"bets": int(np.nansum(t.bets[:, :, 0])), "temperature": crowd_of(evening[:, :, t.live], TEMPERATURE, 4), "rain": crowd_of(wet[:, :, t.live], RAIN, 5)}
+
+
 def league(t: Table) -> dict:
-    """Everything the Board shows, for both periods."""
+    """Everything the Board shows, for both periods, and the crowd's own small table."""
     temperature, rain = said(t)
     first, out = t.index(REPLAYED_FROM), {"v": 1, "temperature": {}, "rain": {}, "band": {}}
     for period, runs in (("replayed", ~t.live & (np.arange(t.runs) >= first)), ("live", t.live)):
@@ -226,4 +247,4 @@ def league(t: Table) -> dict:
                 curves[name].append(got and {k: tidy(v, 4) for k, v in got.items()})
         out["rain"][period] = {"forecasters": RAIN} | table_of(loss[..., None], RAIN, 5) | {"cities": cities_of(loss[..., None], RAIN, 4), "curves": curves}
         out["band"][period] = band_of(t, temperature[-1], correct.at_target(t, t.truth), runs)
-    return out
+    return out | {"crowd": crowd(t, temperature, rain)}

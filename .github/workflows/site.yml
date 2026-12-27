@@ -16,6 +16,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
+      - run: npm test -w packages/board-core -w packages/board-games
       - name: Build the copies from their pinned commits
         run: npm run copies
         env: { PROJECTS_READ_TOKEN: "${{ secrets.PROJECTS_READ_TOKEN }}" }

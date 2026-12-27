@@ -1,0 +1,102 @@
+// The same steps for a creature whose run can end: when its food is spent, when it falls, or when it lands too hard.
+// It may weigh more, and be shoved. This is a program of its own so that a free creature does not pay for any of it.
+struct Limits {
+  fall: f32,       // what gravity adds to a downward speed in one step
+  tank: f32,       // the work after which the food is gone
+  hard: f32,       // the square of the speed at which a landing is too hard
+  top: f32,        // the highest point at rest
+  feet: vec4u,     // one bit for each point that may touch the floor, in the first number
+  at: vec4u,       // the step of each shove
+  push: vec4f,     // and the speed it gives
+}
+@group(0) @binding(7) var<uniform> limits: Limits;
+var<private> before: array<f32, MOST_SPRINGS>;    // how far each muscle had got in the step before
+
+@compute @workgroup_size(WORKGROUP) fn limited(@builtin(global_invocation_id) id: vec3u) {
+  let creature = id.x;
+  if (creature >= shape.n) { return; }
+  let home = creature * shape.stride;
+  let slack = home + shape.points;
+  let last = home + shape.stride - 1u;
+  for (var p = 0u; p < shape.points; p++) { let four = state[home + p]; place[p] = four.xy; speed[p] = four.zw; }
+  for (var m = 0u; m < shape.muscles; m++) { pulled[m] = state[slack + (m >> 2u)][m & 3u]; }
+  var marks = state[last];
+  var work = marks.x;
+  var over = marks.z > 0f;
+
+  for (var i = 0u; i < call.steps; i++) {
+    let step = call.first + i;
+    if (step % TICK == 0u) {
+      if (over) {
+        // A creature whose run is over lets go of every muscle, and drops where it is.
+        for (var m = 0u; m < shape.muscles; m++) { signal[m] = 0f; }
+      } else {
+        for (var k = 0u; k < SHOVES; k++) {
+          if (limits.at[k] == step) { for (var p = 0u; p < shape.points; p++) { speed[p].x = speed[p].x + limits.push[k] * (0.5f + place[p].y / limits.top); } }
+        }
+        think(creature * shape.size, step);
+      }
+    }
+    for (var m = 0u; m < shape.muscles; m++) { before[m] = pulled[m]; pulled[m] = pulled[m] + ANSWER * (signal[m] - pulled[m]); }
+    for (var p = 0u; p < shape.points; p++) { change[p] = vec2f(0f); }
+    for (var s = 0u; s < shape.springs; s++) {
+      let ends = body.ends[s];
+      let apart = place[ends.x] - place[ends.y];
+      let long = sqrt(apart.x * apart.x + apart.y * apart.y) + SOFTENING;
+      var target_length = body.pull[s].x;
+      if (ends.z != NO_MUSCLE) {
+        let was = body.pull[s].x + body.pull[s].y * before[ends.z];
+        target_length = target_length + body.pull[s].y * pulled[ends.z];
+        // The muscle's target moved while its spring had this length. What that gave is added up, and what it took back is not refunded.
+        let given = (STIFFNESS * (was - target_length)) * (long - (was + target_length) * 0.5f);
+        if (given > 0f && !over) { work = work + given; }
+      }
+      let push = (PUSH * (long - target_length)) / long * apart;
+      change[ends.x] = change[ends.x] - push;
+      change[ends.y] = change[ends.y] + push;
+    }
+    var broken = false;
+    for (var p = 0u; p < shape.points; p++) {
+      var v = DRAG * speed[p] + change[p];
+      v.y = v.y - limits.fall;
+      v = clamp(v, vec2f(-TOP_SPEED), vec2f(TOP_SPEED));
+      // Contact is tested where the point would land, so that a pressed foot is held still and does not creep.
+      var next = place[p] + DT * v;
+      var spot = spot_of(next.x);
+      var cell = ground[spot.cell];
+      if (next.y < cell.x + cell.y * spot.into) {
+        // A fall, or a landing: what counts is the speed that the point arrives with, and a pressed foot has none.
+        if (((limits.feet.x >> p) & 1u) == 0u || (speed[p].y < 0f && speed[p].y * speed[p].y > limits.hard)) { broken = true; }
+        let into = v.x * cell.z + v.y * cell.w;
+        if (into < 0f) {
+          let along = (v.x * cell.w - v.y * cell.z) * slide_of(spot.cell);
+          v = vec2f(along * cell.w, -along * cell.z);
+          next = place[p] + DT * v;
+          spot = spot_of(next.x);
+          cell = ground[spot.cell];
+        }
+        // Still under the ground after the move: out along the cell's normal to the surface.
+        let under = (cell.x + cell.y * spot.into) - next.y;
+        if (under > 0f) { next = next + (under * cell.w) * cell.zw; }
+      }
+      place[p] = next;
+      speed[p] = v;
+    }
+    if (!over && (broken || work > limits.tank)) {
+      over = true;
+      marks.y = score();
+      for (var m = 0u; m < shape.muscles; m++) { signal[m] = 0f; }
+    }
+  }
+
+  for (var p = 0u; p < shape.points; p++) { state[home + p] = vec4f(place[p], speed[p]); }
+  for (var m = 0u; m < shape.muscles; m = m + 4u) { state[slack + (m >> 2u)] = vec4f(pulled[m], pulled[m + 1u], pulled[m + 2u], pulled[m + 3u]); }
+  state[last] = vec4f(work, marks.y, f32(over), 0f);
+  scores[creature] = select(score(), marks.y, over);
+}
+
+fn score() -> f32 {
+  var sum = 0f;
+  for (var p = 0u; p < shape.points; p++) { sum = sum + place[p].x; }
+  return (sum / f32(shape.points) - shape.start_x) / shape.long;
+}

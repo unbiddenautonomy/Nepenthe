@@ -7,7 +7,7 @@ import type { Method, Setup } from '../core/engine.ts';
 import { FLOORS, groundOf, type Floor } from '../core/ground.ts';
 import { brainSize, type BrainKind } from '../core/brain.ts';
 import { noise } from '../core/rng.ts';
-import { stride } from '../core/sim.ts';
+import { MARK, marksAt, stride } from '../core/sim.ts';
 import { sumUp, train } from '../core/run.ts';
 import { SPEC } from '../core/spec.ts';
 import { CpuEngine } from '../twin/engine.ts';
@@ -46,6 +46,9 @@ export async function parity(device: GPUDevice, pipelines: Pipelines, bodies: re
   }
   say('Perturb: every brain number', made <= 1e-5, shown(made)); say('Update: every number of the middle brain, for each method', moved <= 1e-5, shown(moved));
 
+  /** Slices that this device may be given. */
+  const slices = [EPISODE, 100, 5].filter((s) => s <= most);
+
   // From a state 200 steps into an episode: one step, then fifty.
   let one = 0, fifty = 0;
   for (const body of bodies) for (const [brain, floor] of [['network', 'flat'], ['one-layer', 'steps'], ['no-metronome', 'flat']] as const) {
@@ -62,9 +65,38 @@ export async function parity(device: GPUDevice, pipelines: Pipelines, bodies: re
   }
   say('One step from the same state: every position and velocity', one <= 1e-5, shown(one)); say('Fifty steps from the same state: every position', fifty <= 1e-3, shown(fifty));
 
+  // The same under limits: two creatures at two weights, shoved four times a walk, and one of the two with a weak foot. Some of them have fallen by then and some have not.
+  const limited = bodies.slice(0, 2).flatMap((body, i) => [12, 48].map((weight): Setup => {
+    const frame = frameOf(body), pull = i ? Float32Array.from({ length: frame.muscles }, (_, m) => { const s = frame.muscle.indexOf(m); return frame.a[s] === 0 || frame.b[s] === 0 ? 0.35 : 1; }) : null;
+    return { ...setup(body, 'es', 'network'), limits: { food: 8, fragility: weight === 12 ? 2 : 1, weight, shoves: true }, pull };
+  }));
+  let apartOne = 0, apartFifty = 0, spent = 0, wrongEnds = 0, ended = 0, whole = 0; const equal: number[] = [];
+  for (const s of limited) {
+    const frame = frameOf(s.body), wide = stride(frame), marks = marksAt(frame), kind = (i: number) => i % wide, place = (i: number) => kind(i) >= frame.points * 4 || i % 4 > 1;
+    await both(s); stir(s.body, 'network'); cpu.perturb(3); gpu.perturb(3); gpu.write('brains', cpu.brains); cpu.reset(); gpu.reset(); cpu.step(200);
+    for (const steps of [1, 50]) {
+      const from = cpu.state.slice(), at = cpu.at;
+      gpu.write('state', from); gpu.at = at; gpu.run(steps); cpu.run(steps);
+      const state = await gpu.read('state');
+      if (steps === 1) apartOne = Math.max(apartOne, furthest(state, cpu.state, (i) => kind(i) >= frame.points * 4)); else apartFifty = Math.max(apartFifty, furthest(state, cpu.state, place));
+      for (let i = marks; i < state.length; i += wide) { spent = Math.max(spent, Math.abs(state[i + MARK.work]! / cpu.state[i + MARK.work]! - 1)); if (state[i + MARK.over] !== cpu.state[i + MARK.over]) wrongEnds++; }
+      cpu.state.set(from); cpu.at = at;
+    }
+    const runs: Float32Array[] = [];
+    for (const slice of slices.slice(0, 2)) { gpu.reset(); for (let at = 0; at < EPISODE; at += slice) gpu.step(slice); runs.push(await gpu.read('state')); }
+    if (!runs.every((r) => sameBits(r, runs[0]!))) wrongEnds += N;
+    cpu.reset(); cpu.step(EPISODE);
+    const ours = await gpu.scores(), theirs = await cpu.scores(), sorted = theirs.toSorted((a, b) => a - b), spread = sorted[Math.floor(N * 0.9)]! - sorted[Math.floor(N * 0.1)]!;
+    whole = Math.max(whole, Math.abs(sumUp(ours, 0, 0).median - sumUp(theirs, 0, 0).median) / spread); equal.push(ours.filter((score, i) => score === theirs[i]).length);
+    for (let i = marks; i < cpu.state.length; i += wide) ended += cpu.state[i + MARK.over]!;
+  }
+  say('Under limits: one step from the same state, then fifty', apartOne <= 1e-5 && apartFifty <= 1e-3, `${shown(apartOne)}, then ${shown(apartFifty)}`);
+  say('Under limits: the work done, and whose run is over', spent <= 1e-4 && wrongEnds === 0, `the work differs by ${(100 * spent).toFixed(4)}% at most, and ${wrongEnds} runs ended on one side alone`);
+  say('Under limits: whole episodes', whole < 0.05, `the medians are ${(100 * whole).toFixed(2)}% of the swarm's spread apart at most. ${ended} of ${N * limited.length} runs ended early. Creatures with the very same score: ${equal.join(', ')} of ${N}`);
+
   // The same episode cut into slices of three lengths, and against the twin.
   let alike = true;
-  const apart: number[] = [], exact: number[] = [], slices = [EPISODE, 100, 5].filter((s) => s <= most);
+  const apart: number[] = [], exact: number[] = [];
   for (const body of bodies) {
     await both(setup(body, 'es', 'network')); stir(body, 'network'); cpu.perturb(3); gpu.write('brains', cpu.brains);
     const runs: Float32Array[] = [];

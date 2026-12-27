@@ -5,6 +5,7 @@ import { UPDATE } from '../core/learners.ts';
 import { PCG, SECOND, WEYL } from '../core/rng.ts';
 import { STEP } from '../core/sim.ts';
 import { INPUTS_A_POINT, METRONOME, SPEC } from '../core/spec.ts';
+import { SHOVE } from '../core/world.ts';
 
 export const NO_MUSCLE = 255, NO_BEST = 0xffffffff, METHOD = { es: 0, ars: 1, random: 2 } as const;
 const real = (n: number) => `${f32(n)}f`, whole = (n: number) => `${n >>> 0}u`;
@@ -29,3 +30,5 @@ export const constants = (workgroup = 64): string => [
   ...Object.entries(reals).map(([name, n]) => `const ${name} = ${real(n)};`),
   ...Object.entries({ ...wholes, WORKGROUP: workgroup }).map(([name, n]) => `const ${name} = ${whole(n)};`),
 ].join('\n');
+/** What only the program with limits needs. It stands in front of that one alone, so that the other's text does not move. */
+export const limitedConstants = (): string => `const STIFFNESS = ${real(STEP.stiffness)};\nconst SHOVES = ${whole(SHOVE.count)};\n`;

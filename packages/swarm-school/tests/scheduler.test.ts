@@ -133,6 +133,8 @@ test('a lost device is replaced, and learning carries on from the last checkpoin
   await lesson.start();
   let now = 0;
   const until = async (g: number) => { for (let f = 0; f < 5000 && lesson.generation < g; f++) await benches.at(-1)!.frame(lesson, (now += 16)); };
+  await until(6); lesson.setGround(groundOf({ kind: 'steps' }));
+  await until(10); lesson.setGround(groundOf({ kind: 'tilt', degrees: 5 }));
   await until(11);
   const before = lesson.curve.slice(0, 8);
   benches[0]!.lose(); await settle(); await settle();
@@ -142,7 +144,13 @@ test('a lost device is replaced, and learning carries on from the last checkpoin
   // Blind guessing has no momentum to lose, so its curve must be the one that a run without a loss draws.
   const whole = new Lesson(async () => (benches.push(new Bench(1e-4)), benches.at(-1)!.pair()), setup({ method: 'random' }));
   await whole.start(); now = 0;
-  for (let f = 0; f < 5000 && whole.generation < 14; f++) await benches.at(-1)!.frame(whole, (now += 16));
+  for (let f = 0; f < 5000 && whole.generation < 14; f++) {
+    for (const { from, ground } of lesson.floors.slice(1)) if (whole.generation === from - 1 && whole.floors.at(-1)!.from < from) whole.setGround(ground);
+    await benches.at(-1)!.frame(whole, (now += 16));
+  }
+  // The second change of floor came after the checkpoint, so the new device had to find it again by itself.
+  assert.ok(lesson.floors.length === 3 && lesson.floors[2]!.from > 9);
+  assert.deepEqual(whole.floors.map((f) => f.from), lesson.floors.map((f) => f.from));
   assert.deepEqual(lesson.curve.slice(0, 13), whole.curve.slice(0, 13));
 });
 

@@ -24,8 +24,12 @@ export const SPEC = {
     topSpeed: 8,
   },
 
-  /** The floor: a row of cells, each with a height at its left edge and a grip. */
-  floor: { cell: 0.025, cells: 256, start: -1, pad: 0.4, grip: 1, iceGrip: 0.1 },
+  /** The floor: a row of cells, each with a height at its left edge and a grip. It is flat as far as the pad's edge. */
+  floor: {
+    cell: 0.025, cells: 256, start: -1, pad: 0.4, grip: 1,
+    /** A tilt in degrees at most, steps, a gap, and a patch of ice. Set so that a trained swarm stumbles and can learn on. */
+    steepest: 10, riser: 0.02, tread: 0.3, gapAt: 0.6, gapCells: 3, gapDeep: 0.5, iceFrom: 0.6, iceTo: 0.8, iceGrip: 0.1,
+  },
 
   /** What counts as a body. Points sit on the cells of a square grid, and a grid cell is as wide as a floor cell. */
   body: { grid: 16, fewestPoints: 3, mostPoints: 16, mostSprings: 40, mostOnAPoint: 8, shortest: 4 },

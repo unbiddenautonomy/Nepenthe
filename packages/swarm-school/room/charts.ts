@@ -1,7 +1,9 @@
 /** The two charts, in the colours of the key under the field. The distance chart is the honest picture of the swarm: one lucky leader cannot hide a field that fell over. */
+import type { Floor } from '../core/ground.ts';
 import { SPEC } from '../core/spec.ts';
 import type { Generation } from '../core/run.ts';
-import { SIZE } from './placeholders.ts';
+import type { Laid } from '../gpu/scheduler.ts';
+import { FLOOR_NAMES, SIZE } from './placeholders.ts';
 
 const NS = 'http://www.w3.org/2000/svg', { from, to, step } = SIZE.bar, BARS = Math.round((to - from) / step);
 const make = <K extends keyof SVGElementTagNameMap>(name: K, into: SVGElement, set: Record<string, string | number>): SVGElementTagNameMap[K] => { const e = document.createElementNS(NS, name); for (const [k, v] of Object.entries(set)) e.setAttribute(k, String(v)); into.append(e); return e; };
@@ -38,12 +40,22 @@ export class DistanceChart {
   }
 }
 
-export function drawCurve(svg: SVGSVGElement, text: HTMLElement, curve: readonly Generation[], shown: number): void {
+/** A floor in a word or two, such as "Tilt 5° up". */
+export const floorWords = ({ kind, degrees = 0 }: Floor): string => (kind === 'tilt' ? `Tilt ${Math.abs(degrees)}°${degrees ? (degrees > 0 ? ' up' : ' down') : ''}` : FLOOR_NAMES[kind]);
+
+export function drawCurve(svg: SVGSVGElement, text: HTMLElement, curve: readonly Generation[], floors: readonly Laid[], shown: number): void {
   const { clientWidth: width, clientHeight: height } = svg, top = Math.max(SPEC.walk * 1.2, ...curve.map((g) => g.champion)), floor = height - 2, last = Math.max(10, curve.length);
   const x = (g: number) => ((g - 1) / (last - 1)) * (width - 8) + 4, y = (lengths: number) => floor - (Math.max(0, lengths) / top) * (floor - 6), path = (of: 'champion' | 'median') => curve.map((g, i) => `${i ? 'L' : 'M'}${x(g.generation).toFixed(1)} ${y(g[of]).toFixed(1)}`).join('');
   svg.replaceChildren(); svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   make('line', svg, { x1: 0, x2: width, y1: floor, y2: floor, stroke: 'var(--line)' });
   make('line', svg, { x1: 0, x2: width, y1: y(SPEC.walk), y2: y(SPEC.walk), stroke: 'var(--soft)', 'stroke-dasharray': '4 3' });
+  // Where the floor changed. Two changes close together share the room, so only the last one's name is written.
+  const changes = floors.filter((f) => f.from > 1 && f.from <= last);
+  changes.forEach(({ from, ground }, i) => {
+    const next = changes[i + 1], end = x(from) > width - 60;
+    make('line', svg, { x1: x(from), x2: x(from), y1: 0, y2: floor, stroke: 'var(--soft)', 'stroke-width': 1 });
+    if (!next || x(next.from) - x(from) > 60) make('text', svg, { x: x(from) + (end ? -4 : 4), y: 11, 'text-anchor': end ? 'end' : 'start' }).textContent = floorWords(ground.floor);
+  });
   if (shown) make('line', svg, { x1: x(shown), x2: x(shown), y1: 0, y2: floor, stroke: 'var(--press)' });
   make('path', svg, { d: path('median'), fill: 'none', stroke: 'var(--soft)', 'stroke-width': 2 });
   make('path', svg, { d: path('champion'), fill: 'none', stroke: 'var(--press)', 'stroke-width': 2.5 });

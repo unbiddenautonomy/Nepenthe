@@ -76,6 +76,8 @@ export interface Pair {
   n?: number;
 }
 export interface Showing { generation: number; at: number }
+/** A floor, and the first generation that walked on it. */
+export interface Laid { from: number; ground: Ground }
 /** One generation's scores from both swarms. They should be the same bits. */
 interface Proof { generation: number; learner: Float32Array | null; replay: Float32Array | null }
 type Phase = 'make' | 'run' | 'read' | 'move';
@@ -92,7 +94,7 @@ export class Lesson {
   losses = 0; trouble: Error | null = null;
   #open: (losses: number) => Promise<Pair>; #setup: Setup; #pair: Pair | null = null; #life = 0;
   #generation = 1; #phase: Phase = 'make'; #at = 0; #scores: Float32Array | null = null; #memory = noMemory();
-  #checkpoints = new Map<number, Float32Array>(); #floors: { from: number; ground: Ground }[];
+  #checkpoints = new Map<number, Float32Array>(); #floors: Laid[]; #under: Ground | null = null;
   /** The learner's scores for each generation that can be rebuilt, so that a rebuilt one is proven too. */
   #scored = new Map<number, Float32Array>(); #proof: Proof | null = null; #shown = 0;
   #last = 0; #owed = 0; #asked: number | null = null;
@@ -113,11 +115,14 @@ export class Lesson {
   pause(): void { this.playing = false; }
   /** The page was hidden or shown again. Learning carries on only if it was playing. */
   hide(hidden: boolean): void { this.hidden = hidden; this.#last = 0; }
+  get floors(): readonly Laid[] { return this.#floors; }
+  /** The floor of generation g. */
+  floorOf(g: number): Laid { return this.#floors.findLast((f) => f.from <= g)!; }
   /** Applies from the next generation. */
   setGround(ground: Ground): void {
     const from = this.#generation + (this.#phase === 'make' ? 0 : 1);
     if (this.#floors.at(-1)!.from === from) this.#floors.pop();
-    this.#floors.push({ from, ground }); this.#pair?.learner.setGround(ground);
+    this.#floors.push({ from, ground });
   }
   /** Replays the generation nearest to g that can be rebuilt. */
   show(g: number): void { this.#asked = [...this.#checkpoints.keys()].reduce((best, c) => (Math.abs(c + 1 - g) < Math.abs(best + 1 - g) ? c : best), 0); }
@@ -134,7 +139,7 @@ export class Lesson {
   #replay({ replay }: Pair, passed: number): void {
     if (this.#asked !== null) {
       const from = this.#asked, brain = this.#checkpoints.get(from)!; this.#asked = null;
-      replay.setMiddle(brain); replay.setGround(this.#groundOf(from + 1)); this.#send('perturb', replay, this.#shown, 1, () => replay.perturb(from + 1)); replay.reset();
+      replay.setMiddle(brain); replay.setGround(this.floorOf(from + 1).ground); this.#send('perturb', replay, this.#shown, 1, () => replay.perturb(from + 1)); replay.reset();
       this.#show(from + 1);
     }
     const showing = this.showing;
@@ -152,6 +157,9 @@ export class Lesson {
     const { n, method } = this.#setup, { planner } = this;
     if (this.#phase === 'make') {
       if (!planner.fits('perturb', n)) return false;
+      // Asked for each generation and not once at the change, so that a run taken up again from a checkpoint finds its floors.
+      const { ground } = this.floorOf(this.#generation);
+      if (ground !== this.#under) { learner.setGround(ground); this.#under = ground; }
       this.#send('perturb', learner, n, 1, () => learner.perturb(this.#generation)); learner.reset();
       if (!this.showing || this.showing.at >= episode) { replay.take(learner); replay.reset(); this.#show(this.#generation); }
       this.#phase = 'run'; this.#at = 0;
@@ -183,7 +191,6 @@ export class Lesson {
     go(); to.spent = null;
   }
   #keep(g: number): void { const life = this.#life; void this.#pair!.learner.middle().then((brain) => { if (life === this.#life) this.#checkpoints.set(g, brain); }, () => {}); }
-  #groundOf(g: number): Ground { return this.#floors.findLast((f) => f.from <= g)!.ground; }
   #show(generation: number): void { this.showing = { generation, at: 0 }; this.#proof = { generation, learner: this.#scored.get(generation) ?? null, replay: null }; this.#owed = 0; }
   #compare({ generation, learner, replay }: Proof): void {
     if (!learner || !replay) return;
@@ -195,14 +202,14 @@ export class Lesson {
   async #begin(): Promise<void> {
     const life = ++this.#life, pair = await this.#open(this.losses);
     if (life !== this.#life) { pair.learner.dispose(); pair.replay.dispose(); return; }
-    const from = Math.max(0, ...this.#checkpoints.keys()), ground = this.#groundOf(from + 1);
+    const from = Math.max(0, ...this.#checkpoints.keys()), { ground } = this.floorOf(from + 1);
     if (pair.n) this.#setup = { ...this.#setup, n: pair.n };
     this.planner = new Planner(pair.stepsASecond, pair.budget); this.#shown = this.planner.shown(this.#setup.n);
     await pair.learner.setup({ ...this.#setup, ground }); await pair.replay.setup({ ...this.#setup, ground, n: this.#shown });
     if (life !== this.#life) { pair.learner.dispose(); pair.replay.dispose(); return; }
     if (from) pair.learner.setMiddle(this.#checkpoints.get(from)!); else this.#checkpoints.set(0, await pair.learner.middle());
     this.#generation = from + 1; this.#phase = 'make'; this.#at = 0; this.#scores = null; this.#proof = null; this.showing = null;
-    this.curve.length = from; this.#memory = noMemory();
+    this.#under = ground; this.curve.length = from; this.#memory = noMemory();
     if (this.#setup.method === 'random' && from) this.#memory.best = this.curve[from - 1]!.champion;
     this.#pair = pair;
     void pair.lost.then(() => { if (this.#pair !== pair) return; this.#pair = null; this.losses++; this.#begin().catch((e: Error) => { this.trouble = e; this.playing = false; }); });

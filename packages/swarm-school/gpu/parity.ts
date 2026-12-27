@@ -4,7 +4,7 @@
  */
 import { frameOf, type Body } from '../core/body.ts';
 import type { Method, Setup } from '../core/engine.ts';
-import { groundOf } from '../core/ground.ts';
+import { FLOORS, groundOf, type Floor } from '../core/ground.ts';
 import { brainSize, type BrainKind } from '../core/brain.ts';
 import { noise } from '../core/rng.ts';
 import { stride } from '../core/sim.ts';
@@ -81,6 +81,19 @@ export async function parity(device: GPUDevice, pipelines: Pipelines, bodies: re
   const run = () => train(gpu, setup(bodies[0]!, 'es', 'network'), { generations: 20, slice: 50 }), first = await run(), second = await run();
   const same = sameBits(first.middle, second.middle) && first.generations.every((g, i) => g.median === second.generations[i]!.median);
   say('Two runs of 20 generations: the same bits', same, same ? 'identical' : 'different');
+
+  // What those 20 generations learned, put on every floor that a visitor can lay.
+  const floors: Floor[] = [...FLOORS.filter((kind) => kind !== 'tilt').map((kind) => ({ kind })), ...[-SPEC.floor.steepest, SPEC.floor.steepest].map((degrees) => ({ kind: 'tilt' as const, degrees }))];
+  let off = 0, swarm = 0;
+  const walked: string[] = [];
+  for (const floor of floors) {
+    await both({ ...setup(bodies[0]!, 'es', 'network'), ground: groundOf(floor) });
+    for (const e of [gpu, cpu]) { e.setMiddle(first.middle); e.perturb(21); e.reset(); for (let at = 0; at < EPISODE; at += 50) e.step(50); }
+    const ours = await gpu.scores(), theirs = await cpu.scores();
+    off = Math.max(off, Math.abs(ours[0]! - theirs[0]!)); swarm = Math.max(swarm, Math.abs(sumUp(ours, 0, 0).median - sumUp(theirs, 0, 0).median));
+    walked.push(`${floor.kind}${floor.degrees ? ` ${floor.degrees}` : ''} ${theirs[0]!.toFixed(1)}`);
+  }
+  say('A champion on every floor: how far it gets', off <= 0.5 && swarm <= 0.1, `${shown(off)}. In body lengths: ${walked.join(', ')}`);
   gpu.dispose(); cpu.dispose();
   return checks;
 }

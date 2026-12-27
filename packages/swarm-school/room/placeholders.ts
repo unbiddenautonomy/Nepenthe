@@ -2,6 +2,7 @@
  * Every colour, size and timing that is a matter of taste. All of it is a stand-in until the room gets its look in
  * slice 11, and nothing else in the room may hold one.
  */
+import type { FloorKind } from '../core/ground.ts';
 import type { Ink } from '../gpu/field.ts';
 
 export interface Theme { page: string; text: string; soft: string; line: string; press: string; onPress: string; field: string; ink: Ink }
@@ -28,6 +29,8 @@ export const TIME = {
   /** Milliseconds between two writes of the counters, so that they can be read. */
   counters: 250,
 } as const;
+/** What the floors are called on the page. */
+export const FLOOR_NAMES: Record<FloorKind, string> = { flat: 'Flat', tilt: 'Tilt', steps: 'Steps', gap: 'A gap', ice: 'Ice' };
 /** The swarms on the dial. The twin always takes the first. */
 export const SWARMS = [256, 1024, 4096, 16384] as const;
 /** The seed of the opening run. A typical one: at 256 creatures it walks after 25 generations, the middle of seeds 1 to 20. */

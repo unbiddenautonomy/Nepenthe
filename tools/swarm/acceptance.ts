@@ -28,7 +28,7 @@ const watch = () => {
   globalThis.Worker = class extends Thread { constructor(...from: ConstructorParameters<typeof Worker>) { super(...from); counts.threads++; } override postMessage(message: unknown) { counts.messages++; super.postMessage(message); } } as typeof Worker;
 };
 /** How much of the field is painted, as a share, and a picture of it. A GPU's canvas can only be read in the same breath as it is drawn. */
-const look = async (page: Page, name: string): Promise<number> => {
+const look = async (page: Page, name: string, flat = true): Promise<number> => {
   const { inked, solid, picture } = await page.evaluate(() => {
     const [gpu, plain] = [document.querySelector<HTMLCanvasElement>('#gpu')!, document.querySelector<HTMLCanvasElement>('#plain')!], from = gpu.hidden ? plain : gpu, copy = document.createElement('canvas'), pen = copy.getContext('2d')!;
     copy.width = from.width; copy.height = from.height;
@@ -42,12 +42,13 @@ const look = async (page: Page, name: string): Promise<number> => {
     pen.globalCompositeOperation = 'destination-over'; pen.fillStyle = getComputedStyle(document.querySelector('#field')!).backgroundColor; pen.fillRect(0, 0, copy.width, copy.height);
     return { inked: some / (data.length / 4), solid, picture: copy.toDataURL('image/png') };
   });
-  if (!solid) throw new Error(`The floor has holes in it (${name}).`);
+  if (flat && !solid) throw new Error(`The floor has holes in it (${name}).`);
   if (shots) { writeFileSync(join(shots, `${name}-field.png`), Buffer.from(picture.split(',')[1]!, 'base64')); await page.screenshot({ path: join(shots, `${name}-page.png`), fullPage: true }); }
   return inked;
 };
 const quiet = (page: Page, time: number) => page.evaluate(async (t) => { const before = { ...sent }; await new Promise((go) => setTimeout(go, t)); return sent.gpu === before.gpu && sent.messages === before.messages; }, time);
 
+// A picture is taken well before the end of a replay, because the next one begins with every creature at rest again.
 async function visit(kind: 'gpu' | 'cpu'): Promise<string[]> {
   const lines: string[] = [], say = (ok: boolean, text: string) => lines.push(`${ok ? 'pass' : 'FAIL'}  ${kind === 'gpu' ? 'Software GPU' : 'No WebGPU'}: ${text}`);
   await withBrowser(serve, async (browser, address) => {
@@ -67,7 +68,7 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<string[]> {
     say(await page.evaluate(() => document.activeElement?.id === 'play'), 'the first stop of the Tab key is Play');
     await page.keyboard.press('Space');
     await page.waitForFunction(() => room.lesson?.playing);
-    await page.waitForFunction(() => room.lesson!.curve.length >= 3 && room.lesson!.showing!.at > 400, undefined, { timeout: 60_000 });
+    await page.waitForFunction(() => room.lesson!.curve.length >= 3 && room.lesson!.showing!.at > 400 && room.lesson!.showing!.at < 700, undefined, { timeout: 60_000 });
     const running = await look(page, `${kind}-2-early`);
     say(running > still, `the replay is drawn (${(100 * running).toFixed(1)}% of the field is inked)`);
     await page.waitForFunction(() => room.lesson!.curve.some((g) => g.walking >= 0.5), undefined, { timeout: 150_000 });
@@ -75,7 +76,7 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<string[]> {
     say(curve.at(-1)! > curve[0]! + 2, `the curve rises: the middle of the swarm went from ${curve[0]!.toFixed(1)} to ${curve.at(-1)!.toFixed(1)} body lengths in ${curve.length} generations`);
     await page.waitForFunction(() => /Half the swarm walks/.test(document.querySelector('#spoken')!.textContent!), undefined, { timeout: 5000 });
     say(true, `a screen reader hears "${await page.textContent('#spoken')}"`);
-    await page.waitForFunction(() => room.lesson!.proven !== null && room.lesson!.showing!.at > 600, undefined, { timeout: 30_000 });
+    await page.waitForFunction(() => room.lesson!.proven !== null && room.lesson!.showing!.at > 500 && room.lesson!.showing!.at < 800, undefined, { timeout: 30_000 });
     say(await page.evaluate(() => room.lesson!.proven!.same), `the replay scored what the learner scored, to the bit. It reads "${await page.textContent('#counters')}" and "${await page.textContent('#showing')}"`);
     await look(page, `${kind}-3-walking`);
 
@@ -87,6 +88,18 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<string[]> {
     await page.waitForFunction(() => room.lesson!.showing!.generation === 1, undefined, { timeout: 10_000 });
     await page.waitForFunction(() => room.lesson!.proven!.generation === 1, undefined, { timeout: 20_000 });
     say(await page.evaluate(() => room.lesson!.proven!.same), 'the timeline goes back to generation 1, and it is the same generation 1');
+
+    // Another floor, by keyboard: past the tilt, whose slider shows itself, and on to the steps.
+    await page.focus('input[name=floor]:checked'); await page.keyboard.press('ArrowRight');
+    const sloped = await page.locator('#tilt').isVisible();
+    await page.keyboard.press('ArrowRight');
+    const from = await page.evaluate(() => room.lesson!.floors.at(-1)!.from);
+    await page.waitForFunction((g) => room.lesson!.showing!.generation >= g && room.lesson!.showing!.at > 500 && room.lesson!.showing!.at < 800, from, { timeout: 60_000 });
+    const [last, first] = await page.evaluate((g) => [room.lesson!.curve[g - 2]!.walking, room.lesson!.curve[g - 1]!.walking], from), marked = (await page.textContent('#curve'))!.includes('Steps');
+    say(sloped && marked && first! < last!, `steps are laid from generation ${from}, and the share that walks goes from ${Math.round(100 * last!)}% to ${Math.round(100 * first!)}%. The curve marks the change`);
+    await look(page, `${kind}-4-steps`, false);
+    await page.waitForFunction((g) => room.lesson!.proven!.generation >= g, from, { timeout: 20_000 });
+    say(await page.evaluate(() => room.lesson!.proven!.same), 'the replay on the steps scored what the learner scored, to the bit');
 
     // Hidden, then shown, then paused.
     const hide = (hidden: boolean) => page.evaluate((h) => { Object.defineProperty(document, 'hidden', { value: h, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);

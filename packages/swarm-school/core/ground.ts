@@ -8,7 +8,6 @@ import { SPEC } from './spec.ts';
 
 export type FloorKind = 'flat' | 'tilt' | 'steps' | 'gap' | 'ice';
 export const FLOORS: readonly FloorKind[] = ['flat', 'tilt', 'steps', 'gap', 'ice'];
-export const STEEPEST = 10;
 /** What a visitor sets. Only a tilt has degrees, and they rise to the right. */
 export interface Floor { kind: FloorKind; degrees?: number }
 
@@ -19,16 +18,14 @@ export interface Ground {
   rise: Float32Array; normalX: Float32Array; normalY: Float32Array; slide: Float32Array;
 }
 
-const { cell, cells, start, pad, grip, iceGrip } = SPEC.floor;
-/** Steps, the gap and the ice patch, in units. */
-const SHAPES = { riser: 0.02, tread: 0.3, gapAt: 0.6, gapCells: 3, gapDeep: 0.5, iceFrom: 0.6, iceTo: 1.1 } as const;
+const { cell, cells, start, pad, grip, steepest, riser, tread, gapAt, gapCells, gapDeep, iceFrom, iceTo, iceGrip } = SPEC.floor;
 const cellAt = (x: number) => Math.round((x - start) / cell);
 
 function heightAt({ kind, degrees = 0 }: Floor, i: number): number {
   if (kind === 'tilt') return i > cellAt(pad) ? smallTangent((degrees * 3.141592653589793) / 180) * (i - cellAt(pad)) * cell : 0;
   // The first riser stands just past the start pad, and each riser fills one cell.
-  if (kind === 'steps') return SHAPES.riser * Math.max(0, Math.ceil((i - cellAt(pad)) / Math.round(SHAPES.tread / cell)));
-  if (kind === 'gap') return i > cellAt(SHAPES.gapAt) && i < cellAt(SHAPES.gapAt) + SHAPES.gapCells ? -SHAPES.gapDeep : 0;
+  if (kind === 'steps') return riser * Math.max(0, Math.ceil((i - cellAt(pad)) / Math.round(tread / cell)));
+  if (kind === 'gap') return i > cellAt(gapAt) && i < cellAt(gapAt) + gapCells ? -gapDeep : 0;
   return 0;
 }
 
@@ -43,8 +40,8 @@ export function groundFrom(floor: Floor, height: Float32Array, gripOf: Float32Ar
 }
 
 export function groundOf(floor: Floor): Ground {
-  if (floor.kind === 'tilt' && !(Math.abs(floor.degrees ?? 0) <= STEEPEST)) throw new Error(`A floor tilts at most ${STEEPEST} degrees.`);
-  const icy = (i: number) => floor.kind === 'ice' && i >= cellAt(SHAPES.iceFrom) && i < cellAt(SHAPES.iceTo);
+  if (floor.kind === 'tilt' && !(Math.abs(floor.degrees ?? 0) <= steepest)) throw new Error(`A floor tilts at most ${steepest} degrees.`);
+  const icy = (i: number) => floor.kind === 'ice' && i >= cellAt(iceFrom) && i < cellAt(iceTo);
   return groundFrom(floor, Float32Array.from({ length: cells }, (_, i) => heightAt(floor, i)), Float32Array.from({ length: cells }, (_, i) => (icy(i) ? iceGrip : grip)));
 }
 

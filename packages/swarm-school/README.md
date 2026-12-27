@@ -20,6 +20,7 @@ npm run build -w @nepenthe/swarm-school   # the rules, the types, the page and i
 npm test -w @nepenthe/swarm-school
 npm run speed -w @nepenthe/swarm-school             # creature-steps a second for the CPU twin, on one core
 npm run learn -w @nepenthe/swarm-school -- --bodies kite --seeds 4   # train swarms on the twin and print a table
+npm run floors -w @nepenthe/swarm-school -- --bodies dog  # how a swarm that walks on the flat copes with every other floor
 npm run parity -w @nepenthe/swarm-school            # the GPU programs against the twin, on Chromium's software GPU
 npm run acceptance -w @nepenthe/swarm-school        # opens the built room as a visitor does, with a software GPU and without WebGPU
 npm run bench -w @nepenthe/swarm-school             # build the bench page, to open on a real device

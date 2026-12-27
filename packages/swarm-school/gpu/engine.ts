@@ -118,7 +118,7 @@ export class GpuEngine implements Swarm {
   update(pairWeights: Float32Array): void {
     const { method, n } = this.#setup, change = new DataView(new ArrayBuffer(32)), pair = pairWeights.findIndex((w) => w !== 0);
     change.setUint32(0, METHOD[method], true); change.setUint32(4, method === 'random' && pair >= 0 ? 2 * pair + (pairWeights[pair]! < 0 ? 1 : 0) : NO_BEST, true);
-    change.setFloat32(8, UPDATE.unspread(method), true); change.setFloat32(12, UPDATE.esScale(n), true);
+    change.setFloat32(8, UPDATE.unspread(method), true); change.setFloat32(12, UPDATE.esScale(n), true); change.setFloat32(24, UPDATE.esRate(n), true);
     if (method === 'es') warmUp(this.#fades).forEach((c, i) => change.setFloat32(16 + 4 * i, c, true));
     this.#write('change', change.buffer); this.#write('weights', pairWeights.slice().buffer);
     this.#dispatch('update', Math.ceil(this.#size / this.workgroup));

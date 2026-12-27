@@ -1,5 +1,5 @@
 name: Swarm school
-# The room's own rules and tests. They run only when this room's files change, and are held under six minutes.
+# The room's own rules and tests. They run only when this room's files change, and are held under eight minutes.
 on:
   push:
     paths: ["packages/swarm-school/**", "tools/swarm/**", ".github/workflows/swarm-school.yml"]
@@ -9,7 +9,7 @@ permissions: { contents: read }
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,5 +21,7 @@ jobs:
         run: |
           npx playwright-core install --with-deps chromium
           npm run parity -w @nepenthe/swarm-school
+      - name: The room, opened with a software GPU and with WebGPU switched off
+        run: npm run acceptance -w @nepenthe/swarm-school
       - name: How fast the CPU twin is on this machine
         run: npm run speed -w @nepenthe/swarm-school

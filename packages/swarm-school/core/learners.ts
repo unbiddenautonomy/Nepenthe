@@ -71,7 +71,8 @@ export const UPDATE = {
   /** Turns a creature's distance from the middle brain back into the noise that made it. */
   unspread: (method: Method) => f32(1 / spreadOf(method)),
   esScale: (n: number) => f32(1 / (n * es.spread)),
-  rate: f32(es.rate), keep1: f32(es.beta1), add1: f32(1 - es.beta1), keep2: f32(es.beta2), add2: f32(1 - es.beta2), tiny: f32(es.tiny), arsRate: f32(ars.rate),
+  esRate: (n: number) => f32(es.rate * Math.min(1, Math.sqrt(n / es.fullStep))),
+  keep1: f32(es.beta1), add1: f32(1 - es.beta1), keep2: f32(es.beta2), add2: f32(1 - es.beta2), tiny: f32(es.tiny), arsRate: f32(ars.rate),
 } as const;
 
 /**
@@ -94,7 +95,7 @@ export function moveMiddle(method: Method, middle: Float32Array, brains: Float32
   }
   const sum = pairSum(method, middle, brains, weights);
   if (method === 'ars') { for (let j = 0; j < size; j++) middle[j] = middle[j]! + f32(UPDATE.arsRate * sum[j]!); return; }
-  const [c1, c2] = warmUp(adam), scale = UPDATE.esScale(weights.length * 2), { rate, keep1, add1, keep2, add2, tiny } = UPDATE;
+  const [c1, c2] = warmUp(adam), n = weights.length * 2, scale = UPDATE.esScale(n), rate = UPDATE.esRate(n), { keep1, add1, keep2, add2, tiny } = UPDATE;
   for (let j = 0; j < size; j++) {
     const g = f32(sum[j]! * scale), m = f32(f32(keep1 * adam.mean[j]!) + f32(add1 * g)), v = f32(f32(keep2 * adam.square[j]!) + f32(add2 * f32(g * g)));
     adam.mean[j] = m; adam.square[j] = v;

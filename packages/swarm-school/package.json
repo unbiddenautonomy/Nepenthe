@@ -4,12 +4,14 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "build": "node scripts/check-rules.ts && tsc -p .",
+    "dev": "vite",
+    "build": "node scripts/check-rules.ts && tsc -p . && vite build --logLevel warn && node scripts/check-budgets.ts",
     "golden": "node scripts/golden.ts",
     "speed": "node ../../tools/swarm/speed.ts",
     "learn": "node ../../tools/swarm/learn.ts",
     "parity": "node ../../tools/swarm/parity.ts",
     "bench": "node ../../tools/swarm/bench.ts",
+    "acceptance": "node ../../tools/swarm/acceptance.ts",
     "test": "node --test \"tests/*.test.ts\""
   },
   "devDependencies": {

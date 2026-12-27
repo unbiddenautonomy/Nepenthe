@@ -1,0 +1,56 @@
+/** Where the learner lives: the visitor's GPU, or the twin in a thread. The rest of the room does not know which. */
+import type { Body } from '../core/body.ts';
+import { frameOf } from '../core/body.ts';
+import { groundOf } from '../core/ground.ts';
+import { brainSize } from '../core/brain.ts';
+import { sliceFor, speedOf } from '../gpu/bench.ts';
+import { compile, GpuEngine, openDevice, roomFor, type Pipelines } from '../gpu/engine.ts';
+import { GpuField } from '../gpu/field.ts';
+import type { Pair } from '../gpu/scheduler.ts';
+import { SPEC } from '../core/spec.ts';
+import { twinPair } from '../twin/remote.ts';
+import { SWARMS } from './placeholders.ts';
+
+/** A small note in the browser's own store. It says that the GPU is at work, and a page that finds it died there last time. */
+const NOTE = 'swarm-school:gpu-at-work';
+export const note = {
+  read(): boolean { try { return localStorage.getItem(NOTE) !== null; } catch { return false; } },
+  write(on: boolean): void { try { if (on) localStorage.setItem(NOTE, '1'); else localStorage.removeItem(NOTE); } catch { /* A page without a store runs all the same. */ } },
+};
+
+export type Stage = { kind: 'gpu'; device: GPUDevice; pipelines: Pipelines; field: GpuField } | { kind: 'cpu'; why: string };
+
+/** Compiles everything and runs nothing. */
+export async function openGpu(canvas: HTMLCanvasElement): Promise<Stage | null> {
+  try {
+    const device = await openDevice(navigator.gpu);
+    if (!device) return null;
+    const [pipelines, field] = await Promise.all([compile(device), GpuField.open(device, canvas)]);
+    return { kind: 'gpu', device, pipelines, field };
+  } catch { return null; }
+}
+type Swarms = Pick<Pair, 'learner' | 'replay' | 'lost'>;
+export const gpuPair = ({ device, pipelines }: Extract<Stage, { kind: 'gpu' }>): Swarms => ({ learner: new GpuEngine(device, pipelines), replay: new GpuEngine(device, pipelines), lost: device.lost });
+export function cpuPair(): Swarms {
+  const thread = new Worker(new URL('../twin/worker.ts', import.meta.url), { type: 'module' }), { learner, replay } = twinPair(thread);
+  learner.dispose = () => thread.terminate();
+  return { learner, replay, lost: new Promise((gone) => thread.addEventListener('error', gone)) };
+}
+
+/** Creature-steps a second, from a short run of this body. It takes well under a second. */
+export async function measure({ device, pipelines }: Extract<Stage, { kind: 'gpu' }>, body: Body): Promise<number> {
+  const engine = new GpuEngine(device, pipelines), ground = groundOf({ kind: 'flat' }), at = async (n: number, slice: number, time: number) => { await engine.setup({ body, ground, brain: 'network', method: 'es', n, seed: 1 }); engine.perturb(1); return (await speedOf(engine, n, slice, time)).stepsASecond; };
+  let rate = await at(256, SPEC.world.tick, 80);
+  const next = sliceFor(rate, 1024);
+  if (next && roomFor(device, brainSize('network', frameOf(body))) >= 1024) rate = await at(1024, next, 200);
+  engine.dispose();
+  return rate;
+}
+
+/** The swarms this device may be offered, and the one it opens with: the largest that finishes two generations a second in half of every frame. */
+export function swarmsFor(stage: Stage, body: Body, rate: number): { offered: readonly number[]; opening: number } {
+  if (stage.kind === 'cpu') return { offered: [SWARMS[0]], opening: SWARMS[0] };
+  const room = roomFor(stage.device, brainSize('network', frameOf(body))) / 2, { episode } = SPEC.world;
+  const offered = SWARMS.filter((n) => n === SWARMS[0] || (n <= room && sliceFor(rate, n) !== null && rate >= n / SPEC.world.dt));
+  return { offered, opening: offered.filter((n) => n <= 4096 && (0.48 * rate) / (n * episode) >= 2).at(-1) ?? SWARMS[0] };
+}

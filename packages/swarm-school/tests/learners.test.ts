@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { frameOf, type Body } from '../core/body.ts';
 import type { Method, Setup } from '../core/engine.ts';
 import { groundOf } from '../core/ground.ts';
-import { noMemory, pairSum, weighPairs } from '../core/learners.ts';
+import { noMemory, pairSum, UPDATE, weighPairs } from '../core/learners.ts';
 import { noise } from '../core/rng.ts';
 import { keepsCheckpoint, sumUp, train } from '../core/run.ts';
 import { SPEC } from '../core/spec.ts';
@@ -60,10 +60,12 @@ test('simple random search moves the middle brain by its rate times the kept noi
 });
 
 test('the first step of the evolution strategy is Adam\'s: its rate, in the direction of the gradient', async () => {
+  const { rate, fullStep } = SPEC.learner.es;
+  assert.deepEqual([fullStep / 16, fullStep / 4, fullStep, fullStep * 4].map(UPDATE.esRate), [rate / 4, rate / 2, rate, rate].map(Math.fround));
   const engine = new CpuEngine();
   await engine.setup(setup()); engine.perturb(1);
   engine.update(Float32Array.of(0, 1, 0, 0, 0, 0, 0, 0));
-  (await engine.middle()).forEach((got, j) => near(got, SPEC.learner.es.rate * Math.sign(noise(11, 1, 1, j)), 1e-4, `number ${j}`));
+  (await engine.middle()).forEach((got, j) => near(got, UPDATE.esRate(16) * Math.sign(noise(11, 1, 1, j)), 1e-4, `number ${j}`));
 });
 
 test('blind guessing keeps the best brain it has seen, and only a better one replaces it', async () => {

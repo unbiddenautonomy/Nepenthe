@@ -1,5 +1,5 @@
 // Moves the middle brain: one thread for each of its numbers. Follows moveMiddle in core/learners.ts.
-struct Change { method: u32, best: u32, unspread: f32, scale: f32, warm_mean: f32, warm_square: f32, spare: vec2u }
+struct Change { method: u32, best: u32, unspread: f32, scale: f32, warm_mean: f32, warm_square: f32, rate: f32, spare: u32 }
 @group(0) @binding(0) var<uniform> shape: Shape;
 @group(0) @binding(1) var<uniform> change: Change;
 @group(0) @binding(2) var<storage, read> brains: array<f32>;
@@ -25,5 +25,5 @@ struct Change { method: u32, best: u32, unspread: f32, scale: f32, warm_mean: f3
   let mean = KEEP_MEAN * memory[j].x + ADD_MEAN * slope;
   let square = KEEP_SQUARE * memory[j].y + ADD_SQUARE * (slope * slope);
   memory[j] = vec2f(mean, square);
-  middle[j] = old + (ES_RATE * (mean * change.warm_mean)) / (sqrt(square * change.warm_square) + TINY);
+  middle[j] = old + (change.rate * (mean * change.warm_mean)) / (sqrt(square * change.warm_square) + TINY);
 }

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swarm school</title>
+<meta name="description" content="Thousands of creatures learn to walk on your own device, a generation at a time.">
+<link rel="stylesheet" href="./room/room.css">
+</head>
+<body>
+<main>
+<h1>Swarm school</h1>
+<p id="counters">A swarm that has never moved. Press Play and it learns to walk, on your own device.</p>
+<div id="field">
+<canvas id="gpu" hidden></canvas>
+<canvas id="plain" role="img" aria-label="The swarm on its floor"></canvas>
+<div id="mark" hidden><span>5 body lengths</span></div>
+</div>
+<p id="showing">Nothing is running.</p>
+<p id="key"><span class="champion">The champion, which is what the swarm has learned so far</span> <span class="middle">The rest of the swarm</span> <span class="walk">5 body lengths, which counts as walking</span></p>
+<div id="controls">
+<button id="play" type="button" disabled>Getting ready</button>
+<fieldset id="dial" hidden><legend>Creatures in the swarm</legend></fieldset>
+<button id="again" type="button" hidden>Try the GPU again</button>
+</div>
+<p id="notice" hidden></p>
+<section aria-labelledby="bar-title">
+<h2 id="bar-title">How far the creatures on screen have got, in body lengths</h2>
+<svg id="bar" role="img" aria-labelledby="bar-title bar-text" preserveAspectRatio="none"></svg>
+<p id="bar-text" class="unseen"></p>
+</section>
+<section aria-labelledby="curve-title">
+<h2 id="curve-title">How far each generation got: the champion, and the middle of the swarm</h2>
+<svg id="curve" role="img" aria-labelledby="curve-title curve-text" preserveAspectRatio="none"></svg>
+<p id="curve-text" class="unseen"></p>
+<p id="past" hidden><label for="time">Replay generation</label> <span id="past-now"></span><input id="time" type="range" min="1" value="1"></p>
+</section>
+<p id="spoken" class="unseen" role="status"></p>
+</main>
+<noscript>This room needs JavaScript. The swarm is worked out on your own device.</noscript>
+<script type="module" src="./room/main.ts"></script>
+</body>
+</html>

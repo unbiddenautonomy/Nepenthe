@@ -13,7 +13,7 @@ const reals: Record<string, number> = {
   DT: STEP.dt, DRAG: STEP.drag, FALL: STEP.fall, PUSH: STEP.push, ANSWER: STEP.answer, SOFTENING: STEP.softening, TOP_SPEED: STEP.topSpeed, FEEL: STEP.feel,
   FLOOR_START: STEP.floorStart, CELLS_A_UNIT: STEP.cellsAUnit, LAST_CELL: STEP.lastCell,
   LN2, ROOT2, TANH_LIMIT: TANH.limit,
-  ES_RATE: UPDATE.rate, KEEP_MEAN: UPDATE.keep1, ADD_MEAN: UPDATE.add1, KEEP_SQUARE: UPDATE.keep2, ADD_SQUARE: UPDATE.add2, TINY: UPDATE.tiny, ARS_RATE: UPDATE.arsRate,
+  KEEP_MEAN: UPDATE.keep1, ADD_MEAN: UPDATE.add1, KEEP_SQUARE: UPDATE.keep2, ADD_SQUARE: UPDATE.add2, TINY: UPDATE.tiny, ARS_RATE: UPDATE.arsRate,
 };
 SINE.forEach((n, i) => { reals[`SINE_${2 * i + 1}`] = n; });
 LOG.forEach((n, i) => { reals[`LOG_${2 * i + 1}`] = n; });

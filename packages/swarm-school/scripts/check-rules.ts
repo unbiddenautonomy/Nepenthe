@@ -34,7 +34,7 @@ export function checkFile(name: string, text: string): string[] {
     if (ts.isBinaryExpression(node) && [ts.SyntaxKind.AsteriskAsteriskToken, ts.SyntaxKind.AsteriskAsteriskEqualsToken].includes(node.operatorToken.kind)
       && !(ts.isNumericLiteral(node.left) && ts.isNumericLiteral(node.right))) say(node, 'uses **, which browsers may round differently. Multiply instead');
     if (ts.isIdentifier(node)) {
-      const p = node.parent, member = (ts.isPropertyAccessExpression(p) || ts.isPropertyAssignment(p) || ts.isPropertySignature(p)) && p.name === node;
+      const p = node.parent, member = (ts.isPropertyAccessExpression(p) || ts.isPropertyAssignment(p) || ts.isPropertySignature(p) || ts.isMethodSignature(p)) && p.name === node;
       if (!member && BANNED.has(node.text) && !MAY_SPEAK.has(name)) say(node, `uses ${node.text}, and nothing from the device may enter a run`);
       if (!member && node.text === 'Math') {
         const used = ts.isPropertyAccessExpression(p) && p.expression === node ? p.name.text : undefined;

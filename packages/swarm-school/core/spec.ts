@@ -44,8 +44,11 @@ export const SPEC = {
   walk: 5,
 
   learner: {
-    /** The evolution strategy: the spread of its noise, then the step that Adam takes. */
-    es: { spread: 0.2, rate: 0.15, beta1: 0.9, beta2: 0.999, tiny: 1e-8 },
+    /**
+     * The evolution strategy: the spread of its noise, then the step that Adam takes. A swarm smaller than fullStep
+     * knows its way less well, so its step shrinks with the square root of its size.
+     */
+    es: { spread: 0.2, rate: 0.15, fullStep: 1024, beta1: 0.9, beta2: 0.999, tiny: 1e-8 },
     /** Simple random search, V1-t: the spread, the step, and the share of the pairs it keeps. */
     ars: { spread: 0.3, rate: 0.4, keep: 0.25 },
     /** Blind guessing: how widely it guesses. */

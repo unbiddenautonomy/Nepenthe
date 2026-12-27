@@ -3,6 +3,7 @@
  * A body is written as its points and the pairs they are joined in; every spring is a muscle unless marked.
  */
 import type { Body } from '../../packages/swarm-school/core/body.ts';
+import { dog } from '../../packages/swarm-school/zoo/dog.ts';
 
 /** `"0-1 1-2"` joins points 0 and 1, then 1 and 2. A `=` in place of the dash makes a plain spring. */
 const draw = (id: string, name: string, points: readonly (readonly [number, number])[], joins: string): Body => ({
@@ -14,8 +15,7 @@ export const candidates: readonly Body[] = [
   // Two rows of points, crossed: a low table on three feet.
   draw('stool', 'Stool', [[0, 0], [7, 0], [1, 5], [6, 5], [3, 8]], '0-2 1-3 2-3 0-3 1-2 2-4 3-4 0-1'),
   draw('tent', 'Tent', [[0, 0], [5, 0], [10, 0], [3, 4], [7, 4], [5, 8]], '0-1 1-2 0-3 1-3 1-4 2-4 3-4 3-5 4-5'),
-  draw('dog', 'Dog', [[1, 0], [3, 0], [9, 0], [11, 0], [1, 4], [4, 4], [8, 4], [11, 4], [2, 7], [10, 7], [13, 8]],
-    '0-4 0-5 1-4 1-5 2-6 2-7 3-6 3-7 4-5 5-6 6-7 4-8 5-8 8-9 6-9 7-9 5-9 6-8 9-10 7-10'),
+  dog,
   draw('worm', 'Worm', [[0, 0], [3, 0], [6, 0], [9, 0], [12, 0], [1, 2], [4, 3], [8, 3], [11, 2]],
     '0-1 1-2 2-3 3-4 5-6 6-7 7-8 0-5 1-5 1-6 2-6 2-7 3-7 3-8 4-8'),
   draw('wheel', 'Wheel', [[4, 0], [8, 2], [10, 5], [8, 8], [4, 10], [1, 8], [0, 5], [1, 2], [5, 5]],

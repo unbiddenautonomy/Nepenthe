@@ -25,7 +25,11 @@ async function open(more: BrowserContextOptions = {}): Promise<Page> {
   return page;
 }
 /** Several desks start at once here, on a machine with few cores, so the start alone may take its time. */
-const ready = async (page: Page) => { await page.locator('.legend').first().waitFor({ state: 'attached', timeout: 40_000 }); await page.waitForTimeout(250); };
+const ready = async (page: Page) => {
+  await page.locator('.legend').first().waitFor({ state: 'attached', timeout: 40_000 });
+  // The chart takes its dates and its heights on its first frames, which come late when the machine is busy. It is measured once it has stood still for a while.
+  for (let was = '', same = 0, i = 0; same < 4 && i < 200; i++) { await page.waitForTimeout(80); const is = await stands(page).then((s) => JSON.stringify(s), () => `not yet ${i}`); same = is === was ? same + 1 : 0; was = is; }
+};
 const id = (page: Page) => page.evaluate(() => (document.querySelector('.body.chart')?.id ?? 'body-pocket-chart').slice(5));
 /** Where the candles stand: the dates in view, the place of two prices and of two bars, all in fractions of a pixel. */
 const stands = async (page: Page, pane?: string): Promise<Look> => page.evaluate((pane) => {
@@ -247,7 +251,8 @@ async function speed(): Promise<void> {
   await page.evaluate((pane) => { const { view } = (globalThis as unknown as G).proof.chartAt(pane); view!.chart.timeScale().setVisibleLogicalRange({ from: view!.bars.length - 1400, to: view!.bars.length }); }, pane);
   await page.mouse.move(box.x + 100, box.y + 200); await page.mouse.down();
   await page.evaluate(() => { const g = globalThis as unknown as { gaps: number[]; on: boolean }; g.gaps = []; g.on = true; let last = performance.now(); const next = (t: number) => { g.gaps.push(t - last); last = t; if (g.on) requestAnimationFrame(next); }; requestAnimationFrame(next); });
-  for (let i = 1; i <= 100; i++) await page.mouse.move(box.x + 100 + i * 5, box.y + 200);
+  // One move to a frame, as a hand's are. Some engines take a hundred moves before they draw once.
+  for (let i = 1; i <= 100; i++) { await page.mouse.move(box.x + 100 + i * 5, box.y + 200); await page.evaluate(() => new Promise(requestAnimationFrame)); }
   const gaps = await page.evaluate(() => { const g = globalThis as unknown as { gaps: number[]; on: boolean }; g.on = false; return g.gaps.slice(3).sort((a, b) => a - b); }), { bars } = await stands(page);
   await page.mouse.up();
   want('thirty sessions of minutes pan with five studies', bars > 10_500, `${bars} bars at ${(1000 / (gaps.reduce((a, b) => a + b, 0) / gaps.length)).toFixed(0)} frames a second, slowest in twenty ${gaps[Math.floor(gaps.length * 0.95)]!.toFixed(0)} ms`);

@@ -37,7 +37,7 @@ export const house: readonly Body[] = [
     '0-1 1-2 0-2 0-3 2-3 2-4 3-4 4-5 3-5 1-6 0-6 1-3 2-5 2-6 0-7 7-8 8-9 0-10 10-11 11-12', '2-7 0-8 7-9 2-10 0-11 10-12'),
   ...drawn.slice(3),
 ];
-/** Whether some of its springs are bones. Those creatures live like an animal from the start, because the thick air of the room as built holds a leg back that has to swing. */
+/** Whether some of its springs are bones. Those creatures live like an animal from the start: the thick air of the room as built holds a leg back that has to swing. */
 export const hasBones = (id: string): boolean => house.some((body) => body.id === id && body.springs.some(([, , muscle]) => !muscle));
 
 export interface Settled { weight: number; walked: number; of: number; suits: boolean }

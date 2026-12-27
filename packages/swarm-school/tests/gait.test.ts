@@ -4,7 +4,7 @@ import { frameOf, type Body } from '../core/body.ts';
 import { brainSize } from '../core/brain.ts';
 import { fallsWhenShoved, feetOf, gaitOf, gauge, pushOf } from '../core/gait.ts';
 import { groundOf } from '../core/ground.ts';
-import { MARK, marksAt, PLACE, rest, stateSize } from '../core/sim.ts';
+import { MARK, marksAt, PLACE, rest, runnerFor, STEP, stateSize } from '../core/sim.ts';
 import { FREE, STRENGTH, worldOf } from '../core/world.ts';
 import { sentenceOf } from '../room/gait.ts';
 import { changes, inShort, settingOf } from '../room/words.ts';
@@ -46,8 +46,10 @@ test('a body at rest has every foot down all the time, no speed and no jolt', ()
     const frame = frameOf(body), { distance, froude, cost, jolt, air, dragged, tilt, falls } = gaitOf(frame, flat, 'network', new Float32Array(brainSize('network', frame)));
     assert.equal(falls.length, body.points.filter(([, y]) => y === 0).length); assert.ok(falls.every((f) => f.length === 1000 && f.every((on) => on === 1)), body.id);
     assert.equal(air, 0); assert.equal(dragged, 0); assert.equal(cost, null); near(distance, 0, body.id, 2e-3); near(tilt, 0, body.id, 0.3); near(froude, 0, body.id, 1e-6);
-    // Its springs settle under its weight in the first few steps, and a body with joints leans a little on them. That comes to a fraction of a gravity over the whole time.
-    near(jolt, 0, body.id, 0.6);
+    // Its springs settle under its weight in the first second, and the camel's hump the most. That is under one gravity over the whole time, and then it stands still.
+    near(jolt, 0, body.id, 1);
+    const state = new Float32Array(stateSize(frame, 1)); rest(frame, state, 0); runnerFor(frame, ground, 'network', {}, STEP)(new Float32Array(brainSize('network', frame)), state, 0, 0, 1000);
+    for (let p = 0; p < frame.points; p++) near(Math.hypot(state[p * PLACE + 2]!, state[p * PLACE + 3]!), 0, `${body.id}, point ${p}`, 2e-3);
   }
 });
 

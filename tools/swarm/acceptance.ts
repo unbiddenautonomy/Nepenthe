@@ -226,7 +226,7 @@ async function draws(): Promise<void> {
 
     // By keyboard alone, on a wide screen where the sheet lies beside the field.
     const wide = await open({ viewport: { width: 1280, height: 800 } }), press = async (...keys: string[]) => { for (const key of keys) await wide.keyboard.press(key); };
-    await press('Tab', 'Tab', 'Enter');
+    await press('Tab', 'Tab', 'Enter'); await wide.waitForSelector('#grid', { state: 'visible' });
     await press('Enter', ...Array<string>(5).fill('ArrowRight'), 'Enter', ...Array<string>(5).fill('ArrowUp'), 'Enter');
     // Pick the first point again, then the second: their muscle becomes a plain spring.
     await press(...Array<string>(5).fill('ArrowDown'), 'Enter', ...Array<string>(5).fill('ArrowLeft'), 'Enter');

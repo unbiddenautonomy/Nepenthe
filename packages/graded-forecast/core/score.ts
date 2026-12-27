@@ -3,6 +3,7 @@
  * that a visitor who runs a row here gets the row that the job made.
  */
 import { dayOf } from './days.ts';
+import { dice } from './dice.ts';
 import { LEADS, RAIN, SLOTS, TEMPERATURE, type City, type Judge, type Period, type Place } from './pack.ts';
 import { running, same, usual } from './running.ts';
 
@@ -48,15 +49,10 @@ export function pool(all: readonly Losses[]): Losses {
   return rest.reduce((sum, l) => ({ ...sum, total: sum.total.map((t, i) => add(t, l.total[i]!)), count: add(sum.count, l.count) }), one);
 }
 
-/** The generator mulberry32: whole numbers from 0 up to `below`. */
+/** Whole numbers from 0 up to `below`. */
 export function draws(seed: number, many: number, below: number): Int32Array {
-  let a = seed;
-  return Int32Array.from({ length: many }, () => {
-    a = (a + 0x6D2B79F5) | 0;
-    let x = Math.imul(a ^ (a >>> 15), 1 | a);
-    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
-    return Math.floor((((x ^ (x >>> 14)) >>> 0) / 4294967296) * below);
-  });
+  const next = dice(seed);
+  return Int32Array.from({ length: many }, () => Math.floor(next() * below));
 }
 
 /** A percentile, between the two nearest values. */

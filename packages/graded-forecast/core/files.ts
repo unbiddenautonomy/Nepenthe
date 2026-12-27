@@ -3,7 +3,7 @@
  * One file decides for all of them, so that the page never puts a new forecast beside an old league.
  */
 export type From = 'store' | 'copy';
-export const PLACES_TO_LOOK: Record<From, string> = { store: '/api/forecast/file/', copy: '/play/graded-forecast/data/' };
+export const PLACES_TO_LOOK: Record<From, string> = { store: '/api/forecast/file/', /** Beside the page. */ copy: 'data/' };
 const DECIDES = 'today.json';
 
 export interface Files {

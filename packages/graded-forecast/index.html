@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-accent="blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Graded forecast</title>
+<meta name="description" content="Bet on tomorrow’s weather in an Indian city against an AI model and a physics model. Every forecast is graded in public.">
+<script>
+// Set before the first paint, so that the page never flashes the other theme. The site keeps its choice in the same place.
+// `framed` says that the page around this one is the site itself, from the same address.
+(() => {
+  const r = document.documentElement;
+  try { r.dataset.theme = localStorage.theme || r.dataset.theme; r.dataset.accent = localStorage.accent || 'blue'; } catch { /* storage is off */ }
+  try { if (parent !== window && parent.location.origin === location.origin) r.dataset.framed = ''; } catch { /* the page around it is somebody else's */ }
+})();
+</script>
+<link rel="stylesheet" href="./room/room.css">
+</head>
+<body>
+<main>
+<header>
+<p class="kicker">Thirty Indian cities, two rival forecasts</p>
+<h1>Graded forecast</h1>
+<p class="lead" id="lead">ECMWF, Europe’s weather centre, runs one forecast from physics and one from AI. Bet against both, and see who is right.</p>
+</header>
+<p id="notice" hidden></p>
+<section id="top" class="plate" aria-label="The forecast">
+<div class="bar"><div class="choice" id="colour" role="group" aria-label="What the map shows"></div><div class="choice" id="model" role="group" aria-label="Which forecast"></div></div>
+<div class="split">
+<div id="where">
+<div id="map" role="group" aria-label="Map of India"><a id="go" class="btn fill" href="#city"></a></div>
+<div id="time"><button id="play" type="button" class="btn fill">Play</button><input id="hour" type="range" min="0" max="360" step="1" aria-label="Time on the map"><output id="when" for="hour"></output></div>
+<p id="trust" class="soft"></p>
+</div>
+<div id="city" tabindex="-1">
+<label class="unseen" for="pick">City</label><select id="pick"></select>
+<div id="bet"></div>
+<div id="look" hidden>
+<div class="choice" id="ahead" role="group" aria-label="How far ahead"></div>
+<p id="says" role="status"></p>
+<div id="strips"></div>
+<p class="soft" id="legend">The dots are our correction, with the range that holds four times in five. Grey bars hold the middle 80% of ECMWF’s 50 other runs. Under the rain is its chance that day. The dotted line is the strongest gust of the last hour, or of the last three to six hours after day four. Arrows show where the AI model’s wind blows to.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="past" class="plate" aria-labelledby="past-title"><h2 id="past-title">Ten days from the past</h2><div id="past-body"></div></section>
+<section id="mine" class="plate" aria-labelledby="mine-title" hidden><h2 id="mine-title">Your bets</h2><div id="mine-body"></div></section>
+<footer><p>This is a scoreboard and not a forecast service. For warnings and advice, go to the <a href="https://mausam.imd.gov.in/">India Meteorological Department</a>. Forecasts: © ECMWF, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, reduced to thirty points and a map. Airport readings: NOAA and the US Aviation Weather Center. Coastline: Natural Earth.</p></footer>
+</main>
+<noscript>This room needs JavaScript. The map is drawn on your own device.</noscript>
+<script type="module" src="./room/main.ts"></script>
+</body>
+</html>

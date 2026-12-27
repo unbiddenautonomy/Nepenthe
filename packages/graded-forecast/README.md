@@ -1,6 +1,6 @@
 # Graded forecast
 
-A room where a visitor bets on tomorrow's weather in an Indian city against ECMWF's physics model, its AI model and a correction trained here, and every forecast is graded in public. Only the daily job exists so far. The page follows.
+A room where a visitor bets on tomorrow's weather in an Indian city against ECMWF's physics model, its AI model and a correction trained here, and every forecast is graded in public. The page is not in the site's list of projects yet.
 
 | File in `job` | Does |
 | --- | --- |
@@ -20,9 +20,28 @@ A room where a visitor bets on tomorrow's weather in an Indian city against ECMW
 
 `core` is the page's side of the same sums, in plain TypeScript without a browser. It reads the packed files, scores any row of the Board again, refits the 30-day fix with any memory, runs the month's trees, and works out SHAP values, which say how far each input moved a forecast. A test packs a small world and holds the two languages to the same numbers, and the SHAP values to LightGBM's own.
 
+`room` is the page. A map of India and the forecast of one city share one time. A visitor bets on tomorrow at 5:30 PM in that city, and until the bet is locked the page neither shows nor reads out what the forecasters say of it. A visitor who would rather look first can, and the bet then says so. The first bet on a city and a day stands. Ten old days from the archive are graded at once. Bets are kept on the visitor's own device. The coastline is Natural Earth's, and no country's border is drawn.
+
+| File in `room` | Does |
+| --- | --- |
+| `main.ts` | The one time and the one city that everything shares, and tomorrow's bet |
+| `map.ts` | The painted map, its moving wind and the cities on it |
+| `charts.ts` | The city's six strips |
+| `thermometer.ts` | The slider to bet on, and everyone's marks once the bet is locked |
+| `past.ts`, `scores.ts` | Ten old days, and the bars of everyone's average miss |
+| `keep.ts` | What the visitor's device remembers |
+
 **How the files reach the page.** Once a week the job puts them on the branch `forecast-site`, as one commit that replaces the last, and `npm run data` copies them into the site. The site's Worker also answers at `/api/forecast/file/` from a store that the job will fill after every run. The page asks the store first. While it is empty or missing, everything comes from the copy.
 
 `places.json` holds the thirty cities. Every list in every file follows its order.
+
+```sh
+npm run dev -w @nepenthe/graded-forecast                     # after `node scripts/data.ts public/data [SITE]`, which the page reads
+npm run build -w @nepenthe/graded-forecast                   # the page, its budget, and the last snapshot of its files
+npm run acceptance -w @nepenthe/graded-forecast              # visits by mouse, touch and keys. They bring their own files
+```
+
+`?city=mumbai` opens a city. On your own machine `?now=2026-12-28T10:00:00Z` sets the page's clock.
 
 ```sh
 python3.12 -m venv .venv && . .venv/bin/activate

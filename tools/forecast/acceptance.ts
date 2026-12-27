@@ -1,0 +1,199 @@
+/**
+ * Opens the built room the way a visitor does, with a few of one real night's files behind it. The first three visits bet
+ * by mouse, by touch on a phone, and by keys alone. The fourth comes back two days after a bet and finds it graded. The
+ * last ones come when a file is missing, when nothing can be loaded, and when the newest run is too old.
+ *   npm run build -w @nepenthe/graded-forecast && npm run acceptance -w @nepenthe/graded-forecast
+ *   --shots <folder> keeps pictures of what it saw, and --visits mouse,touch,keys,graded,trouble picks what to run
+ */
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright-core';
+import { dayOf, textOf } from '../../packages/graded-forecast/core/days.ts';
+import type { Today } from '../../packages/graded-forecast/core/pack.ts';
+import type { Forecast } from '../../packages/graded-forecast/core/weather.ts';
+import places from '../../packages/graded-forecast/places.json' with { type: 'json' };
+
+const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'mouse,touch,keys,graded,trouble' } } });
+if (shots) mkdirSync(shots, { recursive: true });
+const PATH = '/play/graded-forecast/', DATA = `${PATH}data/`, room = process.env['OUT_DIR'] ?? join(import.meta.dirname, '../../public', PATH), night = join(import.meta.dirname, '../../packages/graded-forecast/tests/fixture');
+const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2' };
+const today = JSON.parse(readFileSync(join(night, 'today.json'), 'utf8')) as Today, forecast = JSON.parse(readFileSync(join(night, 'forecast.json'), 'utf8')) as Forecast;
+const run = dayOf(today.run), last = dayOf(today.last!.day), delhi = places.findIndex((p) => p.id === 'delhi');
+
+type Files = (name: string) => Buffer | string | null;
+/** The files as the job packed them. The layers that the fixture leaves out are flat. */
+const packed: Files = (name) => { const file = join(night, name); return existsSync(file) ? readFileSync(file) : name.startsWith('map/') ? Buffer.alloc(forecast.map.rows * forecast.map.columns * 61) : null; };
+/** The same night with another date on it. Its numbers stay as they are. */
+const dated = (day: number): Files => (name) => (name === 'today.json' ? JSON.stringify({ ...today, run: textOf(day), last: { ...today.last!, day: textOf(day - 1) } }) : name === 'forecast.json' ? JSON.stringify({ ...forecast, run: textOf(day) }) : packed(name));
+let files: Files = packed;
+/** Every path that was asked for. */
+const asks: string[] = [];
+
+const says = (who: string) => (ok: boolean, text: string): void => { if (!ok) process.exitCode = 1; console.log(`${ok ? 'pass' : 'FAIL'}  ${who}: ${text}`); };
+/** An hour of a day in India, as the page's test clock takes it. */
+const at = (day: number, time: string): string => new Date(Date.parse(`${textOf(day)}T${time}:00+05:30`)).toISOString();
+
+const server = createServer((asked, answer) => {
+  const path = new URL(asked.url ?? '/', 'http://localhost').pathname, file = join(room, path.slice(PATH.length) || 'index.html');
+  asks.push(path);
+  const body = path.startsWith(DATA) ? files(path.slice(DATA.length)) : path.startsWith(PATH) && existsSync(file) ? readFileSync(file) : null;
+  // A browser asks for the icon by itself.
+  answer.statusCode = path === '/favicon.ico' ? 204 : body === null ? 404 : 200;
+  if (body !== null) answer.setHeader('content-type', TYPES[path.endsWith('/') ? 'html' : path.split('.').at(-1)!] ?? 'application/octet-stream');
+  answer.end(body);
+});
+await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
+const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}`, local = '/opt/pw-browsers/chromium';
+const browser: Browser = await chromium.launch(existsSync(local) ? { executablePath: local } : { channel: 'chromium' });
+
+interface Visit { page: Page; wrong: string[]; again: (now: string, city?: string) => Promise<void> }
+async function open(options: BrowserContextOptions, now: string, theme: 'light' | 'dark' = 'light', city = 'delhi'): Promise<Visit> {
+  const context = await browser.newContext({ deviceScaleFactor: 1, ...options }), page = await context.newPage(), wrong: string[] = [];
+  page.setDefaultTimeout(15_000);
+  await page.addInitScript((t) => { localStorage['theme'] ??= t; }, theme);
+  page.on('pageerror', (e) => wrong.push(e.message));
+  // The store is not there, which a browser reports as an error, and the page is meant to go on.
+  page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.includes('/api/forecast/')) wrong.push(`${m.text()} ${m.location().url}`); });
+  page.on('request', (r) => { if (!r.url().startsWith(address) && !/^(data|blob):/.test(r.url())) wrong.push(`It asked another site: ${r.url()}`); });
+  const again = async (time: string, place = city) => { await page.goto(`${address}${PATH}?city=${place}&now=${time}`); await page.waitForSelector('html[data-ready], #notice:not([hidden])'); };
+  await again(now);
+  return { page, wrong, again };
+}
+const picture = async (page: Page, name: string): Promise<void> => { if (!shots) return; await page.waitForTimeout(900); await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true }); };
+
+/** All that the city's part of the page shows, or tells a screen reader. */
+const told = (page: Page): Promise<string> => page.evaluate(() => {
+  const root = document.querySelector<HTMLElement>('#city')!, out = [root.innerText];
+  for (const e of root.querySelectorAll('*')) if (e.checkVisibility()) for (const name of ['aria-label', 'aria-valuetext', 'title', 'alt']) out.push(e.getAttribute(name) ?? '');
+  return out.join('\n');
+});
+/** What the forecasters say of tomorrow evening in Delhi, as the page writes it. */
+const spoken = (ahead = 1): string[] => (['ai', 'physics', 'ours'] as const).map((who) => `${today.pm[who][delhi]![ahead - 1]!.toFixed(1)}°`);
+const sideways = (page: Page): Promise<number> => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const kept = (page: Page): Promise<{ day: number; city: string; temp: number; saw: boolean }[]> => page.evaluate(() => JSON.parse(localStorage.getItem('graded-forecast:bets') ?? '[]'));
+
+const VISITS: Record<string, () => Promise<void>> = {
+  async mouse() {
+    const say = says('By mouse'), { page, wrong } = await open({ viewport: { width: 1280, height: 900 } }, at(run, '21:30'));
+    const before = await told(page), numbers = spoken();
+    say(numbers.every((n) => !before.includes(n)) && !(await page.isVisible('#look')) && !(await page.locator('.said li').count()), 'no forecaster’s number for tomorrow is on screen or read out before the bet');
+    await page.waitForFunction(() => { const c = document.querySelector<HTMLCanvasElement>('#map canvas')!; return c.width > 0 && new Set(c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data).size > 100; });
+    say(true, 'the map is painted');
+    await picture(page, 'laptop-1-bet');
+    const slider = (await page.locator('.thermometer input').boundingBox())!, shown = () => page.innerText('.thermometer output'), first = await shown();
+    await page.mouse.move(slider.x + slider.width / 2, slider.y + slider.height / 2); await page.mouse.down(); await page.mouse.move(slider.x + slider.width * 0.7, slider.y + slider.height / 2, { steps: 5 }); await page.mouse.up();
+    const bet = await shown();
+    say(bet !== first, `the thermometer moves from ${first} to ${bet}`);
+    await page.click('text=Lock my bet');
+    const after = await told(page), [stored] = await kept(page);
+    say(numbers.every((n) => after.includes(n)) && after.includes(`Locked: ${bet}`), `once it is locked, all three forecasters show: ${numbers.join(', ')}`);
+    say(stored?.day === run + 1 && stored.temp === parseFloat(bet) && !stored.saw, 'the bet is kept on the device, for tomorrow');
+    await picture(page, 'laptop-2-locked');
+    await page.locator('#strips').scrollIntoViewIfNeeded();
+    const when = () => page.innerText('#when'), then = await when(), strips = (await page.locator('#strips').boundingBox())!;
+    await page.mouse.move(strips.x + strips.width * 0.6, strips.y + 60);
+    say((await when()) !== then, 'pointing at the strips moves the map to that hour');
+    await page.click('[data-city=mumbai]');
+    say((await page.inputValue('#pick')) !== String(delhi) && (await page.innerText('#bet')).includes('Mumbai'), 'a click on a city opens it');
+    for (const name of ['Rain', 'Wind', 'Physics model', 'Where they differ', 'Temperature', 'AI model']) await page.click(`.bar button:text-is("${name}")`);
+    await page.click('#play'); await page.waitForTimeout(500); await page.click('#play');
+    say(!wrong.length, wrong.length ? wrong.join(' | ') : 'nothing went wrong, and nothing was asked of another site');
+  },
+
+  async touch() {
+    const say = says('By touch'), { page, wrong } = await open({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true }, at(run, '20:00'), 'dark');
+    say((await sideways(page)) <= 0, 'the page fits 360 pixels');
+    await page.tap('[data-city=mumbai]');
+    say((await page.innerText('#go')) === 'Bet on Mumbai', 'a tap on a city opens it');
+    await page.tap('#go');
+    await page.waitForFunction(() => Math.abs(document.querySelector('#city')!.getBoundingClientRect().top) < 40);
+    say(true, 'the button on the map leads to the city');
+    const slider = (await page.locator('.thermometer input').boundingBox())!, shown = () => page.innerText('.thermometer output'), first = await shown();
+    await page.touchscreen.tap(slider.x + slider.width * 0.3, slider.y + slider.height / 2);
+    const bet = await shown();
+    say(bet !== first, `a tap moves the thermometer from ${first} to ${bet}`);
+    await page.tap('text=Lock my bet');
+    say((await page.innerText('#bet h2')) === `Locked: ${bet} in Mumbai`, 'the bet is locked');
+    await page.selectOption('#pick', { label: 'Delhi' }); await page.tap('text=Just show me the forecast');
+    say((await page.isVisible('#look')) && !(await kept(page)).some((b) => b.city === 'delhi'), 'a visitor who only wants the forecast gets it');
+    await picture(page, 'phone-1-forecast');
+    await page.tap('text=Play ten days in Delhi');
+    for (let day = 1; day <= 10; day++) {
+      await page.waitForFunction((n) => document.querySelector('.count')?.textContent === `Day ${n} of 10`, day);
+      const hidden = await page.innerText('#past');
+      if (/\b\d{1,2} \w+ \d{4}\b/.test(hidden) || hidden.includes('AI model') && day === 1) say(false, 'an old day gives itself away before its bet');
+      await page.tap('text=Lock it');
+      if (!/^That was \d+ \w+ \d{4}\. The airport read/.test(await page.innerText('#past .result'))) say(false, `old day ${day} is not graded`);
+      if (day === 2) await picture(page, 'phone-2-old-day');
+      await page.tap(day < 10 ? 'text=Next day' : 'text=See how you did');
+    }
+    say(/^You were off by .+° on average$/.test(await page.innerText('#past h3')) && (await page.locator('#past .scores tr').count()) === 5, `ten old days: ${(await page.innerText('#past h3')).toLowerCase()}`);
+    say((await sideways(page)) <= 0, 'the page still fits');
+    await picture(page, 'phone-3-ten-days');
+    say(!wrong.length, wrong.length ? wrong.join(' | ') : 'nothing went wrong, and nothing was asked of another site');
+  },
+
+  async keys() {
+    const say = says('By keys'), { page, wrong } = await open({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' }, at(run, '21:30'));
+    const on = () => page.evaluate(() => { const e = document.activeElement as HTMLElement; return e.getAttribute('aria-label') ?? e.innerText.trim() ?? ''; });
+    const walk = async (to: string) => { for (let n = 0; n < 90; n++) { await page.keyboard.press('Tab'); if ((await on()).startsWith(to)) return true; } return false; };
+    if (!(await walk('Your bet for Delhi'))) { say(false, 'the thermometer cannot be reached'); return; }
+    const spoke = () => page.evaluate(() => document.activeElement!.getAttribute('aria-valuetext')), first = await spoke();
+    for (let n = 0; n < 4; n++) await page.keyboard.press('ArrowRight');
+    say(parseFloat((await spoke())!) === parseFloat(first!) + 2, `four presses go from “${first}” to “${await spoke()}”`);
+    say(await walk('Lock my bet'), 'the button follows');
+    await page.keyboard.press('Enter');
+    say(/^Locked: /.test(await on()), `the focus lands on “${await on()}”`);
+    say(await walk('Play ten days'), 'the old days can be reached');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#past .thermometer');
+    say(await walk('Your bet for Delhi at 5:30 PM, in'), 'an old day has its thermometer');
+    await page.keyboard.press('ArrowLeft'); await walk('Lock it'); await page.keyboard.press('Enter');
+    say((await on()) === 'Next day' && (await page.innerText('#past [role=status]')).startsWith('That was'), 'its grade is announced, and the next day is one press away');
+    say(!wrong.length, wrong.length ? wrong.join(' | ') : 'nothing went wrong');
+  },
+
+  async graded() {
+    // The night is dated two days back, so that the bet falls on the last day whose reading is in the city's file.
+    const say = says('Coming back'), day = last;
+    files = dated(day - 1);
+    const { page, wrong, again } = await open({ viewport: { width: 1280, height: 900 } }, at(day - 1, '21:30'));
+    await page.focus('.thermometer input'); await page.keyboard.press('ArrowRight'); await page.click('text=Lock my bet');
+    const [bet] = await kept(page);
+    say(bet?.day === day && (await page.innerText('#mine')).includes('It is graded on'), `a bet of ${bet?.temp}° for ${textOf(day)} waits for its grade`);
+    files = packed;
+    await again(at(day + 1, '08:00'));
+    await page.waitForSelector('#mine .scores');
+    const read = today.last!.airport[1][delhi]!, mine = await page.innerText('#mine li');
+    say(mine.includes(`You said ${bet!.temp.toFixed(1)}° and the airport read ${read}°: off by ${Math.abs(bet!.temp - read).toFixed(1)}°`), mine);
+    await picture(page, 'laptop-3-graded');
+    say(!wrong.length, wrong.length ? wrong.join(' | ') : 'nothing went wrong');
+  },
+
+  async trouble() {
+    const say = says('In trouble');
+    files = (name) => (name.startsWith('map/') || name === 'league.json' ? null : packed(name));
+    const bare = await open({ viewport: { width: 1280, height: 900 } }, at(run, '21:30'));
+    await bare.page.click('text=Lock my bet');
+    say(await bare.page.isVisible('#strips path.line'), 'without the map’s files, the bet and the city’s forecast still work');
+    const before = asks.length;
+    await bare.page.click('#play'); await bare.page.waitForTimeout(1500);
+    say(asks.length === before, 'and while the time moves, the missing files are not asked for again and again');
+    await bare.page.close();
+    files = () => null;
+    const empty = await open({ viewport: { width: 360, height: 740 } }, at(run, '21:30'));
+    say((await empty.page.innerText('#notice')).startsWith('The forecast could not be loaded'), 'with nothing to load, the page says so');
+    files = packed;
+    const late = await open({ viewport: { width: 1280, height: 900 } }, at(run + 9, '12:00'));
+    say((await late.page.innerText('#notice')).startsWith('Last updated on') && (await late.page.innerText('#bet')).includes('too old to bet against'), 'nine days without a new run, the page gives the date of its forecast and takes no bet');
+    await late.page.click('text=Play ten days in Delhi');
+    say(await late.page.waitForSelector('#past .thermometer').then(() => true, () => false), 'the old days still work');
+  },
+};
+
+try {
+  for (const name of visits!.split(',')) { const visit = VISITS[name]; if (!visit) throw new Error(`There is no visit called ${name}.`); files = packed; await visit(); }
+} finally { await browser.close(); server.close(); }

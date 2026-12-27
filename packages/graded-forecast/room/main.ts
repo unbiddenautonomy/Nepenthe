@@ -1,0 +1,213 @@
+/** The room: a map and a city's forecast that share one time, a bet on tomorrow, ten old days, and the visitor's own record. */
+import placesFile from '../places.json' with { type: 'json' };
+import { lastOutcome, outcomeOf, spoken, tally, type Bet, type Outcome } from '../core/bets.ts';
+import { cityOfDay, closesAt, dayOf, indiaDay, openDay } from '../core/days.ts';
+import { openFiles, type Files } from '../core/files.ts';
+import { readCity, type City, type Columns, type League, type Place, type Today } from '../core/pack.ts';
+import { HOUR, hourAt, LAST, readLayer, startOf, wettest, widest, type Forecast, type Model } from '../core/weather.ts';
+import { Charts, type Ours } from './charts.ts';
+import { allBets, betOn, hasSeen, keepBet, sawForecast } from './keep.ts';
+import { byId, choice, html, say } from './make.ts';
+import { WeatherMap, type Colour } from './map.ts';
+import { PastDays } from './past.ts';
+import { scores } from './scores.ts';
+import { Thermometer } from './thermometer.ts';
+import { dayText, degrees, moment, NAMES, percent } from './words.ts';
+
+const places: readonly Place[] = placesFile, still = matchMedia('(prefers-reduced-motion: reduce)');
+/** On the builder's own machine the time can be set, so that a test can come back the next day. */
+const set = ['localhost', '127.0.0.1'].includes(location.hostname) ? new URLSearchParams(location.search).get('now') : null, began = Date.now();
+const now = (): number => (set ? Date.parse(set) + Date.now() - began : Date.now());
+const STALE = 36 * HOUR, EVENING = 12;
+/** The first of the day's runs has the evening's readings. */
+const GRADED = '7 AM';
+
+async function open(): Promise<void> {
+  const files = await openFiles(), [today, forecast] = await Promise.all([files.json<Today>('today.json'), files.json<Forecast>('forecast.json')]);
+  new Room(files, today, forecast);
+}
+
+class Room {
+  readonly #files: Files; readonly #today: Today; readonly #forecast: Forecast; readonly #map: WeatherMap; readonly #charts: Charts; readonly #past: PastDays; readonly #histories = new Map<string, Promise<City>>();
+  #league: League | null = null; #city: number; #hour: number; #days = 5; #playing = false; #last = 0;
+
+  constructor(files: Files, today: Today, forecast: Forecast) {
+    this.#files = files; this.#today = today; this.#forecast = forecast;
+    const asked = places.findIndex((p) => p.id === new URLSearchParams(location.search).get('city'));
+    this.#city = asked < 0 ? cityOfDay(openDay(now()), places.length) : asked;
+    this.#hour = Math.round(hourAt(forecast, now()));
+    this.#map = new WeatherMap(byId('map'), { places, forecast, still: () => still.matches, open: (n) => { this.#open(n); this.#map.near(n); }, layer: async (model, layer) => readLayer(forecast, await files.bytes(`map/${model}-${layer}.bin`)) });
+    this.#charts = new Charts(byId('strips'), forecast, (hour) => { this.#stop(); this.#at(hour); });
+    this.#past = new PastDays(byId('past-body'), this.#place, (id) => this.#history(id), Math.random);
+
+    choice<Colour>(byId('colour'), [['temperature', 'Temperature'], ['rain', 'Rain'], ['wind', 'Wind']], 'temperature', (colour) => { this.#map.set({ colour }); });
+    choice<Model | 'gap'>(byId('model'), [['ai', 'AI model'], ['physics', 'Physics model'], ['gap', 'Where they differ']], 'ai', (model) => { this.#map.set({ model }); });
+    choice<number>(byId('ahead'), [2, 5, 10, 15].map((d) => [d, `${d} days`] as const), this.#days, (days) => { this.#days = days; const [from, to] = this.#window(); if (this.#hour < from || this.#hour > to) this.#at(from); this.#showForecast(); });
+    const pick = byId<HTMLSelectElement>('pick'), hour = byId<HTMLInputElement>('hour');
+    pick.append(...places.map((p, n) => [p.name, n] as const).sort(([a], [b]) => a.localeCompare(b)).map(([name, n]) => html('option', { value: n }, name)));
+    pick.addEventListener('change', () => { this.#open(Number(pick.value)); this.#map.near(this.#city); });
+    hour.addEventListener('input', () => { this.#stop(); this.#at(Number(hour.value), true); });
+    byId('play').addEventListener('click', () => { if (this.#playing) this.#stop(); else { this.#playing = true; say(byId('play'), 'Pause'); if (this.#hour >= LAST - 1) this.#at(this.#now()); } });
+    byId('go').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); const city = byId('city'); city.focus({ preventScroll: true }); city.scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' }); });
+    new MutationObserver(() => { this.#map.recolour(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    this.#welcome();
+    this.#open(this.#city);
+    this.#at(this.#hour);
+    this.#map.set({ hour: this.#hour });
+    requestAnimationFrame((time) => { this.#last = time; this.#tick(time); });
+    void files.json<League>('league.json').then((league) => { this.#league = league; this.#trust(); }, () => {});
+    void this.#record();
+    document.documentElement.dataset['ready'] = '';
+  }
+
+  get #place(): Place { return places[this.#city]!; }
+  readonly #now = (): number => hourAt(this.#forecast, now());
+  #window(): [number, number] { const from = Math.max(0, Math.min(this.#now(), LAST - this.#days * 24)); return [from, from + this.#days * 24]; }
+  #history(id: string): Promise<City> {
+    const had = this.#histories.get(id) ?? Promise.all([this.#files.json<Columns>('columns.json'), this.#files.bytes(`city/${id}.bin`)]).then(([about, bytes]) => readCity(about, bytes));
+    this.#histories.set(id, had);
+    had.catch(() => { this.#histories.delete(id); });
+    return had;
+  }
+
+  /** Who was right on the last graded evening, in the city that opens. */
+  #welcome(): void {
+    const last = lastOutcome(this.#today, this.#city), old = now() - Date.parse(this.#today.saved_at ?? this.#forecast.run) > STALE;
+    if (last?.temp !== null && last?.temp !== undefined && last.said.ai !== null && last.said.physics !== null) {
+      const when = last.day === indiaDay(now()) - 1 ? 'Yesterday' : `On ${dayText(last.day)}`;
+      say(byId('lead'), `${when} at 5:30 PM, ${this.#place.name} airport read ${degrees(last.temp)}. The AI model had said ${degrees(last.said.ai, 1)}, and the physics model ${degrees(last.said.physics, 1)}. What will tomorrow bring?`);
+    }
+    byId('notice').hidden = !old;
+    if (old) say(byId('notice'), `Last updated on ${moment(Date.parse(this.#today.saved_at ?? this.#today.made_at))}. Newer forecasts have not arrived yet.`);
+  }
+
+  #open(n: number): void {
+    this.#city = n;
+    byId<HTMLSelectElement>('pick').value = String(n);
+    say(byId('go'), betOn(openDay(now()), this.#place.id) || hasSeen(openDay(now()), this.#place.id) ? `${this.#place.name}’s forecast` : `Bet on ${this.#place.name}`);
+    this.#map.set({ city: n });
+    this.#past.move(this.#place);
+    this.#showBet();
+    this.#trust();
+  }
+
+  #at(hour: number, typed = false): void {
+    this.#hour = Math.max(0, Math.min(LAST, hour));
+    const slider = byId<HTMLInputElement>('hour'), time = moment(startOf(this.#forecast) + Math.round(this.#hour) * HOUR);
+    if (!typed) slider.value = String(this.#hour);
+    slider.setAttribute('aria-valuetext', time);
+    say(byId('when'), time);
+    this.#map.set({ hour: this.#hour });
+    this.#charts.at(this.#hour);
+    // From the midnight on which tomorrow begins, the map shows every city's forecast for the day that is open.
+    const tomorrow = openDay(now());
+    if (startOf(this.#forecast) + this.#hour * HOUR >= closesAt(tomorrow)) sawForecast(tomorrow, '*');
+  }
+
+  #stop(): void { this.#playing = false; say(byId('play'), 'Play'); }
+
+  readonly #tick = (time: number): void => {
+    const passed = time - this.#last;
+    this.#last = time;
+    if (this.#playing) this.#at(this.#hour >= LAST ? this.#now() : this.#hour + (Math.min(60, passed) / 1000) * 7);
+    this.#map.frame(passed);
+    requestAnimationFrame(this.#tick);
+  };
+
+  // --- The bet on tomorrow -----------------------------------------------------------------------------------------------
+  #showBet(): void {
+    const day = openDay(now()), place = this.#place, bet = betOn(day, place.id), said = spoken(this.#today, this.#city, now()), at = byId('bet');
+    byId('look').hidden = !bet && !!said && !hasSeen(day, place.id);
+    if (!byId('look').hidden) { sawForecast(day, place.id); this.#showForecast(); }
+    if (!said) { at.replaceChildren(html('p', { class: 'soft' }, 'The newest forecast here is too old to bet against. The old days below still work.')); return; }
+    if (bet) { this.#showLocked(bet); return; }
+    if (hasSeen(day, place.id)) {
+      const more = html('button', { type: 'button', class: 'btn' }, `Bet on ${place.name} tomorrow`);
+      more.addEventListener('click', () => { this.#ask(true); });
+      at.replaceChildren(html('div', { class: 'row' }, more));
+      return;
+    }
+    this.#ask(false);
+  }
+
+  #ask(saw: boolean): void {
+    const day = openDay(now()), place = this.#place, city = this.#city, meter = new Thermometer(`Your bet for ${place.name} at 5:30 PM tomorrow, in degrees`), last = lastOutcome(this.#today, city), before = last?.temp ?? null, when = !last ? '' : last.day === day - 1 ? 'Today' : last.day === day - 2 ? 'Yesterday' : dayText(last.day);
+    const lock = html('button', { type: 'button', class: 'btn fill' }, 'Lock my bet'), skip = html('button', { type: 'button', class: 'btn' }, 'Just show me the forecast'), chance = html('input', { type: 'range', min: 0, max: 100, step: 5, value: 20, id: 'chance' }), told = html('output', { for: 'chance' }, '20%');
+    chance.addEventListener('input', () => { say(told, `${chance.value}%`); });
+    // The scale is laid around the last reading, or where there is none around 26°, so that it gives no forecast away.
+    meter.ask(before === null ? null : { temp: before, name: `${when} at 5:30 PM` }, before ?? 26);
+    byId('bet').replaceChildren(
+      html('h2', {}, `How warm will ${place.name} be tomorrow at 5:30 PM?`),
+      html('p', { class: 'soft' }, `${dayText(day)}.${before === null ? '' : ` ${last!.day < day - 2 ? 'On ' : ''}${when} at that hour the airport read ${degrees(before)}.`} A locked bet stays as it is.`),
+      meter.root,
+      ...(place.rain ? [html('div', { class: 'rain-bet' }, html('label', { for: 'chance' }, 'How likely is rain?'), told, chance)] : []),
+      html('div', { class: 'row' }, lock, ...(saw ? [] : [skip])));
+    skip.addEventListener('click', () => { sawForecast(day, place.id); this.#showBet(); });
+    lock.addEventListener('click', () => {
+      // Midnight may have passed while the page stood open.
+      if (openDay(now()) !== day) { this.#showBet(); return; }
+      const bet: Bet = { day, city: place.id, temp: meter.temp, rain: place.rain ? Number(chance.value) / 100 : null, saw: saw || hasSeen(day, place.id) };
+      keepBet(bet);
+      this.#showBet();
+      byId('bet').querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+      void this.#record();
+    });
+  }
+
+  #showLocked(bet: Bet): void {
+    const said = spoken(this.#today, this.#city, now())!, meter = new Thermometer('Your bet, which is locked'), gap = { ai: said.said.ai === null ? null : bet.temp - said.said.ai, physics: said.said.physics === null ? null : bet.temp - said.said.physics };
+    const near = (['ai', 'physics'] as const).filter((r) => gap[r] !== null).sort((a, b) => Math.abs(gap[a]!) - Math.abs(gap[b]!))[0];
+    meter.ask(null, bet.temp);
+    meter.reveal({ said: said.said, half: said.half });
+    const wet = bet.rain === null ? '' : ` You put the chance of rain at ${percent(bet.rain)}, and ECMWF’s ensemble at ${percent(this.#today.rain.ensemble[this.#city]?.[said.ahead - 1])}.`;
+    byId('bet').replaceChildren(html('h2', { tabindex: -1 }, `Locked: ${degrees(bet.temp, 1)} in ${this.#place.name}`), html('p', { class: 'soft' }, `${near ? `You are closest to the ${NAMES[near]}.` : ''}${wet} The airport grades it on ${dayText(bet.day + 1)}, from about ${GRADED}.`), meter.root);
+  }
+
+  // --- The city's forecast ----------------------------------------------------------------------------------------------
+  #showForecast(): void {
+    const [from, to] = this.#window(), f = this.#forecast, run = dayOf(this.#today.run) - dayOf(f.run), ours: Ours[] = [], city = this.#city;
+    for (const [slot, hour] of [['am', 0], ['pm', EVENING]] as const) this.#today[slot].ours[city]?.forEach((temp, l) => { if (temp !== null) ours.push({ hour: (run + l + 1) * 24 + hour, temp, half: this.#today[slot].half[city]?.[l] ?? null }); });
+    const bet = betOn(openDay(now()), this.#place.id);
+    this.#charts.show({ city, name: this.#place.name, from, to, ours, bet: bet ? { hour: (bet.day - dayOf(f.run)) * 24 + EVENING, temp: bet.temp } : null });
+    this.#charts.at(this.#hour);
+    const apart = widest(f, city, from, to), wet = wettest(f, city, from, to), days = this.#days === 2 ? 'two days' : `${this.#days} days`, when = (hour: number) => moment(startOf(f) + hour * HOUR);
+    const one = !apart ? '' : Math.abs(apart.ai - apart.physics) < 1.5 ? `Both models agree to within 1.5° for the next ${days}.` : `The models differ most on ${when(apart.hour)}: physics says ${degrees(apart.physics)} and AI says ${degrees(apart.ai)}.`;
+    const two = !wet ? '' : wet.chance < 15 ? ` Rain is unlikely: ${wet.chance}% at most on any day.` : ` Rain is likeliest on ${dayText(dayOf(f.run) + Math.floor(wet.hour / 24))}, at ${wet.chance}%.`;
+    say(byId('says'), one + two);
+  }
+
+  #trust(): void {
+    const t = this.#league?.temperature.replayed.airport;
+    if (!t) return;
+    const of = (name: 'physics' | 'ai' | 'ours', lead: number) => degrees(t.cities.average[t.forecasters.indexOf(name)]?.[lead - 1]?.[this.#city], 1);
+    say(byId('trust'), `How far to trust it in ${this.#place.name}: one day ahead, the physics model has missed the temperature by ${of('physics', 1)} on average, the AI model by ${of('ai', 1)} and our correction by ${of('ours', 1)}. Five days ahead it is ${of('physics', 5)}, ${of('ai', 5)} and ${of('ours', 5)}. Only temperature and rain are graded, up to five days ahead.`);
+  }
+
+  // --- The visitor's own record -------------------------------------------------------------------------------------------
+  async #record(): Promise<void> {
+    const bets = [...allBets()].sort((a, b) => b.day - a.day), at = byId('mine');
+    at.hidden = !bets.length;
+    if (!bets.length) return;
+    const lasted = this.#today.last ? dayOf(this.#today.last.day) : 0;
+    const known = await Promise.all(bets.map(async (bet) => {
+      const n = places.findIndex((p) => p.id === bet.city);
+      if (n < 0 || bet.day > lasted) return { bet, outcome: null as Outcome | null };
+      return { bet, outcome: await this.#history(bet.city).then((city) => outcomeOf(city, bet.day), () => null) };
+    }));
+    const graded = known.flatMap(({ bet, outcome }) => (outcome && outcome.temp !== null ? [{ temp: bet.temp, outcome }] : [])), score = tally(graded);
+    const line = ({ bet, outcome }: (typeof known)[number]) => {
+      const name = places.find((p) => p.id === bet.city)?.name ?? bet.city;
+      const rain = bet.rain === null || !outcome || outcome.rain === null ? '' : ` You put rain at ${percent(bet.rain)}, and it ${outcome.rain ? 'rained' : 'stayed dry'}.`;
+      return html('li', {}, html('b', {}, `${dayText(bet.day)}, ${name}. `), outcome?.temp !== null && outcome?.temp !== undefined ? `You said ${degrees(bet.temp, 1)} and the airport read ${degrees(outcome.temp)}: off by ${degrees(Math.abs(bet.temp - outcome.temp), 1)}. The AI model was off by ${degrees(outcome.said.ai === null ? null : Math.abs(outcome.said.ai - outcome.temp), 1)}.${rain}`
+        : bet.day <= lasted ? `You said ${degrees(bet.temp, 1)}. The airport sent no report for this hour, so nobody is graded.` : `You said ${degrees(bet.temp, 1)}. It is graded on ${dayText(bet.day + 1)}, from about ${GRADED}.`);
+    };
+    byId('mine-body').replaceChildren(html('ul', { class: 'bets' }, ...known.slice(0, 12).map(line)), ...(score ? [scores(score)] : []), html('p', { class: 'soft' }, 'Your bets stay on this device.'));
+  }
+}
+
+open().catch((error: unknown) => {
+  console.error(error);
+  byId('notice').hidden = false;
+  say(byId('notice'), 'The forecast could not be loaded. Reload the page to try again.');
+});

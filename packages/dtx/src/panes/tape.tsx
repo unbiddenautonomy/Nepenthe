@@ -1,4 +1,4 @@
-import { For, Show, type JSX } from 'solid-js';
+import { createResource, For, Show, type JSX } from 'solid-js';
 import type { Print } from '../contract/feed.ts';
 import { byPrice, largest, standsOut } from '../desk/tape.ts';
 import { timeText, type Rows } from '../desk/table.ts';
@@ -16,7 +16,9 @@ export const TapeOf = (p: { of: readonly Print[]; fast: boolean; many?: number }
 export function Tape(p: { at: PaneUse }): JSX.Element {
   const { prints, fast } = createBook(p.at.name, p.at.shown);
   p.at.tell((): Rows => ({ title: 'tape', of: p.at.name(), heads: [{ name: 'Time', as: 'time' }, { name: 'Price', as: 'price' }, { name: 'Shares', as: 'count' }, { name: 'Who arrived', as: 'text' }], rows: prints().map((t) => [t.time, t.px, t.qty, WHO[t.side]]) }));
-  return <TapeOf of={prints()} fast={fast()} />;
+  // While the desk looks back, the tape shows the trades that led up to that moment.
+  const at = useShell(), [then] = createResource(() => (p.at.shown() && at.past() !== undefined ? { id: p.at.name(), to: at.past()! + 1 } : undefined), async ({ id, to }) => ({ to, prints: (await at.feed.prints(id, to - COVERS * 2, to)).reverse() }));
+  return <Show when={at.past() !== undefined && then.latest} fallback={<TapeOf of={prints()} fast={fast()} />}>{(t) => <div class="looked"><p class="quiet">Up to {timeText(t().to - 1, 'clock')}</p><Prints of={t().prints} many={DRAWN} /></div>}</Show>;
 }
 
 function Prints(p: { of: readonly Print[]; many: number }): JSX.Element {

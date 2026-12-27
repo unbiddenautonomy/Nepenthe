@@ -24,6 +24,8 @@ async function open(name: string, more: BrowserContextOptions = {}, at = '/index
     CanvasRenderingContext2D.prototype.fillText = function (this: CanvasRenderingContext2D, ...a: Parameters<typeof fill>) { drawn.add(a[0]); fill.apply(this, a); };
     Object.assign(globalThis, { drawn });
   });
+  // One speed, so that the desk stands where the test expects it. The director has a test of its own.
+  await page.addInitScript(() => { try { if (!localStorage.getItem('dtx')) localStorage.setItem('dtx', '{"v":1,"pace":5}'); } catch { /* A page with nowhere to keep things. */ } });
   await page.goto(url + at);
   await page.locator('.frame').first().waitFor();
   return page;

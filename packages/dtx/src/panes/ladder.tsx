@@ -100,6 +100,8 @@ function Rungs(p: { at: PaneUse; phone?: boolean }): JSX.Element {
     from = { y: e.clientY, middle: middle() ?? down(last()), ...(order ? { order } : {}) };
   };
   const pull = (e: PointerEvent) => {
+    // Where a press sends an order at once, the price holds still for the hand that is over it.
+    if (at.arranged().rules.click && e.pointerType === 'mouse') at.touch(p.at.name());
     if (!from) return;
     if (!slid && Math.abs(e.clientY - from.y) < SLIP) return;
     if (!slid) list.setPointerCapture(e.pointerId);

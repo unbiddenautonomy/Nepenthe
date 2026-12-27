@@ -1,9 +1,11 @@
 /** The keys: what is written on a key, the list of them all, and the pane where they can be moved. */
 import { createSignal, For, Show, type JSX } from 'solid-js';
 import { ACTION_NAMES, ACTIONS, actionOn, keyFor, pressed, TAKEN, written, type Action } from '../desk/keys.ts';
-import { useShell } from './state.ts';
+import { useShell, type Shell } from './state.ts';
 
 export const onMac = /Mac|iPhone|iPad/.test(navigator.platform);
+/** A key by its name, for a title. */
+export const keyName = (at: Shell, of: Action): string => written(keyFor(of, at.arranged().keys), onMac);
 export const KeyFor = (p: { of: Action }): JSX.Element => { const at = useShell(); return <kbd>{written(keyFor(p.of, at.arranged().keys), onMac)}</kbd>; };
 
 const PARTS = ['Trade', 'Chart', 'Panes', 'Time', 'Desk'] as const;

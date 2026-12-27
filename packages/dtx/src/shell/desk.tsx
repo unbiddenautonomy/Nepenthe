@@ -1,6 +1,7 @@
 /** The whole desk: the strip, the workspace keys and the floor, dressed as the visitor likes, with every key they can press. */
 import { createEffect, createSignal, For, onCleanup, onMount, Show, type JSX } from 'solid-js';
 import type { Desk as Market } from '../contract/connect.ts';
+import type { Time } from '../contract/feed.ts';
 import { actionOn, pressed, type Action } from '../desk/keys.ts';
 import { panesOf, sizeOf } from '../desk/layout.ts';
 import { SPACES, type Space } from '../desk/spaces.ts';
@@ -14,6 +15,7 @@ import { Floor, type Steps } from './floor.tsx';
 import { KeyFor, KeyList } from './keys.tsx';
 import { LookPanel } from './look.tsx';
 import { Peek } from './peek.tsx';
+import { Ribbon, SquawkLine } from './ribbon.tsx';
 import { createShell, ShellContext, useShell, type Shelf } from './state.ts';
 import { Strip } from './strip.tsx';
 
@@ -41,7 +43,7 @@ function Wall(): JSX.Element {
   const does: Record<Action, () => void> = {
     lens: onChart((id) => { turnLens(at, id, 1); }), lensBefore: onChart((id) => { turnLens(at, id, -1); }), studies: onChart((id) => { chartAt(id).setMenu('studies'); }), draw: onChart((id) => { at.hold(id, { tools: !(at.holds(id).tools ?? chartAt(id).wide()) }); }),
     command: () => document.dispatchEvent(new Event('dtx:command')), commandToo: () => document.dispatchEvent(new Event('dtx:command')), keys: () => setListing(!listing()), undo: at.undo, redo: at.redo,
-    pause: at.pause, step: () => at.step(1), faster: () => at.pace(1), slower: () => at.pace(-1),
+    pause: at.pause, step: () => at.step(1), skip: at.skip, direct: at.direct, now: () => at.lookBack(undefined), faster: () => at.pace(1), slower: () => at.pace(-1),
     buy: () => trade('buy'), sell: () => trade('sell'), depth: () => { at.open('Q', { name: at.nameIn(at.here()) }); }, chart: () => { at.open('GP', { name: at.nameIn(at.here()) }); },
     zoom: () => at.zoom(), flip: () => at.flip(), close: () => at.shut(at.focused()),
     left: () => steps.step('left'), right: () => steps.step('right'), up: () => steps.step('up'), down: () => steps.step('down'),
@@ -51,7 +53,7 @@ function Wall(): JSX.Element {
     const press = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement, typing = el.matches('input,textarea,select,[contenteditable]'), key = pressed(e);
       if (!key || e.defaultPrevented) return;
-      if (key === 'Escape') { if (listing()) setListing(false); else if (at.zoomed()) at.zoom(); return; }
+      if (key === 'Escape') { if (listing()) setListing(false); else if (at.past() !== undefined) at.lookBack(undefined); else if (at.zoomed()) at.zoom(); return; }
       // While a field has the keyboard, only a key held with Ctrl or Command is the desk's, and undo there is the field's own.
       const action = actionOn(key, at.arranged().keys);
       if (typing && !(key.startsWith('Mod+') && action && action !== 'undo' && action !== 'redo')) return;
@@ -66,7 +68,7 @@ function Wall(): JSX.Element {
   });
   return (
     <div class="desk" data-zoomed={at.zoomed() ? '' : undefined}>
-      <Strip /><Rail keys={() => setListing(!listing())} /><Floor steps={(s) => { steps = s; }} /><Peek />
+      <Strip /><Rail keys={() => setListing(!listing())} /><Floor steps={(s) => { steps = s; }} /><SquawkLine /><Ribbon /><Peek />
       <Show when={listing()}><aside class="allkeys" aria-label="Keys"><header><h2>Keys</h2><span class="quiet">{PANES[at.here()?.kind ?? 'SOON']!.title} has the keyboard</span><button class="tool words" onClick={() => { setListing(false); at.open('KEYS'); }}>Move a key</button><button class="tool" aria-label="Close" onClick={() => setListing(false)}><Icon of="close" /></button></header><KeyList fixed /></aside></Show>
     </div>
   );
@@ -85,7 +87,8 @@ function Frame(): JSX.Element {
   return <Show when={pocket()} fallback={<Wall />}><Pocket desk={at} /></Show>;
 }
 
-export function Desk(p: { market: Market; shelf?: Shelf; link?: Space }): JSX.Element {
+/** `from` is the time at which the visit begins, when the day has already run for a while. */
+export function Desk(p: { market: Market; shelf?: Shelf; link?: Space; from?: Time }): JSX.Element {
   nameFrom(p.market.feed.about);
-  return <ShellContext.Provider value={createShell(p.market, p.shelf, p.link)}><Frame /></ShellContext.Provider>;
+  return <ShellContext.Provider value={createShell(p.market, { shelf: p.shelf, link: p.link, from: p.from })}><Frame /></ShellContext.Provider>;
 }

@@ -2,22 +2,24 @@
 import { batch, createContext, createEffect, createMemo, createSignal, getOwner, onCleanup, runWithOwner, untrack, useContext, type Accessor } from 'solid-js';
 import type { Account, Exits, Order, Product } from '../contract/broker.ts';
 import type { Desk } from '../contract/connect.ts';
-import type { Clock, Instrument, Interval, Level, Print, Quote, Time } from '../contract/feed.ts';
+import type { Cares, Cause, Clock, Headline, Instrument, Interval, Level, Print, Quote, Time } from '../contract/feed.ts';
 import { lensNames, studiesOf, type Drawing, type StudyAt } from '../desk/charts.ts';
 import type { Draft } from '../desk/command.ts';
 import { functionOf } from '../desk/functions.ts';
+import { coming, happened, type Coming, type Happening } from '../desk/happened.ts';
 import { again, back, fresh, note, type History } from '../desk/history.ts';
 import type { Keys } from '../desk/keys.ts';
 import { add, change, close, dock, grow, panesOf, show, stacksOf, stackWith, type Group, type Node, type PaneAt } from '../desk/layout.ts';
-import { read, renamed, type Arranged, type Carries, type Look, type Saved } from '../desk/saved.ts';
+import { read, renamed, SPEEDS, type Arranged, type Carries, type Look, type Saved, type Speed } from '../desk/saved.ts';
 import { ACCOUNT, ACCOUNT_TALL, SPACES, spaceAsMade, type Content, type Space } from '../desk/spaces.ts';
 import type { Rules } from '../desk/plan.ts';
 import { Queues } from '../desk/queue.ts';
+import { Ran } from '../desk/ran.ts';
+import { Squawk, type Line } from '../desk/squawk.ts';
 import type { Rows } from '../desk/table.ts';
 import { count, groupBy, rupees } from '../ui/figures.tsx';
 import { named } from '../ui/mark.ts';
 
-export const SPEEDS = [1, 5, 20, 60, 120] as const;
 type Linked = Exclude<Group, 0>;
 /** Where the crosshair is and which dates are in view, passed along a link. `by` is the pane it came from. */
 export interface Cross { time: Time; price: number; by: string }
@@ -28,10 +30,17 @@ export interface Shelf { read(): string | null; write(text: string): void }
 const FIRST = 'RELIANCE';
 /** Above this pace nobody can follow each change, so panes draw a few times a second, the tape gives a summary, and no click sends an order. */
 export const TOO_FAST = 10;
+/** Panes whose name the visitor is watching for as long as they are open. */
+const WATCHING = new Set(['GP', 'LAD', 'Q', 'TAPE', 'TICKET']);
+/** Real milliseconds after the last touch for which a ticket still counts as in hand. */
+const IN_HAND = 12_000;
+/** From this width, and below this height, the ladder and the ticket each get a column. */
+const SIDE_BY_SIDE = { wide: 1400, tall: 1080 };
 /** Levels of each side in which an order's place is followed. */
 const QUEUED = 20;
 
-export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, link?: Space) {
+/** `from` is when the visit begins. What the day brought before it is on the timeline, and is not called out. */
+export function createShell({ feed, broker, controls }: Desk, { shelf, link, from = 0 }: { shelf?: Shelf | undefined; link?: Space | undefined; from?: Time | undefined } = {}) {
   const owner = getOwner(), { about } = feed, instruments = new Map(about.instruments.map((i) => [i.id, i])), exists = (id: string) => (instruments.has(id) ? id : FIRST);
   const saved = read(shelf?.read(), instruments.has(FIRST) ? FIRST : about.instruments[0]!.id);
   const [arranged, setArranged] = createSignal<Arranged>(saved.arranged), [content, setContent] = createSignal(saved.content), [groups, setGroups] = createSignal(saved.groups), [space, setSpace] = createSignal(saved.space);
@@ -41,7 +50,9 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
   const [dressed, setDressed] = createSignal(0);
   /** `keep` only turns the order that is there to the other side. */
   const [draft, setDraft] = createSignal<Draft & { asked: number; keep?: true }>();
-  let history: History<Arranged> = fresh(), hush: ReturnType<typeof setTimeout> | undefined, made = 0, speed = 5;
+  let history: History<Arranged> = fresh(), hush: ReturnType<typeof setTimeout> | undefined, made = 0;
+  /** The speed the visitor holds, or nothing while the director drives. */
+  const [held, setHeld] = createSignal(saved.pace);
   onCleanup(feed.onClock(setClock));
   onCleanup(broker.onAccount(setAccount));
 
@@ -54,7 +65,7 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
 
   createEffect(() => { groupBy(look().grouping); });
   // Only panes that some layout still has are remembered, along with any that undo could bring back in this visit.
-  createEffect(() => { const now: Saved = { v: 1, arranged: arranged(), content: content(), groups: groups(), space: space() }; shelf?.write(JSON.stringify(now)); });
+  createEffect(() => { const now: Saved = { v: 1, arranged: arranged(), content: content(), groups: groups(), space: space(), ...(held() ? { pace: held()! } : {}) }; shelf?.write(JSON.stringify(now)); });
 
   /** Every change that undo covers comes through here. `run` joins the steps of one drag. */
   function alter(what: string, to: Partial<Arranged>, run = false): void { const was = arranged(); history = note(history, was, what, run); setArranged({ ...was, ...to }); }
@@ -98,7 +109,8 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
     if (account) return grow(add(now, pane, account), account, 'column', ACCOUNT_TALL);
     // The ticket and the ladder are used together, so neither hides the other.
     const other = { TICKET: 'LAD', LAD: 'TICKET' }[pane.kind], beside = other && stacksOf(now).find((s) => s.panes.some((p) => p.kind === other))?.id;
-    if (beside) return add(now, pane, beside, pane.kind === 'LAD' ? 'bottom' : 'top');
+    // A ladder is worth having for its rows, so on a laptop it stands beside the ticket at its full height. A high window has room for both in one column, and a narrow one has no width to give.
+    if (beside) return innerWidth >= SIDE_BY_SIDE.wide && innerHeight < SIDE_BY_SIDE.tall ? dock(now, pane, 280) : add(now, pane, beside, pane.kind === 'LAD' ? 'bottom' : 'top');
     // The list of functions is long and wide, so it goes over a chart when there is one.
     return other ? dock(now, pane, 296) : add(now, pane, (pane.kind === 'HELP' && stacksOf(now).find((s) => s.panes.some((p) => p.kind === 'GP'))?.id) || mine || '');
   }
@@ -180,6 +192,38 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
   /** About how many shares stand before an order of the visitor's. */
   const aheadOf = (o: Order): number | undefined => { moved(); return lines.get(o.request.instrument)?.of(o.id); };
 
+  // The director is told what the visitor is watching: the name in front, those in open panes and on their own lists, and the lines they drew.
+  const [hand, setHand] = createSignal<string>(), [most, setMost] = createSignal<number>();
+  let letGo: ReturnType<typeof setTimeout> | undefined;
+  /** Whoever fills in a ticket wants the price to hold still, so time slows until the hand has been off it for a while. */
+  const touch = (name: string | undefined): void => { clearTimeout(letGo); setHand(name); if (name) letGo = setTimeout(() => setHand(undefined), IN_HAND); };
+  onCleanup(() => { clearTimeout(letGo); });
+  const cares = createMemo((): Cares => {
+    const names = [...new Set([groups()[1].name, ...panesOf(root()).filter((p) => WATCHING.has(p.kind)).map(nameIn), ...arranged().lists.flatMap((l) => l.ids)])].filter((id) => instruments.has(id));
+    return { names, levels: names.flatMap((id) => drawingsOn(id).filter((d) => d.of === 'level').map((d) => ({ id, px: Math.round(d.at[0]!.price) }))), ...(hand() ? { writing: hand()! } : {}), ...(most() ? { most: most()! } : {}) };
+  }, undefined, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+  createEffect(() => { controls?.care(cares()); });
+
+  // What the day has brought, in sentences. Each new one is called out on the squawk line, one at a time.
+  const words = { named, count, rupees }, squawk = new Squawk(), toldKeys = new Set<string>(), [news, setNews] = createSignal<readonly Headline[]>(feed.news()), [causes, setCauses] = createSignal<readonly Cause[]>([]), [line, setLine] = createSignal<Line>();
+  onCleanup(feed.onNews(setNews));
+  const phase = createMemo(() => clock().phase), cause = createMemo(() => clock().cause, undefined, { equals: (a, b) => a?.of === b?.of && a?.time === b?.time && a?.id === b?.id });
+  createEffect(() => { const c = cause(); if (c) setCauses((all) => [...all, c]); });
+  const orders = createMemo(() => account().orders, undefined, { equals: (a, b) => a.length === b.length && a.every((o, i) => { const x = b[i]!; return o.state === x.state && o.filled === x.filled && o.request.price === x.request.price && o.request.trigger === x.request.trigger; }) });
+  const watched = createMemo(() => new Set([...cares().names, ...orders().map((o) => o.request.instrument)]), undefined, { equals: (a, b) => a.size === b.size && [...a].every((x) => b.has(x)) });
+  const story = createMemo((): readonly Happening[] => { phase(); return happened(feed.clock().time, { day: about.day, account: { orders: orders(), fills: broker.account().fills }, news: news().filter((h) => !h.instrument || watched().has(h.instrument)), causes: causes(), lines: new Set(cares().levels.map((l) => `${l.id} ${l.px}`)) }, words); });
+  const ahead = createMemo((): readonly Coming[] => { phase(); return coming(feed.clock().time, about.day, broker.squareOff, about.due, words); });
+  let turning: ReturnType<typeof setTimeout> | undefined;
+  const callOut = () => { const now = performance.now(); setLine(squawk.at(now)); clearTimeout(turning); const wait = squawk.next(now); if (wait !== undefined) turning = setTimeout(callOut, wait + 10); };
+  onCleanup(() => { clearTimeout(turning); });
+  createEffect(() => { let any = false; for (const h of story()) { if (toldKeys.has(h.key)) continue; toldKeys.add(h.key); if (h.time >= from) { squawk.push(h, performance.now()); any = true; } } if (any) callOut(); });
+
+  // How the day ran, for the timeline.
+  const ran = new Ran(from), [drawn, setDrawn] = createSignal(0);
+  createEffect(() => { if (ran.hear(clock(), account().funds.worth)) setDrawn((n) => n + 1); });
+  /** The moment the desk is looking back at. The market goes on meanwhile. */
+  const [past, setPast] = createSignal<Time>(), lookBack = (time: Time | undefined) => { setPast(time === undefined ? undefined : Math.max(about.day[0]!.from, Math.min(feed.clock().time, Math.round(time)))); };
+
   // The day of a name as a line, a point for every five minutes. Quotes carry it on, so the feed is asked only for what came before.
   const sparks = new Map<string, Accessor<readonly number[]>>(), STRETCH = 300;
   function sparkOf(id: string): Accessor<readonly number[]> {
@@ -202,10 +246,14 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
     if (Object.keys(studies).length) setArranged((a) => ({ ...a, studies: { ...a.studies, ...studies }, lenses: [...a.lenses, ...[...theirs].map(([name, s]) => ({ name, studies: [...s] }))] }));
   }
 
-  const run = (to: number) => { if (!controls) { say('This feed runs on its own clock'); return; } if (to > 0) speed = to; controls.speed(to); };
+  const paused = createMemo(() => clock().speed === 0);
+  const turns = (does: (c: NonNullable<typeof controls>) => void) => { if (controls) does(controls); else say('This feed runs on its own clock'); };
+  /** Holds one speed. */
+  const run = (to: Speed) => turns((c) => { setHeld(to); c.speed(to); }), direct = () => turns((c) => { setHeld(undefined); c.direct(); }), goOn = () => turns((c) => { const to = held(); if (to === undefined) c.direct(); else c.speed(to); });
   return {
     feed, broker, controls, about, simulated: about.simulated, instrument: (id: string): Instrument => instruments.get(id)!, has: (id: string) => instruments.has(id),
-    arranged, look, night, root, space, visited, rootOf, focused, zoomed, flipped, said, clock, account, draft, groups, holds, hold, say, alter, list, arrange, front, open, shut, pick, paneOf, here, nameIn, intervalOf, setIntervalOf, fill, write, turnTo, strike, aheadOf, writing, setWriting, qty, setQty, product, setProduct, lit, setLit, lensOf, studiesOn, restudy, keepLens, dropLens, drawingsOn, draw, quoteOf, sparkOf, setFocused, freshId, dressed,
+    arranged, look, night, root, space, visited, rootOf, focused, zoomed, flipped, said, clock, account, draft, groups, holds, hold, say, alter, list, arrange, front, open, shut, pick, paneOf, here, nameIn, intervalOf, setIntervalOf, fill, write, turnTo, strike, aheadOf, writing, setWriting, qty, setQty, product, setProduct, lit, setLit, lensOf, studiesOn, restudy, keepLens, dropLens, drawingsOn, draw, quoteOf, sparkOf, setFocused, freshId, dressed, touch, story, ahead, watched, news, line, words, past, lookBack, held, setMost,
+    ran: () => { drawn(); return ran; },
     /** Said once the page has its new colours, so that a canvas can read them. */
     dressedNow: () => setDressed((n) => n + 1),
     /** Turns to a workspace. */
@@ -222,15 +270,18 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
     lay: (what: string, laid: Space) => { const mine = renamed(laid, freshId()); batch(() => { arrange(what, mine.root); unpack(mine); setZoomed(undefined); setFocused(panesOf(mine.root)[0]?.id ?? ''); }); },
     /** The workspace as it stands, to be kept or sent. */
     laid: (): Space | undefined => { const now = root(); return now && { root: now, content: Object.fromEntries(panesOf(now).flatMap((p) => { const sets = Object.fromEntries(Object.entries(arranged().studies).flatMap(([k, s]) => (k.startsWith(`${p.id}/`) ? [[k.slice(p.id.length + 1), s]] : []))), lens = lensOf(p.id); if (arranged().lenses.some((l) => l.name === lens)) sets[lens] = [...studiesOn(p.id)]; const c = { ...holds(p.id), ...(Object.keys(sets).length ? { sets } : {}) }; return Object.keys(c).length ? [[p.id, c]] : []; })) }; },
-    paused: () => clock().speed === 0, pause: () => run(clock().speed === 0 ? speed : 0), run,
-    pace: (way: 1 | -1) => { const at = SPEEDS.indexOf(speed as (typeof SPEEDS)[number]); run(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, at + way))]!); },
+    paused, pause: () => { if (clock().speed === 0) goOn(); else turns((c) => c.speed(0)); }, run, direct, skip: () => turns((c) => c.skip()),
+    /** Holds the speed it runs at, or the nearest one below that can be held. */
+    holdPace: () => run(SPEEDS.findLast((s) => s <= clock().speed) ?? SPEEDS[0]),
+    /** Holds the next speed up or down from the one it runs at. */
+    pace: (way: 1 | -1) => { const now = held() ?? clock().speed; run((way > 0 ? SPEEDS.find((s) => s > now) : SPEEDS.findLast((s) => s < now)) ?? SPEEDS[way > 0 ? SPEEDS.length - 1 : 0]!); },
     step: (seconds: number) => { if (controls) { if (clock().speed) controls.speed(0); controls.step(seconds); } },
     /** What a link passes on besides names. A pane hears what others in its group did, when the group carries it. */
     cross: (id: string): Cross | undefined => { const p = paneOf(id), c = p?.link ? cross()[p.link] : undefined; return p?.link && arranged().carries[p.link].crosshair && c?.by !== id ? c : undefined; },
     point: (id: string, at: { time: Time; price: number } | undefined) => { const link = untrack(() => paneOf(id)?.link); if (link) setCross((all) => ({ ...all, [link]: at && { ...at, by: id } })); },
     range: (id: string): Range | undefined => { const p = paneOf(id), r = p?.link ? range()[p.link] : undefined; return p?.link && arranged().carries[p.link].range && r?.by !== id ? r : undefined; },
     rangeTo: (id: string, from: Time, to: Time) => { const link = untrack(() => paneOf(id)?.link); if (link) setRange((all) => ({ ...all, [link]: { from, to, by: id } })); },
-    start: () => { if (link) { const mine = renamed(link, freshId()); batch(() => { arrange('opened a layout from a link', mine.root); unpack(mine); }); say('This layout came with the link. Undo gives yours back'); } setFocused(panesOf(root()).find((p) => p.kind === 'WL')?.id ?? panesOf(root())[0]?.id ?? ''); if (controls) run(speed); },
+    start: () => { if (link) { const mine = renamed(link, freshId()); batch(() => { arrange('opened a layout from a link', mine.root); unpack(mine); }); say('This layout came with the link. Undo gives yours back'); } setFocused(panesOf(root()).find((p) => p.kind === 'WL')?.id ?? panesOf(root())[0]?.id ?? ''); if (controls) goOn(); },
   };
 }
 export type Shell = ReturnType<typeof createShell>;

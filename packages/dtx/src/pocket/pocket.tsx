@@ -1,14 +1,12 @@
 /** The desk on a phone: a time bar, one screen at a time, and four tabs with Trade in the middle. */
 import { createSignal, Match, onCleanup, onMount, Show, Switch, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
-import { happened } from '../desk/happened.ts';
 import { pressed } from '../desk/keys.ts';
 import { timeText } from '../desk/table.ts';
 import { Peek } from '../shell/peek.tsx';
 import { ShellContext, useShell, type Shell } from '../shell/state.ts';
-import { Change, count, Name, rupees } from '../ui/figures.tsx';
+import { Change, count, Name } from '../ui/figures.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
-import { named } from '../ui/mark.ts';
 import { Deck, Markets, Play, Positions } from './screens.tsx';
 import { Account, Compare, Day, Holding, Lens, Lists, Note, Studies, Ticket } from './sheets.tsx';
 import { createPocket, PocketContext, usePocket, type Tab } from './state.ts';
@@ -26,7 +24,7 @@ function TimeBar(): JSX.Element {
       <div class="glass moment" onPointerDown={(e) => { from = e.clientY; }} onPointerUp={() => { from = undefined; }} onPointerCancel={() => { from = undefined; }}
         onPointerMove={(e) => { if (from === undefined) return; const by = e.clientY - from; if (by > PULL) { from = undefined; open(); } else if (by > 6) e.currentTarget.setPointerCapture(e.pointerId); }}>
         <button class="pausing" aria-label={!at.controls ? 'The day' : at.paused() ? 'Go on' : 'Pause the market'} onClick={() => { if (at.controls) at.pause(); else open(); }}>
-          <Show when={at.controls}><Icon of={at.paused() ? 'play' : 'pause'} /></Show><time class="num">{timeText(at.clock().time, 'clock').slice(0, 5)}</time><Show when={at.controls}><span class="speed num">{at.paused() ? 'Paused' : `${at.clock().speed}×`}</span></Show></button>
+          <Show when={at.controls}><Icon of={at.paused() ? 'play' : 'pause'} /></Show><time class="num">{timeText(at.clock().time, 'clock').slice(0, 5)}</time><Show when={at.controls}><span class="speed num" classList={{ still: at.paused() }}>{at.paused() ? 'Paused' : `${at.clock().speed}×`}</span></Show></button>
         <button class="nifty" aria-label="The day" aria-haspopup="dialog" onClick={open}><Show when={index()}>{(q) => <><Name of={INDEX} /><span class="num">{count(Math.round(q().last / 100))}</span><Change of={(q().last / before - 1) * 100} after="%" /></>}</Show></button>
         <i class="ran" aria-hidden="true" style={{ width: `${ran() * 100}%` }} />
       </div>
@@ -36,11 +34,12 @@ function TimeBar(): JSX.Element {
 }
 
 function Foot(): JSX.Element {
-  const at = useShell(), pocket = usePocket(), latest = () => happened(at.clock().time, at.about.day, at.account(), { named, count, rupees }).at(-1)?.text ?? '';
+  const at = useShell(), pocket = usePocket(), latest = () => at.line()?.text ?? at.story().at(-1)?.text ?? '';
   const tab = (name: Tab) => <button role="tab" aria-selected={pocket.tab() === name} onClick={() => pocket.to(name)}><Icon of={ICONS[name]} />{name}</button>;
   return (
     <div class="foot">
-      <button class="squawk" onClick={() => pocket.setSheet('day')}><i class="light" aria-hidden="true" /><span role="status">{at.said() || latest()}</span></button>
+      <Show when={at.past()}>{(t) => <button class="squawk then" onClick={() => at.lookBack(undefined)}><span>Looking at {timeText(t(), 'clock').slice(0, 5)}</span><b>Back to now</b></button>}</Show>
+      <button class="squawk" hidden={at.past() !== undefined} onClick={() => pocket.setSheet('day')}><i class="light" aria-hidden="true" /><span role="status">{at.said() || latest()}</span></button>
       <nav class="dock" role="tablist" aria-label="Screens">{tab('Markets')}{tab('Chart')}<button class="trade" onClick={() => at.write({ instrument: pocket.name(), side: 'buy', type: 'limit' })}><Icon of="trade" />Trade</button>{tab('Positions')}{tab('Play')}</nav>
     </div>
   );

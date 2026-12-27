@@ -1,0 +1,57 @@
+/* The foot of the desk: the line that calls things out, and the day as a ribbon. The phone uses the same lanes in its sheet. */
+.callout{grid-area:callout;display:flex;align-items:center;gap:14px;min-width:0;padding-right:12px;border-radius:var(--corner);background:var(--pan);box-shadow:inset 0 0 0 1px var(--eh);white-space:nowrap}
+.callout .says{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:10px;padding:0 10px;text-align:left;font-size:12.5px;color:var(--fg);border-radius:var(--corner)}
+.callout .says:hover{background:color-mix(in srgb,var(--acc) 6%,transparent)}
+.callout .says time{color:var(--mute)}.callout .says [role=status]{overflow:hidden;text-overflow:ellipsis}
+.callout:not([data-of]) .says{color:var(--mute)}
+.callout .light{height:14px}
+.callout>span{flex:none;font-size:11.5px}
+.callout .back{flex:none;display:flex;align-items:center;gap:8px;height:100%;padding:0 10px;font-size:12px;font-weight:500;color:var(--acc);border-radius:var(--corner)}
+.callout .back:hover{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+
+.ribbon{grid-area:ribbon;display:flex;gap:4px;min-width:0;padding:4px;border-radius:12px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line),inset 0 2px 5px -2px var(--shade)}
+.turns{flex:none;display:grid!important;grid-template-columns:28px 28px;place-content:center;padding:0 6px;gap:1px 2px}
+.turns button{width:28px;height:28px;display:grid;place-items:center;border-radius:6px;color:var(--soft)}
+.turns button:hover{background:var(--solid);color:var(--fg)}
+.turns [aria-pressed=true]{color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.whole{flex:1;min-width:0;display:block!important;overflow:hidden}
+
+
+.lanes{position:absolute;inset:0;overflow:hidden;border-radius:inherit;cursor:pointer;touch-action:none;outline-offset:-2px}
+.lanes .wash{position:absolute;inset:0 auto 0 0;width:var(--now);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--acc-base) 12%,transparent))}
+.lanes .band{position:absolute;top:0;bottom:0}
+.lanes .band:not([data-phase=trading]){background:repeating-linear-gradient(115deg,transparent 0 5px,var(--line) 5px 6px)}
+.lanes .band[data-phase=trading]{box-shadow:-1px 0 0 var(--tick),1px 0 0 var(--tick)}
+.half{position:absolute;top:0;height:16px;padding-left:4px;font-size:11px;line-height:16px;color:var(--mute);border-left:1px solid var(--line);pointer-events:none}
+.half.gone{border-color:var(--acc);color:var(--soft)}
+.flag{position:absolute;top:18px;display:flex;align-items:center;gap:5px;font-size:11.5px;line-height:15px;white-space:nowrap}
+.flag i{width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:var(--acc)}
+.flag[data-of=watch] i{width:6px;height:6px;margin-left:-3px;background:none;box-shadow:inset 0 0 0 1.5px var(--acc)}
+.flag b{font-weight:450;color:var(--mute)}
+.flag.due i{background:none;box-shadow:inset 0 0 0 1.5px var(--mute);transform:rotate(45deg);border-radius:1px}
+.flag.late{flex-direction:row-reverse;transform:translateX(calc(-100% + 3.5px))}.flag.late i{margin:0}
+.lanes .profit{position:absolute;left:0;right:0;bottom:11px;width:100%;height:21px;fill:none;stroke:var(--fg);stroke-width:1.25;stroke-linejoin:round;pointer-events:none}
+.lanes .profit .zero{stroke:var(--tick);stroke-dasharray:2 3;stroke-width:1}
+.dot{position:absolute;bottom:12px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--up);box-shadow:0 0 0 1.5px var(--pan)}
+.dot[data-side=S]{bottom:auto;top:34px;background:var(--down)}
+.tempos{position:absolute;inset:auto 0 0;height:9px}
+.tempos i{position:absolute;bottom:0;min-width:1px;height:8px;background:color-mix(in srgb,var(--mute) 34%,transparent)}
+.tempos [data-tempo=normal]{height:5px}.tempos :is([data-tempo=moment],[data-tempo=hold]){height:3px;min-width:2px;background:var(--acc-base)}
+.head{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;border-radius:2px;background:linear-gradient(180deg,var(--l1),var(--l2));box-shadow:0 0 0 1px color-mix(in srgb,var(--acc-base) 50%,transparent),0 0 14px 2px var(--lg);pointer-events:none}
+.head span{position:absolute;left:7px;top:1px;padding:0 3px;border-radius:3px;font-size:11px;font-weight:600;line-height:14px;color:var(--acc);background:var(--pan)}
+.head.then{width:1px;background:var(--fg);box-shadow:none}.head.then span{top:16px;color:var(--pan);background:var(--fg)}
+.head.then.late span{left:auto;right:7px}
+
+/* Everything that happened, in the panel that hangs from the line, and on the phone. */
+.panel.history{width:min(560px,96vw);max-width:none;padding:0;overflow:hidden}
+.recent{max-height:min(420px,60vh);padding:5px 0}
+.recent button{display:grid;grid-template-columns:6px 40px minmax(0,1fr);align-items:baseline;gap:10px;width:100%;padding:6px 14px;text-align:left;line-height:1.4}
+.recent button:is(:hover,:focus-visible){background:color-mix(in srgb,var(--acc) 9%,transparent);outline:0}
+.recent time{color:var(--mute)}
+.recent i{align-self:center;width:6px;height:6px;border-radius:50%;background:var(--dim)}
+.recent [data-of=news] i{background:var(--acc)}.recent [data-of=trade] i{background:var(--fg)}.recent [data-of=watch] i{background:none;box-shadow:inset 0 0 0 1.5px var(--acc)}
+.recent [data-of=trade] span{font-weight:500}
+
+@media (max-width:1240px){.callout .why,.lanes:not(.bare) .flag.due b{display:none}}
+/* A short window gives its rows back to the panes. */
+@media (max-height:760px){.desk{--ribbon:50px}.turns{grid-template-columns:repeat(4,28px)!important}.lanes:not(.bare) :is(.flag){top:15px}.lanes:not(.bare) .dot[data-side=S]{top:24px}.lanes:not(.bare) .profit{height:14px}}

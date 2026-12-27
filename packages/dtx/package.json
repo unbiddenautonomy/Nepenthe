@@ -13,6 +13,8 @@
     "trade-test": "node proofs/trade-test.ts",
     "graph-test": "node proofs/graph-test.ts",
     "pocket-test": "node proofs/pocket-test.ts",
+    "time-test": "node proofs/time-test.ts",
+    "pace": "node scripts/pace.ts",
     "one-file": "node proofs/one-file.ts"
   },
   "dependencies": {

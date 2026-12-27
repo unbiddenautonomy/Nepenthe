@@ -2,7 +2,7 @@
 :root{--seam:3px;--corner:7px;--flash:.4s}
 html,body,#desk{height:100%}
 body{overflow:hidden}
-.desk{position:relative;height:100%;display:grid;gap:var(--seam);padding:max(var(--seam),env(safe-area-inset-top,0px)) max(var(--seam),env(safe-area-inset-right,0px)) max(var(--seam),env(safe-area-inset-bottom,0px)) max(var(--seam),env(safe-area-inset-left,0px));grid-template:"strip strip" 46px "rail floor" minmax(0,1fr) / 58px minmax(0,1fr)}
+.desk{position:relative;height:100%;display:grid;gap:var(--seam);padding:max(var(--seam),env(safe-area-inset-top,0px)) max(var(--seam),env(safe-area-inset-right,0px)) max(var(--seam),env(safe-area-inset-bottom,0px)) max(var(--seam),env(safe-area-inset-left,0px));grid-template:"strip strip" 46px "rail floor" minmax(0,1fr) "callout callout" 28px "ribbon ribbon" var(--ribbon,74px) / 58px minmax(0,1fr)}
 [hidden]{display:none!important}
 .scroll{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--dim) transparent}
 .empty{padding:14px 12px;color:var(--mute);line-height:1.5}
@@ -201,7 +201,7 @@ button:disabled{cursor:default;opacity:.55}
 @media (max-width:1320px){.indices>div:nth-child(2){display:none}}
 @media (max-width:1180px){.pace span,.clock span{display:none}.command{flex-basis:120px}}
 @media (max-width:1099px){
-  .desk{grid-template:"strip" 46px "floor" minmax(0,1fr) "rail" 50px / minmax(0,1fr)}
+  .desk{grid-template:"strip" 46px "floor" minmax(0,1fr) "callout" 32px "ribbon" var(--ribbon,74px) "rail" 50px / minmax(0,1fr)}
   .rail{flex-direction:row;justify-content:space-between;padding:3px 6px;overflow-x:auto}
   .rail .last{margin:0}.rail>button{padding:4px 8px 3px;gap:2px;min-width:54px}
   .indices,.money .free{display:none!important}

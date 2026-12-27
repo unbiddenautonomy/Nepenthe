@@ -1,6 +1,7 @@
 /** The pieces every phone screen shares: a sheet that rises, a number with two large keys, and a slide that sends. */
 import { createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { Icon } from '../ui/icons.tsx';
+import { Typed } from '../ui/typed.tsx';
 
 /** How far a sheet is pulled before it lets go, in pixels. */
 const PULL = 40;
@@ -22,7 +23,7 @@ export function Stepper(p: { label: string; id: string; value: string; step: (wa
   const key = (way: 1 | -1) => <button aria-label={`${way < 0 ? 'Less' : 'More'}, ${p.label.toLowerCase()}`} disabled={p.off} onClick={() => p.step(way)}><Icon of={way < 0 ? 'minus' : 'plus'} /></button>;
   return (
     <div class="stepper"><label for={p.id}>{p.label}{p.aside ? <small class="num"> {p.aside}</small> : null}</label>
-      <span class="keyed">{key(-1)}<input id={p.id} inputMode="decimal" autocomplete="off" disabled={p.off} placeholder={p.blank ?? ''} value={p.value} onFocus={(e) => e.currentTarget.select()} onChange={(e) => { p.type(e.currentTarget.value.replaceAll(',', '')); e.currentTarget.value = p.value; }} />{key(1)}</span></div>
+      <span class="keyed">{key(-1)}<Typed id={p.id} disabled={p.off} placeholder={p.blank ?? ''} text={p.value} done={p.type} leaves />{key(1)}</span></div>
   );
 }
 

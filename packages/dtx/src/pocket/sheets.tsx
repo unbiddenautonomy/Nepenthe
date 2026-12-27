@@ -2,7 +2,7 @@
 import { createEffect, createMemo, createSignal, For, on, Show, type JSX } from 'solid-js';
 import type { Position } from '../contract/broker.ts';
 import { RANGES } from '../desk/plan.ts';
-import { coming, happened, today } from '../desk/happened.ts';
+import { today } from '../desk/happened.ts';
 import { timeText } from '../desk/table.ts';
 import { addTo, ContractNote, convert, exitAll, held, PRODUCT, protect, reverse } from '../panes/blotter.tsx';
 import { createOrder, keyOf, LASTS, MEASURES, money, PRODUCTS, TYPES, whole, type Leg } from '../panes/order.ts';
@@ -10,9 +10,10 @@ import { legField, Thoughts } from '../panes/ticket.tsx';
 import { CompareMenu, LensMenu, StudiesMenu, TypeMenu } from '../panes/chart-menus.tsx';
 import { ListMenu } from '../panes/lists.tsx';
 import { LookRows } from '../shell/look.tsx';
+import { Lanes, paceText, Recent } from '../shell/ribbon.tsx';
 import { useShell, type PaneUse } from '../shell/state.ts';
 import { Change, count, Price, rupees } from '../ui/figures.tsx';
-import { Icon, type IconName } from '../ui/icons.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { named } from '../ui/mark.ts';
 import { Choice } from '../ui/pane.tsx';
 import { Sheet, Slide, Stepper } from './parts.tsx';
@@ -51,20 +52,23 @@ export function Ticket(): JSX.Element {
   );
 }
 
-/** The laptop's timeline, stood on end: what is coming, now, and what has been. */
+const AUTO = 'Director';
+/** The laptop's timeline: its lanes, what is coming, and what has been. Pressing a moment turns to the chart and looks back at it. */
 export function Day(): JSX.Element {
-  const at = useShell(), pocket = usePocket(), words = { named, count, rupees }, { day } = at.about, first = day[0]!.from, last = day.at(-1)!.from, place = (t: number) => `${(t - first) / (last - first) * 100}%`, now = () => at.clock().time;
-  const next = () => coming(now(), day, at.broker.squareOff).reverse(), past = () => happened(now(), day, at.account(), words).reverse(), key = (icon: IconName, name: string, act: () => void) => <button onClick={act}><Icon of={icon} />{name}</button>;
+  const at = useShell(), pocket = usePocket(), chart = () => pocket.to('Chart', 'Chart');
   return (
     <Sheet title="The day" class="day" close={() => pocket.setSheet(undefined)}>
-      <Show when={at.controls}><div class="drive">{key(at.paused() ? 'play' : 'pause', at.paused() ? 'Go on' : 'Pause', at.pause)}{key('step', 'One second', () => at.step(1))}<Choice label="Pace" of={PACES.map((n) => `${n}×`)} at={at.paused() ? '' : `${at.clock().speed}×`} pick={(t) => at.run(parseInt(t))} /></div></Show>
-      <div class="run" aria-hidden="true"><For each={day.slice(0, -1)}>{(s, i) => <i data-phase={s.phase} style={{ left: place(s.from), right: `calc(100% - ${place(day[i() + 1]!.from)})` }} />}</For><b style={{ left: place(Math.min(last, now())) }} /></div>
-      <For each={today(at.clock().date, at.about.calendar)}>{(t) => <p class="note">{t}.</p>}</For>
-      <ol>
-        <For each={next()}>{(h) => <li class="next"><time class="num">{timeText(h.time, 'clock').slice(0, 5)}</time><span>{h.text}</span></li>}</For>
-        <li class="at"><time class="num">{timeText(now(), 'clock').slice(0, 5)}</time><span>Now</span></li>
-        <For each={past()}>{(h) => <li classList={{ mine: h.mine === true }}><time class="num">{timeText(h.time, 'clock').slice(0, 5)}</time><span>{h.text}</span></li>}</For>
-      </ol>
+      <Show when={at.controls}><div class="drive"><button onClick={at.pause}><Icon of={at.paused() ? 'play' : 'pause'} />{at.paused() ? 'Go on' : 'Pause'}</button><button onClick={() => at.step(1)}><Icon of="step" />One second</button><button onClick={() => { at.skip(); pocket.setSheet(undefined); }}><Icon of="next" />Next event</button>
+        <Choice label="Pace" of={[AUTO, ...PACES.map((n) => `${n}×`)]} at={at.held() ? `${at.held()}×` : AUTO} pick={(t) => { const n = PACES.find((x) => `${x}×` === t); if (n) at.run(n); else at.direct(); }} /></div></Show>
+      <Lanes bare />
+      <Show when={at.past()}>{(t) => <button class="onward" onClick={chart}><span>See {timeText(t(), 'clock').slice(0, 5)} on the chart</span><Icon of="right" /></button>}</Show>
+      <div class="scroll">
+        <p class="note">{paceText(at)}.</p>
+        <For each={today(at.clock().date, at.about.calendar)}>{(t) => <p class="note">{t}.</p>}</For>
+        <ol><For each={at.ahead().toReversed()}>{(h) => <li class="next"><time class="num">{timeText(h.time, 'clock').slice(0, 5)}</time><span>{h.text}</span></li>}</For>
+          <li class="at"><time class="num">{timeText(at.clock().time, 'clock').slice(0, 5)}</time><span>Now</span></li></ol>
+        <Recent done={chart} />
+      </div>
     </Sheet>
   );
 }

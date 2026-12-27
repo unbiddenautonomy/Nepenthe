@@ -165,6 +165,12 @@ export class SimBroker {
     this.seen = view.tick;
   }
 
+  /** What of the visitor's is still going on: orders that wait at a price, names they hold, and the latest fill. */
+  standing(): { waits: { id: number; instrument: string; px: Paise }[]; holds: string[]; fills: number; last: Fill | undefined } {
+    const waits = this.orders.flatMap((o) => { const live = this.live(o), px = o.request.trigger !== undefined && this.known().get(live[0] ?? 0)?.state !== 'resting' ? o.request.trigger : o.request.price; return live.length && px !== undefined ? [{ id: o.id, instrument: o.request.instrument, px }] : []; });
+    return { waits, holds: [...new Set([...this.holdings.values()].filter((h) => h.holding.qty !== 0).map((h) => h.instrument))], fills: this.fills.length, last: this.fills.at(-1) };
+  }
+
   /** The next tick on which the broker acts by itself, once this one is done. */
   acts(): number {
     const { tick } = this.market.view, from = HOURS.squareOff.shares;

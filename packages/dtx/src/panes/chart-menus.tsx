@@ -8,6 +8,7 @@ import { useShell, type PaneUse } from '../shell/state.ts';
 import { Name, rupees } from '../ui/figures.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { named } from '../ui/mark.ts';
+import { Typed } from '../ui/typed.tsx';
 import { chartAt, titleOf } from './chart-use.ts';
 
 interface Asked { at: PaneUse; done: () => void }
@@ -59,7 +60,7 @@ function Slot(p: { at: PaneUse; study: Study; it: StudyAt; run: Running | undefi
       <button class="tool" aria-label={`Take off ${p.study.name}`} title="Take it off" onClick={() => { setOpen(false); p.change(undefined); }}><Icon of="close" /></button>
       <p>{says()}</p>
       <div class="marks"><span title="Worked out by a fixed rule from the bars. No model has a part in it">Rule</span><span title="How often its readings came right on this name. Grades come once enough days have been played">Not graded yet</span></div>
-      <Show when={open()}><div class="inputs"><For each={p.study.inputs}>{(i, n) => <label>{i.name}<span class="box"><button aria-label={`Less, ${i.name.toLowerCase()}`} onClick={() => put(n(), inputs()[n()]! - (i.step ?? 1), true)}><Icon of="minus" /></button><input inputmode="decimal" value={inputs()[n()]} onFocus={(e) => e.currentTarget.select()} onChange={(e) => { put(n(), Number(e.currentTarget.value)); e.currentTarget.value = String(inputs()[n()]); }} /><button aria-label={`More, ${i.name.toLowerCase()}`} onClick={() => put(n(), inputs()[n()]! + (i.step ?? 1), true)}><Icon of="plus" /></button></span></label>}</For></div></Show>
+      <Show when={open()}><div class="inputs"><For each={p.study.inputs}>{(i, n) => <label>{i.name}<span class="box"><button aria-label={`Less, ${i.name.toLowerCase()}`} onClick={() => put(n(), inputs()[n()]! - (i.step ?? 1), true)}><Icon of="minus" /></button><Typed text={String(inputs()[n()])} done={(typed) => { put(n(), typed ? Number(typed) : NaN); }} step={(by) => put(n(), inputs()[n()]! + by * (i.step ?? 1), true)} /><button aria-label={`More, ${i.name.toLowerCase()}`} onClick={() => put(n(), inputs()[n()]! + (i.step ?? 1), true)}><Icon of="plus" /></button></span></label>}</For></div></Show>
     </div>
   );
 }

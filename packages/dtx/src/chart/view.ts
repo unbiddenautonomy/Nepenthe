@@ -44,6 +44,8 @@ const percent = (n: number): string => `${n < 0 ? '−' : '+'}${Math.abs(n).toFi
 /** Volume is cut at this many times the average before it. The closing auction alone would flatten every other bar of the day. */
 const TALL = 4;
 /** Room over the candles for the corner's words, and under them for the volume. */
+/** Seconds after the moment that a chart looks back at, which stay in view beside it. Twice as many come before. */
+const GLANCE = 1200;
 const ROOM = { top: 0.16, bottom: 0.13, foot: 0.87 }, CALM = { top: 0.1, bottom: 0.08, foot: 0.9 };
 /** The share of the height that everything under the candles has together. It is the same for one study as for two, so a lens never moves the candles. Each one after those takes a little more. */
 const UNDER = 0.27, MORE = 0.09, MOST = 0.6;
@@ -66,6 +68,8 @@ export class ChartView {
   private readonly studies = new Map<string, Drawn>();
   private versus: { of: Versus; series: ISeriesApi<'Line'>; theirs: number[]; share: number; ink: string }[] = [];
   private left = -1;
+  /** How wide the bars were before the chart looked back. */
+  private was: number | undefined;
   /** What the hand gave the panes under the candles, when it moved the line between them. */
   private share: number | undefined;
   /** Studies that found no room for a pane of their own. */
@@ -150,6 +154,7 @@ export class ChartView {
     this.main.update(this.shape(i) as never);
     for (const on of this.wanted) on.run.hear(bar);
     for (const d of this.studies.values()) { d.series.forEach((s, n) => { if (s) s.update(this.dot(d, n, i) as never); }); }
+    if (last?.time !== bar.time && this.fills.some((f) => f.time >= bar.time)) this.mark(this.fills);
     this.clear();
   }
   retype(type: ChartType): void { if (type === this.setting.type) return; this.setting = { ...this.setting, type }; this.redraw(); this.main.setData(this.bars.map((_, i) => this.shape(i)) as never); }
@@ -265,9 +270,21 @@ export class ChartView {
     this.chart.setCrosshairPosition(price, at(this.bars[i]!.time), this.anchor);
     this.hooks.see(i, price, false);
   }
-  /** The bar that holds a moment, for a chart whose bars are longer than the one it came from. */
-  under(time: number): number { return this.bars.length && time >= this.bars[0]!.time ? Math.floor(this.moments.place(time)) : -1; }
+  /** The bar that holds a moment, for a chart whose bars are longer than the one it came from. A trade can be heard of before the bar it began, and until then it stands on the last one. */
+  under(time: number): number { return this.bars.length && time >= this.bars[0]!.time ? Math.min(this.bars.length - 1, Math.floor(this.moments.place(time))) : -1; }
   look(from: number, to: number): void { try { this.chart.timeScale().setVisibleRange({ from: at(from), to: at(to) }); } catch { /* None of those dates are on this chart. */ } }
+  /** Shows the hour around a moment with the crosshair on it, or goes back to the last bars as wide as they were. A chart of days is left alone, because all of today is one bar of it. */
+  glance(time: number | undefined): void {
+    const scale = this.chart.timeScale();
+    if (time === undefined) { if (this.was === undefined) return; scale.applyOptions({ barSpacing: this.was }); this.was = undefined; scale.scrollToRealTime(); this.point(undefined); return; }
+    const i = this.under(time), { step } = this.setting;
+    if (i < 0 || step >= 86_400) return;
+    this.was ??= scale.options().barSpacing;
+    const near = Math.max(20, Math.round(GLANCE / Math.max(step, 60)));
+    scale.setVisibleLogicalRange({ from: i - near * 2, to: i + near });
+    // The crosshair is placed by where its bar stands, which is known once the new dates are drawn.
+    requestAnimationFrame(() => { if (this.was !== undefined) this.point(time, this.bars[this.under(time)]?.close); });
+  }
   /** The top of each pane, counted from the top of the chart. */
   tops(): number[] { const top = this.holder.getBoundingClientRect().top; return this.chart.panes().map((p) => (p.getHTMLElement()?.getBoundingClientRect().top ?? top) - top); }
   /** What the corner says of each study that is drawn: its pane, and a line's colour at a bar. */

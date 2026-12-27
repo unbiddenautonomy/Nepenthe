@@ -174,6 +174,9 @@ export function Chart(p: { at: PaneUse; phone?: boolean }): JSX.Element {
   createEffect(() => { const c = shell.cross(id); if (!ready()) return; if (c) view.point(c.time, c.price); else if (!inside) view.point(undefined); });
   createEffect(() => { const r = shell.range(id); if (ready() && r) view.look(r.from, r.to); });
 
+  // The timeline looks back at a moment on every chart at once. The bars that come meanwhile leave it where it is.
+  createEffect(on([shell.past, loaded], ([time]) => { if (ready()) view.glance(time); }));
+
   /** On a phone a swipe across the lens turns to the next one. It is caught before the chart takes it for a pan. */
   function swipes(): void {
     let from: number | undefined;

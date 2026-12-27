@@ -27,6 +27,29 @@ export interface Clock {
   taking: 'all' | 'limits' | 'nothing';
   /** Seconds of the market for each real one. 0 while it is paused. */
   speed: number;
+  /** How the director has the day run. Left out while a fixed speed is held, or when the clock is nobody's to turn. */
+  tempo?: Tempo;
+  /** What matters just now, whether or not the director drives. */
+  cause?: Cause;
+}
+
+/** `quiet` hurries, `normal` is ordinary trading, a `moment` is slow enough to watch, and `hold` is as it happens. */
+export type Tempo = 'quiet' | 'normal' | 'moment' | 'hold';
+/**
+ * Why time slowed. A `level` was crossed, an `order` of the visitor's is near its price, a `fill` is coming in, or the visitor
+ * has a `ticket` in hand.
+ */
+export interface Cause { of: 'headline' | 'level' | 'order' | 'fill' | 'ticket' | 'auction' | 'open' | 'halt'; /** When it began. */ time: Time; id?: string; px?: Paise; /** The way a level was crossed. */ way?: 'up' | 'down' }
+/** What the visitor is watching, so that the director knows what is close to them. */
+export interface Cares {
+  /** Names on their lists and in their panes. The first is the one in front of them. */
+  names: string[];
+  /** Prices they drew a line at. */
+  levels: { id: string; px: Paise }[];
+  /** The name on a ticket that is being filled in. */
+  writing?: string;
+  /** The fastest their screen is to run. */
+  most?: number;
 }
 
 /** One stretch of the exchange's day as it is set out beforehand. A halt is not, so only the clock can tell of one. */
@@ -57,6 +80,14 @@ export interface Candle { time: Time; open: Paise; high: Paise; low: Paise; clos
 export type Fixture = 'weekly expiry' | 'monthly expiry' | 'policy' | 'budget' | 'rebalance' | 'auto sales' | 'results season';
 export interface CalendarEvent { date: string; what: Fixture }
 
+/** Something the day is known to bring at a set time. */
+export interface Due { time: Time; what: 'results' | 'policy' | 'settlement'; instrument?: string }
+
+/** Where a line of the wire came from: the exchange's own notices, a newswire, or talk among traders. */
+export type Source = 'filing' | 'wire' | 'talk';
+/** One line of the wire. A company in `text` is its id in braces, and whoever shows it writes the name as the feed says names are written. */
+export interface Headline { id: number; time: Time; /** Left out when it is about the whole market. */ instrument?: string; source: Source; text: string }
+
 /** What a feed can offer. A pane that needs more than this switches that part off by name. */
 export interface Abilities {
   depthLevels: number;
@@ -79,7 +110,7 @@ export type Update =
   | { kind: 'bar'; id: string; interval: Interval; bar: Candle };
 
 /** What a feed says of itself, once. */
-export interface About { id: string; /** Puts the ™ mark on every name. Nothing else decides that. */ simulated: boolean; can: Abilities; instruments: Instrument[]; calendar: CalendarEvent[]; /** The day this feed is on, in order. */ day: Stage[] }
+export interface About { id: string; /** Puts the ™ mark on every name. Nothing else decides that. */ simulated: boolean; can: Abilities; instruments: Instrument[]; calendar: CalendarEvent[]; /** The day this feed is on, in order. */ day: Stage[]; /** What it is known to bring besides, in order. */ due: Due[] }
 
 /** Shares traded today at each price, and the time from which trades are not in it yet. */
 export interface TradedAt { until: Time; at: [px: Paise, qty: number][] }
@@ -93,12 +124,24 @@ export interface Feed {
   /** Bars that start from one time up to, but not including, another, the oldest first. The last may still be forming. */
   candles(id: string, interval: Interval, from: Time, to: Time): Promise<Candle[]>;
   traded(id: string): Promise<TradedAt>;
+  /** Today's trades from one time up to, but not including, another, the oldest first. */
+  prints(id: string, from: Time, to: Time): Promise<Print[]>;
+  /** Every line of the wire so far today, the oldest first. */
+  news(): readonly Headline[];
+  /** Hears of every change of it. Gives a way to stop. */
+  onNews(on: (all: readonly Headline[]) => void): () => void;
 }
 
 /** The clock of a market that has one to turn. */
 export interface Controls {
-  /** 1, 5, 20, 60 or 120 market seconds a second. 0 pauses. */
+  /** Holds 1, 5, 20, 60 or 120 market seconds a second. 0 pauses. */
   speed(speed: number): void;
+  /** Hands the pace to the director, who slows for what matters to the visitor and hurries past the rest. */
+  direct(): void;
   /** Runs this many market seconds at once. */
   step(seconds: number): void;
+  /** Runs on to the next thing that would make the director slow down, and then goes on as before. */
+  skip(): void;
+  /** Tells the director what this window is watching. */
+  care(cares: Cares): void;
 }

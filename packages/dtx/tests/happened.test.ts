@@ -6,7 +6,7 @@ import { order, trading, windowOn } from './help.ts';
 const WORDS: Words = { named: (id) => `${id}™`, count: String, rupees: (n) => n.toFixed(2) };
 
 test('the day is told from the clock and the account, in order, and every name wears its mark', async () => {
-  const desk = trading('told'), { feed, broker, controls } = await windowOn(desk), told = () => happened(feed.clock().time, feed.about.day, broker.account(), WORDS);
+  const desk = trading('told'), { feed, broker, controls } = await windowOn(desk), told = () => happened(feed.clock().time, { day: feed.about.day, account: broker.account() }, WORDS);
   assert.deepEqual(told().map((h) => h.text), ['The pre-open auction began.', 'Trading opened.']);
   controls!.speed(0);
   await broker.place(order()); await broker.place(order({ instrument: 'ITC', type: 'limit', price: desk.feed.quote('ITC').bandLow })); controls!.step(10);
@@ -14,7 +14,7 @@ test('the day is told from the clock and the account, in order, and every name w
   assert.match(bought!, /^Bought 100 RELIANCE™ at \d+\.\d\d\.$/);
   assert.match(waits!, /^Your order to buy 100 ITC™ at \d+\.\d\d is waiting\.$/);
   await broker.cancel(2); controls!.step(5);
-  assert.ok(told().some((h) => h.text === 'Your order to buy 100 ITC™ ended.'), told().map((h) => h.text).join('\n'));
+  assert.ok(told().some((h) => h.text === 'Your order to buy 100 ITC™ was cancelled.'), told().map((h) => h.text).join('\n'));
   const all = told(); assert.deepEqual(all.map((h) => h.time), all.map((h) => h.time).sort((a, b) => a - b));
   assert.equal(all.filter((h) => h.mine).length, 2);
 

@@ -157,6 +157,9 @@ async function drawn(): Promise<void> {
   await page.keyboard.press('Delete'); await page.waitForTimeout(60);
   want('Delete takes the picked one away', (await drawings(page)).length === 7);
   await tool(page, 'Snap to the bars’ own prices').click();
+  const early = await page.evaluate((pane) => { const { view } = (globalThis as unknown as G).proof.chartAt(pane), last = view!.bars.at(-1)!; try { view!.mark([{ time: last.time + 600, side: 'buy' }]); return view!.under(last.time + 600) === view!.bars.length - 1; } catch { return false; } finally { view!.mark([]); } }, pane);
+  await page.waitForTimeout(200);
+  want('a trade that is heard of before its bar stands on the last one', early);
   const target = await page.evaluate((pane) => { const { view } = (globalThis as unknown as G).proof.chartAt(pane), i = view!.bars.length - 12, b = view!.bars[i]!; return { x: view!.chart.timeScale().logicalToCoordinate(i as never)!, y: view!.anchor.priceToCoordinate(b.high)!, high: Math.round(b.high * 100), time: b.time }; }, pane);
   await draw(page, 'Horizontal line', [[target.x, target.y - 6]]);
   const snapped = (await drawings(page)).at(-1)!.at[0]!;
@@ -208,9 +211,10 @@ async function signs(): Promise<void> {
   await page.keyboard.press('/'); await page.keyboard.type('VITAL TCS'); await page.keyboard.press('Enter'); await page.locator('.panel.vital .signlist').waitFor();
   const said = await page.locator('.panel.vital dd').allTextContents(), other = await read();
   want('typing VITAL says each in full, and how it ranks among thirty days', said.length === 6 && said.filter((t) => /than on (\d+%|every one|none) of the last 30 days at 10:00/.test(t)).length === 5 && other.join() !== first.join() && (await page.locator('.panel.vital').textContent())!.includes('TCS'), said[0]);
-  await page.getByRole('button', { name: 'Take them off this chart' }).click(); await page.waitForTimeout(80); const gone = await page.locator('.plot>.signs').count();
-  await page.keyboard.press('/'); await page.keyboard.type('VITAL'); await page.keyboard.press('Enter'); await page.getByRole('button', { name: 'Keep them over this chart' }).click(); await page.waitForTimeout(80);
-  want('they can be taken off a chart and put back', gone === 0 && await page.locator('.plot>.signs').count() === 1);
+  const over = page.locator('.plot>.signs'), left = (n: number) => over.first().waitFor({ state: n ? 'attached' : 'detached' }).then(() => true, () => false);
+  await page.getByRole('button', { name: 'Take them off this chart' }).click(); const gone = await left(0); await page.keyboard.press('Escape'); await page.locator('.panel.vital').waitFor({ state: 'detached' });
+  await page.keyboard.press('/'); await page.keyboard.type('VITAL'); await page.keyboard.press('Enter'); await page.getByRole('button', { name: 'Keep them over this chart' }).click(); const again = await left(1); if (await page.locator('.panel.vital').count()) await page.keyboard.press('Escape');
+  want('they can be taken off a chart and put back', gone && again && await over.count() === 1);
   await page.locator('.row .name[data-id=ITC], .name[data-id=ITC]').first().hover(); await page.keyboard.down('Alt'); await page.locator('.peek .sign').first().waitFor(); await page.waitForTimeout(600);
   const peek = await page.locator('.peek .sign b').allTextContents(), box = (await page.locator('.peek').boundingBox())!;
   want('the Peek card has them too, and stays on the screen', peek.length === 6 && !peek.slice(0, 4).includes('…') && box.y >= 0 && box.y + box.height <= 900, `${peek.join(', ')}, ${Math.round(box.height)} px tall`);

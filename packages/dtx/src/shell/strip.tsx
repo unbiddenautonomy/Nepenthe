@@ -6,7 +6,9 @@ import { Change, Name, Price, rupees } from '../ui/figures.tsx';
 import { Panel } from '../ui/menu.tsx';
 import { CommandLine } from './command.tsx';
 import { KeyFor } from './keys.tsx';
-import { SPEEDS, useShell } from './state.ts';
+import { SPEEDS } from '../desk/saved.ts';
+import { paceText, TEMPOS } from './ribbon.tsx';
+import { useShell } from './state.ts';
 
 const PHASES: Record<Phase, string> = { 'pre-open': 'Pre-open auction', 'trading': 'Continuous trading', 'halt': 'Halted', 'closing': 'Closing auction', 'after': 'Closed' };
 const DATE = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -30,13 +32,14 @@ function Pace(): JSX.Element {
   let from!: HTMLButtonElement;
   return (
     <>
-      <button ref={from} class="glass pace" aria-haspopup="menu" aria-expanded={open()} title="How fast the market runs" onClick={() => setOpen(!open())}>
-        <Dial speed={at.clock().speed} /><span><b class="num">{at.paused() ? 'Paused' : `${at.clock().speed}×`}</b><br />{at.paused() ? 'Space goes on' : 'Pace'}</span>
+      <button ref={from} class="glass pace" aria-haspopup="menu" aria-expanded={open()} title={paceText(at)} onClick={() => setOpen(!open())}>
+        <Dial speed={at.clock().speed} /><span><b class="num">{at.paused() ? 'Paused' : `${at.clock().speed}×`}</b><br />{at.paused() ? 'Space goes on' : at.held() ? 'Held' : TEMPOS[at.clock().tempo ?? 'normal']}</span>
       </button>
       <Show when={open()}><Panel from={from} label="Pace" menu close={() => setOpen(false)}>
         <button onClick={() => { at.pause(); setOpen(false); }}>{at.paused() ? 'Go on' : 'Pause'}<KeyFor of="pause" /></button>
-        <button onClick={() => at.step(1)}>One second<KeyFor of="step" /></button><hr />
-        <For each={[...SPEEDS]}>{(s) => <button role="menuitemradio" aria-checked={at.clock().speed === s} onClick={() => { at.run(s); setOpen(false); }}>{s}×<small>{s === 1 ? 'as it happens' : `a session in ${Math.round(375 / s)} min`}</small></button>}</For>
+        <button onClick={() => at.step(1)}>One second<KeyFor of="step" /></button><button onClick={() => { at.skip(); setOpen(false); }}>To the next event<KeyFor of="skip" /></button><hr />
+        <button role="menuitemradio" aria-checked={at.held() === undefined} onClick={() => { at.direct(); setOpen(false); }}>The director<small>slow when it matters</small><KeyFor of="direct" /></button>
+        <For each={[...SPEEDS]}>{(s) => <button role="menuitemradio" aria-checked={at.held() === s} onClick={() => { at.run(s); setOpen(false); }}>{s}×<small>{s === 1 ? 'as it happens' : `a session in ${Math.round(375 / s)} min`}</small></button>}</For>
       </Panel></Show>
     </>
   );

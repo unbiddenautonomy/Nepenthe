@@ -8,6 +8,9 @@ import { KINDS, SPACES, type Content, type Density, type Space } from './spaces.
 
 export const ACCENTS = ['blue', 'cyan', 'violet', 'mint', 'amber', 'coral', 'lime'] as const;
 export interface Look { theme: 'system' | 'day' | 'night'; accent: (typeof ACCENTS)[number]; density: Density; /** Grouped in lakh and crore, or in millions. */ grouping: 'lakh' | 'million'; /** How an order leaves a phone. A slide cannot happen by accident. */ send: 'slide' | 'tap' }
+/** Market seconds a second that a visitor may hold. */
+export const SPEEDS = [1, 5, 20, 60, 120] as const;
+export type Speed = (typeof SPEEDS)[number];
 /** What a link group passes on besides the name. */
 export interface Carries { interval: boolean; crosshair: boolean; range: boolean }
 export interface Kept { name: string; space: Space }
@@ -15,7 +18,7 @@ export interface Kept { name: string; space: Space }
 /** All that undo covers. A workspace that nobody has touched is left out, and comes as it was made. */
 export interface Arranged { look: Look; keys: Keys; carries: Record<Exclude<Group, 0>, Carries>; spaces: Record<number, Node | null>; mine: Kept[]; /** The visitor's own lists of names. */ lists: MyList[]; /** Studies a visitor changed, by chart and lens, their own lenses, and what they drew on each name. */ studies: Record<string, StudyAt[]>; lenses: MyLens[]; drawings: Record<string, Drawing[]>; /** The visitor's own rules for trading. */ rules: Rules }
 /** All that is kept on the device. */
-export interface Saved { v: 1; arranged: Arranged; /** What each pane holds, and what each group is on. Picking a name is no change to the desk, so undo leaves these alone. */ content: Record<string, Content>; groups: Record<Exclude<Group, 0>, { name: string; interval: Interval }>; space: number }
+export interface Saved { v: 1; arranged: Arranged; /** What each pane holds, and what each group is on. Picking a name is no change to the desk, so undo leaves these alone. */ content: Record<string, Content>; groups: Record<Exclude<Group, 0>, { name: string; interval: Interval }>; space: number; /** The speed the visitor holds. Without one the director sets the pace. */ pace?: Speed }
 
 const only: Carries = { interval: false, crosshair: false, range: false };
 export const LOOK: Look = { theme: 'system', accent: 'blue', density: 'comfortable', grouping: 'lakh', send: 'slide' };
@@ -69,8 +72,9 @@ export function read(written: string | null | undefined, name: string): Saved {
   if (o['v'] !== 1) return made;
   const a = thing(o['arranged']), look = thing(a['look']), carries = thing(a['carries']), groups = thing(o['groups']), spaces = thing(a['spaces']), keys = thing(a['keys']), rules = thing(a['rules']), risk = rules['risk'];
   const each = <T>(f: (g: 1 | 2 | 3 | 4) => T) => ({ 1: f(1), 2: f(2), 3: f(3), 4: f(4) });
+  const pace = oneOf(o['pace'], SPEEDS);
   return {
-    v: 1, space: oneOf(o['space'], SPACES.map((_, i) => i + 1)) ?? 1, content: readContent(o['content']),
+    v: 1, ...(pace ? { pace } : {}), space: oneOf(o['space'], SPACES.map((_, i) => i + 1)) ?? 1, content: readContent(o['content']),
     groups: each((g) => { const l = thing(groups[g]); return { name: text(l['name'], NAME) ?? name, interval: oneOf(l['interval'], INTERVALS) ?? made.groups[g].interval }; }),
     arranged: {
       look: {

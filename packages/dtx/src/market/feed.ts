@@ -1,8 +1,9 @@
 import {
   COMPANIES, dayNumber, fixturesOn, freezeQty, HOURS, INDICES, join, MinuteBars, minuteOf, openHistory, tradingDay, weekday, type Bar, type History, type Market,
 } from '@nepenthe/market-core';
-import { INTERVALS, type About, type Candle, type Clock, type Instrument, type Interval, type Level, type Print, type Quote, type Time, type TradedAt } from '../contract/feed.ts';
+import { INTERVALS, type About, type Candle, type Clock, type Due, type Headline, type Instrument, type Interval, type Level, type Print, type Quote, type Time, type TradedAt } from '../contract/feed.ts';
 import { timeOf, type DayTime } from './time.ts';
+import { sourceOf, wordsOf } from './wire.ts';
 
 /** Sessions of days and of minutes that charts reach back. */
 const PAST = { days: 500, minutes: 30 };
@@ -27,12 +28,14 @@ export class SimFeed {
   private readonly today = new Map<string, Today>();
   private readonly minutes = new Map<string, Bar[]>();
   private readonly days = new Map<string, Bar[]>();
+  private readonly turn: number;
 
   constructor(market: Market, seed: string) {
     const { view } = market, { date } = view;
     this.market = market;
     this.history = openHistory(seed, date);
     this.at = timeOf(date);
+    this.turn = dayNumber(date);
     const shares = view.instruments.map((i): Instrument => {
       const freeze = freezeQty(i.id);
       return { id: i.id, name: i.name, kind: 'share', industry: i.industry, tick: i.tick, lot: 1, previousClose: i.previousClose, weight: COMPANIES.find((c) => c.id === i.id)!.weight, ...(freeze < Infinity ? { freeze } : {}) };
@@ -40,16 +43,24 @@ export class SimFeed {
     const closes = new Map(shares.map((s) => [s.id, s.previousClose]));
     // An index needs all of its members, and a day that lists only some companies has none.
     const indices = INDICES.filter((x) => x.of.every((i) => closes.has(COMPANIES[i]!.id))).map((x): Instrument => ({ id: x.id, name: x.name, kind: 'index', industry: '', tick: INDEX_TICK, lot: 1, previousClose: levelOf(x, (id) => closes.get(id)!) }));
-    const calendar = [];
+    const calendar = [], today = fixturesOn(date), due: Due[] = [];
+    if (today.includes('policy')) due.push({ time: this.at(HOURS.policy), what: 'policy' });
+    if (today.includes('weekly expiry') || today.includes('monthly expiry')) due.push({ time: this.at(HOURS.settlement.from), what: 'settlement' });
     for (let day = date, i = 0; i < AHEAD; i++, day = tradingDay(day, 1)) for (const what of fixturesOn(day)) calendar.push({ date: day, what });
     this.about = {
-      id: 'sim', simulated: true, calendar, instruments: [...indices, ...shares],
+      id: 'sim', simulated: true, calendar, due, instruments: [...indices, ...shares],
       day: [{ phase: 'pre-open', from: this.at(HOURS.preOpen.opens) }, { phase: 'trading', from: this.at(HOURS.opens) }, { phase: 'closing', from: this.at(HOURS.closes) }, { phase: 'after', from: this.at(HOURS.closing.matches) }],
-      can: { depthLevels: Infinity, tradeSide: true, orderImpact: true, clockControl: true, chain: false, news: false, hiddenTruth: true, intervals: INTERVALS },
+      can: { depthLevels: Infinity, tradeSide: true, orderImpact: true, clockControl: true, chain: false, news: true, hiddenTruth: true, intervals: INTERVALS },
     };
   }
 
   clock(speed: number): Clock { const { date, tick, phase, taking } = this.market.view; return { date, time: this.at(tick), phase, taking, speed }; }
+
+  /** What the wire has printed from a tick onwards. */
+  news(since: number): Headline[] { return this.market.view.headlines(since).map((h) => ({ id: h.id, time: this.at(h.tick), ...(h.ticker === '*' ? {} : { instrument: h.ticker }), source: sourceOf(h), text: wordsOf(h, this.turn) })); }
+
+  /** The last session before this one. An index has none until it has books of figures of its own. */
+  yesterday(id: string): Bar | undefined { return this.isShare(id) ? this.kept(this.days, id, () => this.history.days(id, PAST.days)).at(-1) : undefined; }
 
   quote(id: string): Quote {
     const { view } = this.market, index = INDICES.find((x) => x.id === id);
@@ -63,6 +74,9 @@ export class SimFeed {
 
   /** Every share that waits on each side of the book. */
   all(id: string): { bids: number; asks: number } { const sum = (side: 'bids' | 'asks') => this.depth(id, side, Infinity).reduce((a, l) => a + l.qty, 0); return { bids: sum('bids'), asks: sum('asks') }; }
+
+  /** Today's trades between two times. */
+  between(id: string, from: Time, to: Time): Print[] { return this.prints(id, Math.max(0, from - this.at(0))).filter((t) => t.time < to); }
 
   /** Trades from a tick onwards. */
   prints(id: string, since: number): Print[] { return this.isShare(id) ? this.market.view.trades(id, since).map(({ tick, px, qty, side }) => ({ time: this.at(tick), px, qty, side })) : []; }

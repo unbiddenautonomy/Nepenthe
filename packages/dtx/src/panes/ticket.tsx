@@ -7,17 +7,17 @@ import { count, rupees, signed } from '../ui/figures.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { named } from '../ui/mark.ts';
 import { Choice } from '../ui/pane.tsx';
+import { Typed } from '../ui/typed.tsx';
 import { createOrder, keyOf, LASTS, MEASURES, money, PRODUCTS, TYPES, whole, type Leg, type OrderInHand } from './order.ts';
 
 const keysOf = <T extends object>(o: T) => Object.keys(o) as (keyof T & string)[];
 /** A number that is typed, stepped with its two buttons, or stepped with the arrow keys. One that may be left out is empty without it, and its first step gives it a value of its own. */
 export function Box(p: { id: string; label: string; aside?: JSX.Element; value: number | undefined; blank?: string; show: (n: number) => string; read: (text: string) => number | undefined; step: number; set: (n: number) => void; clear?: () => void; first?: () => void }): JSX.Element {
-  const by = (way: number) => { const { value, step } = p; if (value === undefined) { p.first?.(); return; } p.set(Math.max(step, (way > 0 ? Math.floor(value / step) : Math.ceil(value / step)) * step + way * step)); }, text = () => (p.value === undefined ? '' : p.show(p.value));
+  const by = (way: number) => { const { value, step } = p; if (value === undefined) { p.first?.(); return; } p.set(Math.max(step, (way > 0 ? Math.floor(value / step) : Math.ceil(value / step)) * step + way * step)); };
   return (
     <div class="field"><span><label for={p.id}>{p.label}</label>{p.aside}<Show when={p.clear && p.value !== undefined}><button type="button" class="clear" aria-label={`No ${p.label.toLowerCase()}`} onClick={() => p.clear!()}><Icon of="close" /></button></Show></span>
       <span class="box"><button type="button" tabindex="-1" aria-label={`Less, ${p.label.toLowerCase()}`} onClick={() => by(-1)}><Icon of="minus" /></button>
-        <input id={p.id} inputmode="decimal" autocomplete="off" placeholder={p.blank ?? ''} value={text()} onFocus={(e) => e.currentTarget.select()} onInput={(e) => { const typed = e.currentTarget.value.replaceAll(',', ''), n = p.read(typed); if (n !== undefined) p.set(n); else if (!typed.trim()) p.clear?.(); }} onChange={(e) => { e.currentTarget.value = text(); }}
-          onKeyDown={(e) => { const way = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (way) { e.preventDefault(); by(e.shiftKey ? way * 10 : way); e.currentTarget.value = text(); } }} />
+        <Typed id={p.id} placeholder={p.blank ?? ''} text={p.value === undefined ? '' : p.show(p.value)} each={(typed) => { const n = p.read(typed); if (n !== undefined) p.set(n); else if (!typed) p.clear?.(); }} step={by} />
         <button type="button" tabindex="-1" aria-label={`More, ${p.label.toLowerCase()}`} onClick={() => by(1)}><Icon of="plus" /></button></span></div>
   );
 }
@@ -50,10 +50,12 @@ export function Ticket(p: { at: PaneUse }): JSX.Element {
   let send!: HTMLButtonElement;
   const at = useShell(), o = createOrder(p.at.name, p.at.shown, () => queueMicrotask(() => send.focus({ preventScroll: true }))), [more, setMore] = createSignal(false), stop = legField(o, 'stop'), target = legField(o, 'target'), id = (of: string) => `${p.at.id}-${of}`;
   p.at.tell((): Rows => ({ title: 'ticket', of: p.at.name(), heads: [{ name: 'Field', as: 'text' }, { name: 'Value', as: 'text' }], rows: [['Name', named(p.at.name())], ['Side', o.side()], ['Product', o.product()], ['Type', o.type()], ['Shares', count(o.qty())], ...(o.priced() ? [['Price', px(o.price())]] : []), ...(o.waits() ? [['Trigger', px(o.trigger())]] : []), ...(['stop', 'target'] as const).flatMap((leg) => { const to = o.legAt(leg); return to === undefined ? [] : [[LEG[leg], px(to)]]; }), ['Margin needed', px(o.needs()?.needs ?? 0)], ['Charges', px(o.needs()?.charges.total ?? 0)], ['Cost to fill', costText(o)], ['At risk', o.risk() === undefined ? 'No stop' : px(o.risk()!)]] }));
+  // The price holds still for whoever is filling this in.
+  const hand = () => { at.touch(p.at.name()); };
   const leg = (f: ReturnType<typeof legField>, name: Leg) => <Box id={id(name)} label={f.label} aside={<small class="num">{f.away()}</small>} value={f.value()} blank={f.blank()} show={f.show} read={f.read} step={f.step()} set={f.set} clear={f.clear} first={f.first} />;
   const line = (name: string, value: () => string, title?: string) => <div title={title}><dt>{name}</dt><dd class="num">{value()}</dd></div>;
   return (
-    <form class="form" onSubmit={(e) => { e.preventDefault(); void o.send(); }} onKeyDown={(e) => { if (e.key !== 'Enter') return; if (e.repeat) e.preventDefault(); else if ((e.target as Element).matches('input')) { e.preventDefault(); void o.send().then((ok) => { if (ok) send.focus({ preventScroll: true }); }); } }}>
+    <form class="form" onPointerDown={hand} onInput={hand} onSubmit={(e) => { e.preventDefault(); void o.send(); }} onKeyDown={(e) => { if (e.key !== 'Enter') { hand(); return; } if (e.repeat) e.preventDefault(); else if ((e.target as Element).matches('input')) { e.preventDefault(); void o.send().then((ok) => { if (ok) send.focus({ preventScroll: true }); }); } }}>
       <div class="write scroll">
         <div class="sides" role="radiogroup" aria-label="Side"><For each={['buy', 'sell'] as const}>{(s) => <button type="button" role="radio" aria-checked={o.side() === s} data-side={s === 'buy' ? 'B' : 'S'} onClick={() => o.turn(s)}><kbd>{s === 'buy' ? 'B' : 'S'}</kbd>{s === 'buy' ? 'Buy' : 'Sell'}</button>}</For></div>
         <div class="pair"><Choice label="Product" of={keysOf(PRODUCTS)} at={keyOf(PRODUCTS, o.product())} pick={(k) => o.setProduct(PRODUCTS[k])} /><Choice label="Type" of={keysOf(TYPES)} at={keyOf(TYPES, o.type())} pick={(k) => o.setType(TYPES[k])} /></div>

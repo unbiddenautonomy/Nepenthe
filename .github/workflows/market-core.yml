@@ -54,6 +54,9 @@ jobs:
       - name: Orders sent all five ways, their stops and targets, and the contract note
         if: ${{ !cancelled() }}
         run: npm run trade-test -w @nepenthe/dtx -- ${{ matrix.engine }}
+      - name: The day's timeline, with the director at the wheel
+        if: ${{ !cancelled() }}
+        run: npm run time-test -w @nepenthe/dtx -- ${{ matrix.engine }}
       - name: The desk's own chart, its lenses, studies, drawings, orders and vital signs
         if: ${{ !cancelled() }}
         run: npm run graph-test -w @nepenthe/dtx -- ${{ matrix.engine }}

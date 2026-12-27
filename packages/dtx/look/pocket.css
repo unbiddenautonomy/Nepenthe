@@ -25,6 +25,8 @@ html:has(.phone) #desk{height:100dvh}
 .moment time{font-size:17px!important;font-weight:550}
 .pausing .icon{color:var(--soft)}
 .phone .speed{font-size:13px;color:var(--mute)}
+/* The longer word takes the place of the index's level. Its name and its change stay. */
+.moment:has(.still) .nifty>.num:not(.change){display:none}
 .moment .nifty{flex:1;justify-content:flex-end;gap:7px;padding-right:12px}
 .phone .nifty .name{font-size:12px;font-weight:500;color:var(--soft)}
 .phone .nifty .num{font-size:13px}
@@ -233,18 +235,17 @@ html:has(.phone) #desk{height:100dvh}
 .writing .chart-page{grid-template-rows:minmax(0,1fr)}
 
 /* The day */
-.drive{display:grid;grid-template-columns:repeat(2,minmax(0,.8fr)) minmax(0,2fr);gap:6px;padding:6px 12px 14px}
+.drive{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:6px 12px 14px}.drive .choice{grid-column:1/-1}
 .drive>button{display:grid;justify-items:center;align-content:center;gap:4px;min-height:54px;border-radius:10px;font-size:12px;font-weight:500;color:var(--soft);background:var(--pan2);box-shadow:inset 0 0 0 1px var(--line)}
 .phone .drive .choice{height:54px}.phone .drive .choice button{min-height:48px;font:500 13px var(--mono)}
-.run{position:relative;flex:none;height:14px;margin:0 var(--gap) 12px}
-.run i{position:absolute;bottom:0;height:4px;border-radius:2px;background:var(--dim)}.run i+i{margin-left:2px}.run [data-phase=trading]{background:var(--tick)}
-.run b{position:absolute;top:0;bottom:-3px;width:2px;background:var(--acc2);box-shadow:0 0 6px var(--lg)}
+.phone .lanes{position:relative;inset:auto;flex:none;height:88px;margin:0 var(--gap) 12px;border-radius:10px;background:var(--pan2);box-shadow:inset 0 0 0 1px var(--line)}
+.phone .lanes .num{font-size:11px}.phone .lanes .flag{top:22px}.phone .head span{top:40px}.phone .head.then span{top:56px}.phone .lanes .flag b{display:none}.phone .lanes .dot[data-side=S]{top:36px}
 .rising ol{overflow-y:auto;margin:0;padding:0;list-style:none;scrollbar-width:none;overscroll-behavior:contain}
-.rising.day li{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:baseline;padding:11px var(--gap);line-height:1.4}
+.rising.day ol:not(.recent) li{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:baseline;padding:11px var(--gap);line-height:1.4}
+.phone .recent{max-height:none;overflow:visible}.phone .recent button{white-space:normal;min-height:44px;padding:11px var(--gap);grid-template-columns:42px 6px minmax(0,1fr)}.phone .recent time{order:-1}
 .phone .rising.day li .num{font-size:13px;color:var(--mute)}
 .rising.day li.next{color:var(--soft)}
 .rising.day li.at{padding-block:5px;color:var(--acc);font-weight:600;background:color-mix(in srgb,var(--acc) 9%,transparent)}.phone .rising.day li.at .num{color:inherit}
-.rising.day li.mine span{font-weight:500}
 .account .list{padding-bottom:12px}.account .list>:is(dl,h4,.setting:first-of-type){border-top:0}
 
 /* A phone on its side is all chart. */

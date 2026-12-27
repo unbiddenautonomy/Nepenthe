@@ -29,7 +29,7 @@ export function createOrder(name: Accessor<string>, shown: Accessor<boolean>, wr
   /** The price it is judged by, where the trade would begin. */
   const judged = () => (priced() ? price() : type() === 'stop' ? trigger() : last());
   /** A change by hand. What was said of the last order is over, and this one is a new one. */
-  const touch = (change: () => void) => batch(() => { setAnswer(undefined); setGone(false); change(); });
+  const anew = (change: () => void) => batch(() => { setAnswer(undefined); setGone(false); change(); }), touch = (change: () => void) => { at.touch(untrack(name)); anew(change); };
   /** Prices to begin from: a limit where the order would rest, and a stop half a percent beyond the last price. */
   const suggest = () => { const way = wayOf(side()), q = quote()(), { tick } = i(), far = snap(last() * (1 + way * 0.005), tick); setTrigger(far); setPrice(type() === 'stop limit' ? far + way * 2 * tick : (side() === 'buy' ? q?.bid : q?.ask) || last()); };
 
@@ -42,7 +42,7 @@ export function createOrder(name: Accessor<string>, shown: Accessor<boolean>, wr
 
   /** The other way round, with the stop and the target as far away as they were. */
   const turn = (to: Side) => touch(() => { if (to === side()) return; const were = [legAt('stop'), legAt('target')].map((p) => p && Math.abs(p - judged())); setSide(to); suggest(); (['stop', 'target'] as const).forEach((leg, n) => { const far = were[n]; if (far) setLeg(leg, judged() + wayOf(to) * (leg === 'stop' ? -far : far)); }); });
-  createEffect(on(name, () => touch(() => { setStop(undefined); setTarget(undefined); setFollows(false); setShows(0); suggest(); })));
+  createEffect(on(name, () => anew(() => { setStop(undefined); setTarget(undefined); setFollows(false); setShows(0); suggest(); })));
   createEffect(on(at.draft, (d) => {
     if (!d) return;
     if (d.keep) { turn(d.side); return; }
@@ -107,7 +107,7 @@ export function createOrder(name: Accessor<string>, shown: Accessor<boolean>, wr
     if (text === before && now - sentAt < TWICE) return false;
     sentAt = now; before = text;
     const ack = await at.broker.place(o);
-    batch(() => { setAnswer(ack.ok ? { good: true, says: `Sent: ${text}` } : { good: false, says: ack.refusal.says }); if (ack.ok) setGone(true); });
+    batch(() => { setAnswer(ack.ok ? { good: true, says: `Sent: ${text}` } : { good: false, says: ack.refusal.says }); if (ack.ok) { setGone(true); at.touch(undefined); } });
     if (ack.ok) at.say(`Sent: ${text}`);
     return ack.ok;
   }

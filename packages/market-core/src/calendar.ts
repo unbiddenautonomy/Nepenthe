@@ -65,6 +65,9 @@ export function frontMonth(day: Day): string {
 }
 export const nextMonth = (month: string): string => monthOf(shift(`${month}-28`, 4));
 
+/** The time of day at which the central bank says its rate, on a day that has one. */
+export const POLICY_AT: string = calendar.policy.at;
+
 export type Fixture = 'weekly expiry' | 'monthly expiry' | 'policy' | 'budget' | 'rebalance' | 'auto sales' | 'results season';
 
 /** What the exchange's calendar holds for a day. */

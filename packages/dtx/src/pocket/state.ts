@@ -1,6 +1,7 @@
 /** What a phone is showing. It reads the same market, account and settings as the laptop, and only the frame around them is its own. */
-import { batch, createContext, createEffect, createMemo, createSignal, onCleanup, onMount, useContext, type Accessor } from 'solid-js';
+import { batch, createContext, createMemo, createSignal, onCleanup, onMount, useContext, type Accessor } from 'solid-js';
 import type { Shell, PaneUse } from '../shell/state.ts';
+import type { Speed } from '../desk/saved.ts';
 import { alone } from '../ui/host.ts';
 
 export const TABS = ['Markets', 'Chart', 'Positions', 'Play'] as const, PAGES = ['Chart', 'Depth', 'Ladder', 'Options', 'News', 'About'] as const, BOOKS = ['Held', 'Orders', 'Trades'] as const;
@@ -8,7 +9,7 @@ export type Tab = (typeof TABS)[number];
 export type Page = (typeof PAGES)[number];
 export type SheetName = 'ticket' | 'day' | 'account' | 'lists' | 'lens' | 'studies' | 'compare' | 'note' | 'holding';
 /** A phone runs a market no faster than this, and offers these paces. */
-export const PACES = [1, 5, 20, 60] as const;
+export const PACES = [1, 5, 20, 60] as const satisfies readonly Speed[];
 const FASTEST = PACES.at(-1)!;
 
 export function createPocket(desk: Shell) {
@@ -26,10 +27,11 @@ export function createPocket(desk: Shell) {
     write: (order) => batch(() => { desk.fill(order); setSheet('ticket'); }),
     // A finger is too wide to send an order by one tap on a price.
     strike: async (order) => { shell.write(order); },
-    run: (speed) => desk.run(Math.min(FASTEST, speed)),
+    run: (speed) => desk.run(speed > FASTEST ? FASTEST : speed),
   };
-  // A window that was wide may have been running faster.
-  createEffect(() => { if (desk.clock().speed > FASTEST) desk.run(FASTEST); });
+  // Neither the director nor a speed that was held on a wider screen may go beyond it.
+  desk.setMost(FASTEST);
+  onCleanup(() => desk.setMost(undefined));
 
   /** A pane of the desk, given a place on a phone screen. */
   const use = (id: string, kind: string, shown: Accessor<boolean>): PaneUse => ({ id, kind, shown, name, interval: createMemo(() => desk.intervalOf(id)), choice: createMemo(() => desk.holds(id).choice), sort: createMemo(() => desk.holds(id).sort), pick: desk.pick, setInterval: (i) => desk.setIntervalOf(id, i), choose: (choice) => desk.hold(id, { choice }), order: (sort) => desk.hold(id, { sort: sort ?? '' }), tell: () => {} });

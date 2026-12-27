@@ -8,6 +8,7 @@ import { useShell, type PaneUse, type Shell } from '../shell/state.ts';
 import { Change, count, Name, Price, rupees, signed } from '../ui/figures.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { named } from '../ui/mark.ts';
+import { Typed } from '../ui/typed.tsx';
 import { money } from './order.ts';
 import { LiveChip } from './parts.tsx';
 
@@ -37,9 +38,9 @@ export async function protect(at: Shell, x: Position, leg: 'stop' | 'target', px
 }
 /** Where a position is to be left. It is typed over in its own row. */
 function ExitAt(p: { of: Position; leg: 'stop' | 'target' }): JSX.Element {
-  const at = useShell(), px = () => p.of.exits?.[p.leg], text = () => (px() === undefined ? '' : rupees(px()! / 100)), follows = () => p.leg === 'stop' && !!p.of.exits?.trail;
-  return <Show when={p.of.qty}><input class="exit-at num" classList={{ follows: follows() }} aria-label={`${p.leg === 'stop' ? 'Stop' : 'Target'} for ${named(p.of.instrument)}`} title={follows() ? 'It follows the price' : 'Type a price, or empty it to take it away'} inputmode="decimal" autocomplete="off" placeholder="None" value={text()} onFocus={(e) => e.currentTarget.select()}
-    onChange={(e) => { const typed = e.currentTarget.value.replaceAll(',', '').trim(), n = money(typed); if (n || !typed) void protect(at, p.of, p.leg, n); e.currentTarget.value = text(); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = text(); e.currentTarget.blur(); } }} /></Show>;
+  const at = useShell(), px = () => p.of.exits?.[p.leg], follows = () => p.leg === 'stop' && !!p.of.exits?.trail;
+  return <Show when={p.of.qty}><Typed class="exit-at num" classList={{ follows: follows() }} aria-label={`${p.leg === 'stop' ? 'Stop' : 'Target'} for ${named(p.of.instrument)}`} title={follows() ? 'It follows the price' : 'Type a price, or empty it to take it away'} placeholder="None" text={px() === undefined ? '' : rupees(px()! / 100)} leaves
+    done={(typed) => { const n = money(typed); if (n || !typed) void protect(at, p.of, p.leg, n); }} /></Show>;
 }
 /** A second press within this many milliseconds means it. */
 const MEANT = 3000;

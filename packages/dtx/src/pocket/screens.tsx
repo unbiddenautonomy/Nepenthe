@@ -99,25 +99,29 @@ function About(p: { id: string }): JSX.Element {
   }}</Show>;
 }
 
+/** A name, a line under it, and what stands at the end. */
+function Line(p: { of: string; small: JSX.Element; children: JSX.Element }): JSX.Element { const at = useShell(); return <button class="name-row" onClick={() => at.open('GP', { name: p.of })}><span class="who"><Name of={p.of} /><small>{p.small}</small></span><span class="tally">{p.children}</span></button>; }
+
 /** Its job: get out, or stay in. */
 export function Positions(): JSX.Element {
   const at = useShell(), pocket = usePocket(), total = () => at.account().positions.reduce((a, x) => a + profit(x), 0), titles = { Held: () => held(at).length, Orders: () => working(at).length, Trades: () => at.account().fills.length };
   const keys = createMemo(() => at.account().positions.filter((x) => x.qty !== 0).map((x) => `${x.instrument} ${x.product}`), undefined, { equals: (a, b) => a.join() === b.join() }), orders = createMemo(() => at.account().orders.map((o) => o.id).reverse(), undefined, { equals: (a, b) => a.length === b.length });
   const exit = (x: Position) => at.write({ instrument: x.instrument, side: x.qty > 0 ? 'sell' : 'buy', type: 'market', product: x.product, qty: Math.abs(x.qty) });
   const cancel = async (id: number) => { const ack = await at.broker.cancel(id); if (!ack.ok) at.say(ack.refusal.says); };
-  const row = (id: string, small: JSX.Element, end: JSX.Element) => <button class="name-row" onClick={() => at.open('GP', { name: id })}><span class="who"><Name of={id} /><small>{small}</small></span><span class="tally">{end}</span></button>;
+  // The account arrives whole each time, so what has already traded is told apart by its number, or every row would be a new one under the thumb.
+  const fills = createMemo(() => { const n = at.account().fills.length; return Array.from({ length: Math.min(200, n) }, (_, i) => n - 1 - i); }, undefined, { equals: (a, b) => a.length === b.length && a[0] === b[0] });
   return (
     <section class="screen positions" aria-label="Positions">
       <button class="worth" onClick={() => pocket.setSheet('account')}><small>Today, after charges</small><Change of={total()} show={(n) => `₹${rupees(n)}`} /><span>₹{rupees(at.account().funds.free / 100)} free<Icon of="right" /></span></button>
       <div class="top"><div class="choice" role="radiogroup" aria-label="What to list"><For each={BOOKS}>{(b) => <button role="radio" aria-checked={pocket.book() === b} onClick={() => pocket.setBook(b)}>{b}<Show when={titles[b]()}>{(n) => <i>{n()}</i>}</Show></button>}</For></div></div>
       <div class="list">
         <Show when={pocket.book() === 'Held'}><For each={keys()} fallback={<p class="empty">Nothing held. Pick a name in Markets to start.</p>}>{(key) => { let was!: Position; const x = () => (was = at.account().positions.find((y) => `${y.instrument} ${y.product}` === key) ?? was); return (
-          <div>{row(x().instrument, <>{signed(x().qty, count)} at {rupees(x().average / 100)}{x().product === 'delivery' ? ', to keep' : ''}</>, <Change of={profit(x())} />)}<button class="out" aria-label={`Close ${named(x().instrument)}`} onClick={() => exit(x())}>Exit</button><button class="out others" aria-label={`More for ${named(x().instrument)}: its stop, its target, and other ways out`} onClick={() => pocket.hold(key)}><Icon of="more" /></button></div>
+          <div><Line of={x().instrument} small={<>{signed(x().qty, count)} at {rupees(x().average / 100)}{x().product === 'delivery' ? ', to keep' : ''}</>}><Change of={profit(x())} /></Line><button class="out" aria-label={`Close ${named(x().instrument)}`} onClick={() => exit(x())}>Exit</button><button class="out others" aria-label={`More for ${named(x().instrument)}: its stop, its target, and other ways out`} onClick={() => pocket.hold(key)}><Icon of="more" /></button></div>
         ); }}</For></Show>
         <Show when={pocket.book() === 'Orders'}><For each={orders()} fallback={<p class="empty">No orders yet. One you send stands here until it fills.</p>}>{(id) => { const o = (): Order => at.account().orders[id - 1]!, r = () => o().request; return (
-          <div>{row(r().instrument, <>{stateText(at, o())}</>, <><span class={`num ${r().side === 'buy' ? 'up' : 'down'}`}>{r().side === 'buy' ? 'Buy' : 'Sell'} {count(r().qty)}</span><small>{brieflyOf(r())}</small></>)}<Show when={LIVE.has(o().state)}><button class="out" aria-label={`Cancel the order for ${named(r().instrument)}`} onClick={() => void cancel(id)}>Cancel</button></Show></div>
+          <div><Line of={r().instrument} small={stateText(at, o())}><span class={`num ${r().side === 'buy' ? 'up' : 'down'}`}>{r().side === 'buy' ? 'Buy' : 'Sell'} {count(r().qty)}</span><small>{brieflyOf(r())}</small></Line><Show when={LIVE.has(o().state)}><button class="out" aria-label={`Cancel the order for ${named(r().instrument)}`} onClick={() => void cancel(id)}>Cancel</button></Show></div>
         ); }}</For></Show>
-        <Show when={pocket.book() === 'Trades'}><For each={at.account().fills.slice(-200).reverse()} fallback={<p class="empty">No trades yet.</p>}>{(f) => <div>{row(f.instrument, timeText(f.time, 'clock'), <><span class={`num ${f.side === 'buy' ? 'up' : 'down'}`}>{f.side === 'buy' ? 'Bought' : 'Sold'} {count(f.qty)}</span><small>at {rupees(f.px / 100)}</small></>)}</div>}</For></Show>
+        <Show when={pocket.book() === 'Trades'}><For each={fills()} fallback={<p class="empty">No trades yet.</p>}>{(n) => { const f = at.account().fills[n]!; return <div><Line of={f.instrument} small={timeText(f.time, 'clock')}><span class={`num ${f.side === 'buy' ? 'up' : 'down'}`}>{f.side === 'buy' ? 'Bought' : 'Sold'} {count(f.qty)}</span><small>at {rupees(f.px / 100)}</small></Line></div>; }}</For></Show>
       </div>
     </section>
   );

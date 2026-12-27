@@ -1,6 +1,6 @@
 import rulebook from '../rulebook/rulebook.json' with { type: 'json' };
 import universe from '../rulebook/universe.json' with { type: 'json' };
-import { tradingDay, type Day } from './calendar.ts';
+import { POLICY_AT, tradingDay, type Day } from './calendar.ts';
 import type { Paise, Tick } from './units.ts';
 
 /**
@@ -27,6 +27,8 @@ export const HOURS = {
   /** The window whose average price settles contracts on their last day. */
   settlement: { from: tickAt(derivatives.settlesFrom), to: tickAt(derivatives.settlesTo) },
   derivativesClose: tickAt(sessions.derivatives.closes), expiringIndexCloses: tickAt(sessions.derivatives.expiringIndexCloses),
+  /** When the central bank says its rate, on a day that has one. */
+  policy: tickAt(POLICY_AT),
   squareOff: { shares: tickAt(intraday.squareOff.shares), derivatives: tickAt(intraday.squareOff.derivatives) },
 } as const;
 export const DAY_TICKS: Tick = tickAt(sessions.closing.ends);

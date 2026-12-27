@@ -13,7 +13,8 @@ async function open(name: string, dense = false): Promise<Page> {
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   page.setDefaultTimeout(engine === 'webkit' ? 25_000 : 8000);
   page.on('pageerror', (e) => { want(`${name} runs without an error`, false, e.message); });
-  if (dense) await page.addInitScript(() => { if (!sessionStorage['set']) { sessionStorage['set'] = '1'; for (const k of ['dtx']) localStorage.setItem(k, JSON.stringify({ v: 1, arranged: { look: { density: 'compact' } } })); } });
+  // One speed, so that the desk stands where the test expects it. The director has a test of its own.
+  await page.addInitScript((density) => { if (!sessionStorage['set']) { sessionStorage['set'] = '1'; localStorage.setItem('dtx', JSON.stringify({ v: 1, pace: 5, arranged: { look: { density } } })); } }, dense ? 'compact' : 'comfortable');
   await page.goto(`${url}/index.html`);
   await page.locator('.frame').first().waitFor();
   await page.waitForFunction(() => (document.querySelector('.clock time')?.textContent ?? '') >= '10:00:00', undefined, { timeout: 30_000 });
@@ -85,8 +86,8 @@ async function ladder(): Promise<void> {
   await lad.locator('.row:has(.chip) .chip button').click(); await page.keyboard.press('.'); await page.keyboard.press('.');
   want('its cross takes an order away', await comes(page, async () => await lad.locator('.chip').count() === 0));
   await page.getByRole('button', { name: 'Centre on the last price' }).click();
-  await lad.getByRole('radio', { name: 'Sends' }).click(); await rows.nth(low).locator('.bid').click(); await page.keyboard.press('.'); await page.keyboard.press('.');
-  want('a press sends at once when that is asked for', await comes(page, async () => await lad.locator('.chip').count() === 1), `${await said(page)}`);
+  await beat(page); const under = await rows.evaluateAll((all) => all.findIndex((r) => r.hasAttribute('data-last'))) + 3, cheap = await price(under); await lad.getByRole('radio', { name: 'Sends' }).click(); await beat(page); await rows.nth(under).locator('.bid').click(); await page.keyboard.press('.'); await page.keyboard.press('.');
+  want('a press sends at once when that is asked for', await comes(page, async () => await lad.locator('.chip').count() === 1), `${cheap}: ${await said(page)}`);
   await picture(page, 'ladder');
   await lad.locator('.list').focus(); await page.keyboard.press('Control+z'); await beat(page);
   want('and undo turns that off without touching the order', await lad.getByRole('radio', { name: 'Fills the ticket' }).getAttribute('aria-checked') === 'true' && await lad.locator('.chip').count() === 1);
@@ -138,7 +139,22 @@ async function positions(): Promise<void> {
   await page.context().close();
 }
 
-await Promise.all(Object.entries({ ticket, ladder, chart, positions }).map(([name, run]) => run().catch((e: unknown) => { want(`${name} runs to its end`, false, e instanceof Error ? e.message.split('\n').slice(0, 3).join(' ') : String(e)); })));
+/** Every field, typed in at a person's pace while prices move. A field that is filled at one stroke hides what happens between two keys. */
+async function typing(): Promise<void> {
+  const page = await open('typing'), bad: string[] = [];
+  const type = async (name: string, at: Locator, text: string, shows: string, end = 'Tab') => { await at.click(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type(text, { delay: 130 }); const during = await value(at); await page.keyboard.press(end); if (during !== text || !await comes(page, async () => await value(at) === shows, 3000)) bad.push(`${name}: ${text} was ${during}, then ${await value(at)}`); };
+  const last = number(await body(page, 'GP').locator('.price').first().textContent().catch(() => '')) || 1624, near = (by: number) => (Math.round(last * by * 2) / 2 + 0.1).toFixed(1), shown = (n: string) => Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2 });
+  await type('shares', field(page, 'Shares'), '1250', '1,250');
+  await body(page, 'TICKET').getByRole('radio', { name: 'Limit' }).click(); for (const [label, by] of [['Price', 0.99], ['Stop', 0.98], ['Target', 1.02]] as const) await type(label, field(page, label), near(by), shown(near(by)));
+  want('the order is the one that was typed', (await sends(page).textContent())!.startsWith(`Buy 1,250 at ${shown(near(0.99))}`), `${await sends(page).textContent()}`);
+  await page.keyboard.press('/'); await page.keyboard.type('B RELIANCE 100'); await page.keyboard.press('Enter'); await beat(page); await page.keyboard.press('Enter');
+  const stop = page.getByLabel('Stop for RELIANCE™').first(); await ask(page, 'POS'); await page.keyboard.press('z'); await stop.waitFor(); await type('a position’s stop', stop, near(0.98), shown(near(0.98)), 'Enter');
+  await page.keyboard.press('z'); await ask(page, 'LAD'); await beat(page); await type('the ladder’s shares', body(page, 'LAD').getByRole('textbox', { name: 'Shares' }), '350', '350');
+  want('what is typed key by key stays as it is typed, whatever the market does', !bad.length, bad.join(' | '));
+  await page.context().close();
+}
+
+await Promise.all(Object.entries({ ticket, ladder, chart, positions, typing }).map(([name, run]) => run().catch((e: unknown) => { want(`${name} runs to its end`, false, e instanceof Error ? e.message.split('\n').slice(0, 3).join(' ') : String(e)); })));
 await browser.close();
 close();
 if (missed) { console.log(`${missed} missed`); process.exit(1); }

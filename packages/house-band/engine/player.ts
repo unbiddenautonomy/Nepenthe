@@ -18,7 +18,7 @@ export interface Listener {
 export interface Files { thread: string; kit: string }
 
 /** What a browser that does not report its delay is taken to have, in seconds. */
-const USUAL_DELAY = 0.02, SOON = 0.05, LATER = 0.4, HUSH = 400, RING = 3000, LIKELY_RATES = [48000, 44100];
+const USUAL_DELAY = 0.02, SOON = 0.05, LATER = 0.4, SETTLED = 1.5, HUSH = 400, RING = 3000, LIKELY_RATES = [48000, 44100];
 export class Player {
   state: PlayerState = 'silent';
   private readonly files: Files; private readonly listener: Listener;
@@ -81,11 +81,13 @@ export class Player {
     const c = this.context, wall = performance.now() / 1000;
     if (!c) return 0;
     if (c.state !== 'running') { this.lag = null; return c.currentTime; }
-    // Asking the device is slow in some browsers and its answers move in jumps, so the wall clock carries on in between.
-    if (!this.lag || wall - this.lag.asked > (wall - this.lag.since < 1 ? SOON : LATER)) {
-      const stamp = c.getOutputTimestamp?.(), told = stamp?.contextTime && stamp.performanceTime ? stamp.contextTime + wall - stamp.performanceTime / 1000 : 0;
-      const at = told && told <= c.currentTime && told > c.currentTime - 1 ? told : c.currentTime - (c.outputLatency || c.baseLatency || USUAL_DELAY), ahead = at - wall;
-      const near = this.lag && wall - this.lag.since >= 1 && Math.abs(ahead - this.lag.ahead) < 0.04;
+    // The device's own answer moves in jumps, so the wall clock carries on in between. It is not asked while its sound is
+    // starting up: Firefox can wait for that answer for good, and the whole page waits with it.
+    if (!this.lag || wall - this.lag.asked > (wall - this.lag.since < SETTLED ? SOON : LATER)) {
+      const settled = !!this.lag && wall - this.lag.since >= SETTLED && c.currentTime >= SETTLED;
+      const stamp = settled ? c.getOutputTimestamp?.() : undefined, told = stamp?.contextTime && stamp.performanceTime ? stamp.contextTime + wall - stamp.performanceTime / 1000 : 0;
+      const ahead = (told && told <= c.currentTime && told > c.currentTime - 1 ? told : c.currentTime - ((settled && c.outputLatency) || c.baseLatency || USUAL_DELAY)) - wall;
+      const near = settled && Math.abs(ahead - this.lag!.ahead) < 0.04;
       this.lag = { asked: wall, since: this.lag?.since ?? wall, ahead: near ? this.lag!.ahead + (ahead - this.lag!.ahead) * 0.2 : ahead };
     }
     return wall + this.lag.ahead;

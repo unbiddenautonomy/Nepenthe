@@ -22,11 +22,11 @@ python -m job.daily --archive ARCHIVE --site SITE            # ARCHIVE is a chec
 python -m job.backfill --to 2026-12-27 --cache CACHE --into ARCHIVE
 ```
 
-The workflow `forecast-job` runs the job three times a day from main and pushes each file as it is saved. From any other branch it writes to `forecast-archive-test`. It fails, and GitHub sends an email, in three cases: no new run for 36 hours, a field in an unknown unit, or a temperature outside −30 to 55 °C.
+The workflow `forecast-job` runs the job three times a day from main and pushes each file as it is saved. From any other branch it writes to `forecast-archive-test`. It fails, and GitHub sends an email, when there is no new run for 36 hours, a field comes in an unknown unit, a temperature is outside −30 to 55 °C, or a part of the job breaks. The forecasts are saved before anything else is tried, and a part that breaks does not stop the others.
 
 **What is live.** A run counts as live when it was saved before 00:00 UTC of the day after it, which is 5:30 in the morning in India, the first hour that it is graded on. One saved later is marked `late` and counts as replayed. A run with a part missing is left alone until it is twelve hours old, and is then saved with `null` for what no host has.
 
-**Two grades.** The morning after, a day is graded from live airport reports and marked `early`. When NOAA's station files cover the whole day it is graded again and marked `final`. NOAA cuts its files in the middle of a day, so a file covers a day only when it has a report from a later one.
+**Two grades.** The morning after, a day is graded from live airport reports and marked `early`. When NOAA's station files cover the whole day it is graded again and marked `final`. NOAA cuts its files in the middle of a day, so a file covers a day only when it has a report from a later one. A reading that the station file lacks keeps its live value.
 
 **Rain** is read from the text of each airport report: rain, drizzle, snow or hail now or in the past hour. NOAA's own weather columns also count the forecast that ends many reports, such as `TEMPO 3000 TSRA`, so they are not used.
 

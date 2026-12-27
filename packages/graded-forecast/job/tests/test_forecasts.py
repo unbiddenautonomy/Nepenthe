@@ -81,6 +81,19 @@ def test_a_field_that_no_index_lists_is_missing_and_not_guessed():
     assert (found.messages, found.missing) == ({}, [("2t", "0")])
 
 
+def test_a_broken_index_sends_the_job_to_the_next_host():
+    broken = {name: b"<html>Try later</html>" if name.endswith(".index") else body for name, body in analysis().items()}
+    found, notes = sources.fetch([Shelf("google", broken), Shelf("amazon", analysis())], "analysis_am", date(2026, 12, 27))
+    assert found.host == "amazon" and "broken index" in notes[0]
+
+
+def test_bytes_that_are_not_a_grib_message_are_refused():
+    whole = (SAVED / "physics-starts-at-180.grib2").read_bytes()
+    for bytes_ in (b"<html>Try later</html>", whole[:500]):
+        with pytest.raises(grib.WrongMessage):
+            grib.decode(bytes_, "2t", "24", "20261227")
+
+
 class Answer:
     def __init__(self, status, content=b""):
         self.status_code, self.content = status, content
@@ -110,3 +123,20 @@ def test_a_host_that_only_refuses_is_given_up_on(monkeypatch):
         with pytest.raises(sources.Refused):
             host.get("a")
     assert len(calls) < 10
+
+
+def test_the_time_lost_to_a_host_that_hangs_counts_too(monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr(sources.time, "sleep", lambda s: None)
+    monkeypatch.setattr(sources.time, "monotonic", lambda: clock[0])
+    host, calls = sources.Host("google", "https://example.invalid/", 8, tries=6, first_wait=1, longest_wait=16, patience=240), []
+
+    def hang(*a, **k):
+        calls.append(1)
+        clock[0] += 60
+        raise sources.requests.ReadTimeout()
+    monkeypatch.setattr(host.session, "get", hang)
+    for _ in range(3):
+        with pytest.raises(sources.Refused):
+            host.get("a")
+    assert len(calls) == 4

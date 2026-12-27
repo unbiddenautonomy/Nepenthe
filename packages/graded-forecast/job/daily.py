@@ -3,12 +3,14 @@
     python -m job.daily --archive ARCHIVE --site SITE --push
 
 It behaves the same on any machine. Run twice, it changes nothing the second time, and each run mends what earlier ones
-missed over the last ten days. It fails, so that GitHub sends an email, only for what `watch.py` calls a fault.
+missed over the last ten days. It fails, so that GitHub sends an email, for what `watch.py` calls a fault, and when a
+part of it breaks.
 """
 import argparse
 import json
 import os
 import sys
+import traceback
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
@@ -30,6 +32,7 @@ WAIT_FOR_ALL = timedelta(hours=12)      # until this age a run with a part missi
 OFFICE_LAG = timedelta(days=4)          # how far behind the weather office's readings are, which come from station files only
 SETTLED = timedelta(days=8)             # after this a day is final even if a few stations have stopped sending
 ENOUGH = 24                             # of the thirty stations, for that
+LIVE_KEEPS = timedelta(days=29)         # the live service goes back thirty days
 
 
 def midnight(day: date) -> datetime:
@@ -44,7 +47,7 @@ def stamp(moment: datetime) -> str:
 class World:
     """Everything outside the archive, so that a test can put a small one in its place."""
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
-    hosts: list[sources.Host] = field(default_factory=lambda: [sources.google(), sources.amazon()])
+    hosts: list[sources.Host] = field(default_factory=lambda: [sources.google(patience=240), sources.amazon()])
     noaa: sources.Host = field(default_factory=airports.noaa)
     live: Callable = airports.live
 
@@ -227,7 +230,7 @@ def read_stations(world: World, waiting: list[date], log: Log) -> Settled:
             settled.until[place.id] = max(airports.moment(row) for row in rows).date() - timedelta(days=1)
             near = [row for row in rows if airports.moment(row) >= midnight(waiting[0]) - timedelta(days=1)]
             settled.outcomes[place.id] = believable(place.id, airports.outcomes(airports.from_station(near, place), waiting), log)
-        if place is PLACES[0] and not settled.covers(place.id, waiting[0]):
+        if place is PLACES[0] and not settled.covers(place.id, waiting[0]) and world.now() - midnight(waiting[0]) < SETTLED:
             break
     return settled
 
@@ -262,7 +265,9 @@ def build_day(day: date, before: dict | None, settled: Settled, live: dict[str, 
             row = {"am": o.am, "pm": o.pm, "rain": o.rained(place), "hours": o.hours, "by": "station"}
             for what in ("am", "pm", "rain"):
                 a, b = early[what], row[what]
-                if a is not None and b is not None and abs(a - b) > (0 if what == "rain" else 1):
+                if b is None:
+                    row[what] = a    # the station file now and then lacks a report that the live service had
+                elif a is not None and abs(a - b) > (0 if what == "rain" else 1):
                     moved.append([place.id, what, a, b])
         for key in out:
             out[key].append(rounded(row[key]) if key in ("am", "pm") else row[key])
@@ -302,6 +307,16 @@ def save_days(world: World, archive: Archive, settled: Settled, live, live_since
 
 
 # --- All of it --------------------------------------------------------------------------------------------------------
+def part(log: Log, name: str, work: Callable, otherwise=None):
+    """One part of the job. When it breaks in a way nobody foresaw, that is a fault, and the other parts still run."""
+    try:
+        return work()
+    except Exception as error:
+        traceback.print_exc()
+        log.say("faults", f"{name} broke. {type(error).__name__}: {error}")
+        return otherwise
+
+
 def run(archive: Archive, site: Path, world: World, look_back: int = 10) -> Log:
     log, now = Log(), world.now()
     today, yesterday = now.date(), now.date() - timedelta(days=1)
@@ -324,13 +339,12 @@ def run(archive: Archive, site: Path, world: World, look_back: int = 10) -> Log:
     missing = [d for n in range((yesterday - since("last_day")).days + 1) if not archive.has("days", d := since("last_day") + timedelta(days=n))]
     open_days = sorted({*graded, *missing})
 
-    settled = read_stations(world, open_days, log)
-    unsettled = [d for d in missing if not all(settled.covers(p.id, d) for p in PLACES)]
-    live_since = min([now - timedelta(hours=36), *(midnight(d) - timedelta(minutes=30) for d in unsettled)])
-    live = read_live(world, live_since, log)
-
-    save_runs(world, archive, Known(archive, live or {}), run_days, log)
-    save_days(world, archive, settled, live, live_since, open_days, log)
+    # The forecasts come first, because only they are against the clock. The station files can always be read again.
+    live_since = max(now - LIVE_KEEPS, min([now - timedelta(hours=36), *(midnight(d) - timedelta(minutes=30) for d in missing)]))
+    live = part(log, "Reading the live reports", lambda: read_live(world, live_since, log))
+    part(log, "Saving the runs", lambda: save_runs(world, archive, Known(archive, live or {}), run_days, log))
+    settled = part(log, "Reading the station files", lambda: read_stations(world, open_days, log), Settled())
+    part(log, "Grading the days", lambda: save_days(world, archive, settled, live, live_since, open_days, log))
 
     status = watch.status(archive, world.now(), log.notes, log.faults)
     for fault in status["faults"][len(log.faults):]:

@@ -345,6 +345,7 @@ async function framed(): Promise<void> {
     const page = await browser.newPage({ viewport: { width: 1000, height: 750 } }); page.on('pageerror', (e) => say(false, e.message)); await page.goto(address + HOST);
     const inner = page.frames()[1]!, told = () => page.evaluate(() => (globalThis as unknown as { told: { type: string; name?: string; value?: number }[] }).told), ask = (m: object) => page.evaluate((message) => (globalThis as unknown as { ask(m: object): void }).ask(message), m);
     await inner.waitForFunction(() => document.querySelector('#play')?.textContent === 'Play' && document.documentElement.dataset['theme'] === 'dark');
+    const sight = await inner.evaluate(() => { const box = document.querySelector('#play')!.getBoundingClientRect(); return box.top > 0 && box.bottom < innerHeight; }); say(sight, 'the field, the counters and Play fit the window without scrolling');
     const asked = await inner.evaluate(() => ({ dress: document.querySelector<HTMLElement>('#dress')!.hidden, floor: document.querySelector<HTMLInputElement>('#floors input:checked')!.value, lesson: room.lesson === null }));
     say(asked.dress && asked.floor === 'steps' && asked.lesson, 'it takes the site\'s night and puts its own switches away, lays the floor that was asked for, and does not begin to learn');
     await inner.click('#play'); await inner.waitForFunction(() => (room.lesson?.curve.length ?? 0) >= 3, undefined, { timeout: PATIENCE }); await page.waitForTimeout(1200);

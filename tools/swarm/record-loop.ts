@@ -20,10 +20,11 @@ const SCENES = [{ generation: 1, from: 0.3, to: 1.9 }, { generation: 17, from: 0
 const RATE = 30, SCREEN = 1000 / 60, WIDE = 640, HIGH = 480;
 /** Where in the last scene the poster is taken, in seconds. */
 const POSTER = 2.95;
-/** The field and the counters alone, in the shape of the site's window. */
-const FRAMING = `main{width:100%;height:100vh;margin:0;padding:22px;border-radius:0;box-shadow:none;align-content:stretch;grid-template-rows:1fr}
-main::before,header,#under,#notice,#dock,#solo,#tools,#charts,#panels,#board,#panel,#dress{display:none!important}
-#stage{grid-template-rows:1fr auto}.frame{align-self:stretch}#field{height:100%}`;
+/** The field alone, to the edges, because the site puts its own window around it, and the counters on the wall. The site cuts a little off the top and the bottom, and folds the top right corner. */
+const FRAMING = `main{width:100%;height:100vh;margin:0;padding:0;border-radius:0;box-shadow:none}
+main::before,.hud::before,.hud::after{content:none!important}header,.fold,#under,#notice,#dock,#solo,#tools,#charts,#panels,#board,#panel,#dress{display:none!important}
+#stage{gap:0}.frame{padding:0;border-radius:0}#field{height:100vh;border-radius:0;clip-path:none}
+#counters{position:absolute;inset:84px 22px auto;z-index:2}.bay i{top:43%;height:27%}.bay b{top:43%}`;
 
 const root = fileURLToPath(new URL('../../', import.meta.url)), home = join(root, 'public'), TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2' };
 const kept = mkdtempSync(join(tmpdir(), 'swarm-loop-')); let count = 0;

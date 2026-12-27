@@ -26,9 +26,8 @@ export class Signals {
   again(): void { this.#best = 0; this.#said = {}; }
 }
 
-/** The site is only spoken to when it is the page around this one, from the same address. */
-const inside = (): boolean => { try { return window.parent !== window && window.parent.location.origin === location.origin; } catch { return false; } };
+/** The site is only spoken to when it is the page around this one, which index.html finds out before the first paint. */
 export function joined(obey: (message: ToProject) => void): Signals {
-  const send = inside() ? joinSite({ id: ID, siteOrigin: location.origin, onMessage: obey }) : null;
+  const send = 'framed' in document.documentElement.dataset ? joinSite({ id: ID, siteOrigin: location.origin, onMessage: obey }) : null;
   return new Signals((name, value) => send?.({ v: 1, type: 'signal', id: ID, name, value }));
 }

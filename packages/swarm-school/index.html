@@ -7,7 +7,12 @@
 <meta name="description" content="Thousands of creatures learn to walk on your own device, a generation at a time.">
 <script>
 // Set before the first paint, so that the page never flashes the other theme. The site keeps its choice in the same place.
-(() => { const r = document.documentElement; try { r.dataset.theme = localStorage.theme || 'light'; r.dataset.accent = localStorage.accent || 'blue'; } catch { /* storage is off */ } })();
+// `framed` says that the page around this one is the site itself, from the same address.
+(() => {
+  const r = document.documentElement;
+  try { r.dataset.theme = localStorage.theme || 'light'; r.dataset.accent = localStorage.accent || 'blue'; } catch { /* storage is off */ }
+  try { if (parent !== window && parent.location.origin === location.origin) r.dataset.framed = ''; } catch { /* the page around it is somebody else's */ }
+})();
 </script>
 <link rel="stylesheet" href="./room/room.css">
 </head>

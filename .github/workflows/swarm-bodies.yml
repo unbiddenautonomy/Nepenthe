@@ -34,7 +34,7 @@ jobs:
         with: { ref: 10a27e31dc965a682bd6975663ef5c9ee56556dc, path: ss }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: node research/swarm-bodies/limits.mjs "$GITHUB_WORKSPACE/ss/packages/swarm-school" && mkdir -p "$RUNNER_TEMP/out"
+      - run: node research/swarm-bodies/limits.mjs "$GITHUB_WORKSPACE/ss/packages/swarm-school" && node research/swarm-bodies/course.mjs "$GITHUB_WORKSPACE/ss/packages/swarm-school" && mkdir -p "$RUNNER_TEMP/out"
       - run: ${{ matrix.job.run }}
         working-directory: research/swarm-bodies
         env: { SS: "${{ github.workspace }}/ss/packages/swarm-school", TO: "${{ runner.temp }}/out", NODE_NO_WARNINGS: "1" }

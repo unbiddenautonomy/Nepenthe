@@ -1,15 +1,28 @@
 {
-  "jobs": [
-    { "name": "full-1", "run": "node evolve.ts --recipe full --seed 1 --minutes 80 --to $TO" },
-    { "name": "full-2", "run": "node evolve.ts --recipe full --seed 2 --minutes 80 --to $TO" },
-    { "name": "full-3", "run": "node evolve.ts --recipe full --seed 3 --minutes 80 --to $TO" },
-    { "name": "drawn-1", "run": "node evolve.ts --recipe drawn --seed 1 --minutes 80 --to $TO" },
-    { "name": "drawn-2", "run": "node evolve.ts --recipe drawn --seed 2 --minutes 80 --to $TO" },
-    { "name": "medium-1", "run": "node evolve.ts --recipe medium --seed 1 --minutes 80 --to $TO" },
-    { "name": "later-1", "run": "node evolve.ts --recipe later --seed 1 --minutes 80 --to $TO" },
-    { "name": "later-2", "run": "node evolve.ts --recipe later --seed 2 --minutes 80 --to $TO" },
-    { "name": "built-1", "run": "node evolve.ts --recipe built --seed 1 --minutes 80 --to $TO" },
-    { "name": "solid-dog", "run": "sh several.sh solid.ts --body dog3 --n 1024 --gens 150 -- 1 2 3 4 && sh several.sh solid.ts --body dog3 --n 1024 --gens 150 --g 12 --food 8.2 --falls --later -- 1 2 3 4 5 6 7 8" },
-    { "name": "solid-lizard", "run": "sh several.sh solid.ts --body lizard3 --n 1024 --gens 150 -- 1 2 3 4 && sh several.sh solid.ts --body lizard3 --n 1024 --gens 150 --g 12 --food 8.2 --falls --later -- 1 2 3 4 5 6 7 8" }
-  ]
+ "jobs": [
+  {
+   "name": "dog-more-1",
+   "run": "sh many.sh <<'LINES'\ndog-more-see-1 --body dog --n 512 --gens 300 --seed 1\ndog-more-blind-1 --body dog --n 512 --gens 300 --seed 1 --blind\ndog-more-see-2 --body dog --n 512 --gens 300 --seed 2\ndog-more-blind-2 --body dog --n 512 --gens 300 --seed 2 --blind\nLINES"
+  },
+  {
+   "name": "dog-more-2",
+   "run": "sh many.sh <<'LINES'\ndog-more-see-3 --body dog --n 512 --gens 300 --seed 3\ndog-more-blind-3 --body dog --n 512 --gens 300 --seed 3 --blind\ndog-more-see-4 --body dog --n 512 --gens 300 --seed 4\ndog-more-blind-4 --body dog --n 512 --gens 300 --seed 4 --blind\nLINES"
+  },
+  {
+   "name": "dog-kinds",
+   "run": "sh many.sh <<'LINES'\ndog-free-see-1 --body dog --free --seed 1\ndog-free-blind-1 --body dog --free --seed 1 --blind\ndog-free-see-2 --body dog --free --seed 2\ndog-free-blind-2 --body dog --free --seed 2 --blind\ndog-two-see-1 --body dog --courses 2 --seed 1\ndog-two-blind-1 --body dog --courses 2 --seed 1 --blind\ndog-two-see-2 --body dog --courses 2 --seed 2\ndog-two-blind-2 --body dog --courses 2 --seed 2 --blind\ndog-onlybar-1 --body dog --only bar --knock 0.7 --seed 1\ndog-onlybar-2 --body dog --only bar --knock 0.7 --seed 2\ndog-onlybar-3 --body dog --only bar --knock 0.7 --seed 3\ndog-onlybar-4 --body dog --only bar --knock 0.7 --seed 4\nLINES"
+  },
+  {
+   "name": "house",
+   "run": "sh many.sh <<'LINES'\ncamel-see-1 --body camel --seed 1\ncamel-blind-1 --body camel --seed 1 --blind\ncamel-see-2 --body camel --seed 2\ncamel-blind-2 --body camel --seed 2 --blind\nhopper-see-1 --body hopper --seed 1\nhopper-blind-1 --body hopper --seed 1 --blind\nhopper-see-2 --body hopper --seed 2\nhopper-blind-2 --body hopper --seed 2 --blind\nstool-see-1 --body stool --seed 1\nstool-blind-1 --body stool --seed 1 --blind\nstool-see-2 --body stool --seed 2\nstool-blind-2 --body stool --seed 2 --blind\ntent-see-1 --body tent --seed 1\ntent-blind-1 --body tent --seed 1 --blind\ntent-see-2 --body tent --seed 2\ntent-blind-2 --body tent --seed 2 --blind\nworm-see-1 --body worm --seed 1\nworm-blind-1 --body worm --seed 1 --blind\nworm-see-2 --body worm --seed 2\nworm-blind-2 --body worm --seed 2 --blind\nLINES"
+  },
+  {
+   "name": "visitors-1",
+   "run": "sh many.sh <<'LINES'\ngiraffe-see-1 --body giraffe --bodies visitors.json --seed 1\ngiraffe-blind-1 --body giraffe --bodies visitors.json --seed 1 --blind\ngiraffe-see-2 --body giraffe --bodies visitors.json --seed 2\ngiraffe-blind-2 --body giraffe --bodies visitors.json --seed 2 --blind\ngiraffe-see-3 --body giraffe --bodies visitors.json --seed 3\ngiraffe-blind-3 --body giraffe --bodies visitors.json --seed 3 --blind\nperson-see-1 --body person --bodies visitors.json --seed 1\nperson-blind-1 --body person --bodies visitors.json --seed 1 --blind\nperson-see-2 --body person --bodies visitors.json --seed 2\nperson-blind-2 --body person --bodies visitors.json --seed 2 --blind\nperson-see-3 --body person --bodies visitors.json --seed 3\nperson-blind-3 --body person --bodies visitors.json --seed 3 --blind\nwheel-see-1 --body wheel --bodies visitors.json --seed 1\nwheel-blind-1 --body wheel --bodies visitors.json --seed 1 --blind\nwheel-see-2 --body wheel --bodies visitors.json --seed 2\nwheel-blind-2 --body wheel --bodies visitors.json --seed 2 --blind\nwheel-see-3 --body wheel --bodies visitors.json --seed 3\nwheel-blind-3 --body wheel --bodies visitors.json --seed 3 --blind\nLINES"
+  },
+  {
+   "name": "visitors-2",
+   "run": "sh many.sh <<'LINES'\ncrab-see-1 --body crab --bodies visitors.json --seed 1\ncrab-blind-1 --body crab --bodies visitors.json --seed 1 --blind\ncrab-see-2 --body crab --bodies visitors.json --seed 2\ncrab-blind-2 --body crab --bodies visitors.json --seed 2 --blind\ncrab-see-3 --body crab --bodies visitors.json --seed 3\ncrab-blind-3 --body crab --bodies visitors.json --seed 3 --blind\nbox-see-1 --body box --bodies visitors.json --seed 1\nbox-blind-1 --body box --bodies visitors.json --seed 1 --blind\nbox-see-2 --body box --bodies visitors.json --seed 2\nbox-blind-2 --body box --bodies visitors.json --seed 2 --blind\nbox-see-3 --body box --bodies visitors.json --seed 3\nbox-blind-3 --body box --bodies visitors.json --seed 3 --blind\nsnail-see-1 --body snail --bodies visitors.json --seed 1\nsnail-blind-1 --body snail --bodies visitors.json --seed 1 --blind\nsnail-see-2 --body snail --bodies visitors.json --seed 2\nsnail-blind-2 --body snail --bodies visitors.json --seed 2 --blind\nsnail-see-3 --body snail --bodies visitors.json --seed 3\nsnail-blind-3 --body snail --bodies visitors.json --seed 3 --blind\nLINES"
+  }
+ ]
 }

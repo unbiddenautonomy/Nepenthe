@@ -174,7 +174,7 @@ function write(now: number): void {
   else if (showing) say('showing', `Showing generation ${count(showing.generation)} · the learner is at ${count(generation)}${come}${lesson.shown < swarm ? ` · ${count(lesson.shown)} of ${count(swarm)} are drawn` : ''}`);
   if (gait.measure(lesson) || drawn !== curveDrawn) {
     curveDrawn = drawn; drawCurve($('curve'), $('curve-text'), curve, lesson.worlds, showing?.generation ?? 0, before); gait.draw(lesson, Math.max(curve.length, before.length));
-    $('past').hidden = racing.disabled = share.disabled = !curve.length; follow.disabled = !showing;
+    $('past').hidden = racing.disabled = share.disabled = !curve.length; follow.disabled = !showing; restart.hidden = !recorded || !lesson.over;
     time.max = String(Math.max(1, curve.length)); if (document.activeElement !== time && showing) time.value = String(showing.generation); say('past-now', time.value);
   }
   if (last && walking >= 0.5) {

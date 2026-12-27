@@ -107,13 +107,13 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     const drawn = await page.waitForFunction(() => room.gait.at?.generation === room.lesson!.showing!.generation && [...document.querySelectorAll('#graphs svg')].every((g) => (g.querySelector('path')?.getAttribute('d') ?? '').length > 20), undefined, { timeout: 10_000 }).then(() => true, () => false);
     say(drawn, `the gait is measured for the generation on screen, and all four graphs are drawn: "${await page.textContent('#gait-says')}"`);
 
-    // Its test starts again with every generation, and the champion in front does not. One that stumbles may go back a while before it is set on its feet, so it gets 18 seconds to come 4 body lengths.
+    // Its test starts again with every generation, and the champion in front does not. It goes wherever its brain takes it, and that is backwards in a generation whose champion scored below 0, such as this lesson's 27th. So what counts is how far it gets from where it was, in 18 seconds at most.
     const on = await page.evaluate(async () => {
-      let last = room.walker.lengths, leap = 0, tests = 0, { showing } = room.lesson!; const from = last, start = room.walker.at;
-      while (tests < 1 || room.walker.at < start + 1500 || (last - from <= 4 && room.walker.at < start + 4500)) { await new Promise(requestAnimationFrame); const { lengths } = room.walker; leap = Math.max(leap, Math.abs(lengths - last)); last = lengths; if (room.lesson!.showing !== showing) { tests++; ({ showing } = room.lesson!); } }
-      return { came: last - from, leap, tests, lamps: document.querySelectorAll('.bay.on').length };
+      let last = room.walker.lengths, leap = 0, tests = 0, far = 0, { showing } = room.lesson!; const from = last, start = room.walker.at;
+      while (tests < 1 || room.walker.at < start + 1500 || (far <= 4 && room.walker.at < start + 4500)) { await new Promise(requestAnimationFrame); const { lengths } = room.walker; leap = Math.max(leap, Math.abs(lengths - last)); last = lengths; far = Math.max(far, Math.abs(last - from)); if (room.lesson!.showing !== showing) { tests++; ({ showing } = room.lesson!); } }
+      return { far, leap, tests, lamps: document.querySelectorAll('.bay.on').length };
     });
-    say(on.came > 4 && on.leap < 0.6 && on.tests >= 1 && on.lamps > 0, `the one in front walks on while the test starts again ${on.tests === 1 ? 'once' : `${on.tests} times`} around it: ${on.came.toFixed(1)} body lengths, and never more than ${on.leap.toFixed(2)} in one picture`);
+    say(on.far > 4 && on.leap < 0.6 && on.tests >= 1 && on.lamps > 0, `the one in front walks on while the test starts again ${on.tests === 1 ? 'once' : `${on.tests} times`} around it: ${on.far.toFixed(1)} body lengths from where it was, and never more than ${on.leap.toFixed(2)} in one picture`);
 
     const names = await page.locator('main').ariaSnapshot();
     say(['button "Pause"', 'slider "Replay generation'].every((n) => names.includes(n)) && !/^\s*- (button|slider|radio|img)\s*$/m.test(names), 'every control and picture has a name'); if (shots) writeFileSync(join(shots, `${kind}-names.txt`), names);

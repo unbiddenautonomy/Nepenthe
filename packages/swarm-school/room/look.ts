@@ -65,7 +65,7 @@ export const FLOOR_NAMES: Record<FloorKind, string> = { flat: 'Flat', tilt: 'Til
 export const SWARMS = [256, 1024, 4096, 16384] as const;
 /** Whether the visitor asked for less motion, on their device or through the site. */
 export interface Still { readonly matches: boolean }
-/** The seed of the opening run. A typical one: at 256 creatures it walks after 25 generations, the middle of seeds 1 to 20. */
-export const SEED = 7;
+/** The seed of the opening run. A typical one: 256 dogs in an animal's world walk after 36 generations, the middle of seeds 1 to 20, which take from 23 to 81. */
+export const SEED = 12;
 /** How see-through a creature of the crowd is made as the swarm grows, so that a large one is still a cloud and a small one can be seen. */
 export const fade = (alpha: number, creatures: number): number => Math.max(0.02, alpha * Math.min(2.5, SWARMS[0] / creatures));

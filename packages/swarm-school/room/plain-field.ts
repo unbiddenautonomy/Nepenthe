@@ -50,7 +50,8 @@ function lay(canvas: HTMLCanvasElement, floor: Ground | Track, view: View, ink: 
   const fade = (frame: Frame, state: Float32Array, home: number) => { pen.globalAlpha = state[home + marksAt(frame) + MARK.over] ? ink.pale : 1; };
   const crowd = (frame: Frame, state: Float32Array, creature: number, colour: Colour, thick: number) => {
     const home = creature * stride(frame); fade(frame, state, home);
-    pen.strokeStyle = css(colour); pen.lineWidth = thick; pen.beginPath();
+    // Lines this thin need no round ends, which take longer to draw.
+    pen.strokeStyle = css(colour); pen.lineWidth = thick; pen.lineCap = 'butt'; pen.beginPath();
     for (let s = 0; s < frame.springs; s++) { const a = home + PLACE * frame.a[s]!, b = home + PLACE * frame.b[s]!; pen.moveTo(x(state[a]!), y(state[a + 1]!)); pen.lineTo(x(state[b]!), y(state[b + 1]!)); }
     pen.stroke();
   };

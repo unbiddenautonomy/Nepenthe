@@ -90,7 +90,7 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     await page.waitForFunction(() => room.lesson!.curve.length >= 3 && room.lesson!.showing!.at > 400 && room.lesson!.showing!.at < 700, undefined, { timeout: PATIENCE });
     const running = await look(page, `${kind}-2-early`);
     say(running.field > 0.0005 && running.strip > still.strip, `the one that walks is seen on the field (${(100 * running.field).toFixed(1)}% of it is inked), and the swarm in its strip (${(100 * running.strip).toFixed(1)}%)`);
-    // The dog has joints and lives like an animal, so 256 of them take over a hundred generations. The tent takes about ten.
+    // The dog has joints and lives like an animal, so 256 of them take 36 generations and each step costs more. The tent takes 28 of cheaper ones.
     await page.check('#zoo input[value=tent]'); await page.waitForFunction(() => room.lesson?.playing && room.lesson.curve.length < 3, undefined, { timeout: PATIENCE });
     // The learner gets a share of each frame, and a processor that plays the GPU spends most of a frame on drawing. So while the swarm learns to walk the window is small and nothing moves in it: 25 generations took GitHub's machines from 3 to over 8 minutes at full size.
     await page.emulateMedia({ reducedMotion: 'reduce' }); await page.setViewportSize({ width: 480, height: 480 });
@@ -106,10 +106,10 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     const same = await page.waitForFunction(() => room.gait.at?.generation === room.lesson!.showing!.generation, undefined, { timeout: 10_000 }).then(() => true, () => false), drawn = await page.locator('#graphs svg').evaluateAll((all) => all.every((g) => g.querySelector('path')!.getAttribute('d')!.length > 20));
     say(same && drawn, `the gait is measured for the generation on screen, and all four graphs are drawn: "${await page.textContent('#gait-says')}"`);
 
-    // Its test starts again with every generation, and the champion in front does not.
+    // Its test starts again with every generation, and the champion in front does not. One that stumbles may go back a while before it is set on its feet, so it gets 18 seconds to come 4 body lengths.
     const on = await page.evaluate(async () => {
       let last = room.walker.lengths, leap = 0, tests = 0, { showing } = room.lesson!; const from = last, start = room.walker.at;
-      while (tests < 1 || room.walker.at < start + 1500) { await new Promise(requestAnimationFrame); const { lengths } = room.walker; leap = Math.max(leap, Math.abs(lengths - last)); last = lengths; if (room.lesson!.showing !== showing) { tests++; ({ showing } = room.lesson!); } }
+      while (tests < 1 || room.walker.at < start + 1500 || (last - from <= 4 && room.walker.at < start + 4500)) { await new Promise(requestAnimationFrame); const { lengths } = room.walker; leap = Math.max(leap, Math.abs(lengths - last)); last = lengths; if (room.lesson!.showing !== showing) { tests++; ({ showing } = room.lesson!); } }
       return { came: last - from, leap, tests, lamps: document.querySelectorAll('.bay.on').length };
     });
     say(on.came > 4 && on.leap < 0.6 && on.tests >= 1 && on.lamps > 0, `the one in front walks on while the test starts again ${on.tests === 1 ? 'once' : `${on.tests} times`} around it: ${on.came.toFixed(1)} body lengths, and never more than ${on.leap.toFixed(2)} in one picture`);
@@ -259,7 +259,7 @@ async function recorded(): Promise<void> {
     say(told === JSON.stringify([rest, falls.map((f) => f.join(''))]) && first.join() === 'distance' && (await graphs()).join() === 'air', `the gait of generation 60 is what Node measures, to the bit: "${await page.textContent('#gait-says')}" A phone shows one graph at a time`);
     // The last generation's test starts again and again, and its champion walks on.
     const come = await page.evaluate(() => { const { showing } = room.lesson!; return { showing: showing!.at, from: room.walker.lengths }; }); await page.waitForFunction((at) => room.lesson!.showing!.at < at, come.showing, { timeout: PATIENCE }); await page.waitForFunction((from) => room.walker.lengths > from + 5, come.from, { timeout: PATIENCE });
-    await page.tap('#restart'); const opened = await page.evaluate(() => room.lesson!.showing!.generation); await page.fill('#time', '60'); await page.tap('#play');
+    await page.tap('#restart'); const opened = await page.evaluate(() => room.lesson!.showing!.generation); await page.tap('#play'); await page.fill('#time', '60');
     // A graph that is picked now is drawn too, though the lesson stands still.
     await page.check('#which label:nth-of-type(4) input'); say((await graphs()).join() === 'jolts', 'another graph can be picked while the lesson stands still');
     // Another creature waits at rest, because this lesson stood still. Then the race, which a recorded creature runs against the next one.

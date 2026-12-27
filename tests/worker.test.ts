@@ -23,4 +23,5 @@ test('a deploy stops when the key opens another account', async () => {
   await assert.rejects(checkAccount('studio', env, answer('live-games')), /Nothing was deployed/);
   await assert.rejects(checkAccount('', env, answer('studio')), /site\.yaml/);
   await checkAccount('studio', env, answer('studio'));
+  await assert.rejects(checkAccount('studio', env, (async () => Response.json({ result: null, errors: [{ code: 10000, message: 'Authentication error' }] })) as unknown as typeof fetch), /Authentication error \(10000\)/);
 });

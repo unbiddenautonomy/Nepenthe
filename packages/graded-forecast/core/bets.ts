@@ -14,7 +14,8 @@ export interface Bet {
   /** Once the site has it. */
   sent?: boolean;
 }
-export const RIVALS = ['ai', 'physics', 'ours'] as const;
+/** `best` is the best of our own models. */
+export const RIVALS = ['ai', 'physics', 'best'] as const;
 export type Rival = (typeof RIVALS)[number];
 type Said = Record<Rival, number | null>;
 export interface Outcome { day: number; temp: number | null; rain: number | null; before: number | null; said: Said; half: number | null }
@@ -39,14 +40,14 @@ export function spoken(today: Today, city: number, now: number): { ahead: number
   const ahead = openDay(now) - dayOf(today.run);
   if (ahead < 1 || ahead > 5) return null;
   const of = (name: Rival | 'half') => known(today.pm[name][city]?.[ahead - 1]);
-  return { ahead, said: { ai: of('ai'), physics: of('physics'), ours: of('ours') }, half: of('half') };
+  return { ahead, said: { ai: of('ai'), physics: of('physics'), best: of('best') }, half: of('half') };
 }
 
 /** What a city's whole history says of a day: the readings, and what was said of it a day ahead. */
 export function outcomeOf(city: City, day: number): Outcome | null {
   const at = day - city.first, of = (name: string, i: number) => (i < 0 || i >= city.days ? null : known(city.column(name)[i]));
   if (at < 1 || at >= city.days) return null;
-  return { day, temp: of('airport_pm', at), rain: of('rain', at), before: of('airport_pm', at - 1), said: { ai: of('ai_pm_1', at - 1), physics: of('physics_pm_1', at - 1), ours: of('ours_pm_1', at - 1) }, half: of('half_pm_1', at - 1) };
+  return { day, temp: of('airport_pm', at), rain: of('rain', at), before: of('airport_pm', at - 1), said: { ai: of('ai_pm_1', at - 1), physics: of('physics_pm_1', at - 1), best: of('best_pm_1', at - 1) }, half: of('half_pm_1', at - 1) };
 }
 
 /** The last graded day, which every visit has at hand. */
@@ -54,17 +55,17 @@ export function lastOutcome(today: Today, city: number): Outcome | null {
   const last = today.last;
   if (!last) return null;
   const of = (name: Rival) => known(last.said[name][1][city]);
-  return { day: dayOf(last.day), temp: known(last.airport[1][city]), rain: known(last.rain[city]), before: null, said: { ai: of('ai'), physics: of('physics'), ours: of('ours') }, half: null };
+  return { day: dayOf(last.day), temp: known(last.airport[1][city]), rain: known(last.rain[city]), before: null, said: { ai: of('ai'), physics: of('physics'), best: of('best') }, half: null };
 }
 
 export type Player = 'you' | Rival | 'before';
 export interface Score { days: number; miss: Record<Player, number> }
 /** Average misses, in °C, over the days on which everyone had said something and the airport had a reading. `before` says that it will be as on the evening before. */
 export function tally(played: readonly { temp: number; outcome: Outcome }[]): Score | null {
-  const sum: Record<Player, number> = { you: 0, ai: 0, physics: 0, ours: 0, before: 0 };
+  const sum: Record<Player, number> = { you: 0, ai: 0, physics: 0, best: 0, before: 0 };
   let days = 0;
   for (const { temp, outcome: { temp: read, before, said } } of played) {
-    if (read === null || before === null || said.ai === null || said.physics === null || said.ours === null) continue;
+    if (read === null || before === null || said.ai === null || said.physics === null || said.best === null) continue;
     days++;
     for (const [who, x] of [['you', temp], ['before', before], ...RIVALS.map((r) => [r, said[r]!] as const)] as const) sum[who] += Math.abs(x - read);
   }

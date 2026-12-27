@@ -17,7 +17,7 @@ export const SHAPES: Record<Rival | 'you', (x: number, y: number) => string> = {
   you: (x, y) => `M${x} ${y - 9}l9 9l-9 9l-9 -9z`,
   ai: (x, y) => `M${x - 6.5} ${y}a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0z`,
   physics: (x, y) => `M${x - 6} ${y - 6}h12v12h-12z`,
-  ours: (x, y) => `M${x} ${y - 8}l7.5 13h-15z`,
+  best: (x, y) => `M${x} ${y - 8}l7.5 13h-15z`,
 };
 
 export class Thermometer {
@@ -46,8 +46,8 @@ export class Thermometer {
     this.#reveal = what;
     this.#input.disabled = true;
     const read = what.read ?? null, off = (x: number | null) => (x === null || read === null ? '' : `, off by ${degrees(Math.abs(x - read), 1)}`);
-    const line = (who: Rival | 'you', x: number | null) => html('li', { class: who }, svg('svg', { width: 18, height: 18, 'aria-hidden': 'true' }, svg('path', { d: SHAPES[who](9, who === 'ours' ? 10 : 9) })), html('span', {}, NAMES[who]), html('b', {}, `${degrees(x, 1)}${off(x)}`));
-    this.#key.replaceChildren(line('you', this.temp), line('ai', what.said.ai), line('physics', what.said.physics), line('ours', what.said.ours));
+    const line = (who: Rival | 'you', x: number | null) => html('li', { class: who }, svg('svg', { width: 18, height: 18, 'aria-hidden': 'true' }, svg('path', { d: SHAPES[who](9, who === 'best' ? 10 : 9) })), html('span', {}, NAMES[who]), html('b', {}, `${degrees(x, 1)}${off(x)}`));
+    this.#key.replaceChildren(line('you', this.temp), line('ai', what.said.ai), line('physics', what.said.physics), line('best', what.said.best));
     this.#draw();
     this.root.classList.add('open');
   }
@@ -69,11 +69,11 @@ export class Thermometer {
     if (this.#known && !this.#reveal) flag(x(this.#known.temp), this.#known.name, 14, 'before');
     if (read !== null && read !== undefined) flag(x(read), `The airport read ${degrees(read)}`, 14, 'read');
     if (said) {
-      if (said.ours !== null && half !== null) out.push(svg('rect', { class: 'band', x: x(said.ours - half), width: x(said.ours + half) - x(said.ours - half), y: ROW - 11, height: 22, rx: 11 }));
+      if (said.best !== null && half !== null) out.push(svg('rect', { class: 'band', x: x(said.best - half), width: x(said.best + half) - x(said.best - half), y: ROW - 11, height: 22, rx: 11 }));
     }
     // Everyone stands on the scale, or above whoever is there already.
     const stood: { at: number; level: number }[] = [];
-    for (const who of ['you', 'ai', 'physics', 'ours'] as const) {
+    for (const who of ['you', 'ai', 'physics', 'best'] as const) {
       const temp = who === 'you' ? this.temp : said?.[who] ?? null;
       if (temp === null) continue;
       const at = x(temp);

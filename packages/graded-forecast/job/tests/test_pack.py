@@ -1,4 +1,5 @@
 """The files for the page, and the page's own sums over them, held to the job's."""
+import dataclasses
 import gzip
 import json
 import subprocess
@@ -8,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from job import correct, grade, monthly, pack, table
+from job import clever, correct, grade, larger, monthly, pack, table
 from job.archive import Archive
 from job.places import PLACES
 from job.tests.test_correct import FIRST, LAST, OFFICE, fill, few_trees, made, write  # noqa: F401
@@ -19,9 +20,10 @@ HERE = Path(__file__).parent
 @pytest.fixture(scope="module")
 def packed(tmp_path_factory):
     """Two hundred made-up days, replayed and packed. The learning ends early, so that there is a period to score."""
-    root, keep = tmp_path_factory.mktemp("world"), (table.read, correct.TREES_ROUNDS, correct.RAIN_TREES_ROUNDS)
+    root, keep = tmp_path_factory.mktemp("world"), (table.read, correct.TREES_ROUNDS, correct.RAIN_TREES_ROUNDS, larger.ROUNDS, larger.NETS)
     table.read = lambda archive, last, first=FIRST: keep[0](archive, last, first)
     correct.TREES_ROUNDS = correct.RAIN_TREES_ROUNDS = 40
+    larger.ROUNDS, larger.NETS = 2, 1
     try:
         t = made()
         t.physics[4, 150, 2, 0], t.truth[6, 170, 1], t.ai_mm[0, 160, 0] = np.nan, np.nan, 0.9999
@@ -30,7 +32,7 @@ def packed(tmp_path_factory):
         names = pack.pack(archive, root / "site", datetime(2026, 12, 21, 9, 30, tzinfo=timezone.utc)) + pack.pack_models(archive, root / "site")
         yield archive, root / "site", names, table.read(archive, LAST)
     finally:
-        table.read, correct.TREES_ROUNDS, correct.RAIN_TREES_ROUNDS = keep
+        table.read, correct.TREES_ROUNDS, correct.RAIN_TREES_ROUNDS, larger.ROUNDS, larger.NETS = keep
 
 
 def read(site: Path, name: str) -> dict:
@@ -39,7 +41,8 @@ def read(site: Path, name: str) -> dict:
 
 def test_every_file_is_there_and_small(packed):
     _, site, names, _ = packed
-    assert set(names) == {"today.json", "league.json", "failures.json", "night.json", "columns.json", "trees.json", "models.json", *(f"city/{p.id}.bin" for p in PLACES)}
+    assert set(names) == {"today.json", "league.json", "league-rain.json", "failures.json", "night.json", "columns.json", "others.json", "workshop.json", "workshop.bin", "trees.json", "models.json", "grove.json",
+                          *(f"{kind}/{p.id}.bin" for kind in ("city", "others") for p in PLACES)}
     assert (site / "today.json").stat().st_size < 60_000 and (site / "league.json").stat().st_size < 120_000
 
 
@@ -74,17 +77,23 @@ def test_a_limit_in_thousandths_sends_every_value_the_same_way(limit, whole):
 
 def test_the_page_comes_to_the_same_numbers(packed):
     """Node runs the page's own code over the packed files: ten rows of the Board with their intervals, two cities, the
-    30-day fix, a thousand forecasts by the trees, and what moved a hundred of them, against LightGBM's own SHAP values."""
+    30-day fix, a thousand forecasts by each set of trees, what moved a hundred of them, against LightGBM's own SHAP values,
+    and the features that the workshop makes."""
     archive, site, _, t = packed
     fits, dice = monthly.load(archive, LAST)[1], np.random.default_rng(8)
     asks = {"running": {}}
-    for what, forest, x in (("temperature", fits["trees"], correct.tree_inputs(t)), ("rain", fits["rain-trees"], correct.rain_tree_inputs(t))):
+    for what, forest, x in (("temperature", fits["trees"], correct.tree_inputs(t)), ("rain", fits["rain-trees"], correct.rain_tree_inputs(t)), ("grove", fits["grove"], clever.told(t).x)):
         told = x.reshape(-1, x.shape[-1])[dice.choice(np.prod(x.shape[:-1]), 1000, replace=False)]
         assert np.isnan(told).any()
         asks[what] = {"told": monthly.plain(told, 9), "votes": forest.predict(told, raw_score=True).tolist(), "shap": forest.predict(told[:100], pred_contrib=True).tolist()}
     again = correct.running(t)
     for n in (0, OFFICE):
         asks["running"][PLACES[n].id] = monthly.plain(again[n, :, 2, 1], 6)
+    # The workshop's file holds tenths of a degree and hundredths of a chance, so the job's own features are made from those too.
+    rough = dataclasses.replace(t, chance=np.round(t.chance, 2), **{name: np.round(getattr(t, name), 1) for name in ("physics", "ai", "rivals", "truth")})
+    told, some = clever.told(rough), np.stack([dice.integers(0, most, 1500) for most in (len(PLACES), t.runs, 2)], axis=1)
+    names = [name for name in told.names if name != "lead"]
+    asks["features"] = {"names": names, "at": some.tolist(), "values": monthly.plain(told.x[some[:, 0], some[:, 1], 0, some[:, 2]][:, [told.names.index(name) for name in names]], 3)}
     (site.parent / "asks.json").write_text(json.dumps(asks))
     done = subprocess.run(["node", str(HERE.parent.parent / "tests" / "same-as-python.ts"), str(site), str(site.parent / "asks.json")], capture_output=True, text=True)
     assert done.returncode == 0, done.stdout + done.stderr
@@ -111,6 +120,6 @@ def test_the_page_can_open_our_models(packed):
 def test_the_history_that_is_kept_for_the_page_has_an_end(packed, monkeypatch):
     t = packed[3]
     monkeypatch.setattr(pack, "MOST_DAYS", 50)
-    about, tables = pack.cities(t)
+    about, tables = pack.cities(t, pack.columns(t))
     assert about["days"] == 50 and about["first"] == str(t.day(t.runs - 50)) and len(tables["delhi"]) == 50 * len(about["columns"]) * 2
     assert grade.league(t)["v"] == 1

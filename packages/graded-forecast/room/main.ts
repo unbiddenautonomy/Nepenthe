@@ -4,13 +4,14 @@ import placesFile from '../places.json' with { type: 'json' };
 import { lastOutcome, outcomeOf, spoken, tally, type Bet, type Outcome } from '../core/bets.ts';
 import { cityOfDay, closesAt, dayOf, indiaDay, openDay, textOf } from '../core/days.ts';
 import { openFiles, type Files } from '../core/files.ts';
-import { headline, readCity, type City, type Columns, type Judge, type League, type Place, type Today } from '../core/pack.ts';
+import { both, headline, readCity, type City, type Columns, type Judge, type League, type Place, type Today } from '../core/pack.ts';
 import { HOUR, hourAt, LAST, readLayer, startOf, wettest, widest, type Forecast, type Model } from '../core/weather.ts';
 import { Charts, type Ours } from './charts.ts';
 import { allBets, betOn, hasSeen, keepBet, sawForecast } from './keep.ts';
 import { sendBets } from './crowd.ts';
 import { Lab } from './lab.ts';
 import { byId, choice, html, say } from './make.ts';
+import { spreads, winners, type Compared } from './marks.ts';
 import { WeatherMap, type Colour } from './map.ts';
 import { Panels } from './panels.ts';
 import { PastDays } from './past.ts';
@@ -45,9 +46,9 @@ async function open(): Promise<void> {
 }
 
 class Room {
-  readonly #files: Files; readonly #today: Today; readonly #forecast: Forecast; readonly #map: WeatherMap; readonly #charts: Charts; readonly #past: PastDays; readonly #histories = new Map<string, Promise<City>>();
+  readonly #files: Files; readonly #today: Today; readonly #forecast: Forecast; readonly #map: WeatherMap; readonly #charts: Charts; readonly #past: PastDays; readonly #histories = new Map<string, Promise<City>>(); readonly #wholes = new Map<string, Promise<City>>();
   readonly #setting: Setting; readonly #tell: Tell; #judge: Judge; #resting = false;
-  #league: League | null = null; #lab: Lab | null = null; #panels: Panels | null = null; #city: number; #hour: number; #days = 5; #playing = false; #last = 0;
+  #league: League | null = null; #lab: Lab | null = null; #panels: Panels | null = null; #city: number; #hour: number; #days = 5; #compares: 'seven' | 'wins' | null = null; #ahead = 1; #among: 'weather' | 'all' = 'weather'; #compared: Compared | null = null; #playing = false; #last = 0;
 
   constructor(files: Files, today: Today, forecast: Forecast, setting: Setting, tell: Tell) {
     this.#setting = setting; this.#tell = tell; this.#judge = setting.judge;
@@ -60,7 +61,11 @@ class Room {
     this.#past = new PastDays(byId('past-body'), this.#place, (id) => this.#history(id), Math.random);
 
     choice<Colour>(byId('colour'), [['temperature', 'Temperature'], ['rain', 'Rain'], ['wind', 'Wind']], 'temperature', (colour) => { this.#map.set({ colour }); });
-    choice<Model | 'gap'>(byId('model'), [['ai', 'AI model'], ['physics', 'Physics model'], ['gap', 'Where they differ']], 'ai', (model) => { this.#map.set({ model }); });
+    choice<Model | 'gap' | 'seven' | 'wins'>(byId('model'), [['ai', 'AI model'], ['physics', 'Physics model'], ['gap', 'Where they differ'], ['seven', 'All seven'], ['wins', 'Who wins']], 'ai', (model) => {
+      if (model === 'seven' || model === 'wins') { this.#compares = model; this.#compare(); } else { this.#compares = null; this.#compare(); this.#map.set({ model }); }
+    });
+    choice<'weather' | 'all'>(byId('among'), [['weather', 'The weather models'], ['all', 'With ours']], this.#among, (among) => { this.#among = among; this.#compare(); });
+    choice<number>(byId('ahead-on'), [1, 2, 3, 4, 5].map((l) => [l, l > 1 ? `${l} days` : '1 day'] as const), this.#ahead, (l) => { this.#ahead = l; this.#compare(); });
     choice<number>(byId('ahead'), [2, 5, 10, 15].map((d) => [d, `${d} days`] as const), this.#days, (days) => { this.#days = days; const [from, to] = this.#window(); if (this.#hour < from || this.#hour > to) this.#at(from); this.#showForecast(); });
     const pick = byId<HTMLSelectElement>('pick'), hour = byId<HTMLInputElement>('hour');
     pick.append(...places.map((p, n) => [p.name, n] as const).sort(([a], [b]) => a.localeCompare(b)).map(([name, n]) => html('option', { value: n }, name)));
@@ -75,17 +80,28 @@ class Room {
     this.#at(this.#hour);
     this.#map.set({ hour: this.#hour });
     requestAnimationFrame((time) => { this.#last = time; this.#tick(time); });
-    void files.json<League>('league.json').then((grades) => {
+    void Promise.all([files.json<League>('league.json'), files.json<Pick<League, 'rain'>>('league-rain.json')]).then(([most, { rain }]) => {
+      const grades = { ...most, rain };
       this.#league = grades;
-      this.#trust();
-      this.#lab = new Lab({ files, today, grades, places, city: this.#city, judge: this.#judge, now, still: quiet, history: (id) => this.#history(id), open: this.#visit, may: (n) => this.#may(n), see: (n) => { sawForecast(openDay(now()), places[n]!.id); this.#open(n); }, moved: () => { this.#panels?.moved(); } });
+      this.#compare();
+      this.#lab = new Lab({ files, today, grades, places, city: this.#city, judge: this.#judge, now, still: quiet, history: (id) => this.#history(id), whole: (id) => this.#whole(id), open: this.#visit, may: (n) => this.#may(n), see: (n) => { sawForecast(openDay(now()), places[n]!.id); this.#open(n); }, moved: () => { this.#panels?.moved(); } });
       const lab = this.#lab;
       byId('crowd').hidden = !this.#setting.crowd;
       this.#panels = new Panels({ files, today, grades, places, still: quiet, scene: () => lab.scene(), see: (n) => { sawForecast(openDay(now()), places[n]!.id); this.#open(n); }, models: () => lab.models() });
     }).catch((error: unknown) => { console.warn('The league could not be shown.', error); });
+    this.#workshop();
     void this.#record();
     this.#send();
     root.dataset['ready'] = '';
+  }
+
+  /** The workshop brings its own files, so it waits to be asked. */
+  #workshop(): void {
+    const row = byId('workshop-open'), button = row.querySelector('button')!, note = row.querySelector('span')!;
+    button.addEventListener('click', async () => {
+      button.disabled = true; say(note, 'Loading.');
+      try { await (await import('./workshop.ts')).open(byId('workshop-body'), { files: this.#files, places }); row.hidden = true; } catch (error) { console.warn(error); button.disabled = false; say(note, 'The workshop could not be loaded. Try again.'); }
+    });
   }
 
   /** What the site may ask for. */
@@ -102,11 +118,27 @@ class Room {
   readonly #visit = (n: number): void => { this.#open(n); this.#map.near(n); };
   readonly #now = (): number => hourAt(this.#forecast, now());
   #window(): [number, number] { const from = Math.max(0, Math.min(this.#now(), LAST - this.#days * 24)); return [from, from + this.#days * 24]; }
-  #history(id: string): Promise<City> {
-    const had = this.#histories.get(id) ?? Promise.all([this.#files.json<Columns>('columns.json'), this.#files.bytes(`city/${id}.bin`)]).then(([about, bytes]) => readCity(about, bytes));
-    this.#histories.set(id, had);
-    had.catch(() => { this.#histories.delete(id); });
+  /** Reads something of a city once. After a failure it can be asked for again. */
+  #once(kept: Map<string, Promise<City>>, id: string, read: () => Promise<City>): Promise<City> {
+    const had = kept.get(id) ?? read();
+    kept.set(id, had);
+    had.catch(() => { kept.delete(id); });
     return had;
+  }
+  #file(id: string, columns: string, folder: string): Promise<City> { return Promise.all([this.#files.json<Columns>(columns), this.#files.bytes(`${folder}/${id}.bin`)]).then(([about, bytes]) => readCity(about, bytes)); }
+  #history(id: string): Promise<City> { return this.#once(this.#histories, id, () => this.#file(id, 'columns.json', 'city')); }
+  /** With the forecasters that only the league asks for. */
+  #whole(id: string): Promise<City> { return this.#once(this.#wholes, id, () => Promise.all([this.#history(id), this.#file(id, 'others.json', 'others')]).then(([city, others]) => both(city, others))); }
+
+  /** The map without its weather, and on each city what tells the models apart. */
+  #compare(): void {
+    const how = this.#compares, league = this.#league;
+    if (how) this.#stop();
+    byId('colour').hidden = byId('time').hidden = !!how; byId('ahead-on').hidden = !how; byId('among').hidden = how !== 'wins';
+    this.#compared = how === 'seven' ? spreads(this.#today, this.#ahead) : how && league ? winners(league, headline(league), this.#ahead, this.#among) : null;
+    this.#map.set({ marks: this.#compared });
+    byId('won').replaceChildren(...(this.#compared?.won ?? []));
+    this.#trust();
   }
 
   /** Who was right on the last graded evening, in the city that opens. */
@@ -219,7 +251,7 @@ class Room {
   // --- The city's forecast ----------------------------------------------------------------------------------------------
   #showForecast(): void {
     const [from, to] = this.#window(), f = this.#forecast, run = dayOf(this.#today.run) - dayOf(f.run), ours: Ours[] = [], city = this.#city;
-    for (const [slot, hour] of [['am', 0], ['pm', EVENING]] as const) this.#today[slot].ours[city]?.forEach((temp, l) => { if (temp !== null) ours.push({ hour: (run + l + 1) * 24 + hour, temp, half: this.#today[slot].half[city]?.[l] ?? null }); });
+    for (const [slot, hour] of [['am', 0], ['pm', EVENING]] as const) this.#today[slot].best[city]?.forEach((temp, l) => { if (temp !== null) ours.push({ hour: (run + l + 1) * 24 + hour, temp, half: this.#today[slot].half[city]?.[l] ?? null }); });
     const bet = betOn(openDay(now()), this.#place.id);
     this.#charts.show({ city, name: this.#place.name, from, to, ours, bet: bet ? { hour: (bet.day - dayOf(f.run)) * 24 + EVENING, temp: bet.temp } : null });
     this.#charts.at(this.#hour);
@@ -230,10 +262,11 @@ class Room {
   }
 
   #trust(): void {
+    if (this.#compared) { say(byId('trust'), this.#compared.says); return; }
     if (!this.#league) return;
     const period = headline(this.#league), t = this.#league.temperature[period].airport;
-    const of = (name: 'physics' | 'ai' | 'ours', lead: number) => degrees(t.cities.average[t.forecasters.indexOf(name)]?.[lead - 1]?.[this.#city], 1);
-    say(byId('trust'), `How far to trust it in ${this.#place.name}, by ${period === 'live' ? 'the live record' : 'replays since June 2025'}: one day ahead, the physics model has missed the temperature by ${of('physics', 1)} on average, the AI model by ${of('ai', 1)} and our correction by ${of('ours', 1)}. Five days ahead it is ${of('physics', 5)}, ${of('ai', 5)} and ${of('ours', 5)}. Only temperature and rain are graded, up to five days ahead.`);
+    const of = (name: 'physics' | 'ai' | 'team', lead: number) => degrees(t.cities.average[t.forecasters.indexOf(name)]?.[lead - 1]?.[this.#city], 1);
+    say(byId('trust'), `How far to trust it in ${this.#place.name}, by ${period === 'live' ? 'the live record' : 'replays since June 2025'}: one day ahead, the physics model has missed the temperature by ${of('physics', 1)} on average, the AI model by ${of('ai', 1)} and our best model by ${of('team', 1)}. Five days ahead it is ${of('physics', 5)}, ${of('ai', 5)} and ${of('team', 5)}. Only temperature and rain are graded, up to five days ahead.`);
   }
 
   // --- The visitor's own record -------------------------------------------------------------------------------------------

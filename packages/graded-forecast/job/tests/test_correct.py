@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from job import correct, daily, monthly, table
+from job import clever, correct, daily, larger, monthly, table
 from job.archive import Archive
 from job.places import PLACES
 from job.table import KNOWN_AFTER, LEADS, RAINY
@@ -24,6 +24,7 @@ def made(seed: int = 7) -> table.Table:
     lean = dice.normal(0, 1, (len(PLACES), 1, 1, 2))
     t.physics[:] = (happened - 1 + lean + dice.normal(0, 1.2, t.ai.shape)).round(2)
     t.ai[:] = (happened + 0.5 - lean + dice.normal(0, 1, t.ai.shape)).round(2)
+    t.rivals[:] = (happened[..., None] + lean[..., None] * [1.5, 1, 0.5, 0, -0.5] + np.random.default_rng(seed + 1).normal(0, 1.1, t.rivals.shape)).round(2)
     wet = dice.random(t.wet.shape) < 0.35
     t.wet[:] = np.where(RAINY[:, None], wet, np.nan)
     falls = correct.at_target(t, wet) * dice.gamma(2, 3, t.ai_mm.shape) + dice.exponential(0.4, t.ai_mm.shape)
@@ -35,6 +36,8 @@ def made(seed: int = 7) -> table.Table:
 def few_trees(monkeypatch):
     monkeypatch.setattr(correct, "TREES_ROUNDS", 15)
     monkeypatch.setattr(correct, "RAIN_TREES_ROUNDS", 15)
+    monkeypatch.setattr(larger, "ROUNDS", 2)
+    monkeypatch.setattr(larger, "NETS", 1)
 
 
 @pytest.fixture(scope="module")
@@ -58,10 +61,11 @@ def test_shuffling_everything_that_came_later_changes_nothing(world):
     fits, blind = monthly.fit(world, month), monthly.fit(shuffled(world, start, strictly=True), month)
     for name in ("line", "rain"):
         assert np.array_equal(fits[name], blind[name], equal_nan=True), name
-    for name in ("trees", "rain-trees"):
+    for name in ("trees", "rain-trees", "grove"):
         assert fits[name].model_to_string() == blind[name].model_to_string(), name
-    said = monthly.apply(shuffled(world, 10**6, True), month, fits, range(start, run + 1))
-    guessed = monthly.apply(shuffled(world, run, strictly=False), month, fits, range(start, run + 1))
+    assert all(np.array_equal(a, b) for one, two in zip(fits["net"]["nets"], blind["net"]["nets"]) for a, b in zip(one, two))
+    everything = lambda t: monthly.apply(t, month, fits, range(start, run + 1)) | monthly.apply_larger(t, clever.told(t), fits, range(start, run + 1))
+    said, guessed = everything(shuffled(world, 10**6, True)), everything(shuffled(world, run, strictly=False))
     for name in said:
         assert np.array_equal(said[name], guessed[name], equal_nan=True), name
 
@@ -141,6 +145,8 @@ def write(t: table.Table, root) -> Archive:
         n, r, lead = (i.ravel() for i in np.indices(total.shape))
         rows.append(pd.DataFrame({"run": stamps[r], "id": ids[n], "model": name, "param": "tp", "step": 24 * (lead + 1), "v": total.ravel()}))
     pd.concat(rows).to_parquet(root / "history" / "forecasts.parquet")
+    n, r, lead, s, m = (i.ravel() for i in np.indices(t.rivals.shape))
+    pd.DataFrame({"run": stamps[r], "id": ids[n], "model": np.array(table.WEATHER[2:])[m], "step": 24 * (lead + 1) + 12 * s, "v": t.rivals.ravel()}).to_parquet(root / "history" / "rivals.parquet")
     n, r, lead = (i.ravel() for i in np.indices(t.chance.shape))
     pd.DataFrame({"run": stamps[r], "id": ids[n], "lead": lead + 1, "chance_over_1mm": 100 * t.chance.ravel()}).to_parquet(root / "history" / "rain-chance.parquet")
     n, d = (i.ravel() for i in np.indices((len(PLACES), n_runs)))
@@ -151,7 +157,7 @@ def write(t: table.Table, root) -> Archive:
 
 def test_the_archive_reads_back_as_the_same_table(world, tmp_path):
     back = table.read(write(world, tmp_path / "archive"), LAST, FIRST)
-    for name in ("physics", "ai", "physics_mm", "ai_mm", "chance"):
+    for name in ("physics", "ai", "rivals", "physics_mm", "ai_mm", "chance"):
         assert np.allclose(getattr(back, name), getattr(world, name), equal_nan=True), name
     assert np.array_equal(back.truth[:, :back.runs], world.truth[:, :back.runs]) and np.array_equal(back.wet[:, :back.runs], world.wet[:, :back.runs], equal_nan=True)
 
@@ -174,7 +180,7 @@ def test_the_daily_job_saves_what_the_replay_would_have_said(archive):
     fill(archive)
     small = Made("2026-12-21T09:17")
     for day in range(21, 25):
-        for clock in ("01:17", "09:17"):
+        for clock in ("01:17", "09:17", "13:47"):
             small.clock = datetime.fromisoformat(f"2026-12-{day}T{clock}").replace(tzinfo=timezone.utc)
             assert daily.run(archive, archive.root.parent / "site", small).faults == []
     day = date(2026, 12, 24)
@@ -192,6 +198,13 @@ def test_the_daily_job_saves_what_the_replay_would_have_said(archive):
             assert monthly.plain(again[name][..., s], 2) == saved[slot][name], (slot, name)
     for name in ("usual", "ours", "trees"):
         assert monthly.plain(again[f"rain_{name}"], 4) == saved["rain"][name], name
+    later = archive.read("rivals", day)
+    assert later["models"] == "2026-12-01" and list(later["am"]) == [*table.WEATHER[2:], *table.LARGER, "half_band"] and t.live[t.index(day)]
+    again = {name: a[:, 0] for name, a in monthly.apply_larger(t, clever.told(t), fits, range(t.index(day), t.index(day) + 1)).items()}
+    for s, slot in enumerate(("am", "pm")):
+        for name in (*table.LARGER, "half_band"):
+            mine, theirs = again["team_half" if name == "half_band" else name][..., s], np.array(later[slot][name], dtype=float)
+            assert np.allclose(mine, theirs, atol=0.011, equal_nan=True), (slot, name)
 
 
 def test_what_a_run_keeps_is_all_that_the_trees_need(archive):
@@ -214,7 +227,7 @@ def test_broken_corrections_do_not_stop_the_forecasts(archive):
     log = daily.run(archive, archive.root.parent / "site", Made("2026-12-21T09:17"))
     saved = archive.read("runs", date(2026, 12, 21))
     assert saved["models"] is None and saved["am"]["physics"][0][0] is not None and "ours" not in saved["am"]
-    assert [fault.split(".")[0] for fault in log.faults] == ["Correcting the run of 2026-12-21 broke", "Packing our models broke"]
+    assert [fault.split(".")[0] for fault in log.faults] == ["Correcting the run of 2026-12-21 broke", "Our larger models for the run of 2026-12-21 broke", "Packing our models broke"]
     # The page still gets the new forecasts and every grade.
     packed = json.loads((archive.root.parent / "site" / "today.json").read_text())
     assert packed["run"] == "2026-12-21" and packed["pm"]["ai"][0][0] is not None

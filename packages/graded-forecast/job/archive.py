@@ -38,10 +38,11 @@ class Archive:
     def all(self, kind: str) -> list[date]:
         return sorted(date.fromisoformat(p.stem) for p in (self.root / kind).glob("*/????-??-??.json"))
 
-    def save_run(self, day: date, data: dict) -> None:
-        if self.has("runs", day):
+    def save_run(self, day: date, data: dict, kind: str = "runs") -> None:
+        """`rivals` holds what comes some hours after ECMWF's own files, under the same rule."""
+        if self.has(kind, day):
             raise FileExistsError(f"The run of {day} is already saved, and a saved run is never edited")
-        self._write(self.path("runs", day), data)
+        self._write(self.path(kind, day), data)
 
     def save_day(self, day: date, data: dict) -> None:
         before = self.read("days", day)

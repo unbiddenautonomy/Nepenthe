@@ -52,7 +52,7 @@ export class PastDays {
     const score = tally(this.#played), again = html('button', { type: 'button', class: 'btn' }, 'Ten more');
     again.addEventListener('click', () => { this.#invite(); this.#root.querySelector('button')?.click(); });
     if (!score) { this.#root.replaceChildren(html('p', {}, 'There are not enough past days for this city yet.')); return; }
-    const beaten = (['ai', 'physics', 'ours'] as const).filter((r) => score.miss.you < score.miss[r]).length;
+    const beaten = (['ai', 'physics', 'best'] as const).filter((r) => score.miss.you < score.miss[r]).length;
     this.#root.replaceChildren(html('h3', { tabindex: -1 }, `You were off by ${degrees(score.miss.you, 1)} on average`), html('p', {}, beaten === 3 ? 'You beat all three forecasters. Ten days is a short run, so try it again.' : beaten ? `You beat ${beaten} of the three forecasters.` : 'All three forecasters did better.'), scores(score), html('div', { class: 'row' }, again));
     this.#root.querySelector('h3')!.focus({ preventScroll: true });
   }

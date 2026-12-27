@@ -1,7 +1,7 @@
 /**
  * Records the loop and the poster that the site shows before the room is opened. They come from the built room itself, with
- * one night's real files behind it: two days go by on the map and in the city's strips, then its rain, then the league
- * changes its order when the judge changes, and four hundred trees vote on one forecast. It is filmed a picture at a time, so it is smooth on a slow machine too. Needs ffmpeg.
+ * one night's real files behind it: two days go by on the map and in the city's strips, then its rain, then which model wins in
+ * each city, then the league changes its order when the judge changes, and four hundred trees vote on one forecast. It is filmed a picture at a time, so it is smooth on a slow machine too. Needs ffmpeg.
  *   npm run page -w @nepenthe/graded-forecast && node tools/forecast/record-loop.ts FILES
  * FILES is a folder that the daily job packed, with every layer of the map in it.
  */
@@ -22,11 +22,11 @@ const RATE = 25, WIDE = 800, HIGH = 600;
 /** The room without its frame, because the site puts its own window around it. The map fills the left of the picture, and the site folds the top right corner. */
 const FRAMING = `main{width:100%;height:100vh;margin:0;padding:0;border-radius:0;box-shadow:none;display:block;overflow:hidden}main::before{content:none!important}
 main>*{display:none!important}main:not([data-scene])>#top,main[data-scene=league]>#lab,main[data-scene=trace]>#panel{display:block!important}
-.plate{border-radius:0;box-shadow:none;height:100vh}#top>.bar,#time,#trust,#says,#ahead,#legend,.strip.rest,#bet>:not(h2,.thermometer),.scale,.out,#pick,#go{display:none!important}
+.plate{border-radius:0;box-shadow:none;height:100vh}#top>.bar,#time,#trust,#says,#ahead,#legend,.strip.rest,#ahead-on,#won,#bet>:not(h2,.thermometer),.scale,.out,#pick,#go{display:none!important}
 .split{grid-template-columns:565px 1fr;border:0;height:100vh}#where{position:static}#map{height:600px;aspect-ratio:auto}#city{padding:50px 14px 0;border-left:1px solid var(--line)}
 #bet h2{font-size:21px}.thermometer{margin-top:4px}.said{grid-template-columns:1fr!important;margin-top:10px}#look{margin-top:0;padding-top:12px}
 .pin{font-size:15px}.pin:hover,#ranks button:hover{border-color:transparent!important}#lab,#panel{padding:30px 34px!important}#lab>.bar,#lab>.lead,#big-picture,#league>:not(.row:first-child,#ranks),#where-of,#inside{display:none!important}
-#lab-title{font-size:30px}#lab .halves{margin-top:22px}#judge button{font-size:17px}#ranks button{min-height:66px;font-size:19px}#ranks :is(small,em){font-size:16px}#panel-title,#panel .row,#panel input,#panel h3,#panel .path,#sum,#panel .told{display:none!important}#panel .inside{zoom:1.42}#panel .inside>p:first-child{font-size:15.5px;max-width:none}#panel .total{font-size:50px}`;
+#lab-title{font-size:30px}#lab .halves{margin-top:22px}#judge button{font-size:17px}#ranks button{min-height:0;height:31px;padding-block:2px;font-size:15px}#ranks :is(small,em){font-size:14px}#panel-title,#panel .row,#panel input,#panel h3,#panel .path,#sum,#panel .told{display:none!important}#panel .inside{zoom:1.42}#panel .inside>p:first-child{font-size:15.5px;max-width:none}#panel .total{font-size:50px}`;
 const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2' };
 const kept = mkdtempSync(join(tmpdir(), 'forecast-loop-'));
 
@@ -72,7 +72,9 @@ try {
   writeFileSync(join(kept, 'poster.png'), await page.screenshot());
   await take(3.2);
   await press('#colour button:nth-child(2)'); await page.waitForTimeout(300);
-  await take(1.5);
+  await take(1.4);
+  await press('#model button:nth-child(5)'); await page.waitForTimeout(200);
+  await take(1.6);
   await show('league');
   await take(0.9);
   await press('#judge button:nth-child(2)');

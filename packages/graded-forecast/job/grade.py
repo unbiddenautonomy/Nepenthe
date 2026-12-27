@@ -6,6 +6,7 @@ runs are two periods, never added together. A run is live when it was saved in t
     league(table) gives everything the Board shows. The page can work each row out again from the raw numbers, so the one
     thing here that is random, the resampling, uses a generator of ten lines that both have.
 """
+from collections.abc import Callable
 from datetime import date
 
 import numpy as np
@@ -14,9 +15,10 @@ from scipy.stats import t as student
 
 from . import correct
 from .places import PLACES
-from .table import LEADS, RAINY, Table
+from .table import LARGER, LEADS, RAINY, WEATHER, Table
 
-TEMPERATURE = ("same", "physics", "ai", "line", "running", "ours")
+OURS = ("line", "running", "ours", *LARGER)
+TEMPERATURE = ("same", *WEATHER, *OURS)
 RAIN = ("same", "usual", "physics", "ai", "ensemble", "ours", "trees")
 REPLAYED_FROM = date(2025, 6, 1)
 # Which forecaster does better drifts slowly, so days that are near each other are no separate proof. Days are drawn in
@@ -26,7 +28,9 @@ FEWEST_DAYS = 60                        # below this no interval is given, and n
 FALSE_FINDS = 0.10                      # of the cities called different, the share that may be so by chance
 WORST = 10                              # misses of each forecaster, in the gallery of failures
 WET_MM = 1                              # a model says rain when it has this much
-CITY_PAIRS = (("physics", "ai"), ("ai", "ours"), ("running", "ours"))
+CITY_PAIRS = (("physics", "ai"), ("ai", "team"), ("running", "team"), ("ours", "team"))
+GROUPS = {"weather": WEATHER, "all": TEMPERATURE}    # in each of them the map shows which one is closest in a city
+ALIKE = (*WEATHER, "team")
 CURVES = ("usual", "ensemble", "ours", "trees")
 SEASONS = {"winter": (12, 1, 2), "summer": (3, 4, 5), "monsoon": (6, 7, 8, 9), "autumn": (10, 11)}
 
@@ -41,7 +45,7 @@ def said(t: Table) -> tuple[np.ndarray, np.ndarray]:
     yes = lambda mm: np.where(np.isnan(mm), np.nan, mm >= WET_MM)
     rain = np.stack([rain_same, t.usual, yes(t.physics_mm), yes(t.ai_mm), t.chance, t.rain_ours, t.rain_trees])
     rain[:, ~RAINY] = np.nan
-    return np.stack([same, t.physics, t.ai, t.line, t.running, t.ours]), rain
+    return np.stack([same, *np.moveaxis(t.weather, -1, 0), t.line, t.running, t.ours, *np.moveaxis(t.larger, -1, 0)]), rain
 
 
 def fair(loss: np.ndarray) -> np.ndarray:
@@ -152,50 +156,60 @@ def table_of(loss: np.ndarray, names: tuple, places: int) -> dict:
         by_day, count = zeroed[:, :, :, lead].sum(axis=(1, 3)).T, there[:, :, lead].sum(axis=(0, 2))
         average = by_day.sum(axis=0) / n[lead]
         out["average"].append(tidy(average, places))
-        pairs = by_day[:, :, None] - by_day[:, None, :]
-        between = intervals(pairs, count)
+        one, two = np.triu_indices(len(names), 1)
+        between = intervals(by_day[:, one] - by_day[:, two], count)
         if between is None:
             out["rank"].append(None)
             out["gaps"].append(None)
             continue
-        low, high = between
+        low, high = (np.zeros((len(names), len(names))) for _ in range(2))
+        low[one, two], high[one, two], low[two, one], high[two, one] = *between, -between[1], -between[0]
         out["rank"].append(ranks(average, low, high))
-        # Each gap is the first forecaster's average less the second's, with its interval.
-        out["gaps"].append([[a, b, *tidy([average[i] - average[j], low[i, j], high[i, j]], places)] for i, a in enumerate(names) for j, b in enumerate(names) if i < j])
+        # Each gap is the first forecaster's average less the second's, with its interval. With fifteen of them only some are
+        # kept: those to the best one, those between neighbours in the league, and those that every city is asked about.
+        order = np.argsort(average, kind="stable")
+        pairs = [*((order[0], other) for other in order[1:]), *zip(order, order[1:]), *(map(names.index, p) for p in CITY_PAIRS if set(p) <= set(names))]
+        near = {frozenset(map(int, pair)) for pair in pairs}
+        out["gaps"].append([[names[i], names[j], *tidy([average[i] - average[j], low[i, j], high[i, j]], places)] for i, j in zip(one, two) if {i, j} in near])
     return out
 
 
 def cities_of(loss: np.ndarray, names: tuple, places: int) -> dict:
-    """How many forecasts were graded in each city [lead][city], its own averages [forecaster][lead][city], and for three pairs whether the gap can be believed there: 1 when
-    the first forecaster misses by less, 2 when the second does, 0 when it cannot be told, None with too few days."""
+    """How many forecasts were graded in each city [lead][city], its own averages [forecaster][lead][city], and for some pairs
+    whether the gap can be believed there: 1 when the first forecaster misses by less, 2 when the second does, 0 when it cannot
+    be told, None with too few days. For a group it is 1 when its best can be told from its second."""
     there = ~np.isnan(loss)
     with np.errstate(invalid="ignore"):
         average = np.where(there, loss, 0).sum(axis=(2, 4)) / there.sum(axis=(2, 4))
-    better = {}
-    for a, b in CITY_PAIRS:
-        if a not in names or b not in names:
-            continue
-        gap = loss[names.index(a)] - loss[names.index(b)]
+
+    def tests(first: Callable[[int, int], int], second: Callable[[int, int], int]) -> list:
+        """Whether one forecaster can be told from another, in each city and for each lead."""
         rows = []
         for lead in range(LEADS):
-            many = there[0, :, :, lead].sum(axis=2)
-            with np.errstate(invalid="ignore"):
-                a_day = np.where(there[0, :, :, lead], gap[:, :, lead], 0).sum(axis=2) / many
-            tested = np.flatnonzero((many > 0).sum(axis=1) >= FEWEST_DAYS)
-            row = [None] * len(PLACES)
-            if len(tested):
-                series = [a_day[n][many[n] > 0] for n in tested]
-                sure = found(np.array([diebold_mariano(s) for s in series]))
-                for n, s, believed in zip(tested, series, sure):
+            many, row, series = there[0, :, :, lead].sum(axis=2), [None] * len(PLACES), {}
+            for n in np.flatnonzero((many > 0).sum(axis=1) >= FEWEST_DAYS):
+                gap = loss[first(n, lead), n, :, lead] - loss[second(n, lead), n, :, lead]
+                series[n] = (np.where(there[0, n, :, lead], gap, 0).sum(axis=1)[many[n] > 0] / many[n][many[n] > 0])
+            if series:
+                sure = found(np.array([diebold_mariano(s) for s in series.values()]))
+                for (n, s), believed in zip(series.items(), sure):
                     row[n] = 0 if not believed else 1 if s.mean() < 0 else 2
             rows.append(row)
-        better[f"{a}-{b}"] = rows
+        return rows
+
+    better = {f"{a}-{b}": tests(lambda n, lead, i=names.index(a): i, lambda n, lead, i=names.index(b): i) for a, b in CITY_PAIRS if a in names and b in names}
+    for group, of in GROUPS.items():
+        if set(of) <= set(names):
+            among = np.array([names.index(name) for name in of])
+            place = lambda k: lambda n, lead: among[np.argsort(average[among, n, lead], kind="stable")[k]]
+            better[group] = tests(place(0), place(1))
     return {"n": there[0].sum(axis=(1, 3)).T.tolist(), "average": tidy(average.transpose(0, 2, 1), places), "better": better}
 
 
-def band_of(t: Table, given: np.ndarray, truth: np.ndarray, runs: np.ndarray) -> dict:
-    """The share of outcomes that fell inside our 80% band, and how many there were, for each lead: in all, and by season."""
-    inside = np.where(np.isnan(t.half) | np.isnan(truth) | np.isnan(given), np.nan, np.abs(truth - given) <= t.half + 1e-9)[:, runs]
+def band_of(t: Table, truth: np.ndarray, runs: np.ndarray) -> dict:
+    """The share of outcomes that fell inside the 80% band that the page draws, and how many there were, for each lead: in all, and by season."""
+    given, half = t.best
+    inside = np.where(np.isnan(half) | np.isnan(truth) | np.isnan(given), np.nan, np.abs(truth - given) <= half + 1e-9)[:, runs]
     month = np.array([t.day(d).month for d in range(t.runs + LEADS)])[(np.arange(t.runs)[:, None] + np.arange(1, LEADS + 1))[runs]]
     out = {}
     for name, months in ({"all": tuple(range(1, 13))} | SEASONS).items():
@@ -245,6 +259,31 @@ def crowd(t: Table, temperature: np.ndarray, rain: np.ndarray) -> dict:
     return {"bets": int(np.nansum(t.bets[:, :, 0])), "temperature": crowd_of(evening[:, :, t.live], TEMPERATURE, 4), "rain": crowd_of(wet[:, :, t.live], RAIN, 5)}
 
 
+def likeness(temperature: np.ndarray, runs: np.ndarray) -> dict:
+    """How far apart the weather models are, whatever then happened, for each lead: `apart` is the average gap between any two,
+    and `at` lays them out on a flat map, on which models that say the same are near each other (classical scaling, on the root
+    of the mean squared gap). `kept` is the share of the whole that a flat map can show."""
+    out = {"names": ALIKE, "apart": [], "at": [], "kept": []}
+    every = temperature[[TEMPERATURE.index(name) for name in ALIKE]][:, :, runs]
+    for lead in range(LEADS):
+        x = every[:, :, :, lead].reshape(len(ALIKE), -1)
+        x = x[:, ~np.isnan(x).any(axis=0)]
+        if x.shape[1] < FEWEST_DAYS:
+            for key in ("apart", "at", "kept"):
+                out[key].append(None)
+            continue
+        gaps = x[:, None] - x
+        level = np.eye(len(x)) - 1 / len(x)
+        size, way = np.linalg.eigh(-level @ (gaps ** 2).mean(axis=2) @ level / 2)
+        at = way[:, :-3:-1] * np.sqrt(np.maximum(size[:-3:-1], 0))
+        # A map can be turned over without a change, so the first model is always at the left and above.
+        at *= np.where(at[0] > 0, -1, 1)
+        out["apart"].append(tidy(np.abs(gaps).mean(axis=2), 2))
+        out["at"].append(tidy(at, 2))
+        out["kept"].append(tidy(size[-2:].sum() / size[size > 0].sum(), 2))
+    return out
+
+
 def periods(t: Table) -> tuple[tuple[str, np.ndarray], ...]:
     """Which runs were replayed, and which were live."""
     return ("replayed", ~t.live & (np.arange(t.runs) >= t.index(REPLAYED_FROM))), ("live", t.live)
@@ -270,5 +309,5 @@ def league(t: Table) -> dict:
                 got = reliability(rain[RAIN.index(name)][:, runs][:, :, lead][use], wet[:, runs][:, :, lead][use]) if use.any() else None
                 curves[name].append(got and {k: tidy(v, 4) for k, v in got.items()})
         out["rain"][period] = {"forecasters": RAIN} | table_of(loss[..., None], RAIN, 5) | {"cities": cities_of(loss[..., None], RAIN, 4), "curves": curves}
-        out["band"][period] = band_of(t, temperature[-1], correct.at_target(t, t.truth), runs)
-    return out | {"crowd": crowd(t, temperature, rain)}
+        out["band"][period] = band_of(t, correct.at_target(t, t.truth), runs)
+    return out | {"alike": likeness(temperature, np.arange(t.runs) >= t.index(REPLAYED_FROM)), "crowd": crowd(t, temperature, rain)}

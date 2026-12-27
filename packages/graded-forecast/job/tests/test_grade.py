@@ -15,6 +15,11 @@ def world(runs_from=date(2025, 6, 1), runs_to=date(2025, 12, 31), seed=4) -> tab
     happened = correct.at_target(t, t.truth)
     for name, spread in (("same", 3), ("physics", 1.6), ("ai", 1.3), ("line", 1.05), ("running", 1), ("ours", 0.9), ("half", 0)):
         getattr(t, name)[:] = happened + dice.normal(0, spread, t.ai.shape) if spread else 0.9 * 1.2816
+    for i in range(5):
+        t.rivals[..., i] = happened + dice.normal(0, 1.4 + i / 10, t.ai.shape)
+    for i, spread in enumerate((0.97, 0.84, 0.86, 0.8)):
+        t.larger[..., i] = happened + dice.normal(0, spread, t.ai.shape)
+    t.team_half[:] = 0.8 * 1.2816
     t.wet[:] = np.where(RAINY[:, None], dice.random(t.wet.shape) < 0.4, np.nan)
     wet = np.nan_to_num(correct.at_target(t, t.wet))
     for name in ("rain_same", "usual", "chance", "rain_ours", "rain_trees"):
@@ -90,14 +95,18 @@ def test_the_averages_are_those_of_the_days_that_all_have():
     keep = np.ones((len(PLACES), t.runs, 2), dtype=bool)
     keep[3, 10, 0], keep[5, 39] = False, False
     assert got["n"][0] == keep.sum() and got["days"][0] == t.runs
-    for i, name in enumerate(("same", "physics", "ai", "line", "running", "ours")):
+    for name in ("same", "physics", "ai", "line", "running", "ours"):
+        i = got["forecasters"].index(name)
         misses = [abs(getattr(t, name)[n, r, 0, s] - t.truth[n, r + 1, s]) for n, r, s in np.argwhere(keep)]
         assert got["average"][0][i] == pytest.approx(np.mean(misses), abs=6e-5)
     of_city = [abs(t.ai[7, r, 4, s] - t.truth[7, r + 5, s]) for r in range(t.runs) for s in range(2)]
     assert got["cities"]["n"][0][3] == 2 * t.runs - 1 and got["cities"]["n"][0][5] == 2 * t.runs - 2 and got["cities"]["n"][4][7] == 2 * t.runs
     assert got["cities"]["average"][2][4][7] == pytest.approx(np.mean(of_city), abs=6e-4)
-    assert got["rank"][0][:3] == [6, 5, 4] and [a for a in got["gaps"][0] if a[:2] == ["ai", "ours"]][0][3] > 0
-    assert set(got["cities"]["better"]["ai-ours"][0]) == {2}
+    assert got["rank"][0][:3] == [15, 11, 8] and got["rank"][0][-1] == 1 and [a for a in got["gaps"][0] if a[:2] == ["ai", "team"]][0][3] > 0
+    assert set(got["cities"]["better"]["ai-team"][0]) == {2} and set(got["cities"]["better"]["weather"][0]) == {0, 1}
+    # Of the gaps, those to the best one are all there, and so are those between neighbours.
+    order, there = [got["forecasters"][i] for i in np.argsort(got["average"][0])], {frozenset(g[:2]) for g in got["gaps"][0]}
+    assert {frozenset(p) for p in [*((order[0], x) for x in order[1:]), *zip(order, order[1:]), *grade.CITY_PAIRS]} == there
 
 
 def test_live_and_replayed_runs_are_never_added_together():
@@ -107,9 +116,9 @@ def test_live_and_replayed_runs_are_never_added_together():
     t.live[-30:] = True
     t.ours[:, -30:] += 50
     after = grade.league(t)
-    assert after["temperature"]["live"]["airport"]["days"][0] == 30 and after["temperature"]["live"]["airport"]["average"][0][5] > 45
+    assert after["temperature"]["live"]["airport"]["days"][0] == 30 and after["temperature"]["live"]["airport"]["average"][0][grade.TEMPERATURE.index("ours")] > 45
     assert after["temperature"]["live"]["airport"]["gaps"][0] is None      # thirty days are too few for an interval
-    assert after["temperature"]["replayed"]["airport"]["average"][0][5] < 1 and after["temperature"]["replayed"]["airport"]["days"][0] == t.runs - 30
+    assert after["temperature"]["replayed"]["airport"]["average"][0][grade.TEMPERATURE.index("ours")] < 1 and after["temperature"]["replayed"]["airport"]["days"][0] == t.runs - 30
 
 
 def test_nothing_from_the_learning_months_is_scored():
@@ -138,7 +147,7 @@ def test_the_history_has_no_same_and_it_is_worked_out():
 def test_the_band_counts_what_fell_inside():
     t = world()
     band = grade.league(t)["band"]["replayed"]
-    inside = np.abs(correct.at_target(t, t.truth) - t.ours)[:, :, 0] <= t.half[:, :, 0]
+    inside = np.abs(correct.at_target(t, t.truth) - t.larger[..., -1])[:, :, 0] <= t.team_half[:, :, 0]
     assert band["all"][0] == [pytest.approx(inside.mean(), abs=6e-5), inside.size] and 0.78 < band["all"][0][0] < 0.82
     assert sum(band[s][0][1] for s in grade.SEASONS) == band["all"][0][1] and band["summer"][0] == [None, 0]
 
@@ -193,7 +202,7 @@ def test_the_crowd_meets_every_forecaster_on_the_days_it_bet():
     got = grade.league(t)["crowd"]
     warm, wet = got["temperature"], got["rain"]
     assert (warm["n"], warm["days"], wet["n"]) == (29 * 100, 100, (RAINY.sum() - RAINY[4]) * 100)
-    assert len(warm["average"]) == 7 and warm["average"][-1] == 0.25 and wet["average"][-1] == 0
+    assert len(warm["average"]) == 16 and warm["average"][-1] == 0.25 and wet["average"][-1] == 0
     live = grade.league(t)["temperature"]["live"]["airport"]
     others = [n for n in range(30) if n != 4]
     ours = np.abs(t.ours[others][:, -100:, 0, 1] - t.truth[others][:, day[-100:], 1]).mean()
@@ -207,3 +216,16 @@ def test_a_crowd_that_is_not_there():
     t = world()
     t.live[-100:] = True
     assert grade.league(t)["crowd"] == {"bets": 0, "temperature": {"n": 0, "days": 0, "average": None, "gaps": None}, "rain": {"n": 0, "days": 0, "average": None, "gaps": None}}
+
+
+# --- How alike the models are -------------------------------------------------------------------------------------------
+def test_models_that_say_the_same_are_near_each_other():
+    t, dice = world(), np.random.default_rng(1)
+    t.rivals[..., 0] = t.physics + dice.normal(0, 0.2, t.ai.shape)
+    t.rivals[..., 1] = t.physics + 5
+    got = grade.league(t)["alike"]
+    names, at, apart = got["names"], np.array(got["at"][0]), np.array(got["apart"][0])
+    one, near, far = (names.index(name) for name in ("physics", "gfs", "graphcast"))
+    distance = lambda a, b: np.hypot(*(at[a] - at[b]))
+    assert distance(one, near) < 0.3 and distance(one, far) == pytest.approx(5, abs=0.2) and at[one][0] < 0
+    assert apart[one, far] == 5 and apart[one, near] == pytest.approx(0.2 * np.sqrt(2 / np.pi), abs=0.01) and 0.5 < got["kept"][0] <= 1

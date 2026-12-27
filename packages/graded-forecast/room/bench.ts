@@ -44,14 +44,14 @@ export class CorrectionBench {
   #drawCurve(days: number, now: number): void {
     const s = this.#sums!, wide = this.#curve.clientWidth, tall = 230, left = 44, foot = 26;
     if (!wide) return;
-    const all = [...this.#points.map((p) => p.miss), s.ai, s.ours, ...(Number.isNaN(now) ? [] : [now])], span = Math.max(...all) - Math.min(...all), low = Math.min(...all) - span * 0.12, high = Math.max(...all) + span * 0.14;
+    const all = [...this.#points.map((p) => p.miss), s.ai, s.best, ...(Number.isNaN(now) ? [] : [now])], span = Math.max(...all) - Math.min(...all), low = Math.min(...all) - span * 0.12, high = Math.max(...all) + span * 0.14;
     const x = (d: number) => left + (Math.log(d / SHORTEST) / Math.log(LONGEST / SHORTEST)) * (wide - left - 14), y = (v: number) => 8 + ((high - v) / (high - low)) * (tall - foot - 8), out: SVGElement[] = [], step = [0.02, 0.05, 0.1, 0.2, 0.5, 1].find((n) => (high - low) / n <= 6) ?? 2;
     for (let v = Math.ceil(low / step) * step; v < high; v += step) out.push(svg('line', { class: 'day', x1: left, x2: wide, y1: y(v), y2: y(v) }), svg('text', { x: 0, y: y(v) + 4 }, degrees(v, 2)));
     for (const d of wide < 430 ? [3, 7, 14, 30, 60, 240] : [3, 7, 14, 30, 60, 120, 240]) out.push(svg('text', { x: x(d), y: tall - 5, 'text-anchor': d === 240 ? 'end' : 'middle' }, d === 240 ? '240 days' : String(d)));
     // Each level is named where the curve is furthest from its name.
     const room = (from: number, to: number, at: number) => Math.min(...this.#points.filter((p) => x(p.days) > from - 12 && x(p.days) < to + 12).map((p) => Math.abs(y(p.miss) - at)));
     const names: SVGElement[] = [];
-    for (const [v, name, kind] of [[s.ai, 'AI model alone', 'ai'], [s.ours, 'Our trees', 'ours']] as const) {
+    for (const [v, name, kind] of [[s.ai, 'AI model alone', 'ai'], [s.best, 'Our best model', 'best']] as const) {
       const long = name.length * 7.2, places = [-6, 17].flatMap((up) => [0, 0.25, 0.5, 0.75, 1].map((share) => ({ at: left + 4 + share * (wide - left - long - 8), up }))), place = places.reduce((a, b) => (room(b.at, b.at + long, y(v) + b.up - 5) > room(a.at, a.at + long, y(v) + a.up - 5) + 1 ? b : a));
       out.push(svg('line', { class: `level ${kind}`, x1: left, x2: wide, y1: y(v), y2: y(v) }));
       names.push(svg('text', { class: 'mark', x: place.at, y: y(v) + place.up }, name));

@@ -13,7 +13,7 @@ const SECONDS = 6, HOUR = 'evening', PLACE = 'place';
 const plain = (what: string, x: number): string => (Number.isNaN(x) ? 'missing' : what.endsWith('_root') ? `${num(x * x, 1)} mm` : what === 'ensemble' ? percent(x) : what === 'lead' ? num(x) : ['physics', 'ai', 'same'].includes(what) ? degrees(x, 1) : `${signed(x, 2)}°`);
 
 export const fill: Fill = async (into, o) => {
-  const { models, trees } = await o.models();
+  const files = await o.models(), { trees } = files;
   let shown = '', stop = () => {};
 
   const paint = () => {
@@ -25,22 +25,22 @@ export const fill: Fill = async (into, o) => {
     if (!may) {
       const see = html('button', { type: 'button', class: 'btn' }, `Open its forecast for ${place.name}`);
       see.addEventListener('click', () => { o.see(city); });
-      into.replaceChildren(html('p', {}, `This takes apart our trees’ forecast for ${when}. It stays closed until you have placed your bet.`), html('div', { class: 'row' }, see));
+      into.replaceChildren(html('p', {}, `This takes apart our ${warm ? 'small ' : ''}trees’ forecast for ${when}. It stays closed until you have placed your bet.`), html('div', { class: 'row' }, see));
       return;
     }
-    const inputs = inputsOf(models, topic, { city, lead, evening }), names = forest.inputs, start = warm ? (inputs[0]! + inputs[1]!) / 2 : 0;
+    const inputs = inputsOf(files, topic, warm ? 'ours' : 'trees', { city, lead, evening }), names = forest.inputs, start = warm ? (inputs[0]! + inputs[1]!) / 2 : 0;
     const votes = forest.trees.map((tree) => climb(tree, inputs)), sums = votes.reduce((all, { vote }) => [...all, all.at(-1)! + vote], [start]), N = votes.length;
-    const saved = (warm ? o.today[evening ? 'pm' : 'am'].ours : o.today.rain.trees)[city]?.[lead - 1] ?? null, half = warm ? o.today[evening ? 'pm' : 'am'].half[city]?.[lead - 1] ?? null : null, reads = (sum: number, places = 1) => (warm ? degrees(sum, places) : `${num(chance(sum) * 100, places)}%`);
+    const saved = (warm ? o.today[evening ? 'pm' : 'am'].ours : o.today.rain.trees)[city]?.[lead - 1] ?? null, reads = (sum: number, places = 1) => (warm ? degrees(sum, places) : `${num(chance(sum) * 100, places)}%`);
     if (Number.isNaN(sums[N]!) || saved === null) { into.replaceChildren(html('p', {}, `A number is missing for ${when}, so our trees said nothing.`)); return; }
 
     const drawing = svg('svg', { id: 'votes', role: 'img' }), slider = html('input', { type: 'range', min: 0, max: N, value: N, 'aria-label': 'Trees counted' }), total = html('output', { class: 'total' }), counted = html('span', { class: 'soft' }), play = html('button', { type: 'button', class: 'btn fill' }, 'Watch them vote'), path = html('ol', { class: 'path' }), which = html('h3'), end = sums[N]!, shows = warm ? end : chance(end);
     const recent = names.map((n, i) => [n, inputs[i]!] as const).filter(([n]) => !['sine', 'cosine', 'place', 'lead', HOUR].includes(n) && n !== 'difference');
     into.replaceChildren(
-      html('p', {}, `Our forecast for ${when}, made again in your browser. ${warm ? `ECMWF’s physics model says ${degrees(inputs[0], 1)} and its AI model ${degrees(inputs[1], 1)}. The trees start from the middle, ${degrees(start, 1)}.` : 'The trees start from even odds, and the first of them already knows how often it rains.'}`),
+      html('p', {}, `${warm ? 'Our small trees’ forecast' : 'Our forecast'} for ${when}, made again in your browser. ${warm ? `ECMWF’s physics model says ${degrees(inputs[0], 1)} and its AI model ${degrees(inputs[1], 1)}. The trees start from the middle, ${degrees(start, 1)}.` : 'The trees start from even odds, and the first of them already knows how often it rains.'}`),
       html('ul', { class: 'told' }, ...recent.map(([n, x]) => html('li', {}, html('span', {}, toldOf(topic, n).name), html('b', {}, toldOf(topic, n).reads?.(x) ?? num(x))))),
       html('div', { class: 'counted' }, total, counted), html('div', { class: 'figure' }, drawing), slider, html('div', { class: 'row' }, play),
       which, path,
-      html('p', { id: 'sum' }, `All ${N} votes come to ${warm ? `${signed(end - start, 2)}°, which makes ${degrees(end, 2)}` : reads(end)}. The job saved ${warm ? degrees(saved, 2) : `${num(saved * 100, 1)}%`}${o.today.saved_at ? ` on ${moment(Date.parse(o.today.saved_at))}` : ''}. ${Math.abs(shows - saved) <= (warm ? 0.0061 : 0.0011) ? 'It is the same forecast.' : `They are ${warm ? degrees(Math.abs(shows - saved), 2) : `${num(Math.abs(shows - saved) * 100, 1)} points`} apart.`}${half === null ? '' : ` Four times in five, the airport should read within ${degrees(half, 1)} of it.`}`));
+      html('p', { id: 'sum' }, `All ${N} votes come to ${warm ? `${signed(end - start, 2)}°, which makes ${degrees(end, 2)}` : reads(end)}. The job saved ${warm ? degrees(saved, 2) : `${num(saved * 100, 1)}%`}${o.today.saved_at ? ` on ${moment(Date.parse(o.today.saved_at))}` : ''}. ${Math.abs(shows - saved) <= (warm ? 0.0061 : 0.0011) ? 'It is the same forecast.' : `They are ${warm ? degrees(Math.abs(shows - saved), 2) : `${num(Math.abs(shows - saved) * 100, 1)} points`} apart.`}`));
 
     const step = (tree: Tree, fork: number): HTMLElement => {
       const what = names[tree[0][fork]!]!, x = inputs[tree[0][fork]!]!, limit = tree[1][fork]! / 1000, told = toldOf(topic, what), below = !Number.isNaN(x) && Math.round(x * 1000) <= tree[1][fork]!;

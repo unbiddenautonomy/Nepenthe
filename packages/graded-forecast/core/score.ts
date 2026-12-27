@@ -30,9 +30,16 @@ function fair(city: City, names: readonly string[], period: Period, lead: number
   return out;
 }
 
-/** What every forecaster says at one hour, in the order of `TEMPERATURE`. */
-export const everyone = (city: City, place: Pick<Place, 'live'>, slot: Slot, lead: number): Float64Array[] =>
-  TEMPERATURE.map((name) => (name === 'same' ? same(city, place, slot) : name === 'running' ? running(city, place, slot, lead, 30) : city.column(`${name}_${slot}_${lead}`)));
+/** What every forecaster says at one hour, in the order of `TEMPERATURE`. It needs both of the city's files. */
+export function everyone(city: City, place: Pick<Place, 'live'>, slot: Slot, lead: number): Float64Array[] {
+  const of = (name: string) => city.column(`${name}_${slot}_${lead}`);
+  return TEMPERATURE.map((name) => {
+    if (name === 'same') return same(city, place, slot);
+    if (name === 'running') return running(city, place, slot, lead, 30);
+    if (name === 'team') { const net = of('net'); return of('grove').map((x, run) => (x + net[run]!) / 2); }
+    return of(name);
+  });
+}
 
 export function temperature(city: City, place: Pick<Place, 'live'>, judge: Judge, period: Period, lead: number): Losses {
   return fair(city, TEMPERATURE, period, lead, SLOTS.map((slot) => ({ said: everyone(city, place, slot, lead), happened: city.column(`${judge}_${slot}`) })), (said, happened) => Math.abs(said - happened));

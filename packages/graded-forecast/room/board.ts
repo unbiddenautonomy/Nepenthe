@@ -2,7 +2,7 @@
 import { dayOf } from '../core/days.ts';
 import type { Topic } from '../core/explain.ts';
 import { headline, HEADLINE, type Judge, type Name, type Period, type RainName, type Table } from '../core/pack.ts';
-import { SHORT } from './about.ts';
+import { kindOf, SHORT } from './about.ts';
 import { choice, html, svg } from './make.ts';
 import type { Fill } from './panels.ts';
 import { SHAPES } from './thermometer.ts';
@@ -11,7 +11,7 @@ import { degrees, longDay, num, percent, signed } from './words.ts';
 /** A city, a day, 1 for the evening, and what was said, read and analysed. Then the airport's readings a day before and after, and whether it reported rain. */
 type Miss = [city: string, day: string, evening: 0 | 1, said: number, read: number, analysis: number | null, before: number | null, after: number | null, rain: number | null];
 type Failures = Record<Period, Record<Name, Miss[]>>;
-const DAYS = [1, 2, 3, 4, 5], many = (n: number | undefined) => (n ?? 0).toLocaleString('en-GB'), kind = (name: string) => (name === 'ai' || name === 'physics' ? name : name === 'ensemble' ? 'physics' : 'ours');
+const DAYS = [1, 2, 3, 4, 5], many = (n: number | undefined) => (n ?? 0).toLocaleString('en-GB');
 const SEASONS: Record<string, string> = { all: 'All year', winter: 'Winter', summer: 'Summer', monsoon: 'Monsoon', autumn: 'Autumn' };
 
 function league(table: Table<Name | RainName>, topic: Topic): HTMLElement {
@@ -19,7 +19,7 @@ function league(table: Table<Name | RainName>, topic: Topic): HTMLElement {
   const cell = (i: number, l: number) => { const x = table.average[l]?.[i], place = table.rank[l]?.[i]; return html('td', place === 1 ? { class: 'first' } : {}, x === undefined ? '–' : `${num(x, places)}${topic === 'temperature' ? '°' : ''}`, ...(place ? [html('small', {}, String(place))] : [])); };
   return html('div', { class: 'wide', tabindex: 0, role: 'group', 'aria-label': 'All averages' }, html('table', { class: 'all' },
     html('thead', {}, html('tr', {}, html('th', { scope: 'col' }, 'Days ahead'), ...DAYS.map((d) => html('th', { scope: 'col' }, String(d))))),
-    html('tbody', {}, ...order.map(({ name, i }) => html('tr', { class: kind(name) }, html('th', { scope: 'row' }, SHORT[topic][name]![0]), ...DAYS.map((_, l) => cell(i, l)))),
+    html('tbody', {}, ...order.map(({ name, i }) => html('tr', { class: kindOf(name) }, html('th', { scope: 'row' }, SHORT[topic][name]![0]), ...DAYS.map((_, l) => cell(i, l)))),
       html('tr', { class: 'count-of' }, html('th', { scope: 'row' }, 'Forecasts'), ...DAYS.map((_, l) => html('td', {}, many(table.n[l])))))));
 }
 
@@ -42,11 +42,11 @@ function honest(name: string, c: { off: number; curve: [number, number, number, 
   out.push(svg('path', { class: 'line', d: `M${c.curve.map(([from, to, rained]) => `${at(from).toFixed(1)} ${up(rained).toFixed(1)}L${at(to).toFixed(1)} ${up(rained).toFixed(1)}`).join('L')}` }));
   for (const [from, to, rained, n] of c.curve) out.push(svg('circle', { class: 'fill', cx: at((from + to) / 2), cy: up(rained), r: Math.max(1.1, Math.sqrt(n / total) * 10) }));
   const title = SHORT.rain[name as RainName]![0];
-  return html('figure', { class: kind(name) }, html('figcaption', {}, html('b', {}, title), ` off by ${num(c.off, 4)}`), svg('svg', { viewBox: `0 0 ${size} ${size}`, role: 'img', 'aria-label': `${title}: how often it rained, against the chance it gave. Its error is ${num(c.off, 4)}.` }, ...out));
+  return html('figure', { class: kindOf(name) }, html('figcaption', {}, html('b', {}, title), ` off by ${num(c.off, 4)}`), svg('svg', { viewBox: `0 0 ${size} ${size}`, role: 'img', 'aria-label': `${title}: how often it rained, against the chance it gave. Its error is ${num(c.off, 4)}.` }, ...out));
 }
 
 function miss([, , evening, said, read, analysis, before, after, rain]: Miss, name: Name): Node[] {
-  const all = [said, read, analysis, before, after].filter((x): x is number => x !== null), low = Math.min(...all) - 1.5, high = Math.max(...all) + 1.5, wide = 320, x = (v: number) => Math.round((8 + ((v - low) / (high - low)) * (wide - 16)) * 10) / 10, who = name === 'ai' || name === 'physics' ? name : 'ours', part = evening ? 'evenings' : 'mornings';
+  const all = [said, read, analysis, before, after].filter((x): x is number => x !== null), low = Math.min(...all) - 1.5, high = Math.max(...all) + 1.5, wide = 320, x = (v: number) => Math.round((8 + ((v - low) / (high - low)) * (wide - 16)) * 10) / 10, kind = kindOf(name), who = kind === 'before' ? 'best' : kind, part = evening ? 'evenings' : 'mornings';
   const near = [before, after].filter((v): v is number => v !== null);
   return [
     svg('svg', { viewBox: `0 0 ${wide} 30`, 'aria-hidden': 'true' }, svg('line', { class: 'axis', x1: 0, x2: wide, y1: 15, y2: 15 }), svg('line', { class: 'gap', x1: x(said), x2: x(read), y1: 15, y2: 15 }),
@@ -58,7 +58,7 @@ function miss([, , evening, said, read, analysis, before, after, rain]: Miss, na
 
 export const fill: Fill = async (into, o) => {
   const g = o.grades, scene = o.scene(), failures = await o.files.json<Failures>('failures.json');
-  let period = headline(g), topic = scene.topic, judge: Judge = scene.judge, who: Name = 'ours', lead = scene.lead;
+  let period = headline(g), topic = scene.topic, judge: Judge = scene.judge, who: Name = 'team', lead = scene.lead;
   const body = html('div', { class: 'board' }), at = (label: string) => html('div', { class: 'choice', role: 'group', 'aria-label': label }), periods = at('Which record'), topics = at('What is forecast'), judges = at('Who judges'), whose = html('select', { class: 'btn', 'aria-label': 'Whose worst misses' }), worst = html('ol', { class: 'worst' });
   const city = (id: string) => o.places.find((p) => p.id === id)?.name ?? id;
 

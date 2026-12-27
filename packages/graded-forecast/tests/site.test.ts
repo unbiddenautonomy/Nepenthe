@@ -14,10 +14,10 @@ test('the site’s file on the room lists the same signals and controls', () => 
 });
 
 test('the closest forecaster is one that said something, and with no reading there is none', () => {
-  assert.equal(closest({ temp: 20, said: { ai: 21, physics: 19.5, ours: 22 } }), 'physics');
-  assert.equal(closest({ temp: 20, said: { ai: 21, physics: null, ours: 20.9 } }), 'ours');
-  assert.equal(closest({ temp: 20, said: { ai: null, physics: null, ours: null } }), null);
-  assert.equal(closest({ temp: null, said: { ai: 21, physics: 19.5, ours: 22 } }), null);
+  assert.equal(closest({ temp: 20, said: { ai: 21, physics: 19.5, best: 22 } }), 'physics');
+  assert.equal(closest({ temp: 20, said: { ai: 21, physics: null, best: 20.9 } }), 'best');
+  assert.equal(closest({ temp: 20, said: { ai: null, physics: null, best: null } }), null);
+  assert.equal(closest({ temp: null, said: { ai: 21, physics: 19.5, best: 22 } }), null);
 });
 
 test('the setting beside the page is the usual one, and a damaged one changes nothing', () => {

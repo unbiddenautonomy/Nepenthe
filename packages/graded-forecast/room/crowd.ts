@@ -19,7 +19,7 @@ export async function sendBets(now: number): Promise<void> {
   }
 }
 
-const ALSO = { temperature: [['ours', 'our trees'], ['ai', 'the AI model'], ['physics', 'the physics model']], rain: [['trees', 'our trees'], ['ensemble', 'ECMWF’s 50 runs']] } as const;
+const ALSO = { temperature: [['team', 'our best model'], ['ai', 'ECMWF’s AI model'], ['physics', 'its physics model']], rain: [['trees', 'our trees'], ['ensemble', 'ECMWF’s 50 runs']] } as const;
 /** How the crowd has done, against the others on the same city-days. */
 export function crowdSays(grades: League, topic: Topic): string {
   const got = grades.crowd?.[topic], warm = topic === 'temperature', order: readonly string[] = warm ? grades.temperature.live.airport.forecasters : grades.rain.live.forecasters;

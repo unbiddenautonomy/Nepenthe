@@ -1,4 +1,4 @@
-/** The correction bench: the AI model plus its average miss over the last so many days, for any number of days. */
+/** The correction bench: ECMWF's AI model plus its average miss over the last so many days, for any number of days. */
 import { SLOTS, TEMPERATURE, type City, type Place, type Slot } from './pack.ts';
 import { running } from './running.ts';
 import { belongs, everyone } from './score.ts';
@@ -12,8 +12,8 @@ type Said = Record<Slot, Float64Array>;
 export interface Bench {
   /** How many forecasts it is graded on. They are the ones that the league grades. */
   n: number;
-  /** The average miss of the AI model alone, of our trees, and of the fix with thirty days. They are the league's numbers. */
-  ai: number; ours: number; thirty: number;
+  /** The average miss of the AI model alone, of our best model, and of the fix with thirty days. They are the league's numbers. */
+  ai: number; best: number; thirty: number;
   /**
    * The average miss with a memory of so many days. After a gap in the readings a short memory can speak sooner than a long
    * one, so each is set against thirty days on the forecasts that both of them made. NaN with too few of those.
@@ -30,7 +30,7 @@ export function bench(city: City, place: Pick<Place, 'live'>, lead: number): Ben
   const average = (on: typeof graded, said: Said) => on.reduce((sum, { slot, run, read }) => sum + Math.abs(said[slot][run]! - read), 0) / on.length;
   const of = (name: (typeof TEMPERATURE)[number]): Said => { const i = TEMPERATURE.indexOf(name); return { am: all.am[i]!, pm: all.pm[i]! }; }, known = of('running'), thirty = average(graded, known);
   return {
-    n: graded.length, ai: average(graded, of('ai')), ours: average(graded, of('ours')), thirty,
+    n: graded.length, ai: average(graded, of('ai')), best: average(graded, of('team')), thirty,
     miss(days) {
       const said: Said = { am: running(city, place, 'am', lead, days), pm: running(city, place, 'pm', lead, days) }, both = graded.filter(({ slot, run }) => !Number.isNaN(said[slot][run]));
       return both.length < FEWEST ? NaN : thirty + average(both, said) - average(both, known);

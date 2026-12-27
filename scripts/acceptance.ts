@@ -221,7 +221,7 @@ try {
       await f.locator('html[data-ready]').waitFor();
       await p.waitForFunction(() => 'reading' in (window as unknown as { told: object }).told);
       const first = await told();
-      assert.ok(['ai', 'physics', 'ours'].includes(String(first.closest![0])) && typeof first.reading![0] === 'number', JSON.stringify(first));
+      assert.ok(['ai', 'physics', 'best'].includes(String(first.closest![0])) && typeof first.reading![0] === 'number', JSON.stringify(first));
       assert.equal(await f.locator('html').getAttribute('data-theme'), await p.evaluate(() => document.documentElement.dataset.theme), 'it wears what the site wears');
       await ask({ type: 'control', name: 'city', value: 'mumbai' }); await f.locator('[data-city=mumbai][aria-pressed=true]').waitFor();
       await ask({ type: 'control', name: 'truth', value: 'analysis' }); await f.locator('#rank').getByText('by ECMWF’s own analysis').waitFor();

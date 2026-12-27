@@ -26,5 +26,5 @@ export const dayText = (day: number): string => dayName(noon(day));
 export const longDay = (day: number): string => LONG.format(noon(day));
 export const monthOf = (day: number): string => MONTH.format(noon(day));
 
-export const NAMES: Record<Player, string> = { you: 'You', ai: 'AI model', physics: 'Physics model', ours: 'Our correction', before: 'Same as the evening before' };
+export const NAMES: Record<Player, string> = { you: 'You', ai: 'AI model', physics: 'Physics model', best: 'Our best model', before: 'Same as the evening before' };
 export const PLAYERS: readonly Player[] = ['you', ...RIVALS, 'before'];

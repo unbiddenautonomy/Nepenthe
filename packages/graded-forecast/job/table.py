@@ -15,6 +15,10 @@ from .places import PLACES
 
 LEADS, SLOTS = 5, ("am", "pm")
 PLACE = {p.id: n for n, p in enumerate(PLACES)}
+# The seven weather models: ECMWF's two, and those that `rivals.py` reads.
+WEATHER = ("physics", "ai", "gfs", "graphcast", "aurora", "pangu", "fourcastnet")
+# Our larger models, from `larger.py`.
+LARGER = ("blend", "grove", "net", "team")
 RAINY = np.array([p.rain for p in PLACES])
 # How many days after a day its outcome is known when a run comes out: a morning's at once, an evening's and a day's rain
 # the day after. A city whose readings come from the weather office is about four days behind.
@@ -27,8 +31,11 @@ class Table:
     # °C [place, run, lead, slot]
     physics: np.ndarray
     ai: np.ndarray
+    rivals: np.ndarray       # the other five weather models, in one more dimension at the end
     ours: np.ndarray         # our corrections as they were given, replayed or live
     half: np.ndarray         # half the width of the band around `ours`
+    larger: np.ndarray       # our four larger models, in one more dimension at the end
+    team_half: np.ndarray    # half the width of the band around the last of them
     line: np.ndarray
     running: np.ndarray
     same: np.ndarray         # as a run's file has it. The history keeps none
@@ -48,6 +55,17 @@ class Table:
     live: np.ndarray         # whether a run was saved in time, with our corrections in it [run]
 
     @property
+    def weather(self) -> np.ndarray:
+        """What all seven weather models said [place, run, lead, slot, model]."""
+        return np.concatenate([self.physics[..., None], self.ai[..., None], self.rivals], axis=4)
+
+    @property
+    def best(self) -> tuple[np.ndarray, np.ndarray]:
+        """The one of ours that the page shows, with half its band. That is `team`, or `ours` until the other weather models are in."""
+        lacks = np.isnan(self.larger[..., -1])
+        return np.where(lacks, self.ours, self.larger[..., -1]), np.where(lacks, self.half, self.team_half)
+
+    @property
     def runs(self) -> int:
         return self.physics.shape[1]
 
@@ -62,7 +80,7 @@ def empty(first: date, last: date) -> Table:
     """A table with nothing in it, for the runs from the first to the last."""
     runs, n = (last - first).days + 1, len(PLACES)
     hole = lambda *shape: np.full((n, *shape), np.nan)
-    return Table(first, *(hole(runs, LEADS, 2) for _ in range(7)), *(hole(runs + LEADS, 2) for _ in range(2)),
+    return Table(first, *(hole(runs, LEADS, 2) for _ in range(2)), hole(runs, LEADS, 2, len(WEATHER) - 2), hole(runs, LEADS, 2), hole(runs, LEADS, 2), hole(runs, LEADS, 2, len(LARGER)), *(hole(runs, LEADS, 2) for _ in range(4)), *(hole(runs + LEADS, 2) for _ in range(2)),
                  *(hole(runs, LEADS) for _ in range(7)), hole(runs + LEADS), hole(runs + LEADS, 3), np.zeros(runs, dtype=bool))
 
 
@@ -81,6 +99,20 @@ def add_run(t: Table, day: date, data: dict) -> None:
         if name in data["rain"]:
             into[:, r] = numbers(data["rain"][name])
     t.live[r] = data["late"] is False and data["models"] is not None
+
+
+def add_rivals(t: Table, day: date, data: dict) -> None:
+    """The file with one run's other weather models and our larger ones. A run is live only when both of its files were saved in
+    time."""
+    r = t.index(day)
+    for s, slot in enumerate(SLOTS):
+        for names, into in ((WEATHER[2:], t.rivals), (LARGER, t.larger)):
+            for i, name in enumerate(names):
+                if name in data[slot]:
+                    into[:, r, :, s, i] = numbers(data[slot][name])
+        if "half_band" in data[slot]:
+            t.team_half[:, r, :, s] = numbers(data[slot]["half_band"])
+    t.live[r] = t.live[r] and data["late"] is False
 
 
 def add_history(t: Table, folder) -> None:
@@ -109,11 +141,16 @@ def add_history(t: Table, folder) -> None:
     o, n, d = spots(pd.read_parquet(folder / "airports.parquet"), "day", days)
     t.truth[n, d] = o[["am", "pm"]].to_numpy(dtype=float)
     t.wet[n, d] = np.where(RAINY[n] & (o.hours >= HOURS_FOR_RAIN), o.wet.fillna(0) > 0, np.nan)
+    if (path := folder / "rivals.parquet").exists():
+        v, n, r = spots(pd.read_parquet(path), "run", runs)
+        step = v.step.to_numpy()
+        t.rivals[n, r, step // 24 - 1, step % 24 // 12, v.model.map({name: i for i, name in enumerate(WEATHER[2:])}).to_numpy()] = v.v.to_numpy(dtype=float)
     if (path := folder / "corrections.parquet").exists():
         g, n, r = spots(pd.read_parquet(path), "run", runs)
         lead, slot = g.lead.to_numpy() - 1, (g.slot == "pm").to_numpy().astype(int)
-        for name, into in (("line", t.line), ("running", t.running), ("ours", t.ours), ("half_band", t.half)):
-            into[n, r, lead, slot] = g[name].to_numpy(dtype=float)
+        for name, into in (("line", t.line), ("running", t.running), ("ours", t.ours), ("half_band", t.half), ("team_half", t.team_half), *((name, t.larger[..., i]) for i, name in enumerate(LARGER))):
+            if name in g:
+                into[n, r, lead, slot] = g[name].to_numpy(dtype=float)
     if (path := folder / "rain-corrections.parquet").exists():
         g, n, r = spots(pd.read_parquet(path), "run", runs)
         for name, into in (("usual", t.usual), ("ours", t.rain_ours), ("trees", t.rain_trees)):
@@ -128,6 +165,9 @@ def read(archive: Archive, last: date, first: date = date(2024, 3, 1)) -> Table:
     for day in archive.all("runs"):
         if first <= day <= last:
             add_run(t, day, archive.read("runs", day))
+    for day in archive.all("rivals"):
+        if first <= day <= last:
+            add_rivals(t, day, archive.read("rivals", day))
     for day in archive.all("days"):
         if 0 <= (d := t.index(day)) < t.truth.shape[1]:
             data = archive.read("days", day)

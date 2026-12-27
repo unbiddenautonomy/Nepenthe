@@ -1,11 +1,11 @@
 /**
  * Opens the built room the way a visitor does, with a few of one real night's files behind it. The first three visits bet
  * by mouse, by touch on a phone, and by keys alone. The fourth comes back two days after a bet and finds it graded. The
- * fifth goes through the league, the models and the bench, and the sixth through the four panels behind the room. The seventh reads
- * every colour of text by day and by night. The eighth opens the room inside the site's window, and the ninth with other
- * settings beside the page. The last ones come when a file is missing, when nothing can be loaded, and when the newest run is too old.
+ * fifth goes through the league, the models and the bench, the sixth trains models in the workshop, and the seventh opens the four
+ * panels behind the room. The eighth reads every colour of text by day and by night. The ninth opens the room inside the site's
+ * window, and the tenth with other settings beside the page. The last ones come when a file is missing, when nothing can be loaded, and when the newest run is too old.
  *   npm run build -w @nepenthe/graded-forecast && npm run acceptance -w @nepenthe/graded-forecast
- *   --shots <folder> keeps pictures of what it saw, and --visits mouse,touch,keys,graded,models,panels,looks,site,setting,trouble picks what to run
+ *   --shots <folder> keeps pictures of what it saw, and --visits mouse,touch,keys,graded,models,workshop,panels,looks,site,setting,trouble picks what to run
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -14,17 +14,17 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright-core';
 import { dayOf, textOf } from '../../packages/graded-forecast/core/days.ts';
-import type { League, Today } from '../../packages/graded-forecast/core/pack.ts';
+import { TEMPERATURE, WEATHER, type League, type Today } from '../../packages/graded-forecast/core/pack.ts';
 import type { Forecast } from '../../packages/graded-forecast/core/weather.ts';
 import places from '../../packages/graded-forecast/places.json' with { type: 'json' };
 import { contrast, MIN_TEXT } from '../../src/lib/paint.ts';
 import { words } from '../contrast.ts';
 
-const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'mouse,touch,keys,graded,models,panels,looks,site,setting,trouble' } } });
+const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'mouse,touch,keys,graded,models,workshop,panels,looks,site,setting,trouble' } } });
 if (shots) mkdirSync(shots, { recursive: true });
 const PATH = '/play/graded-forecast/', DATA = `${PATH}data/`, room = process.env['OUT_DIR'] ?? join(import.meta.dirname, '../../public', PATH), night = join(import.meta.dirname, '../../packages/graded-forecast/tests/fixture');
 const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2' };
-const today = JSON.parse(readFileSync(join(night, 'today.json'), 'utf8')) as Today, forecast = JSON.parse(readFileSync(join(night, 'forecast.json'), 'utf8')) as Forecast;
+const today = JSON.parse(readFileSync(join(night, 'today.json'), 'utf8')) as Today, forecast = JSON.parse(readFileSync(join(night, 'forecast.json'), 'utf8')) as Forecast, league = JSON.parse(readFileSync(join(night, 'league.json'), 'utf8')) as League, table = league.temperature.replayed.airport;
 const run = dayOf(today.run), last = dayOf(today.last!.day), delhi = places.findIndex((p) => p.id === 'delhi');
 
 type Files = (name: string) => Buffer | string | null;
@@ -92,7 +92,7 @@ const told = (page: Page): Promise<string> => page.evaluate(() => {
   return out.join('\n');
 });
 /** What the forecasters say of tomorrow evening in Delhi, as the page writes it. */
-const spoken = (ahead = 1): string[] => (['ai', 'physics', 'ours'] as const).map((who) => `${today.pm[who][delhi]![ahead - 1]!.toFixed(1)}°`);
+const spoken = (ahead = 1): string[] => (['ai', 'physics', 'best'] as const).map((who) => `${today.pm[who][delhi]![ahead - 1]!.toFixed(1)}°`);
 /** Goes down to the models, and waits until they are open. */
 const arrive = async (page: Page): Promise<void> => { await page.locator('#lab').scrollIntoViewIfNeeded(); await page.waitForSelector('#big-picture:not([hidden])'); };
 const sideways = (page: Page): Promise<number> => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -127,6 +127,20 @@ const VISITS: Record<string, () => Promise<void>> = {
     await page.click('[data-city=mumbai]');
     say((await page.inputValue('#pick')) !== String(delhi) && (await page.innerText('#bet')).includes('Mumbai'), 'a click on a city opens it');
     for (const name of ['Rain', 'Wind', 'Physics model', 'Where they differ', 'Temperature', 'AI model']) await page.click(`.bar button:text-is("${name}")`);
+    await page.click('.bar button:text-is("All seven")');
+    const mumbai = places.findIndex((p) => p.id === 'mumbai'), seven = WEATHER.map((who) => today.pm[who][mumbai]![0]!), apart = `${(Math.max(...seven) - Math.min(...seven)).toFixed(1)}°`;
+    // The numbers on the map come with its next frame.
+    const shows = await page.waitForFunction((text) => document.querySelector('[data-city=mumbai] b')!.textContent === text, apart, { timeout: 3000 }).then(() => true, () => false);
+    say(shows && (await page.locator('[data-city=mumbai] circle').count()) === 7, `the map shows how far apart all seven models are: ${apart} in Mumbai`);
+    await page.click('.bar button:text-is("Who wins")');
+    const firsts = new Map<string, number>();
+    for (let n = 0; n < places.length; n++) { const [first] = [...WEATHER].sort((a, b) => table.cities.average[TEMPERATURE.indexOf(a)]![0]![n]! - table.cities.average[TEMPERATURE.indexOf(b)]![0]![n]!); firsts.set(first!, (firsts.get(first!) ?? 0) + 1); }
+    const won = await page.$$eval('#won b', (all) => all.map((b) => Number(b.textContent)));
+    say(won.join() === [...firsts.values()].sort((a, b) => b - a).join() && (await page.locator('.pin .badge').count()) === 30, `and which of them has been the closest in each city: ${(await page.innerText('#won')).replace(/\n+/g, ' ')}`);
+    await page.click('.bar button:text-is("With ours")');
+    say((await page.innerText('#won')).includes('Trees and network'), `with ours among them: ${(await page.innerText('#won')).replace(/\n+/g, ' ')}`);
+    await picture(page, 'laptop-2-who-wins');
+    await page.click('.bar button:text-is("AI model")');
     // The map has stood on tomorrow, and there it shows every city's forecast.
     await page.click('text=Bet on Mumbai tomorrow'); await page.click('text=Lock my bet');
     await page.waitForTimeout(300);
@@ -216,6 +230,8 @@ const VISITS: Record<string, () => Promise<void>> = {
     const say = says('Through the models'), { page, wrong } = await open({ viewport: { width: 1280, height: 900 } }, at(run, '21:30'));
     await arrive(page);
     const order = () => page.$$eval('#ranks button', (all) => all.map((b) => (b as HTMLElement).dataset['name']!)), stands = async (a: string, b: string) => { const all = await order(); return all.indexOf(a) < all.indexOf(b); };
+    const all = [...TEMPERATURE].sort((a, b) => table.average[0]![TEMPERATURE.indexOf(a)]! - table.average[0]![TEMPERATURE.indexOf(b)]!);
+    say((await order()).join() === all.join() && (await page.getAttribute('#ranks [aria-pressed=true]', 'data-name')) === all[0], `all fifteen stand in the league's own order, and the best one is open: ${all[0]!}`);
     const byAirport = await stands('ai', 'physics');
     await page.click('#judge button:nth-child(2)');
     say(byAirport && (await stands('physics', 'ai')), `another judge puts the physics model in front: ${(await order()).join(', ')}`);
@@ -230,21 +246,25 @@ const VISITS: Record<string, () => Promise<void>> = {
     say(await page.isVisible('#gate') && !(await page.isVisible('#why')), 'the open model keeps its forecast to itself before the bet');
     await page.click('#see');
     const says_ = () => page.evaluate(() => document.querySelector('#model-says')!.firstChild!.textContent!);
-    for (const who of ['ours', 'line', 'running', 'ai', 'physics', 'same'] as const) {
+    for (const who of TEMPERATURE) {
       await page.click(`#ranks [data-name=${who}]`);
       const saved = today.pm[who][delhi]![0]!, shows = parseFloat(await says_());
       if (Math.abs(shows - saved) > 0.06) say(false, `${who} shows ${shows}, and the job saved ${saved}`);
     }
-    say(true, 'all six say what the job saved for them');
-    await page.click('#ranks [data-name=ours]');
-    const stairs = await page.$$eval('#why .stairs li:not(.end) b', (all) => all.map((b) => parseFloat(b.textContent!.replace('−', '-')))), ends = await page.$$eval('#why .stairs .end b', (all) => all.map((b) => parseFloat(b.textContent!)));
-    say(stairs.length > 6 && Math.abs(ends[0]! + stairs.reduce((a, b) => a + b, 0) - ends[1]!) < 0.15, `${stairs.length} steps lead from ${ends[0]}° to ${ends[1]}°`);
+    say(true, 'all fifteen say what the job saved for them');
+    for (const who of ['team', 'grove', 'ours']) {
+      await page.click(`#ranks [data-name=${who}]`);
+      const stairs = await page.$$eval('#why .stairs li:not(.end) b', (all) => all.map((b) => parseFloat(b.textContent!.replace('−', '-')))), ends = await page.$$eval('#why .stairs .end b', (all) => all.map((b) => parseFloat(b.textContent!)));
+      say(stairs.length > 6 && Math.abs(ends[0]! + stairs.reduce((a, b) => a + b, 0) - ends[1]!) < 0.15, `for ${who}, ${stairs.length} steps lead from ${ends[0]}° to ${ends[1]}°`);
+    }
     const first = await says_();
     await page.focus('#told-ai'); for (let n = 0; n < 40; n++) await page.keyboard.press('ArrowRight');
     say((await says_()) !== first && (await page.innerText('#model-says')).includes('if it had been told that'), `told a warmer AI forecast, the trees move from ${first} to ${await says_()}`);
     await page.click('#changes button'); say((await says_()) === first, 'and back again');
+    const drawn = await Promise.all(['#decay path.line', '#alike circle.one', '#cities tbody tr', '#cities .won-it'].map((what) => page.locator(what).count()));
+    say(drawn.join() === '15,8,30,30', `the models are set side by side: ${drawn[0]} lines, ${drawn[1]} on the map of who thinks alike, and the closest of the seven in ${drawn[3]} cities`);
     await page.locator('#bench').scrollIntoViewIfNeeded();
-    const bench = () => page.innerText('#bench-says'), thirty = await bench(), miss = (JSON.parse(readFileSync(join(night, 'league.json'), 'utf8')) as League).temperature.replayed.airport.cities.average[4]![0]![delhi]!;
+    const bench = () => page.innerText('#bench-says'), thirty = await bench(), miss = table.cities.average[TEMPERATURE.indexOf('running')]![0]![delhi]!;
     say(thirty.includes(`With 30 days of memory, the fix misses by ${miss.toFixed(2)}°`), 'with 30 days the bench has the league’s own number');
     await page.focus('#dial'); await page.keyboard.press('Home'); const short = await bench(); await page.keyboard.press('End'); const long = await bench();
     say(short.includes('chases the noise') && long.includes('has gone'), 'a short memory and a long one both say what is wrong with them');
@@ -254,16 +274,41 @@ const VISITS: Record<string, () => Promise<void>> = {
     say(!wrong.length, wrong.length ? wrong.join(' | ') : 'nothing went wrong');
   },
 
+  async workshop() {
+    const say = says('In the workshop'), { page, wrong } = await open({ viewport: { width: 1280, height: 900 } }, at(run, '21:30'));
+    asks.length = 0;
+    await page.click('#workshop-open button');
+    const score = async () => { await page.waitForFunction(() => { const sit = [...document.querySelectorAll<HTMLButtonElement>('#marks .btn')].find((b) => b.textContent!.startsWith('Set it')); return sit && !sit.disabled; }, null, { timeout: 60_000 }); return parseFloat(await page.innerText('#marks .total')); };
+    const all = await score(), plain = parseFloat((await page.innerText('#marks .race div:nth-child(3) b')));
+    say(all < plain - 0.1, `told everything, a model of the visitor's own misses by ${all}°, and the plain average by ${plain}°`);
+    const tick = async (id: string) => { await page.click(`#ticks [data-of=${id}]`); await page.waitForTimeout(250); return score(); };
+    const one = await tick('alike'), two = await tick('gfs');
+    say(one !== all && two !== one && (await page.innerText('#marks [role=status]')).startsWith('Without “NOAA GFS”'), `with less to look at it is ${one}° and then ${two}°. ${await page.innerText('#marks [role=status]')}`);
+    await page.click('#ticks button:text-is("Nothing")'); await page.waitForTimeout(250);
+    const none = await score();
+    say(none > all + 0.05 && (await page.locator('#marks circle').count()) === 4, `with nothing ticked it is back at ${none}°, and all four tries can be gone back to`);
+    await page.locator('#marks circle').first().press('Enter'); await page.waitForTimeout(250);
+    say((await score()) === all && await page.isChecked('#ticks [data-of=alike]'), 'the first try comes back with its ticks');
+    await page.click('#ticks button:text-is("Straight line")'); await page.waitForTimeout(250); await score();
+    await page.click('#marks button:text-is("Each one taken away")');
+    await page.waitForFunction(() => /^Each bar is/.test([...document.querySelectorAll('#marks p')].at(-1)!.textContent!), null, { timeout: 60_000 });
+    say((await page.$$eval('#ticks em', (every) => every.filter((e) => e.textContent).length)) === 25, 'each feature shows what it is worth');
+    await page.click('#marks button:text-is("Set it the final exam")');
+    say((await page.locator('#marks rect.sat').count()) === 5 && (await page.innerText('#marks')).includes('In the exam it misses by'), 'and the exam is set to every try');
+    await picture(page, 'laptop-5-workshop');
+    say(asks.filter((path) => path.includes('workshop')).length <= 5, 'its files are asked for once');
+    say(!wrong.length, wrong.length ? wrong.join(' | ') : 'nothing went wrong');
+  },
+
   async panels() {
     const say = says('Behind the room'), { page, wrong } = await open({ viewport: { width: 1280, height: 900 } }, at(run, '21:30')), panel = (name: string) => page.innerText(name);
-    const league = JSON.parse(readFileSync(join(night, 'league.json'), 'utf8')) as League, table = league.temperature.replayed.airport;
     const show = async (name: string) => { await page.click(`#${name}-open`); await page.waitForSelector('#panel .inside'); };
     await show('card');
-    const card = await panel('#panel'), miss = (who: 'ours' | 'ai') => table.average[0]![table.forecasters.indexOf(who)]!.toFixed(2);
-    say(card.includes(`it misses by ${miss('ours')}°`) && card.includes(`the AI model by ${miss('ai')}°`) && card.includes('Not for'), `the Card has the league's own numbers: ${miss('ours')}° for ours and ${miss('ai')}° for the AI model`);
+    const card = await panel('#panel'), miss = (who: 'team' | 'ai') => table.average[0]![table.forecasters.indexOf(who)]!.toFixed(2);
+    say(card.includes(`it misses by ${miss('team')}°`) && card.includes(`ECMWF’s AI model by ${miss('ai')}°`) && card.includes('Not for'), `the Card has the league's own numbers: ${miss('team')}° for ours and ${miss('ai')}° for the AI model`);
     await show('board');
     const cells = await page.$$eval('#panel .all tbody tr:not(.count-of) td', (all) => all.map((c) => parseFloat(c.firstChild!.textContent!)));
-    say(cells.length === 30 && table.average.every((of) => of!.every((x) => cells.includes(Number(x.toFixed(2))))), 'the Board has all thirty averages');
+    say(cells.length === 75 && table.average.every((of) => of!.every((x) => cells.includes(Number(x.toFixed(2))))), 'the Board has all seventy-five averages');
     const first = await panel('#panel .worst li');
     await page.selectOption('#panel select', 'ai');
     say((await page.locator('#panel .worst li').count()) === 10 && (await panel('#panel .worst li')) !== first, `ten worst misses for each forecaster, the first of them ${first.split('\n')[0]}`);
@@ -309,6 +354,8 @@ const VISITS: Record<string, () => Promise<void>> = {
         }
       };
       await arrive(page); await look('before the bet');
+      for (const name of ['All seven', 'Who wins']) { await page.click(`.bar button:text-is("${name}")`); await look(name); }
+      await page.click('#workshop-open button'); await page.waitForSelector('#marks circle', { timeout: 60_000 }); await look('the workshop');
       await page.click('text=Lock my bet'); await page.click('text=Play ten days in Delhi'); await page.waitForSelector('#past .thermometer'); await page.click('text=Lock it'); await look('after the bet');
       for (const id of ['card', 'board', 'trace', 'ledger']) { await page.click(`#${id}-open`); await page.waitForSelector('#panel .inside'); await look(id); if (id === 'board') { await page.click('#panel button:text-is("Rain")'); await look('board, rain'); } await picture(page, `${name.split(' ')[1]!}-5-${id}`); }
       say(!faint.size, faint.size ? `on ${name}, below ${MIN_TEXT} to 1: ${[...faint].slice(0, 12).join(' | ')}` : `on ${name}, ${read} pieces of text by day and by night all reach ${MIN_TEXT} to 1. The faintest is ${low.says} at ${low.ratio.toFixed(2)}`);
@@ -325,7 +372,7 @@ const VISITS: Record<string, () => Promise<void>> = {
     // A constant of the page's own script is no property of its window.
     await page.evaluate('window.ask = ask');
     await frame.locator('html[data-ready]').waitFor();
-    const { temp, said } = { temp: today.last!.airport[1][delhi]!, said: today.last!.said }, best = (['ai', 'physics', 'ours'] as const).map((who) => ({ who, off: Math.abs(said[who][1][delhi]! - temp) })).sort((a, b) => a.off - b.off)[0]!.who;
+    const { temp, said } = { temp: today.last!.airport[1][delhi]!, said: today.last!.said }, best = (['ai', 'physics', 'best'] as const).map((who) => ({ who, off: Math.abs(said[who][1][delhi]! - temp) })).sort((a, b) => a.off - b.off)[0]!.who;
     const first = await told();
     say(JSON.stringify(first) === JSON.stringify([{ v: 1, type: 'ready', id: 'graded-forecast' }, { v: 1, type: 'signal', id: 'graded-forecast', name: 'closest', value: best }, { v: 1, type: 'signal', id: 'graded-forecast', name: 'reading', value: temp }]), `it says that it is ready, that the closest was ${best}, and that the airport read ${temp}`);
     say((await frame.locator('html').getAttribute('data-theme')) === 'dark' && !(await frame.locator('h1').evaluate((e) => e.getBoundingClientRect().width > 1)), 'it takes up the site’s night, and leaves the title to the site');

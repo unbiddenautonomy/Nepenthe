@@ -43,5 +43,5 @@ test('the forecast hands out its own files and nothing else', async () => {
   assert.equal((await ask('city/delhi.bin')).status, 404);
   assert.equal((await ask('today.json', 'GET', null as never)).status, 404);
   assert.equal((await ask('today.json', 'POST')).status, 405);
-  assert.equal(FILES.size, 9 + 8 + 30);
+  assert.equal(FILES.size, 9 + 5 + 8 + 2 * 30);
 });

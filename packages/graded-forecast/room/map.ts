@@ -1,6 +1,7 @@
 /**
  * The moving map: a field of colour, the coast, a few hundred specks carried by the wind, and a pin for each city. It draws
- * one run of one model at one hour, or how far the two models are apart.
+ * one run of one model at one hour, or how far the two models are apart. Or it leaves the weather out, and the pins hold what
+ * somebody else says of each city.
  */
 import { around, meaning, valueAt, type Forecast, type Layer, type Model } from '../core/weather.ts';
 import type { Place } from '../core/pack.ts';
@@ -9,7 +10,9 @@ import { html, say } from './make.ts';
 import { num } from './words.ts';
 
 export type Colour = 'temperature' | 'rain' | 'wind';
-export interface Look { colour: Colour; model: Model | 'gap'; hour: number; city: number | null }
+/** What stands on a city instead of its weather: a badge in place of the dot, or a strip before the text. The text is shown where there is room. */
+export interface Mark { text: string; badge?: HTMLElement; strip?: SVGElement }
+export interface Look { colour: Colour; model: Model | 'gap'; hour: number; city: number | null; marks: { marks: readonly Mark[]; key: readonly (Node | string)[] } | null }
 type Stop = readonly [value: number, colour: string];
 
 const RAMPS: Record<Colour, readonly Stop[]> = {
@@ -53,7 +56,7 @@ export class WeatherMap {
   readonly #sky = html('canvas'); readonly #air = html('canvas'); readonly #out = html('button', { type: 'button', class: 'btn out', hidden: true }, 'Whole India'); readonly #scale = html('div', { class: 'scale' });
   readonly #pins: { button: HTMLButtonElement; name: HTMLElement; value: HTMLElement }[]; readonly #order: number[];
   readonly #small = html('canvas'); readonly #image: ImageData; readonly #tables = new Map<string, ReturnType<typeof table>>(); readonly #coast = new Path2D(COAST);
-  #look: Look = { colour: 'temperature', model: 'ai', hour: 0, city: null }; #view = { ...WHOLE }; #goal = { ...WHOLE }; #width = 0; #height = 0; #sharp = 1; #drawn = ''; #specks: Speck[] = [];
+  #look: Look = { colour: 'temperature', model: 'ai', hour: 0, city: null, marks: null }; #view = { ...WHOLE }; #goal = { ...WHOLE }; #width = 0; #height = 0; #sharp = 1; #drawn = ''; #specks: Speck[] = [];
   #layers = new Map<string, Uint8Array>(); #asked = new Set<string>(); #failed = 0; #dark = false; #ink = { land: '', coast: '' };
 
   constructor(root: HTMLElement, o: { places: readonly Place[]; forecast: Forecast; layer: (model: Model, layer: Layer) => Promise<Uint8Array>; still: () => boolean; open: (city: number) => void }) {
@@ -88,9 +91,10 @@ export class WeatherMap {
   }
 
   set(change: Partial<Look>): void {
-    const { colour, model } = this.#look;
+    const { colour, model, marks } = this.#look;
     Object.assign(this.#look, change);
-    if (colour !== this.#look.colour || model !== this.#look.model) this.#air.getContext('2d')!.clearRect(0, 0, this.#air.width, this.#air.height);
+    if (marks !== this.#look.marks) this.#dress();
+    if (colour !== this.#look.colour || model !== this.#look.model || marks !== this.#look.marks) this.#air.getContext('2d')!.clearRect(0, 0, this.#air.width, this.#air.height);
     this.#showScale();
     void this.#want();
   }
@@ -110,7 +114,7 @@ export class WeatherMap {
       this.#air.getContext('2d')!.clearRect(0, 0, this.#air.width, this.#air.height);
     }
     this.#paint();
-    if (!this.#still()) this.#blow();
+    if (!this.#still() && !this.#look.marks) this.#blow();
   }
 
   /** The files that this look needs. The specks come last, because the map is whole without them. */
@@ -158,7 +162,7 @@ export class WeatherMap {
     sky.clearRect(0, 0, w, h);
     coast(() => { sky.fillStyle = this.#ink.land; sky.fill(this.#coast); });
     const ai = model !== 'physics' ? this.#reader('ai', colour, hour) : null, physics = model !== 'ai' ? this.#reader('physics', colour, hour) : null;
-    const read = model === 'gap' ? (ai && physics ? (at: number) => ai(at) - physics(at) : null) : (ai ?? physics);
+    const read = this.#look.marks ? null : model === 'gap' ? (ai && physics ? (at: number) => ai(at) - physics(at) : null) : (ai ?? physics);
     if (read) {
       const { low, high, colours } = this.#colours(), small = this.#small.getContext('2d')!, pixels = this.#image.data, { north, west, step } = this.#forecast.map;
       for (let i = 0; i < pixels.length / 4; i++) {
@@ -183,27 +187,44 @@ export class WeatherMap {
   }
 
   #showScale(): void {
+    const { marks } = this.#look;
+    this.#scale.hidden = marks?.key.length === 0;
+    if (marks) { this.#scale.replaceChildren(...marks.key); return; }
     const { colour, model } = this.#look, stops = (model === 'gap' ? GAPS : RAMPS)[colour], low = stops[0]![0], high = stops.at(-1)![0];
     const bar = html('i');
     bar.style.background = `linear-gradient(90deg,${stops.map(([v, c]) => `${c} ${((v - low) / (high - low)) * 100}%`).join()})`;
     this.#scale.replaceChildren(bar, ...(model === 'gap' ? [html('span', {}, html('b', {}, 'Physics'), html('b', {}, 'AI')), `says ${MORE[colour]}`] : [html('span', {}, html('b', {}, num(low)), html('b', {}, `${num(high)} ${UNIT[colour]}`))]));
   }
 
+  /** Puts the marks on the pins, or takes them off. */
+  #dress(): void {
+    const marks = this.#look.marks?.marks;
+    this.#drawn = '';
+    this.#pins.forEach(({ button, value }, n) => {
+      const m = marks?.[n], dot = button.querySelector('i')!;
+      button.classList.toggle('badged', !!m?.badge);
+      dot.replaceWith(m?.badge ?? html('i'));
+      value.previousElementSibling!.previousElementSibling?.remove();
+      if (m?.strip) value.parentElement!.prepend(m.strip);
+      button.setAttribute('aria-label', `Open ${this.#places[n]!.name}${m ? `. ${m.text}` : ''}`);
+    });
+  }
+
   /** The chosen city's number first, and then the others' wherever there is room. */
   #showPins(): void {
-    const { colour, model, hour, city } = this.#look, names = this.#view.zoom > 1.6;
+    const { colour, model, hour, city, marks } = this.#look, names = this.#view.zoom > 1.6;
     // The scale and the button that leads back stand on the map too.
-    const taken: [number, number, number, number][] = [[this.#width - 172, 0, this.#width, 62], ...(this.#out.hidden ? [] : [[0, 0, 152, 62] as [number, number, number, number]])];
+    const taken: [number, number, number, number][] = [[this.#width - this.#scale.offsetWidth - 14, 0, this.#width, this.#scale.offsetHeight + 14], ...(this.#out.hidden ? [] : [[0, 0, 152, 62] as [number, number, number, number]])];
     for (const n of [...(city === null ? [] : [city]), ...this.#order.filter((n) => n !== city)]) {
       const p = this.#places[n]!, { button, name, value } = this.#pins[n]!, [x, y] = this.#place(p), of = (m: Model) => valueAt(this.#forecast, m, colour, n, hour), ai = model === 'physics' ? null : of('ai'), physics = model === 'ai' ? null : of('physics');
-      const shown = model === 'gap' ? (ai === null || physics === null ? null : ai - physics) : (ai ?? physics), full = names || n === city;
-      say(value, `${model === 'gap' && shown !== null && shown > 0 ? '+' : ''}${num(shown, colour === 'rain' && shown !== null && Math.abs(shown) < 10 ? 1 : 0)}${colour === 'temperature' ? '°' : full ? ` ${UNIT[colour]}` : ''}`);
+      const shown = model === 'gap' ? (ai === null || physics === null ? null : ai - physics) : (ai ?? physics), full = names || n === city, mark = marks?.marks[n];
+      say(value, mark ? (mark.badge && n !== city ? '' : mark.text) : `${model === 'gap' && shown !== null && shown > 0 ? '+' : ''}${num(shown, colour === 'rain' && shown !== null && Math.abs(shown) < 10 ? 1 : 0)}${colour === 'temperature' ? '°' : full ? ` ${UNIT[colour]}` : ''}`);
       name.hidden = !full;
       button.style.transform = `translate(${x}px,${y}px)`;
       button.hidden = x < -20 || y < -20 || x > this.#width + 20 || y > this.#height + 20;
       button.setAttribute('aria-pressed', String(n === city));
-      const wide = (full ? p.name.length * 7.6 + 8 : 0) + value.textContent!.length * 8.6 + 22, flip = x + wide + 12 > this.#width, box: [number, number, number, number] = flip ? [x - wide - 10, y - 15, x, y + 15] : [x, y - 15, x + wide + 10, y + 15];
-      const crowded = n !== city && (box[0] < 2 || taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]));
+      const wide = mark?.badge ? 210 : (full ? p.name.length * 7.6 + 8 : 0) + value.textContent!.length * 8.6 + (mark?.strip ? 70 : 0) + 22, flip = x + wide + 12 > this.#width, box: [number, number, number, number] = flip ? [x - wide - 10, y - 15, x, y + 15] : [x, y - 15, x + wide + 10, y + 15];
+      const crowded = n !== city && ((mark?.badge && !names) || box[0] < 2 || taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]));
       button.classList.toggle('left', flip);
       button.classList.toggle('bare', crowded);
       taken.push(crowded ? [x - 6, y - 6, x + 6, y + 6] : box);

@@ -22,7 +22,7 @@ try {
     git('fetch', '-q', '--depth', '1', 'origin', BRANCH);
     execFileSync('tar', ['-x', '-C', spare], { input: git('archive', '--format=tar', 'FETCH_HEAD') });
   }
-  const lacks = ['today.json', 'league.json', 'failures.json', 'status.json', 'columns.json', 'trees.json', 'models.json', 'forecast.json', ...['ai', 'physics'].flatMap((model) => ['temperature', 'east', 'north', 'rain'].map((layer) => `map/${model}-${layer}.bin`)), ...places.map((p) => `city/${p.id}.bin`)].filter((name) => !existsSync(join(spare, name)));
+  const lacks = ['today.json', 'league.json', 'league-rain.json', 'failures.json', 'status.json', 'columns.json', 'others.json', 'trees.json', 'models.json', 'grove.json', 'workshop.json', 'workshop.bin', 'forecast.json', ...['ai', 'physics'].flatMap((model) => ['temperature', 'east', 'north', 'rain'].map((layer) => `map/${model}-${layer}.bin`)), ...places.flatMap((p) => [`city/${p.id}.bin`, `others/${p.id}.bin`])].filter((name) => !existsSync(join(spare, name)));
   if (lacks.length && given) throw new Error(`${given} lacks ${lacks.join(', ')}.`);
   if (lacks.length) {
     // The line that GitHub shows above a build.

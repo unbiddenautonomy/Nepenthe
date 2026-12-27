@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pyarrow.parquet as parquet
 
-from . import airports, correct, grib, monthly, pack, sources, store, table, watch, wide
+from . import airports, clever, correct, grib, monthly, pack, rivals, sources, store, table, watch, wide
 from .airports import Outcome
 from .archive import Archive
 from .places import PLACES
@@ -29,6 +29,7 @@ SLOTS = {"am": 0, "pm": 12}
 COLDEST, HOTTEST = -30, 55              # °C. Nothing outside this has been read at these cities, so it is a mistake
 PUBLISHED = timedelta(hours=6)          # a run is not looked for before this age. The first files come after about 6 hours
 WAIT_FOR_ALL = timedelta(hours=12)      # until this age a run with a part missing is left for the next look
+RIVALS_OUT = timedelta(hours=9)         # and the other weather models not before this one
 OFFICE_LAG = timedelta(days=4)          # how far behind the weather office's readings are, which come from station files only
 SETTLED = timedelta(days=8)             # after this a day is final even if a few stations have stopped sending
 ENOUGH = 24                             # of the thirty stations, for that
@@ -51,6 +52,7 @@ class World:
     noaa: sources.Host = field(default_factory=airports.noaa)
     live: Callable = airports.live
     crowd: Callable = sources.crowd
+    rivals: dict[str, sources.Host] = field(default_factory=rivals.hosts)
 
 
 @dataclass
@@ -169,6 +171,17 @@ def build_run(world: World, known: Known, day: date, log: Log) -> tuple[dict | N
     return data, whole
 
 
+def as_known(archive: Archive, known: Known, day: date) -> table.Table:
+    """The archive as arrays up to one run, with the reports that this run of the job has read and no day file holds yet."""
+    t = table.read(archive, day)
+    for back in range(10):
+        for n in range(len(PLACES)):
+            for into, what in ((t.truth[n, :, 0], "am"), (t.truth[n, :, 1], "pm"), (t.wet[n], "rain")):
+                if (value := known.value(n, what, day - timedelta(days=back))) is not None:
+                    into[t.index(day) - back] = value
+    return t
+
+
 def add_corrections(archive: Archive, known: Known, day: date, data: dict) -> None:
     """Our corrections, put into a run's file before it is saved. They come from the newest month's fits, and from what was
     known when the run came out. Without any fits the file has only the models' own numbers."""
@@ -176,13 +189,8 @@ def add_corrections(archive: Archive, known: Known, day: date, data: dict) -> No
     if found is None:
         return
     month, fits = found
-    t = table.read(archive, day)
+    t = as_known(archive, known, day)
     table.add_run(t, day, data)
-    for back in range(10):    # this run of the job has read reports that no day file holds yet
-        for n in range(len(PLACES)):
-            for into, what in ((t.truth[n, :, 0], "am"), (t.truth[n, :, 1], "pm"), (t.wet[n], "rain")):
-                if (value := known.value(n, what, day - timedelta(days=back))) is not None:
-                    into[t.index(day) - back] = value
     run = t.index(day)
     got = {name: a[:, 0] for name, a in monthly.apply(t, month, fits, range(run, run + 1)).items()}
     for s, slot in enumerate(SLOTS):
@@ -215,6 +223,55 @@ def save_runs(world: World, archive: Archive, known: Known, days: list[date], lo
         archive.save_run(day, data)
         archive.commit(f"Run of {day}{', late' if data['late'] else ''}")
         log.say("done", f"Saved the run of {day}{', late' if data['late'] else ''}{'' if whole else ', with parts missing'}")
+
+
+def save_rivals(world: World, archive: Archive, known: Known, days: list[date], log: Log) -> None:
+    """The other five weather models, and what our larger models make of all seven. They are out some hours after ECMWF's own
+    files, so they have a file of their own, which is saved in time when that is before the first hour that is graded."""
+    for day in days:
+        age = world.now() - midnight(day)
+        if archive.has("rivals", day) or not archive.has("runs", day) or age < RIVALS_OUT:
+            continue
+        got = {}
+        for name in rivals.RIVALS:
+            try:
+                got[name] = rivals.read(world.rivals, name, day)
+            except (Refused, rivals.Broken) as error:
+                log.say("notes", f"{name}, run of {day}: {error}")
+                got[name] = None
+            except (rivals.Unlike, grib.UnknownUnit, grib.WrongMessage) as error:
+                log.say("faults", f"{name}, run of {day}: {error}")
+                got[name] = None
+        lacks = [name for name, steps in got.items() if steps is None]
+        if len(lacks) == len(got) or (lacks and age < WAIT_FOR_ALL):
+            log.say("notes", f"The run of {day} still lacks {', '.join(lacks)}")
+            continue
+        slots = {name: rivals.by_slot(steps) for name, steps in got.items() if steps}
+        hole = [[None] * len(LEADS) for _ in PLACES]
+        data = {"v": 1, "run": str(day), "saved_at": None, "late": None, "models": None, **{slot: {name: slots[name][slot] if name in slots else hole for name in got} for slot in SLOTS}}
+        part(log, f"Our larger models for the run of {day}", lambda: add_larger(archive, known, day, data))
+        saved = world.now()
+        data["saved_at"], data["late"] = stamp(saved), saved >= midnight(day + timedelta(days=1))
+        archive.save_run(day, data, "rivals")
+        archive.commit(f"The other weather models for the run of {day}{', late' if data['late'] else ''}")
+        log.say("done", f"Saved the other weather models for the run of {day}{', late' if data['late'] else ''}{', without ' + ', '.join(lacks) if lacks else ''}")
+
+
+def add_larger(archive: Archive, known: Known, day: date, data: dict) -> None:
+    """What our larger models say, put into the file before it is saved."""
+    found = monthly.load(archive, day)
+    if found is None or "grove" not in found[1] or "net" not in found[1]:
+        return
+    t = as_known(archive, known, day)
+    table.add_rivals(t, day, data)
+    run = t.index(day)
+    told = clever.told(t, run)
+    got = monthly.apply_larger(t, told, found[1], range(run, run + 1))
+    for s, slot in enumerate(SLOTS):
+        # As with our trees, what was known of the airports is the one part that nothing else in the archive has.
+        data[f"told_{slot}"] = {name: monthly.plain(told.x[:, run, :, s, told.names.index(name)], 3) for name in clever.FROM_READINGS}
+        data[slot] |= {name if name != "team_half" else "half_band": monthly.plain(a[:, 0, :, s], 2) for name, a in got.items()}
+    data["models"] = str(found[0])
 
 
 # --- A day ------------------------------------------------------------------------------------------------------------
@@ -384,6 +441,7 @@ def run(archive: Archive, site: Path, world: World, look_back: int = 10) -> Log:
     live_since = max(now - LIVE_KEEPS, min([now - timedelta(hours=36), *(midnight(d) - timedelta(minutes=30) for d in missing)]))
     live = part(log, "Reading the live reports", lambda: read_live(world, live_since, log))
     part(log, "Saving the runs", lambda: save_runs(world, archive, Known(archive, live or {}), run_days, log))
+    part(log, "Saving the other weather models", lambda: save_rivals(world, archive, Known(archive, live or {}), run_days, log))
     settled = part(log, "Reading the station files", lambda: read_stations(world, open_days, log), Settled())
     part(log, "Grading the days", lambda: save_days(world, archive, settled, live, live_since, open_days, log))
 
@@ -420,9 +478,9 @@ def main() -> int:
     if there := store.from_environment():
         part(log, "Filling the site's store", lambda: log.say("done", store.fill(there, archive, asked.site)))
     if asked.push:
-        began, read = float(os.environ.get("BEGAN") or world.now().timestamp()), sum(h.bytes for h in (*world.hosts, world.noaa)) + wide.bytes_read
+        began, read = float(os.environ.get("BEGAN") or world.now().timestamp()), sum(h.bytes for h in (*world.hosts, world.noaa, *world.rivals.values())) + wide.bytes_read
         part(log, "Writing down what the job used", lambda: archive.spend(world.now().date(), (world.now().timestamp() - began) / 60, read / 1e6))
-    for host in (*world.hosts, world.noaa):
+    for host in (*world.hosts, world.noaa, *world.rivals.values()):
         print(f"{host.name}: {host.reads} reads, {host.bytes / 1e6:.1f} MB, {host.refusals} refusals")
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         Path(summary).open("a").write(watch.in_words(json.loads((asked.site / "status.json").read_text()), log.done))

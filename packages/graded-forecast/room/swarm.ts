@@ -1,29 +1,29 @@
 /** The big picture: five hundred past forecasts, a dot each, in a row for every input of the trees. */
-import type { Models, Topic } from '../core/explain.ts';
-import { toldOf } from './about.ts';
+import { behind, together, type Opened, type Topic } from '../core/explain.ts';
+import { toldOf, type Any } from './about.ts';
 import { signed } from './words.ts';
 
 /** These stand for a choice and not for an amount, so they have no low and no high. */
-const NO_ORDER = ['season', 'place'];
+const NO_ORDER = ['season', 'place'], MOST = 14;
 interface Line { what: string; moved: readonly number[]; were: readonly number[]; matters: number }
 
 export class Swarm {
-  readonly #canvas: HTMLCanvasElement; #lines: Line[] = []; #topic: Topic = 'temperature'; #own: ReadonlyMap<string, number> | null = null; #wide = 0;
+  readonly #canvas: HTMLCanvasElement; #lines: Line[] = []; #topic: Topic = 'temperature'; #name: Any = 'grove'; #own: ReadonlyMap<string, number> | null = null; #wide = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.#canvas = canvas;
     new ResizeObserver(() => { if (canvas.clientWidth !== this.#wide) this.draw(); }).observe(canvas.parentElement!);
   }
 
-  /** `own` is how far each input moved the forecast that is open, and gets a ring in each row. */
-  show(models: Models, topic: Topic, own: ReadonlyMap<string, number> | null): void {
-    const { inputs, many } = models[topic];
-    this.#topic = topic; this.#own = own;
-    this.#lines = inputs.flatMap((what, i) => {
-      if (what === 'cosine') return [];
-      const moved = what === 'sine' ? many.moved[i]!.map((x, k) => x + many.moved[i + 1]![k]!) : many.moved[i]!;
-      return [{ what: what === 'sine' ? 'season' : what, moved, were: many.inputs[i]!.map((x) => x ?? NaN), matters: moved.reduce((sum, x) => sum + Math.abs(x), 0) / moved.length }];
-    }).sort((a, b) => b.matters - a.matters);
+  /** The trees behind a model, with what mattered most to them. `own` is how far each input moved the forecast that is open, and gets a ring in each row. */
+  show(files: Opened, topic: Topic, name: Any, own: ReadonlyMap<string, number> | null): void {
+    const { inputs, many } = behind(files, topic, name), lines = new Map<string, Line>();
+    this.#topic = topic; this.#name = name; this.#own = own;
+    inputs.forEach((input, i) => {
+      const what = together(input), had = lines.get(what);
+      lines.set(what, had ? { ...had, moved: had.moved.map((x, k) => x + many.moved[i]![k]!) } : { what, moved: many.moved[i]!, were: many.inputs[i]!.map((x) => x ?? NaN), matters: 0 });
+    });
+    this.#lines = [...lines.values()].map((l) => ({ ...l, matters: l.moved.reduce((sum, x) => sum + Math.abs(x), 0) / l.moved.length })).sort((a, b) => b.matters - a.matters).slice(0, MOST);
     this.draw();
   }
 
@@ -43,12 +43,12 @@ export class Swarm {
     }
     this.#lines.forEach(({ what, moved, were }, k) => {
       const y = k * high + (narrow ? 30 : high / 2), order = [...were].filter((v) => !Number.isNaN(v)).sort((a, b) => a - b), stacked = new Map<number, number>();
-      pen.fillStyle = colour('--fg'); pen.font = `500 14px ${sans}`; pen.textAlign = 'left'; pen.fillText(toldOf(this.#topic, what).name, 0, narrow ? k * high + 11 : y);
+      pen.fillStyle = colour('--fg'); pen.font = `500 14px ${sans}`; pen.textAlign = 'left'; pen.fillText(toldOf(this.#topic, what, this.#name).name, 0, narrow ? k * high + 11 : y);
       moved.forEach((v, i) => {
         const at = x(v), pile = Math.round(at / 3), n = (stacked.get(pile) ?? 0) + 1, were_ = were[i]!, share = NO_ORDER.includes(what) || Number.isNaN(were_) || !order.length ? null : order.findIndex((o) => o >= were_) / Math.max(1, order.length - 1);
         stacked.set(pile, n);
         pen.fillStyle = share === null ? colour('--mute') : `color-mix(in oklab, ${colour('--high')} ${Math.round(share * 100)}%, ${colour('--low')})`;
-        pen.globalAlpha = 0.85; pen.beginPath(); pen.arc(at, y + (n % 2 ? 1 : -1) * Math.min(high / 2 - 4, (n >> 1) * 1.6), 2.1, 0, 7); pen.fill(); pen.globalAlpha = 1;
+        pen.globalAlpha = 0.85; pen.beginPath(); pen.arc(at, y + (n % 2 ? 1 : -1) * Math.min(narrow ? 10 : 13, (n >> 1) * 1.6), 2.1, 0, 7); pen.fill(); pen.globalAlpha = 1;
       });
       const own = this.#own?.get(what);
       if (own !== undefined) { pen.strokeStyle = colour('--fg'); pen.lineWidth = 2; pen.fillStyle = colour('--solid'); pen.beginPath(); pen.arc(x(own), y, 5.5, 0, 7); pen.fill(); pen.stroke(); pen.lineWidth = 1; }

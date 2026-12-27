@@ -68,6 +68,19 @@ class Host:
             why = f"{answer.status_code}, {len(answer.content)} bytes"
         raise Refused(f"{self.name} did not give {path}. " + (f"The last answer was {why}" if why else "It has refused too often today"))
 
+    def size(self, path: str) -> int | None:
+        """How long a file is, or None when the host has no such file."""
+        for attempt in range(3):
+            time.sleep(self.first_wait * attempt)
+            try:
+                with self.gate:
+                    answer = self.session.head(self.base + path, timeout=(10, 60))
+            except requests.RequestException:
+                continue
+            if answer.status_code in (200, 404):
+                return int(answer.headers["Content-Length"]) if answer.ok else None
+        raise Refused(f"{self.name} would not say how long {path} is")
+
 
 def google(at_once: int = 8, patience: float = math.inf) -> Host:
     return Host("google", "https://storage.googleapis.com/ecmwf-open-data/", at_once, tries=6, first_wait=1, longest_wait=16, patience=patience)

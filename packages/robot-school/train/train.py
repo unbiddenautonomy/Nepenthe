@@ -14,7 +14,9 @@ from torch import nn
 
 SPEC = json.loads((Path(__file__).parent / 'spec.json').read_text())
 SEEN, SEEN_FROM, OUTPUTS, INPUTS, TIMES, LEVELS = (SPEC[k] for k in ('seen', 'seen_from', 'outputs', 'inputs', 'times', 'levels'))
-METHODS = ('flow', 'diffusion', 'regression', 'direction')
+# Two of these are for one question alone, what a network should be asked to name: `direction` is flow matching that
+# names the way to the finished plan, and `diffusion-plan` is diffusion that names the finished plan.
+METHODS = ('flow', 'diffusion', 'regression', 'direction', 'diffusion-plan')
 
 
 class Net(nn.Module):
@@ -88,10 +90,10 @@ def example(method, plan, seen, kept, draw, early=1.0):
     if method == 'regression':
         return input_rows(None, None, seen), plan
     noise = torch.randn(plan.shape, generator=draw)
-    if method == 'diffusion':
+    if method.startswith('diffusion'):
         level = torch.randint(0, LEVELS, (len(plan),), generator=draw)
         a = kept[level][:, None]
-        return input_rows(a.sqrt() * plan + (1 - a).sqrt() * noise, level.float(), seen), noise
+        return input_rows(a.sqrt() * plan + (1 - a).sqrt() * noise, level.float(), seen), noise if method == 'diffusion' else plan
     # Only the moments that the steps dial can ask for: eighths of the way.
     t = torch.randint(0, SPEC['finest'], (len(plan),), generator=draw) / SPEC['finest'] if early == 0 else torch.rand(len(plan), generator=draw) ** early
     mixed = (1 - t[:, None]) * noise + t[:, None] * plan
@@ -142,7 +144,7 @@ def save(file, net, method, trained, full=False):
         body += b.astype('<f4').tobytes()
     if method == 'regression':
         times, sampler = torch.zeros(0, TIMES), torch.zeros(0)
-    elif method == 'diffusion':
+    elif method.startswith('diffusion'):
         times, sampler = time_row(torch.arange(LEVELS).float()), kept_signal()
     else:
         times, sampler = time_row(100 * torch.arange(SPEC['finest']).float() / SPEC['finest']), torch.zeros(0)

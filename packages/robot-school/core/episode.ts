@@ -97,4 +97,8 @@ export function play(episode: Episode, cast: Cast | Actor, onMove?: (world: Worl
   while (!run.over) { run.next(); onMove?.(run.world, run.plan!); }
   return run.outcome();
 }
-export const episodeOf = (some: Pick<Episode, 'lesson' | 'layout' | 'method'> & Partial<Episode>): Episode => ({ steps: 4, carries: SPEC.policy.carries, seed: some.layout, changes: [], switches: [], ...some });
+/** What an episode asks for unless it is told otherwise. The network writes sixteen moves, as in Diffusion Policy. The
+ *  paper carries out eight of them. Here four did far better with the spoon on the checking layouts, so four is where the
+ *  room opens. The Board shows 1, 4, 8 and 16. */
+export const OPENING = { steps: 4, carries: 4 } as const;
+export const episodeOf = (some: Pick<Episode, 'lesson' | 'layout' | 'method'> & Partial<Episode>): Episode => ({ ...OPENING, seed: some.layout, changes: [], switches: [], ...some });

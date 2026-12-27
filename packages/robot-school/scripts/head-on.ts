@@ -5,6 +5,7 @@
 import { behind, start } from '../core/layout.ts';
 import type { Episode } from '../core/link.ts';
 import { gap, RADIUS, disc, shapeOf, wallGap } from '../core/shapes.ts';
+import { OPENING } from '../core/episode.ts';
 import { mayTune, SPEC } from '../core/spec.ts';
 import { apply, settle, type Change } from '../core/task.ts';
 import { AT, type World } from '../core/world.ts';
@@ -28,4 +29,4 @@ export function headOn(n: number): HeadOn {
   const one = found[n]!; return { ...one, world: one.world.slice() };
 }
 /** The same thing as an episode, for the policies and for links. */
-export const headOnEpisode = (n: number, some: Pick<Episode, 'method'> & Partial<Episode>): Episode => { const { layout, change } = headOn(n); return { lesson: 'B', layout, steps: 4, carries: SPEC.policy.carries, seed: layout, switches: [], ...some, changes: [change] }; };
+export const headOnEpisode = (n: number, some: Pick<Episode, 'method'> & Partial<Episode>): Episode => { const { layout, change } = headOn(n); return { lesson: 'B', layout, ...OPENING, seed: layout, switches: [], ...some, changes: [change] }; };

@@ -17,7 +17,7 @@ import { candidateKey, noiseAt } from './rng.ts';
 import { METHODS, SPEC, SPEC_HASH, type Method } from './spec.ts';
 
 export interface WeightsHead {
-  v: 1; spec: string; method: Exclude<Method, 'planner'> | 'direction';
+  v: 1; spec: string; method: Exclude<Method, 'planner'> | 'direction' | 'diffusion-plan';
   inputs: number; hidden: number; blocks: number; outputs: number;
   trained: { rows: string; demos: { planner: number; human: number }; seed: number; steps: number; minutes: number; machine: string };
   layers: { in: number; out: number; scale: number }[];
@@ -63,7 +63,7 @@ export class Policy implements Actor {
 
   constructor(weights: Weights, most: number = SPEC.policy.candidates, plain = false) {
     const { hidden, method } = weights.head, { inputs, outputs } = SPEC.policy;
-    this.weights = weights; this.most = most; this.method = method === 'direction' ? 'flow' : (METHODS.find((m) => m === method) as Exclude<Method, 'planner'>);
+    this.weights = weights; this.most = most; this.method = method === 'direction' ? 'flow' : method === 'diffusion-plan' ? 'diffusion' : (METHODS.find((m) => m === method) as Exclude<Method, 'planner'>);
     this.at = bench(weights.layers, [inputs, hidden, hidden, hidden, outputs], most, plain);
   }
   get fast(): boolean { return this.at.fast; }
@@ -102,7 +102,7 @@ export class Policy implements Actor {
     for (let c = 0; c < batch; c++) { const k = candidateKey(key.seed, key.move, c); for (let j = 0; j < outputs; j++) x[c * inputs + j] = noiseAt(k, j); }
     const K = key.steps, fan = batch > 1 ? new Float32Array((K + 1) * batch * outputs) : null, keep = (step: number) => { if (fan) for (let c = 0; c < batch; c++) placed(x.subarray(c * inputs), fan, (step * batch + c) * outputs); };
     keep(0);
-    if (method === 'diffusion') this.walkBack(K, batch, keep); else for (let step = 0; step < K; step++) {
+    if (this.method === 'diffusion') this.walkBack(K, batch, keep); else for (let step = 0; step < K; step++) {
       const left = f32(1 - step / K);
       this.setTime((step * SPEC.policy.finest) / K, batch); this.pass(batch);
       for (let c = 0; c < batch; c++) for (let j = 0; j < outputs; j++) {
@@ -116,14 +116,15 @@ export class Policy implements Actor {
     return plan;
   }
 
-  /** DDIM with nothing random added: name the noise, take it off, and put less of it back. */
+  /** DDIM with nothing random added: name the noise, take it off, and put less of it back. A network that names the
+   *  finished plan skips the taking off. */
   private walkBack(K: number, batch: number, keep: (step: number) => void): void {
-    const { inputs, outputs, most } = SPEC.policy, x = this.input, y = this.output, kept = this.weights.sampler, levels = levelsFor(K);
+    const { inputs, outputs, most } = SPEC.policy, x = this.input, y = this.output, kept = this.weights.sampler, levels = levelsFor(K), named = this.weights.head.method === 'diffusion-plan';
     levels.forEach((level, step) => {
       this.setTime(level, batch); this.pass(batch);
       const signal = f32(Math.sqrt(kept[level]!)), noise = f32(Math.sqrt(f32(1 - kept[level]!))), to = step + 1 < K ? kept[levels[step + 1]!]! : 1, nextSignal = f32(Math.sqrt(to)), nextNoise = f32(Math.sqrt(f32(1 - to)));
       for (let c = 0; c < batch; c++) for (let j = 0; j < outputs; j++) {
-        const i = c * inputs + j, eps = y[c * outputs + j]!, raw = f32(f32(x[i]! - f32(noise * eps)) / signal), clean = raw > most ? most : raw < -most ? -most : raw;
+        const i = c * inputs + j, wrote = y[c * outputs + j]!, raw = named ? wrote : f32(f32(x[i]! - f32(noise * wrote)) / signal), clean = raw > most ? most : raw < -most ? -most : raw;
         // The finished plan is held within reach, so the noise that goes with it is worked out again from that.
         const again = f32(f32(x[i]! - f32(signal * clean)) / noise);
         x[i] = f32(f32(nextSignal * clean) + f32(nextNoise * again));

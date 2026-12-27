@@ -9,13 +9,13 @@
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { episodeOf, play, type Actor, type Outcome } from '../../packages/robot-school/core/episode.ts';
+import { episodeOf, OPENING, play, type Actor, type Outcome } from '../../packages/robot-school/core/episode.ts';
 import { planner } from '../../packages/robot-school/core/planner.ts';
 import { Policy, readWeights } from '../../packages/robot-school/core/policy.ts';
-import { checkingLayouts, LESSONS, mayTune, SPEC, type Lesson } from '../../packages/robot-school/core/spec.ts';
+import { checkingLayouts, LESSONS, mayTune, STEPS, type Lesson } from '../../packages/robot-school/core/spec.ts';
 import { flag, shared } from './pool.ts';
 
-const files = (flag('weights') ?? 'planner').split(','), steps = (flag('steps') ?? '4').split(',').map(Number), carries = (flag('carries') ?? `${SPEC.policy.carries}`).split(',').map(Number), lessons = (flag('lessons') ?? LESSONS.join('')).split('') as Lesson[], many = Number(flag('many') ?? 100);
+const files = (flag('weights') ?? 'planner').split(','), steps = (flag('steps') ?? '4').split(',').map(Number), carries = (flag('carries') ?? `${OPENING.carries}`).split(',').map(Number), lessons = (flag('lessons') ?? LESSONS.join('')).split('') as Lesson[], many = Number(flag('many') ?? 100);
 const actors = new Map<string, Actor>();
 const actorOf = (file: string): Actor => { let a = actors.get(file); if (!a) actors.set(file, a = file === 'planner' ? planner : new Policy(readWeights(readFileSync(file)), 1)); return a; };
 
@@ -24,7 +24,7 @@ const jobs: Job[] = files.flatMap((file) => steps.flatMap((k) => carries.flatMap
   const all = checkingLayouts(lesson, many).map(mayTune);
   return [0, 1, 2, 3].map((part): Job => ({ file, steps: k, carries: c, lesson, layouts: all.filter((_, i) => i % 4 === part) }));
 }))));
-const answers = await shared(fileURLToPath(import.meta.url), jobs, (job): Outcome[] => { const actor = actorOf(job.file); return job.layouts.map((layout) => play(episodeOf({ lesson: job.lesson, layout, method: actor.method, steps: job.steps, carries: job.carries }), actor)); });
+const answers = await shared(fileURLToPath(import.meta.url), jobs, (job): Outcome[] => { const actor = actorOf(job.file); if (!(STEPS[actor.method] as readonly number[]).includes(job.steps)) throw new Error(`${job.file} cannot be asked for ${job.steps} steps.`); return job.layouts.map((layout) => play(episodeOf({ lesson: job.lesson, layout, method: actor.method, steps: job.steps, carries: job.carries }), actor)); });
 
 const share = (list: Outcome[], is: (o: Outcome) => boolean) => `${((100 * list.filter(is).length) / list.length).toFixed(0)}%`.padStart(4);
 for (const file of files) for (const k of steps) for (const c of carries) {

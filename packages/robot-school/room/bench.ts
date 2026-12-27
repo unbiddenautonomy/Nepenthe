@@ -47,6 +47,6 @@ export async function benchMode(root: HTMLElement): Promise<void> {
     }
   } catch (e) { says.textContent = `The measuring stopped. ${(e as Error).message}`; return; }
   const four = result.speeds.find((s) => s.steps === 4 && s.candidates === 30)!, whole = 1000 * SPEC.time.dt * SPEC.time.stepsPerMove;
-  says.textContent = `Weighing thirty plans takes ${four.ms.toFixed(1)} thousandths of a second here. ${four.ms < 0.4 * whole ? 'That is quick enough to plan again on every move, ten times a second.' : 'That is slow enough that this device should draw fewer candidates.'}`;
+  says.textContent = `Weighing thirty plans takes ${four.ms.toFixed(1)} thousandths of a second here. ${four.ms < 0.4 * whole ? 'That is quick enough to plan again on every move, ten times a second.' : 'That is slow enough that this device should draw fewer candidates.'} ${result.fast ? 'It uses the fast arithmetic.' : 'It uses the plain arithmetic, because this browser or this page does not allow the fast one.'}`;
   result.done = true; copy.disabled = false;
 }

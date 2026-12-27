@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { Browser, Page } from 'playwright-core';
-import { episodeOf, play } from '../../packages/robot-school/core/episode.ts';
+import { episodeOf, OPENING, play } from '../../packages/robot-school/core/episode.ts';
 import { shipped } from '../../packages/robot-school/scripts/golden.ts';
 import type { Probe as RoomProbe } from '../../packages/robot-school/room/room.ts';
 import { replay, type Demo } from '../../packages/robot-school/core/demo.ts';
@@ -90,7 +90,7 @@ const VISITS: Record<string, (browser: Browser, address: string) => Promise<void
     const held = await until('a held plan', (r) => r.phase === 'thinking'); await page.waitForTimeout(500); const quiet = (await now())!.drawn; await page.waitForTimeout(300); assert.equal((await now())!.drawn, quiet, 'nothing is drawn while it waits');
     await page.getByRole('slider').focus(); await page.keyboard.press('Home'); assert.match((await page.locator('.stepper output').textContent())!, /Pure noise/);
     if (flag('shots')) await page.screenshot({ path: `${flag('shots')}/room-noise.png` });
-    await page.getByRole('button', { name: 'Carry it out' }).press('Enter'); await until('the next plan', (r) => r.phase === 'thinking' && r.move === held.move + 8);
+    await page.getByRole('button', { name: 'Carry it out' }).press('Enter'); await until('the next plan', (r) => r.phase === 'thinking' && r.move === held.move + OPENING.carries);
     assert.match((await page.locator('#table-now').textContent())!, /^Move \d+ of 300\. The thali is/);
     const small = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }); await small.goto(address); await small.waitForFunction(() => (globalThis as unknown as { robotSchool: RoomProbe | null }).robotSchool?.phase === 'moving');
     assert.equal(await small.evaluate(() => document.documentElement.scrollWidth), 390, 'nothing hangs over the side of a phone'); if (flag('shots')) await small.screenshot({ path: `${flag('shots')}/room-phone.png` });

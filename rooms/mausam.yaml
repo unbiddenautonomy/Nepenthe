@@ -1,10 +1,12 @@
 id: mausam
 title: Mausam
 plain: Restaurant point-of-sale and admin system
+about: A restaurant point-of-sale and admin system. Billing keeps working offline.
 room: Restaurant
 floor: office
 theme: business
-featured: 1
+skills: [Business systems, Data analytics]
+featured: 2
 size: m
 status: building
 level: 0

@@ -1,0 +1,51 @@
+/* Approved look, 24 Dec 2026: the white lab. Both themes and the seven accents.
+   Same token names as the approved sample. Two values differ from it, both in Day and both for readable small text:
+   --acc is now a set colour per accent (the sample mixed it and fell under 4.5:1), and --mute is darker.
+
+   base   seams between wall panels      pan / pan2   wall panel, inset panel     ed / eh   panel edge, edge highlight
+   l0-l2  light window, core to edge     lg           light glow                  loff      light window when off
+   solid  buttons, small plates          card         content plates              line      hairlines
+   fg / soft / mute   text               dim          faint marks                 shade     shadows
+   fold-a / fold-b    folded corner      g1 g2 gb gs  divider glass: fill, edge, sheen
+   well   divider channel                tick         dial marks                  fog       fades the 3D title */
+:root{
+  --acc-base:#2f9bff; --acc-day:#1766c4;
+  --g1:rgba(170,205,255,.11); --g2:rgba(170,205,255,.03); --gb:rgba(190,215,255,.13); --gs:rgba(190,215,255,.045); --well:linear-gradient(180deg,#080e19,#0d1625); --tick:#4b5e80;
+  --base:#060b15; --pan:#121b2b; --pan2:#0e1624; --ed:#05090f; --eh:rgba(170,200,245,.11);
+  --loff:#182336;
+  --solid:#17223a; --card:linear-gradient(165deg,#1a2740,#141e33);
+  --fg:#eef3fb; --soft:#b9c6da; --mute:#8091ad; --dim:#2a3852; --line:rgba(170,200,245,.15);
+  --shade:rgba(0,3,10,.65); --fold-b:#0f1828; --fog:#121b2b;
+  --acc-ink:#04101f;
+  --sans:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --g1:rgba(255,255,255,.8); --g2:rgba(255,255,255,.34); --gb:rgba(255,255,255,.9); --gs:rgba(255,255,255,.42); --well:linear-gradient(180deg,#dde7f2,#ecf2f8); --tick:#a3b3c8;
+  --base:#cfd8e4; --pan:#f4f7fa; --pan2:#e9eef4; --ed:#c6d0dc; --eh:#ffffff;
+  --loff:#dfe6ee;
+  --solid:#ffffff; --card:linear-gradient(165deg,#ffffff,#f8fafc);
+  --fg:#0e1a2b; --soft:#44536a; --mute:#5b6b84; --dim:#d3dbe6; --line:rgba(18,50,100,.12);
+  --shade:rgba(40,70,120,.2); --fold-b:#e9eef4; --fog:#f4f7fa;
+  --acc-ink:#ffffff;
+  color-scheme:light;
+}
+
+/* made from the accent, so they are worked out again wherever data-accent is set, not only on <html> */
+:root,[data-accent]{
+  --l0:color-mix(in srgb,var(--acc-base) 30%,#fff); --l1:color-mix(in srgb,var(--acc-base) 55%,#dff0ff); --l2:color-mix(in srgb,var(--acc-base) 88%,#0a1f44); --lg:color-mix(in srgb,var(--acc-base) 46%,transparent); --fold-a:color-mix(in srgb,var(--acc-base) 36%,#22324f); --acc:color-mix(in srgb,var(--acc-base) 78%,#fff); --acc2:var(--acc-base); --glow:color-mix(in srgb,var(--acc-base) 40%,transparent);
+}
+:root[data-theme="light"],:root[data-theme="light"] [data-accent]{
+  --l0:#ffffff; --l1:color-mix(in srgb,var(--acc-base) 10%,#fff); --l2:color-mix(in srgb,var(--acc-base) 30%,#fff); --lg:color-mix(in srgb,var(--acc-base) 44%,transparent); --fold-a:color-mix(in srgb,var(--acc-base) 42%,#b4c3d9); --acc:var(--acc-day); --acc2:var(--acc-base); --glow:color-mix(in srgb,var(--acc) 26%,transparent);
+}
+
+/* the visitor picks one: set data-accent on <html>. It also works on any element inside, such as one floor of the House */
+[data-accent="blue"]{--acc-base:#2f9bff;--acc-day:#1766c4}
+[data-accent="cyan"]{--acc-base:#22cdea;--acc-day:#00758f}
+[data-accent="violet"]{--acc-base:#8f7bff;--acc-day:#6350d6}
+[data-accent="mint"]{--acc-base:#2fd6a0;--acc-day:#0a7a58}
+[data-accent="amber"]{--acc-base:#ffa62f;--acc-day:#935600}
+[data-accent="coral"]{--acc-base:#ff5f7e;--acc-day:#c22c4c}
+[data-accent="lime"]{--acc-base:#9bd42a;--acc-day:#4a720a}

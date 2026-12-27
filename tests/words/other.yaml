@@ -1,0 +1,61 @@
+# Not a real site. A second words file with every switch the other way round, so the tests can flip `words:`.
+name: Workbench
+accent_letters: ""
+title: "Workbench. Made by one person"
+description: A made-up site that turns every switch the other way.
+voice: I
+settings: { theme: dark, accent: mint, pages: { with_me: true }, client_lines: true, repo_links: false }
+thing: { one: gadget, many: gadgets }
+nav: { things: "{Things}", all: "Every {thing}", contact: Write to me, house: The House, site: Website }
+hero:
+  kicker: One person's bench
+  lead: I make
+  types: [clocks, kites]
+  sentence: I make clocks and kites.
+  jumps: { about: About, offer: What I make, grid: Skills, things: "{Things}" }
+about:
+  kicker: About
+  title: Who is here
+  text: ["This is {name}, with a [drone](topgun) on the shelf."]
+  facts: [{ label: Play now, list: live }, { label: On the bench, list: building }, { label: Shelf, text: "One [drone](topgun)" }]
+offer:
+  kicker: What I make
+  title: Three kinds of {thing}
+  link: How I work
+  proof: Shown by
+  cards:
+    - { title: Tills, line: "A {thing} for a shop.", proof: mausam }
+    - { title: Races, line: "A {thing} that moves.", points: [Fast, Loud], proof: slipstream }
+grid: { by: skill, kicker: Skills, title: Where each one is used, names: {}, soon: { Glass blowing: Next year } }
+things: { kicker: "{Things}", title: Pick one up, index_title: "Every {thing} so far", index_line: Some are done., ask: Want one like it?, subject: "One like {project}" }
+contact:
+  kicker: Contact
+  title: Want a {thing}?
+  line: I answer every letter.
+  placeholder: Which one?
+  button: Post it
+  sent: "Got it, {visitor}. I will write to {email}."
+  sent_page: I have it.
+  index_title: Close, but not quite?
+  index_line: Tell me what is missing.
+  extra: [{ label: By post, href: "/work" }]
+with_me:
+  link: Working with me
+  kicker: Commissions
+  title: How a {thing} gets made
+  text: [One at a time.]
+  kinds: { kicker: Kinds, title: What I take on }
+  steps_head: { kicker: Steps, title: First to last }
+  steps: [{ title: You ask, line: A letter is enough. }, { title: I make it, line: It takes a week. }]
+  results_head: { kicker: Results, title: What came of it }
+  results: [One kite flew.]
+guide:
+  name: The bench robot
+  line: beep
+  empty: "Name a {thing}."
+  none: I have no written answer for that.
+  note: Write to me
+  like: "I can make one like {project}."
+  answers:
+    - { words: [price, cost], text: It depends on the wood., link: contact }
+    - { words: [who are you], text: One person., link: with_me }

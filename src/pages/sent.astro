@@ -1,4 +1,6 @@
 ---
 import Page from '../components/Page.astro';
+import { data } from '../lib/data.ts';
+const { contact, nav } = data.words;
 ---
-<Page title="Your brief is sent" noindex><div class="plain"><h1>Your brief is sent</h1><p>I have it, and I will answer the way you asked.</p><p><a href="/work">All work</a></p></div></Page>
+<Page title="Your note is sent" noindex contact="/#contact"><section><div class="wrap"><p class="kicker">{contact.kicker}</p><h1>Your note is sent</h1><p class="lede">{contact.sent_page}</p><p class="lede"><a class="btn" href="/work">{nav.all}</a></p></div></section></Page>

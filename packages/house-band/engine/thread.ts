@@ -29,6 +29,7 @@ class BandThread extends AudioWorkletProcessor {
       if (data.kind === 'kit') { this.kit = data.kit; return; }
       if (data.kind === 'tap') { this.tap(data.number, data.lane, data.length); return; }
       if (data.kind === 'mix') { this.mix = data.mix; this.band?.mix(data.mix); return; }
+      if (data.kind === 'feel') { if (this.asked) this.asked = { ...this.asked, feel: data.feel }; if (this.band) this.band.feel = data.feel; return; }
       if (data.kind === 'tempo') { if (this.asked) this.asked = { ...this.asked, tempo: data.tempo }; if (this.band) this.band.tempo = data.tempo; return; }
       if (data.kind === 'card') { if (this.asked) this.asked = { ...this.asked, card: data.card }; if (this.band) this.band.card = data.card; return; }
       this.resting = data.kind === 'hush';
@@ -49,7 +50,7 @@ class BandThread extends AudioWorkletProcessor {
   private begin(): void {
     const next = this.asked!, track = trackOf(next.number, house);
     this.asked = null; this.playing = next;
-    this.band = new Band(track, sampleRate, { from: next.bar, step: next.step, card: next.card, tempo: next.tempo, mix: this.mix, kit: (this.kit ??= makeKit(sampleRate)) });
+    this.band = new Band(track, sampleRate, { from: next.bar, step: next.step, card: next.card, tempo: next.tempo, feel: next.feel, mix: this.mix, kit: (this.kit ??= makeKit(sampleRate)) });
     this.band.ease(this.easing.level);
     this.steps = new Steps(this.band.line, next.step);
     this.level = this.to = 1; this.gaps.settle();

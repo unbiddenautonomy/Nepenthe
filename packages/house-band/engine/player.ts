@@ -2,6 +2,7 @@
  * The page's side of the band. It makes the sound inside the visitor's first tap, passes on what they ask for, and
  * picks up again after a phone call.
  */
+import type { Feel } from '../core/feel.ts';
 import type { Card } from '../core/link.ts';
 import type { Mix } from '../core/style.ts';
 import { makeKit, type Kit } from '../synth/drums.ts';
@@ -50,6 +51,8 @@ export class Player {
   }
   /** Hands the band the visitor's card. It fits itself around the new one from the next bar line. */
   punch(card: Card | null): void { if (this.wants) this.wants = { ...this.wants, card }; this.send({ kind: 'card', card }); }
+  /** Says how dark, deep, busy and warm it should be. The band writes new notes from the next bar line. */
+  feel(feel: Feel): void { if (this.wants) this.wants = { ...this.wants, feel }; this.send({ kind: 'feel', feel }); }
   /** Sounds a lane at once, whether or not the band is playing. Call it from the tap itself. */
   async tap(number: number, lane: number, length: number): Promise<void> {
     if (!Player.able()) return;

@@ -1,8 +1,9 @@
 /**
- * The composer. A track, a bar number and the visitor's card go in, and that bar's notes come out. It keeps no memory and reads no
- * clock, so bar 300 can be asked for before bar 2, and the same question always gets the same answer.
+ * The composer. A track, a bar number, the visitor's card and the feel they asked for go in, and that bar's notes come out. It keeps
+ * no memory and reads no clock, so bar 300 can be asked for before bar 2, and the same question always gets the same answer.
  */
 import { chance, hash, pick } from './dice.ts';
+import { AS_WRITTEN, lean, type Feel } from './feel.ts';
 import { harmonyOf, holesIn } from './fit.ts';
 import { above, belongs, modulo, noteName, OCTAVE, SEVEN, type Chord } from './harmony.ts';
 import { STEPS, type Card, type Hole } from './link.ts';
@@ -13,7 +14,7 @@ import { FIVE, hits, laneKey, phrase } from './tune.ts';
 export type Sound = 'kick' | 'clap' | 'rim' | 'closed' | 'open' | 'shaker' | 'crash' | 'rise' | 'low' | 'high' | 'slap' | 'touch' | 'bass' | 'stab' | 'pad' | 'tune';
 /** Why a note is there. `explain` turns it into the sentence a visitor reads. */
 export type Reason = 'beat' | 'backbeat' | 'offbeat' | 'spread' | 'motion' | 'pickup' | 'arrival' | 'lift' | 'hands' | 'root' | 'octave' | 'fifth' | 'seventh' | 'step'
-  | 'stab' | 'held' | 'call' | 'answer' | 'turn' | 'rise' | 'roll' | 'yours' | 'reply';
+  | 'stab' | 'held' | 'call' | 'answer' | 'turn' | 'rise' | 'roll' | 'yours' | 'reply' | 'asked';
 export interface Note {
   player: Player;
   sound: Sound;
@@ -55,6 +56,8 @@ interface Desk {
   track: Track; bar: number; place: Place; chord: Chord; next: Chord; stack: readonly number[];
   /** The visitor's own notes in this bar, and the card they come from. */
   holes: readonly Hole[]; card: Card | null;
+  /** How busy the visitor wants the drums, from -1 to 1, and whether a hit is left out because they want them calmer. */
+  busy: number; calmed: (what: string, step: number, most: number) => boolean;
   plays: (part: Part) => boolean;
   /** Chance and loudness that belong to this bar alone. */
   luck: (...what: (number | string)[]) => number;
@@ -62,9 +65,12 @@ interface Desk {
 }
 
 const EMPTY_FROM = 8;
-function drums({ track: { number, style }, place, plays, luck, add }: Desk): void {
+/** How many more of each the busiest drums play, as a share of the steps left empty. */
+const MORE = { closed: 0.8, rim: 0.4, clap: 0.22, hands: 0.55 };
+function drums({ track: { number, style }, place, plays, luck, add, busy, calmed }: Desk): void {
   const { section, at, last, side } = place, emptied = (step: number) => !!section.builds && last && step >= EMPTY_FROM;
-  const fill = last && !section.builds ? (luck('fill') < 0.5 ? 'drops a kick' : 'claps') : null;
+  const fill = last && !section.builds && busy > -0.5 ? (luck('fill') < 0.5 ? 'drops a kick' : 'claps') : null;
+  const more = (what: keyof typeof MORE, s: number) => busy > 0 && luck('more', what, s) < busy * MORE[what];
 
   if (plays('kick')) for (const s of hits(style.kick)) if (!emptied(s) && !(fill === 'drops a kick' && s >= 12)) add('kick', 'kick', s, 2, 1, 'beat');
   if (plays('clap')) {
@@ -73,37 +79,46 @@ function drums({ track: { number, style }, place, plays, luck, add }: Desk): voi
       for (let s = 0; s < STEPS; s += every) if (!emptied(s)) add('clap', 'clap', s, 1, 0.3 + (0.45 * ((at - 1) * STEPS + s)) / 128, 'lift');
     } else {
       for (const s of hits(style.clap)) add('clap', 'clap', s, 1, 0.92 + 0.08 * luck('clap', s), 'backbeat');
-      if (fill === 'claps') for (const s of [13, 14, 15]) if (luck('pickup', s) < 0.65) add('clap', 'clap', s, 1, 0.3 + 0.12 * (s - 13), 'pickup');
+      if (fill === 'claps') { for (const s of [13, 14, 15]) if (luck('pickup', s) < 0.65) add('clap', 'clap', s, 1, 0.3 + 0.12 * (s - 13), 'pickup'); }
+      else for (const s of [3, 7, 9, 15]) if (more('clap', s)) add('clap', 'clap', s, 1, 0.2 + 0.12 * luck('soft clap', s), 'asked');
     }
   }
   if (plays('rim')) {
     const ring = spread(pick(style.rim, number, style.name, 'rims', side), hash(number, style.name, 'rim turn', side, at > 4 ? 1 : 0) % STEPS);
-    ring.forEach((hit, s) => { if (hit && s % BEAT && luck('rim', s) < 0.8) add('clap', 'rim', s, 1, 0.35 + 0.3 * luck('rim loud', s), 'spread'); });
+    ring.forEach((hit, s) => {
+      if (hit && s % BEAT && luck('rim', s) < 0.8) { if (!calmed('rim', s, 1.4)) add('clap', 'rim', s, 1, 0.35 + 0.3 * luck('rim loud', s), 'spread'); }
+      else if (s % BEAT && more('rim', s)) add('clap', 'rim', s, 1, 0.3 + 0.25 * luck('rim loud', s), 'asked');
+    });
   }
   const offbeats = hits(style.open);
   if (plays('open')) for (const s of offbeats) if (!emptied(s)) add('hats', 'open', s, 2, 0.75 + 0.15 * luck('open', s), 'offbeat');
   if (plays('closed')) {
     // The busiest sections take the fullest ring.
     const busy = section.energy[0] > 0.75, ring = spread(busy ? Math.max(...style.closed) : pick(style.closed, number, style.name, 'hats', side, place.name), hash(number, style.name, 'hat turn', side) % STEPS);
-    ring.forEach((hit, s) => { if (hit && !offbeats.includes(s) && luck('closed', s) < 0.94) add('hats', 'closed', s, 1, 0.4 + 0.35 * luck('closed loud', s), 'spread'); });
+    ring.forEach((hit, s) => {
+      if (offbeats.includes(s)) return;
+      if (hit && luck('closed', s) < 0.94) { if (!calmed('closed', s, 0.85)) add('hats', 'closed', s, 1, 0.4 + 0.35 * luck('closed loud', s), 'spread'); }
+      else if (more('closed', s)) add('hats', 'closed', s, 1, 0.35 + 0.35 * luck('closed loud', s), 'asked');
+    });
   }
   if (plays('shaker')) {
     const level = section.energy[0] < 0.5 ? 0.4 : section.energy[0] > 0.75 ? 0.75 : 0.55;
-    for (let s = 0; s < STEPS; s++) if (luck('shaker', s) < 0.97) add('hats', 'shaker', s, 1, level * style.shaker[s % BEAT]! * (0.85 + 0.3 * luck('shaker loud', s)), 'motion');
+    for (let s = 0; s < STEPS; s++) if (luck('shaker', s) < 0.97 && !calmed('shaker', s, 1.3)) add('hats', 'shaker', s, 1, level * style.shaker[s % BEAT]! * (0.85 + 0.3 * luck('shaker loud', s)), 'motion');
   }
   if (section.crash && at === 1) add('hats', 'crash', 0, STEPS, section.crash, 'arrival');
   if (section.builds && at === 5) add('hats', 'rise', 0, 4 * STEPS, 0.9, 'lift');
 }
 
 const HANDS: Record<string, [Sound, number]> = { l: ['low', 0.8], h: ['high', 0.75], s: ['slap', 0.85], t: ['touch', 0.45] };
-function hands({ track: { number, style }, bar, place: { side, last }, plays, luck, add }: Desk): void {
+function hands({ track: { number, style }, bar, place: { side, last }, plays, luck, add, busy, calmed }: Desk): void {
   if (!plays('hands')) return;
   // Two rhythms take turns, one a bar, so the pair says something over two bars.
   const first = hash(number, style.name, 'hands', side) % style.hands.length, turn = 1 + (hash(number, style.name, 'other hand', side) % (style.hands.length - 1));
   const rhythm = style.hands[bar % 2 ? (first + turn) % style.hands.length : first]!;
   [...rhythm].forEach((c, s) => {
     const rolled = last && s >= 12, hit = HANDS[rolled ? 'hlhs'[s - 12]! : c];
-    if (hit) add('hands', hit[0], s, 1, hit[1] * (rolled ? 0.7 + 0.1 * (s - 12) : 0.8 + 0.25 * luck('hands', s)), rolled ? 'pickup' : 'hands');
+    if (!hit) { if (busy > 0 && luck('more', 'hands', s) < busy * MORE.hands) add('hands', luck('more hands', s) < 0.6 ? 'touch' : 'high', s, 1, 0.35 + 0.3 * luck('hands', s), 'asked'); }
+    else if (!calmed('hands', s, 0.75)) add('hands', hit[0], s, 1, hit[1] * (rolled ? 0.7 + 0.1 * (s - 12) : 0.8 + 0.25 * luck('hands', s)), rolled ? 'pickup' : 'hands');
   });
 }
 
@@ -183,14 +198,17 @@ function tune({ track, bar, place: { side, at }, chord, holes, card, plays, luck
 }
 
 const ORDER: readonly Player[] = ['kick', 'clap', 'hats', 'hands', 'bass', 'chords', 'tune'];
-export function compose(track: Track, bar: number, card: Card | null = null): Bar {
+export function compose(track: Track, bar: number, card: Card | null = null, feel: Feel = AS_WRITTEN): Bar {
   const { number, style, flavour } = track, place = placeOf(track, bar), { side, section, at } = place;
-  const loopOf = (p: Place) => { const l = loops(track, p.side); return p.section.away ? l.away : l.home; };
+  const loopOf = (p: Place) => { const l = loops(track, p.side); return lean(track.key, p.section.away ? l.away : l.home, feel.mood); };
   const loop = loopOf(place), after = placeOf(track, bar + 1), { chords: own, stacks } = harmonyOf(track, loop, card), coming = harmonyOf(track, loopOf(after), card).chords, spot = bar % own.length;
   const chord = own[spot]!, next = coming[(bar + 1) % coming.length]!;
   const notes: Note[] = [];
   const desk: Desk = {
     track, bar, place, chord, next, stack: stacks[spot]!, holes: holesIn(card, bar), card,
+    busy: feel.drums,
+    // The same hits go first in every bar of a side, so that calmer drums still have a pattern.
+    calmed: (what, step, most) => feel.drums < 0 && chance(number, style.name, 'calm', what, side, step) < -feel.drums * most,
     plays: (part) => at >= (section.enters[part] ?? Infinity) && (part !== 'hands' || flavour.hands),
     luck: (...what) => chance(number, style.name, 'bar', bar, ...what),
     add: (player, sound, step, length, loud, why, pitch = 0) => notes.push({ player, sound, step, length, key: pitch, loud: Math.max(1, Math.min(127, Math.round(loud * 127))), why }),
@@ -211,7 +229,7 @@ export function explain({ key }: Track, { chord, next, fitted }: Bar, { player, 
     pickup: 'A pickup into the next section.', arrival: 'A crash to mark a new section.', lift: 'Rising towards the drop.', hands: `Hand drums, ${{ low: 'the low drum', high: 'the high drum', slap: 'a slap' }[sound as string] ?? 'a light touch'}.`,
     root: `Root of ${chord.spoken}, placed between the kicks.`, octave: `Root of ${chord.spoken}, an octave up.`, fifth: `Fifth of ${chord.spoken}.`, seventh: `Seventh of ${chord.spoken}.`,
     step: `A step into the next chord, ${next.spoken}.`, stab: `${chord.spoken}, played short.`, held: `${chord.spoken}, held.`,
-    call: 'The call that opens the tune.', answer: 'The answer to the call.', turn: 'The tune changes on its third time round.', rise: 'The tune climbs on its fourth time round.', roll: 'The same note picked again to keep it ringing.', reply: 'An answer to you, in the space you left.', yours: '',
+    call: 'The call that opens the tune.', answer: 'The answer to the call.', turn: 'The tune changes on its third time round.', rise: 'The tune climbs on its fourth time round.', roll: 'The same note picked again to keep it ringing.', reply: 'An answer to you, in the space you left.', yours: '', asked: 'Extra, because you asked for busier drums.',
   };
   return `${NAMES[player]}. ${words[why]}${fitted && player === 'chords' ? ' Chosen to fit your notes.' : ''}${chord.raised && player === 'chords' ? ` Its major third, ${noteName(key, 6, 1)}, pulls back home.` : ''}`;
 }

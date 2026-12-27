@@ -1,0 +1,61 @@
+# Requests used to choose between versions of the model while it is being made. Never trained on. The score that counts comes from held-back.txt.
+make it moodier and slower | mood- tempo- / bright- tempo- / mood- bright- tempo-
+turn off the hats | hats0
+hats off | hats0
+can the bass be a lot louder | bass+
+bass quieter | bass-
+i want to hear only the kick and bass | kick! bass!
+brighter | bright+
+more air in it | space+ / bright+
+make it bigger, like a stadium | space+
+tighter and drier | space-
+way too slow | tempo+
+drop the tempo a little | tempo-
+drop the bass | bass0 / drop
+let it drop | drop
+115 beats per minute please | tempo=115
+bring it down to 95 bpm | tempo=95
+less busy | drums-
+the beat is boring | drums+
+sparser percussion | drums- / hands-
+sad | mood-
+make me smile | mood+
+more emotional | mood-
+bring back the chords | chords1
+chords off, melody up | chords0 tune+
+take out the drums and the bass | beat0 bass0
+just drums please | beat!
+different track | new
+skip | new
+that was better before | undo
+reset everything | reset
+put it all back to normal | reset
+quiet part please | break
+skip to the breakdown | break
+i can barely hear what i wrote | yours+
+lower my melody | yours- / tune-
+claps are too loud | clap-
+loose the claps | clap0
+get those congas out of here | hands0
+more congas | hands+
+turn up the singing | tune+
+less shrill | bright-
+fuzzy and warm | bright- mood+ / mood+ / bright-
+lots of echo and a slower pace | space+ tempo-
+faster, darker, no melody | tempo+ bright- tune0
+hit me harder with the kick | kick+
+the keys are drowning everything | chords-
+make it more minimal | drums- / drums- tune0 / drums- tune-
+pump up the energy | drums+ / tempo+ / drums+ tempo+ / drums+ bright+
+play a violin | ?
+what key is this in | ?
+make it louder in my headphones | ?
+order me a pizza | ?
+play despacito | ?
+thanks | ?
+do it in french | ?
+make it a waltz | ?
+save this for me | ?
+is this AI | ?
+qwerty | ?
+rap over this | ?

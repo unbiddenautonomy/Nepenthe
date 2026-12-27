@@ -1,5 +1,6 @@
 /** The room: one track, the roll it is written on, and the card the visitor punches. */
 import { compose, explain, type Bar } from '../core/composer.ts';
+import type { Feel } from '../core/feel.ts';
 import { keyName, noteName, SEVEN } from '../core/harmony.ts';
 import { DEALT, nextNumber, readLink, readNumber, STEPS, trackName, writeLink, type Card } from '../core/link.ts';
 import { VOICES } from '../core/style.ts';
@@ -25,15 +26,15 @@ let shown = held;
 let since = performance.now();
 /** The last bar the sound thread reported, when it began on the sound's own clock, and its tempo. */
 let heard: { bar: number; began: number; tempo: number } | null = null;
-/** Each card the visitor has had on this track, and the bar it is heard from. */
-let cards: { from: number; card: Card | null }[] = [];
+/** Each card the visitor has had on this track, with the feel they asked for, and the bar they are heard from. */
+let wishes: { from: number; card: Card | null; feel: Feel }[] = [];
 const bars = new Map<number, Bar>(), past: number[] = [];
 
 /** How long a sixteenth note lasts. */
 const seconds = (tempo: number) => 15 / tempo;
 const barOf = (bar: number): Bar => {
   let known = bars.get(bar);
-  if (!known) { if (bars.size > 256) bars.clear(); bars.set(bar, known = compose(track, bar, cards.findLast((c) => c.from <= bar)?.card ?? null)); }
+  if (!known) { if (bars.size > 256) bars.clear(); const wish = wishes.findLast((w) => w.from <= bar); bars.set(bar, known = compose(track, bar, wish?.card ?? null, wish?.feel)); }
   return known;
 };
 const roll = new Roll($<HTMLCanvasElement>('roll'), barOf);
@@ -45,6 +46,7 @@ const player = new Player({ thread: 'band-thread.js', kit: 'band-kit.js' }, {
 const mixer = new Mixer({
   // On a silent page the paper goes on from where it is, at the new pace.
   tempo: (tempo) => { held = shown; since = performance.now(); player.tempo(tempo); },
+  feel: (feel) => { player.feel(feel); rewrite(); },
   mix: (mix) => { player.mix(mix); roll.quieten(VOICES.filter((v) => mixer.off(v))); },
 });
 // For the checks in scripts/browsers.ts, to see what a visitor hears.
@@ -70,7 +72,7 @@ function work(load: number, late: number): void {
 function turnTo(number: number, start: boolean, bar: number): void {
   const card = sheet.card, tempo = track?.number === number ? mixer.tempo : null;
   track = trackOf(number, house); if (tempo === null) mixer.track(track.tempo); held = bar * STEPS; since = performance.now(); heard = null; side = -1; section = '';
-  bars.clear(); cards = [{ from: 0, card }]; roll.show(track);
+  bars.clear(); wishes = [{ from: 0, card, feel: mixer.feel }]; roll.show(track);
   $('name').textContent = trackName('h', number);
   $('what').textContent = `${track.flavour.name}, ${keyName(track.key)}`;
   $('why').textContent = 'Tap a note on the paper to see why the band chose it. Tap a player’s name to turn it off.';
@@ -79,19 +81,22 @@ function turnTo(number: number, start: boolean, bar: number): void {
   if (!start) return;
   if (!past.includes(number)) { past.unshift(number); past.splice(KEPT); $('past').replaceChildren(...past.map((n) => button(trackName('h', n), () => turnTo(n, true, 0)))); }
   $('live').textContent = `${trackName('h', number)}, ${$('what').textContent}, ${mixer.tempo} beats a minute`;
-  void player.play({ number, bar, step: 0, card, tempo });
+  void player.play({ number, bar, step: 0, card, tempo, feel: mixer.feel });
+}
+/** Writes the paper again from the next bar line, which is where the band hears a change. The paper before it stays as it was. */
+function rewrite(): void {
+  const from = Math.floor(Math.max(now() / STEPS, heard?.bar ?? 0)) + 1, card = sheet.card, { feel } = mixer, before = wishes.at(-1);
+  // Brightness and space change the sound and not the notes.
+  if (before && before.card === card && before.feel.drums === feel.drums && before.feel.mood === feel.mood) return;
+  wishes = [...wishes.filter((w) => w.from < from), { from, card, feel }];
+  for (const bar of [...bars.keys()]) if (bar >= from) bars.delete(bar);
+  roll.forget(from - 1);
 }
 /** The address always holds the track and the card, so that a copied link brings back both. */
 const link = () => history.replaceState(null, '', `#${writeLink({ style: 'h', number: track.number, side: 1, card: sheet.card })}`);
 
 const sheet = new CardSheet({
-  changed: (card) => {
-    // The band hears a new card from the next bar line, so the paper before it stays as it was.
-    const from = Math.floor(Math.max(now() / STEPS, heard?.bar ?? 0)) + 1;
-    cards = [...cards.filter((c) => c.from < from), { from, card }];
-    for (const bar of [...bars.keys()]) if (bar >= from) bars.delete(bar);
-    roll.forget(from - 1); player.punch(card); link();
-  },
+  changed: (card) => { player.punch(card); rewrite(); link(); },
   tapped: (lane, length) => { void player.tap(track.number, lane, length); },
   say: (text) => { $('say').textContent = text; },
 });
@@ -104,7 +109,7 @@ $('play').onclick = () => {
     const at = Math.ceil(now()), number = track.number;
     held = at; since = performance.now();
     if (!past.includes(number)) { past.unshift(number); $('past').append(button(trackName('h', number), () => turnTo(number, true, 0))); }
-    void player.play({ number, bar: Math.floor(at / STEPS), step: at % STEPS, card: sheet.card, tempo: mixer.tempo });
+    void player.play({ number, bar: Math.floor(at / STEPS), step: at % STEPS, card: sheet.card, tempo: mixer.tempo, feel: mixer.feel });
   }
 };
 $('next').onclick = () => turnTo(nextNumber(track.number), true, 0);

@@ -12,10 +12,13 @@
 <body><main>
 <section class="head">
   <div><h1 id="name">&nbsp;</h1><p id="what"></p></div>
-  <div class="tempo"><label for="tempo">Tempo</label><input id="tempo" type="range"><output id="bpm" for="tempo"></output><button id="reset" disabled title="Put the tempo and every volume back">Reset</button></div>
   <div class="keys"><button id="play">Play</button><button id="next">New track</button></div>
   <form id="ask"><label>Track <input id="number" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="H-9F96"></label><button>Go</button></form>
   <p id="say" role="status"></p>
+</section>
+<section class="feel" aria-label="Change the track">
+  <div id="dials"><label class="dial"><span><span>Tempo</span><output id="bpm"></output></span><input id="tempo" type="range" aria-label="Tempo"></label></div>
+  <button id="reset" disabled title="Put the tempo, the feel and every volume back">Reset</button>
 </section>
 <section class="reading">
   <div id="parts" role="group" aria-label="Jump to a part of the track"></div>

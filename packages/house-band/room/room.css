@@ -14,12 +14,19 @@ button:disabled { color: var(--soft); cursor: default; }
 button:focus-visible, input:focus-visible, canvas:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; z-index: 1; }
 [aria-pressed='true'], [aria-current='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
-.head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 12px 8px; align-items: end; }
-.tempo { display: flex; align-items: center; gap: 10px; min-height: var(--touch); padding-inline: clamp(8px, 2vw, 32px); color: var(--soft); }
-.tempo input { flex: 1; }
-#bpm { min-width: 4.6em; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-#reset { min-height: 40px; padding: 0 12px; font-size: 14px; }
-input[type='range'] { accent-color: var(--accent); width: 100%; margin: 0; cursor: pointer; }
+.head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px 8px; align-items: end; }
+.feel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 28px; align-items: center; }
+#dials { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 28px; }
+.dial { display: grid; gap: 4px; }
+.dial > span { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.dial input { height: 24px; }
+#bpm { font-variant-numeric: tabular-nums; }
+/* A slider fills from where it rests, which is its middle for a feel that goes both ways. `--from` and `--to` are set as it moves. */
+input[type='range'] { appearance: none; background: none; width: 100%; margin: 0; cursor: pointer; --track: linear-gradient(to right, var(--groove) var(--from, 0%), var(--accent) var(--from, 0%) var(--to, 0%), var(--groove) var(--to, 0%)); }
+input[type='range']::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--track); }
+input[type='range']::-moz-range-track { height: 6px; border-radius: 3px; background: var(--track); }
+input[type='range']::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%; background: var(--accent); border: 3px solid var(--panel); box-sizing: border-box; box-shadow: 0 0 0 1px var(--accent); }
+input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 3px solid var(--panel); box-shadow: 0 0 0 1px var(--accent); }
 #what { margin-top: 6px; }
 .keys { display: flex; flex-wrap: wrap; gap: var(--gap); }
 #play { background: var(--accent); border-color: var(--accent); color: var(--on-accent); min-width: 124px; }
@@ -71,14 +78,17 @@ form input { width: 104px; height: 100%; border: 0; background: none; color: var
 #past { display: flex; flex-wrap: wrap; gap: var(--gap); }
 #past button { min-height: 44px; padding: 0 12px; }
 
-@media (max-width: 1100px) {
-  .head { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .tempo { order: 1; grid-column: 1 / -1; padding: 0; }
-}
 @media (max-width: 860px) {
   /* The end of the roll stays in sight above the card, so that a punched note is seen going by. */
   main { display: flex; flex-direction: column; align-items: stretch; padding-bottom: 84px; }
   .reading { position: sticky; top: var(--stuck, 0px); z-index: 1; }
+  .feel { order: 1; gap: 8px 16px; }
+  .punch { order: 2; }
+  .foot { order: 3; }
+  #mix { order: 1; }
+  #dials { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; }
+  .dial:first-child { grid-column: 1 / -1; }
+  .dial input { height: 44px; }
   .head { grid-template-columns: minmax(0, 1fr) auto; }
   .head .keys { position: fixed; inset: auto 0 0; z-index: 2; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
   .head .keys button { flex: 1; }

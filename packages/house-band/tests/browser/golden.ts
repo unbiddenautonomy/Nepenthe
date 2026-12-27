@@ -1,5 +1,6 @@
 /** Runs inside a browser. It plays the golden tracks there, for scripts/browsers.ts to hold against the recorded ones. */
 import type { Card } from '../../core/link.ts';
+import { AS_WRITTEN } from '../../core/feel.ts';
 import { trackHash } from '../../core/hash-notes.ts';
 import { SIDE, trackOf } from '../../core/track.ts';
 import type { FromThread, ToThread } from '../../engine/messages.ts';
@@ -29,7 +30,7 @@ async function thread(number: number, bar: number, step: number, seconds: number
   const line = new Timeline(track.tempo, track.swing, RATE), late = line.at(0, step);
   new Steps(line, step).before(late + RATE * seconds, (b, s, at) => wanted.push({ bar: bar + b, step: s, at: (at - late) / RATE }));
   node.connect(context.destination);
-  node.port.postMessage({ kind: 'play', style: 'h', number, bar, step, card, tempo: null } satisfies ToThread);
+  node.port.postMessage({ kind: 'play', style: 'h', number, bar, step, card, tempo: null, feel: AS_WRITTEN } satisfies ToThread);
   // The message has to reach the sound thread before it is asked for sound.
   await new Promise((r) => setTimeout(r, 1500));
   const heard = await context.startRendering(), left = new Float32Array(RATE * seconds), right = new Float32Array(RATE * seconds);

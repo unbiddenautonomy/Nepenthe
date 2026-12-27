@@ -3,7 +3,8 @@
  * mixes them. The same code plays live, writes a file and runs in tests.
  */
 import { compose, type Bar, type Note } from '../core/composer.ts';
-import { gain } from '../core/maths.ts';
+import { AS_WRITTEN, type Feel } from '../core/feel.ts';
+import { exp, gain } from '../core/maths.ts';
 import { STEPS, type Card } from '../core/link.ts';
 import { PLAYERS, VOICES, type Flavour, type Mix, type Player, type Voice } from '../core/style.ts';
 import type { Track } from '../core/track.ts';
@@ -44,6 +45,10 @@ interface Event { step: number; notes: Note[] }
 interface Strip { out: Stereo; channel: Channel; level: number; cuts: [Filter, Filter]; fader: number; to: number }
 /** How much of the way a volume moves in each block, which is quick to the hand and too slow to click. */
 const GLIDE = 0.16, NEAR = 0.0005;
+/** Where the darker and brighter mix parts from the plain one, in hertz. How much of the sound above it is left when darkest and added when brightest, and how far the chords' filter follows. */
+const PART = 1500, DARKEST = 0.1, BRIGHTEST = 1.1, FOLLOWS = 0.22;
+/** How much more of the room and the echo the deepest setting lets through. */
+const DEEPEST = 1.8;
 /** The echo repeats three quarters of a beat later. */
 const echoOf = (clock: Clock): number => { const beat = clock.step(4) - clock.step(0); return beat - Math.round(beat / 4); };
 
@@ -55,6 +60,9 @@ export class Band {
   now: Bar;
   /** The visitor's card. A new one is heard from the next bar line. */
   card: Card | null;
+  /** What the visitor asked of the track. The brightness and the space move at once, and the notes follow from the next bar line. */
+  feel: Feel;
+  private deep = 1; private top = 1; private follow = 0; private lows = [0, 0]; private readonly parted: number;
   /** Where every step falls, for anyone who wants to follow along. Bars count from the one the band started in. */
   readonly line: Timeline;
   private clock: Clock; private wanted: number | null = null; private readonly start: number; private readonly ends: number; private readonly silent: ReadonlySet<Player>;
@@ -64,9 +72,9 @@ export class Band {
   private sample = 0; private events: Event[] = []; private barAt = 0; private barEnds = 0; private space = 0; private lift = 1;
 
   /** Starts at any sixteenth note, and plays on for good or for a number of bars. `only` leaves one player, or a few, sounding. */
-  constructor(track: Track, rate: number, { from = 0, step = 0, bars = Infinity, only, card = null, tempo, mix = {}, kit = makeKit(rate) }: { from?: number; step?: number; bars?: number; only?: readonly Player[]; card?: Card | null; tempo?: number | null; mix?: Mix; kit?: Kit } = {}) {
+  constructor(track: Track, rate: number, { from = 0, step = 0, bars = Infinity, only, card = null, feel = AS_WRITTEN, tempo, mix = {}, kit = makeKit(rate) }: { from?: number; step?: number; bars?: number; only?: readonly Player[]; card?: Card | null; feel?: Feel; tempo?: number | null; mix?: Mix; kit?: Kit } = {}) {
     const { flavour, tone } = track;
-    this.card = card; this.rate = rate;
+    this.card = card; this.feel = feel; this.rate = rate; this.parted = 1 - exp((-2 * 3.141592653589793 * PART) / rate);
     this.track = track; this.start = from; this.ends = bars; this.line = new Timeline(tempo ?? track.tempo, track.swing, rate); this.clock = this.line.clock;
     this.silent = new Set(only ? PLAYERS.filter((p) => !only.includes(p)) : []);
     this.drums = { kick: new Drums(kit, rate), clap: new Drums(kit, rate), hats: new Drums(kit, rate), hands: new Drums(kit, rate) };
@@ -108,7 +116,7 @@ export class Band {
   }
 
   private open(bar: number): Bar {
-    const written = compose(this.track, this.start + bar, this.card), b = bar < this.ends ? written : { ...written, notes: [] }, at = new Map<number, Note[]>();
+    const written = compose(this.track, this.start + bar, this.card, this.feel), b = bar < this.ends ? written : { ...written, notes: [] }, at = new Map<number, Note[]>();
     this.barAt = this.line.at(bar); this.barEnds = this.line.at(bar + 1);
     for (const n of b.notes) { const list = at.get(n.step); if (list) list.push(n); else at.set(n.step, [n]); }
     this.events = [...at].map(([step, notes]) => ({ step, notes }));
@@ -145,6 +153,17 @@ export class Band {
     if (pad.length) this.chords.hold(pad, one('pad').loud / 127, Math.round(length(one('pad')) * 0.97));
   }
 
+  /** Turns everything above one place in the sound down or up, for darker or brighter. */
+  private tilt(n: number): void {
+    const { bright } = this.feel, to = 1 + bright * (bright < 0 ? 1 - DARKEST : BRIGHTEST), { left, right } = this.wet;
+    this.top = Math.abs(to - this.top) < NEAR ? to : this.top + (to - this.top) * 0.05;
+    for (const [ear, side] of [left, right].entries()) {
+      let low = this.lows[ear]!;
+      for (let i = 0; i < n; i++) { low += (side[i]! - low) * this.parted; if (this.top !== 1) side[i] = low + (side[i]! - low) * this.top; }
+      this.lows[ear] = low;
+    }
+  }
+
   private block(n: number): void {
     const { strips, wet, roomIn, echoIn, dips } = this;
     for (const v of VOICES) { strips[v].out.left.fill(0); strips[v].out.right.fill(0); }
@@ -159,18 +178,20 @@ export class Band {
       for (const p of ['kick', 'clap', 'hats', 'hands'] as const) this.drums[p].render(strips[p].out, from, until);
       this.rise.render(strips.hats.out, from, until);
       this.bass.render(strips.bass.out, from, until);
-      this.chords.render(strips.chords.out, from, until, shut + (open - shut) * way);
+      this.chords.render(strips.chords.out, from, until, Math.max(0, shut + (open - shut) * way + this.follow));
       this.tune.render(strips.tune.out, from, until);
       this.guests?.render(strips.yours.out, from, until);
       for (let i = from; i < until; i++) dips[i] = this.dip.next();
       from = until;
     }
+    const { bright, space } = this.feel, deep = this.deep += (1 + space * (space < 0 ? 1 : DEEPEST) - this.deep) * 0.05;
+    this.follow += (bright * FOLLOWS - this.follow) * 0.05;
     this.space += (this.now.space - this.space) * 0.004;
     // The arranger's energy also sets how hard the band plays, so that a drop lands over everything before it.
     this.lift += (gain(QUIETEST * (1 - this.now.energy)) - this.lift) * 0.02;
     for (const v of VOICES) {
       if (v === 'yours' && !this.guests) continue;
-      const strip = strips[v], { out: { left, right }, channel, level, cuts: [a, b], fader, to } = strip, room = channel.room * this.space * 2, echo = channel.echo * this.space * 2;
+      const strip = strips[v], { out: { left, right }, channel, level, cuts: [a, b], fader, to } = strip, room = channel.room * this.space * 2 * deep, echo = channel.echo * this.space * 2 * deep;
       const next = strip.fader = Math.abs(to - fader) < NEAR ? to : fader + (to - fader) * GLIDE, moved = fader !== 1 || next !== 1;
       for (let i = 0; i < n; i++) {
         let l = left[i]! * level, r = right[i]! * level;
@@ -184,6 +205,7 @@ export class Band {
     }
     this.echo.render(echoIn, wet, roomIn, 0, n);
     this.room.render(roomIn, wet, 0, n, 0.6);
+    this.tilt(n);
     this.finish.render(wet, 0, n, this.level * this.lift);
     this.sample += n;
   }

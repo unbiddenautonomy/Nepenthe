@@ -1,0 +1,103 @@
+# Requests held back from training. Written before the model existed, and never trained on or tuned against.
+# Each line is a request, then every set of moves that would be a right answer. "?" means the band cannot do it and should say so.
+darker, slower, lose the hats | bright- tempo- hats0
+can you make it a bit more gloomy | mood- / bright- / mood- bright-
+I want this way faster | tempo+
+turn the bass up please | bass+
+less echo | space-
+kill the kick drum | kick0
+bring the kick back | kick1
+just the bass and nothing else | bass!
+make it feel like we're in a huge empty church | space+
+its too bright, hurts my ears | bright-
+slow it down a touch | tempo-
+speed up!! | tempo+
+the hi hats are annoying | hats- / hats0
+i cant hear the melody | tune+
+more bass less treble | bass+ bright-
+drums are too busy | drums-
+give the drummer more to do | drums+
+happier please | mood+
+something more melancholy | mood-
+set the tempo to 110 | tempo=110
+128 bpm | tempo=128
+take it to the drop | drop
+gimme the drop already | drop
+go to the breakdown | break
+i dont like this one, next | new
+play me something else | new
+undo that | undo
+go back to how it was | reset / undo
+start over with the original settings | reset
+turn my notes up, they're getting lost | yours+
+mute the claps | clap0
+no more clapping | clap0
+strip it back, only drums | beat!
+no drums at all | beat0
+add the drums back in | beat1
+louder drums | beat+ / beat+ drums+
+the drums are too loud | beat-
+softer chords | chords-
+the piano bit is too loud | chords-
+less of that synth in the background | chords-
+make it muffled like its playing next door | bright-
+crisper | bright+
+i want it to sparkle | bright+
+wetter | space+
+dry it out | space-
+drown it in reverb | space+
+calm the drums down and make it dreamier | drums- space+ / drums-  space+ bright-
+a little warmer and a little slower | mood+ tempo-
+speed it up and make it happy | tempo+ mood+
+quicker, brighter, busier | tempo+ bright+ drums+
+turn everything off except the melody | tune!
+solo the chords | chords!
+can we lose the bongos | hands0
+bring down the percussion a little | beat- / hands- / beat- drums-
+kick is way too quiet | kick+
+boost the kick and the bass | kick+ bass+
+cut the bass and the kick | bass0 kick0
+take the melody out but keep everything else | tune0
+less melody more groove | tune- drums+ / tune- / tune- beat+
+tone down the hats | hats-
+simpler beat | drums-
+make the beat more complicated | drums+
+fill in the drums some more | drums+
+its a rainy day kind of mood | mood- / mood- bright- / mood- space+
+bit more hopeful | mood+
+sunnier | mood+ / bright+ / mood+ bright+
+this is depressing, cheer it up | mood+
+go at 100 | tempo=100
+half a notch slower | tempo-
+not so fast | tempo-
+faster but not brighter | tempo+
+turn down the lights | bright-
+pull the vocals out | tune0
+I'd like the voice louder | tune+
+where did the bass go? | bass1 / bass+
+unmute the hats | hats1
+could you get rid of my notes for a second | yours0
+make it sound like its underwater | bright- / bright- space+
+bring it closer, less roomy | space-
+harsh. soften it | bright-
+thats too much reverb now | space-
+tempo down | tempo-
+drums up, chords down | beat+ chords- / drums+ chords-
+make it more exciting before the drop | drums+ / tempo+ / drums+ tempo+ / drums+ bright+
+add a guitar solo | ?
+play some beyonce | ?
+what's the weather like | ?
+change the key to D major | ?
+who made this | ?
+can you sing the words | ?
+make it sound like jazz | ?
+hello | ?
+transpose it up a tone | ?
+turn it into a drum and bass track | ?
+can i download this | ?
+add a trumpet | ?
+asdfgh | ?
+how do you know which chords fit | ?
+make it swing more | ?
+i love this | ?
+send it to my friend | ?

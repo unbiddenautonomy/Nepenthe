@@ -6,6 +6,7 @@
 import type { Body } from '../core/body.ts';
 import type { Limits } from '../core/world.ts';
 import { dog } from './dog.ts';
+import settled from './settled.json' with { type: 'json' };
 
 /** `"0-1 1-2"` joins points 0 and 1, then 1 and 2, by muscles. */
 export const draw = (id: string, name: string, points: readonly (readonly [number, number])[], joins: string): Body => ({
@@ -24,7 +25,8 @@ export const house: readonly Body[] = [
     '0-1 1-2 2-3 3-4 5-6 6-7 7-8 0-5 1-5 1-6 2-6 2-7 3-7 3-8 4-8'),
 ];
 
-/** The weight that suits each creature's strength, from the runs in `board/bars`. No creature gets one for its name. */
-export const WEIGHTS: Readonly<Record<string, number>> = { dog: 48, camel: 24, hopper: 12, stool: 12, tent: 24, worm: 12 };
+export interface Settled { weight: number; walked: number; of: number; suits: boolean }
+/** The weight that suits each creature's strength, how many of its swarms learned to walk with it, and whether that is enough of them. `npm run board` settled all of it. No creature gets a weight for its name. */
+export const SETTLED: Readonly<Record<string, Settled>> = settled;
 /** The room's second setting: some food, a body that a fall ends, and its own weight. A drawn creature starts light. */
-export const likeAnAnimal = (id: string): Limits => ({ food: 8, fragility: 1, weight: WEIGHTS[id] ?? 12, shoves: false });
+export const likeAnAnimal = (id: string): Limits => ({ food: 8, fragility: 1, weight: SETTLED[id]?.weight ?? 12, shoves: false });

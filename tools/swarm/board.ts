@@ -13,6 +13,7 @@
  * --to folder      where new records go, in place of the Board's own folder. A run recorded in either is not made again
  * --check n        records n runs again that have a record, and fails if one differs. A cheap one from each part of the plan
  * --join folder    takes the records out of the folders in this one, and leaves out what is already there
+ * --settle         reads the runs behind the bars, and writes each creature's own weight into `zoo/settled.json`
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -20,7 +21,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { isMainThread, parentPort } from 'node:worker_threads';
-import { BAR_GROUPS, BAR_SEEDS, type BarRecord } from '../../packages/swarm-school/board/bars.ts';
+import { BAR_GROUPS, BAR_SEEDS, barGroup, BARS, settle, walked, type BarRecord } from '../../packages/swarm-school/board/bars.ts';
 import { BOARD, GROUPS, SEEDS, type BoardRecord, type Group } from '../../packages/swarm-school/board/plan.ts';
 import { frameOf } from '../../packages/swarm-school/core/body.ts';
 import { packBrain, unpackBrain } from '../../packages/swarm-school/core/brain.ts';
@@ -33,6 +34,7 @@ import { PLACE, rest, runnerFor, score, stateSize } from '../../packages/swarm-s
 import { SPEC } from '../../packages/swarm-school/core/spec.ts';
 import { worldOf } from '../../packages/swarm-school/core/world.ts';
 import { CpuEngine } from '../../packages/swarm-school/twin/engine.ts';
+import { house, likeAnAnimal } from '../../packages/swarm-school/zoo/house.ts';
 import { floorName } from '../../packages/swarm-school/zoo/lesson.ts';
 import { onEveryCore } from './pool.ts';
 import { spec } from './record.ts';
@@ -57,7 +59,7 @@ const stamp = (from: number) => ({ node: process.versions.node, on: process.env[
 /** A run under limits leaves only the gait of the champion it ended with. */
 async function underLimits({ group: g, seed }: Job): Promise<BarRecord> {
   const from = performance.now(), { middle } = await train(new CpuEngine(), { body: g.body, ground: flat, brain: g.brain, method: g.method, n: g.n, seed, limits: g.limits! }, { generations: g.generations, untilHalfWalks: false });
-  const { falls: _, ...exact } = gaitOf(frameOf(g.body), worldOf(flat, g.limits), g.brain, middle), gait = Object.fromEntries(Object.entries(exact).map(([k, v]) => [k, v === null ? null : short(v)])) as BarRecord['gait'];
+  const { falls: _, ended: __, ...exact } = gaitOf(frameOf(g.body), worldOf(flat, g.limits), g.brain, middle), gait = Object.fromEntries(Object.entries(exact).map(([k, v]) => [k, v === null ? null : short(v)])) as BarRecord['gait'];
   return { v: 1, spec: spec(), group: g.id, seed, gait, hash: fingerprint(JSON.stringify(gait) + fingerprint(middle)), ...stamp(from) };
 }
 async function run(job: Job): Promise<Kept> {
@@ -84,11 +86,14 @@ const key = (r: { group: string; seed: number }) => `${r.group} ${r.seed}`;
 
 if (!isMainThread) parentPort!.on('message', async ({ at, job }: { at: number; job: Job }) => parentPort!.postMessage({ at, result: await run(job) }));
 else if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { values: o } = parseArgs({ options: { plan: { type: 'string', default: 'board' }, only: { type: 'string', default: '' }, seeds: { type: 'string', default: '1000' }, part: { type: 'string', default: '1/1' }, minutes: { type: 'string', default: '100000' }, cores: { type: 'string', default: String(availableParallelism()) }, to: { type: 'string' }, check: { type: 'string' }, join: { type: 'string' } } });
+  const { values: o } = parseArgs({ options: { plan: { type: 'string', default: 'board' }, only: { type: 'string', default: '' }, seeds: { type: 'string', default: '1000' }, part: { type: 'string', default: '1/1' }, minutes: { type: 'string', default: '100000' }, cores: { type: 'string', default: String(availableParallelism()) }, to: { type: 'string' }, check: { type: 'string' }, join: { type: 'string' }, settle: { type: 'boolean' } } });
   const plan = PLANS[o.plan]; if (!plan) throw new Error(`There is no plan called ${o.plan}.`);
   const { home, groups, seeds } = plan, to = o.to ?? home, began = performance.now(), minutes = () => (performance.now() - began) / 60_000, now = spec(), kept = readRecords<Kept>(to).filter((r) => r.spec === now), cores = Number(o.cores);
   const jobs: Job[] = groups.filter((g) => g.id.includes(o.only)).flatMap((group) => seeds.slice(0, Number(o.seeds)).map((seed) => ({ group, seed })));
-  if (o.join) {
+  if (o.settle) {
+    const records = kept as BarRecord[], lines = house.map(({ id }) => { const own = settle(records, id), hard = walked(records, barGroup(id, { ...likeAnAnimal(id), fragility: 2 })); console.log(`${id.padEnd(7)} weight ${own.weight}, where ${own.walked} of ${BARS.seeds} swarms learned to walk. After hard landings too, ${hard} did.`); return `  ${JSON.stringify(id)}: ${JSON.stringify(own)}`; });
+    writeFileSync(at('../zoo/settled.json'), `{\n${lines.join(',\n')}\n}\n`);
+  } else if (o.join) {
     const have = new Map(kept.map((r) => [key(r), r]));
     for (const folder of readdirSync(o.join, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => join(o.join!, d.name))) for (const r of readRecords<Kept>(folder)) if (r.spec === now) { const was = have.get(key(r)); if (was && was.hash !== r.hash) throw new Error(`Two records of ${key(r)} differ.`); have.set(key(r), was ?? r); }
     writeRecords(to, [...have.values()]); console.log(`${have.size} of ${groups.length * seeds.length} runs are recorded.`);

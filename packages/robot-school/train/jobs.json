@@ -1,0 +1,21 @@
+[
+  {"name": "pusht-flow-0", "run": "python train/pusht.py --method flow --seed 0 --machine github --out $OUT/pusht.jsonl"},
+  {"name": "pusht-flow-1", "run": "python train/pusht.py --method flow --seed 1 --machine github --out $OUT/pusht.jsonl"},
+  {"name": "pusht-flow-2", "run": "python train/pusht.py --method flow --seed 2 --machine github --out $OUT/pusht.jsonl"},
+  {"name": "pusht-flow-3", "run": "python train/pusht.py --method flow --seed 3 --machine github --out $OUT/pusht.jsonl"},
+  {"name": "pusht-flow-4", "run": "python train/pusht.py --method flow --seed 4 --machine github --out $OUT/pusht.jsonl"},
+  {"name": "pusht-diffusion-0", "run": "python train/pusht.py --method diffusion --seed 0 --machine github --out $OUT/pusht.jsonl"},
+  {"name": "pusht-diffusion-1", "run": "python train/pusht.py --method diffusion --seed 1 --machine github --out $OUT/pusht.jsonl"},
+  {"name": "pusht-diffusion-2", "run": "python train/pusht.py --method diffusion --seed 2 --machine github --out $OUT/pusht.jsonl"},
+  {"name": "pusht-diffusion-3", "run": "python train/pusht.py --method diffusion --seed 3 --machine github --out $OUT/pusht.jsonl"},
+  {"name": "pusht-diffusion-4", "run": "python train/pusht.py --method diffusion --seed 4 --machine github --out $OUT/pusht.jsonl"},
+  {"name": "pusht-regression-0", "run": "python train/pusht.py --method regression --seed 0 --machine github --out $OUT/pusht.jsonl"},
+  {"name": "pusht-regression-1", "run": "python train/pusht.py --method regression --seed 1 --machine github --out $OUT/pusht.jsonl"},
+  {"name": "pusht-regression-2", "run": "python train/pusht.py --method regression --seed 2 --machine github --out $OUT/pusht.jsonl"},
+  {"name": "pusht-regression-3", "run": "python train/pusht.py --method regression --seed 3 --machine github --out $OUT/pusht.jsonl"},
+  {"name": "pusht-regression-4", "run": "python train/pusht.py --method regression --seed 4 --machine github --out $OUT/pusht.jsonl"},
+  {"name": "spoon-long", "run": "node ../../tools/robot/teach.ts --out $OUT/w.rsw --many 3200 --train \"--steps 30000 --batch 1024 --threads 4\""},
+  {"name": "spoon-corrected", "run": "node ../../tools/robot/teach.ts --out $OUT/w.rsw --many 1600 --rounds 2 --corrected 800 --first \"--steps 10000 --batch 1024 --threads 4\" --train \"--steps 30000 --batch 1024 --threads 4\""},
+  {"name": "spoon-corrected-wide", "run": "node ../../tools/robot/teach.ts --out $OUT/w.rsw --many 1600 --rounds 2 --corrected 800 --first \"--steps 10000 --batch 1024 --threads 4\" --train \"--steps 40000 --batch 1024 --hidden 512 --threads 4\""},
+  {"name": "spoon-corrected-regression", "run": "node ../../tools/robot/teach.ts --out $OUT/w.rsw --method regression --many 1600 --rounds 2 --corrected 800 --first \"--steps 10000 --batch 1024 --threads 4\" --train \"--steps 30000 --batch 1024 --threads 4\""}
+]

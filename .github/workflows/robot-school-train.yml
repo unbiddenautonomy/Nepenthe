@@ -1,0 +1,40 @@
+name: Robot school training
+# Trains side by side on GitHub's own machines, which are free for a public repository. It runs when the list of jobs
+# changes, on any branch, and never deploys anything. What it makes is kept as files on the run for two weeks.
+on:
+  push:
+    paths: ["packages/robot-school/train/jobs.json"]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs: { jobs: "${{ steps.read.outputs.jobs }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        run: echo "jobs=$(jq -c . packages/robot-school/train/jobs.json)" >> "$GITHUB_OUTPUT"
+  train:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix: { job: "${{ fromJson(needs.list.outputs.jobs) }}" }
+    name: ${{ matrix.job.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: packages/robot-school/train/requirements.txt }
+      - run: pip install -r packages/robot-school/train/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+      - name: Train
+        working-directory: packages/robot-school
+        env: { RUN: "${{ matrix.job.run }}", OUT: "${{ runner.temp }}/out" }
+        run: |
+          mkdir -p "$OUT"
+          bash -c "set -o pipefail; { $RUN; } 2>&1 | tee $OUT/log.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "${{ matrix.job.name }}", path: "${{ runner.temp }}/out", retention-days: 14 }

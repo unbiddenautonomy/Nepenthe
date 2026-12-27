@@ -8,7 +8,7 @@ import { house } from '../zoo/house.ts';
 import { curveChart, stripChart } from './board-charts.ts';
 import { gallery } from './gallery.ts';
 import { html } from './make.ts';
-import type { RoomInk } from './look.ts';
+import type { RoomInk, Still } from './look.ts';
 import { tryRun } from './trial.ts';
 
 export interface Host {
@@ -20,7 +20,7 @@ export interface Host {
   speeds: (body: Body) => Promise<{ gpu: number | null; twin: number }>;
   /** Whether runs may be made here at all. The room's own lesson makes way for one. */
   live: boolean; begins: () => void; ends: () => void;
-  creature: string; ink: () => RoomInk; still: MediaQueryList;
+  creature: string; ink: () => RoomInk; still: Still; /** Whether the site has asked the room to rest. */ resting: () => boolean;
 }
 export interface OpenBoard { /** Gives the engine back to the room. */ stop(): void; readonly running: boolean; readonly ran: readonly Ran[] }
 
@@ -77,7 +77,7 @@ export function openBoard(into: HTMLElement, host: Host): OpenBoard {
     html('p', {}, `${count(told.runs)} runs, recorded on ${day}. They took ${num(told.hours)} hours of one processor core${told.onGithub === told.runs ? ', on GitHub\'s machines' : ''}. Each line stands for ${told.seeds.length} runs that differ only in their seed, which is the number their luck comes from. The words take all ${told.creatures.length} creatures together, and the charts show the one you pick.`),
     html('p', { class: 'soft' }, 'A dot is one run. The upright mark is the mean of the middle half of the runs, and the bar through it is the 95% interval of that mean. A run that never got there is counted as a failure and is never left out.'),
     picker, ...shown.map((s) => s.section),
-    html('section', { id: 'exploits', 'aria-labelledby': 'title-exploits' }, html('h3', { id: 'title-exploits' }, 'How did it cheat?'), html('p', {}, 'Learning finds the faults of a world before its makers do. Each of these creatures scored well by breaking something, and was kept from before the fault was mended.'), gallery(host.ink, host.still)));
+    html('section', { id: 'exploits', 'aria-labelledby': 'title-exploits' }, html('h3', { id: 'title-exploits' }, 'How did it cheat?'), html('p', {}, 'Learning finds the faults of a world before its makers do. Each of these creatures scored well by breaking something, and was kept from before the fault was mended.'), gallery(host.ink, host.still, host.resting)));
   for (const { draw } of shown) draw();
   return { stop: () => going?.abort(), get running() { return going !== null; }, ran: made };
 }

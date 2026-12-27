@@ -20,12 +20,14 @@ import { Instruments } from './instruments.ts';
 import { LESSONS } from './lessons.ts';
 import { fade, FLOOR_NAMES, readInk, SEED, SIZE, SWARMS, TIME, TOUCH } from './look.ts';
 import { html, svg } from './make.ts';
+import type { ToProject } from '../../../src/lib/messages.ts';
 import type { Scene } from './panels.ts';
 import { atRest, drawPlainly } from './plain-field.ts';
 import { RaceView } from './race-view.ts';
 import type { OpenBoard } from './board.ts';
 import { Recording } from './recording.ts';
 import { fetchSetting, readSetting } from './setting.ts';
+import { joined } from './site.ts';
 import { nearest, placeOf, Traces } from './solo.ts';
 import { cpuPair, gpuPair, measure, note, openGpu, player, swarmsFor, twinSpeed, type Stage, type Swarms } from './stage.ts';
 import { Wall } from './wall.ts';
@@ -37,7 +39,9 @@ const field = $('field'), plain = $<HTMLCanvasElement>('plain'), time = $<HTMLIn
 /** A distance to one place, with a real minus sign, and no minus before nothing. */
 const lengths = (n: number) => n.toFixed(1).replace(/^-0\.0$/, '0.0').replace('-', '−');
 const say = (id: string, text: string) => { const at = $(id); if (at.textContent !== text) at.textContent = text; }, count = (n: number) => n.toLocaleString('en-GB');
-const still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia(`(max-width: ${SIZE.wideFrom - 1}px)`);
+/** What the site has asked for: less motion, and that nothing runs for now. */
+let calm = false, resting = false;
+const less = matchMedia('(prefers-reduced-motion: reduce)'), still = { get matches() { return calm || less.matches; } }, narrow = matchMedia(`(max-width: ${SIZE.wideFrom - 1}px)`);
 
 /** The creature on the field, and the floor that the visitor chose. The replay may still be on the floor before it. */
 let body: Body = house[0]!, frame = frameOf(body), ground = groundOf({ kind: 'flat' });
@@ -116,6 +120,7 @@ function write(now: number): void {
   const { curve, generation, showing, work, recorded } = lesson, last = recorded ? curve[(showing?.generation ?? 1) - 1] : curve.at(-1), walking = last?.walking ?? 0, drawn = recorded ? (showing?.generation ?? 0) : curve.length;
   if (!recorded && passed.at && now > passed.at) rate = 0.7 * rate + 0.3 * ((1000 * (work - passed.work)) / (now - passed.at));
   wrote = now; passed = { at: now, work };
+  signals.tell({ generation: recorded ? (showing?.generation ?? 1) : generation, walking, champion: last?.champion ?? 0 }, now);
   const part = { value: `${Math.round(100 * walking)}%`, name: recorded ? 'of them walked' : 'walking' };
   if (recorded) counters.show([{ first: true, name: 'A recorded lesson, generation', value: String(showing?.generation ?? 1) }, part, { value: count(lesson.stored.n), name: 'creatures in the swarm' }], walking);
   else counters.show([{ first: true, name: 'Generation', value: count(generation) }, { first: true, name: 'on screen', value: showing ? count(showing.generation) : 'none' }, part, { value: `${(rate / 1e6).toPrecision(2)} million`, name: 'creature-steps a second on this device' }], walking);
@@ -136,6 +141,7 @@ function write(now: number): void {
 let frames = 0;
 const run = () => { cancelAnimationFrame(frames); frames = requestAnimationFrame(tick); };
 function tick(now: number): void {
+  if (resting) return;
   if (race) {
     race.view.frame(now);
     if (!still.matches || race.view.race.over) drawRace(race.view);
@@ -151,8 +157,8 @@ function tick(now: number): void {
   if (lesson.playing && !lesson.hidden) run(); else show();
 }
 const tell = (text: string) => { const at = $('notice'); at.hidden = !text; at.textContent = text; };
-/** Learning rests while the page is hidden, during a race, and under a drawing sheet that covers the field. */
-function rest(): void { lesson?.hide(document.hidden || race !== null || $<HTMLDialogElement>('editor').matches(':modal')); show(); if (race ? !race.view.race.over : lesson?.playing) run(); }
+/** Learning rests while the page is hidden, when the site asks for it, during a race, and under a drawing sheet that covers the field. */
+function rest(): void { lesson?.hide(document.hidden || resting || race !== null || $<HTMLDialogElement>('editor').matches(':modal')); show(); if (!resting && (race ? !race.view.race.over : lesson?.playing)) run(); }
 function show(): void {
   play.disabled = race !== null || (setting.level === 'recorded' && !LESSONS[body.id]); play.textContent = lesson?.playing ? 'Pause' : 'Play';
   const live = setting.level === 'live', onGpu = stage.kind === 'gpu' && !!lesson && !lesson.recorded;
@@ -185,7 +191,7 @@ function open(): (losses: number) => Promise<Pair> {
     return { ...pair, n: swarm };
   };
 }
-function forget(): void { lesson?.dispose(); lesson = null; turn++; curveDrawn = -1; told = 0; wrote = 0; shownBefore = shownAt = 0; solo = null; wall.reached(0); passed = { at: 0, work: 0 }; looking = drawing = false; }
+function forget(): void { lesson?.dispose(); lesson = null; turn++; curveDrawn = -1; told = 0; wrote = 0; shownBefore = shownAt = 0; solo = null; wall.reached(0); signals.again(); passed = { at: 0, work: 0 }; looking = drawing = false; }
 async function teach(n: number): Promise<void> {
   board?.stop(); forget(); swarm = n;
   const setup: Setup = { body, ground, brain: 'network', method: 'es', n, seed: SEED };
@@ -204,13 +210,15 @@ function giveUp(why: string): void { setting = { ...setting, level: 'recorded' }
 /** The short measurement, once a visit. */
 async function gauge(): Promise<void> { if (stage.kind === 'gpu' && !measured) { note.write(true); rate = await measure(stage, body); measured = true; note.write(false); } }
 const swarms = (of: Body) => swarmsFor(stage, of, rate, setting.largest[Math.min(screen.width, screen.height) < SIZE.wideFrom ? 'phone' : 'laptop']);
+/** The largest swarm on offer that is no larger than the one asked for. */
+const held = (offered: readonly number[], asked: number): number => offered.filter((n) => n <= asked).at(-1) ?? offered[0]!;
 /** A fresh swarm of the size that suits this device. The first one waits for the short measurement. */
 async function begin(): Promise<void> {
   play.disabled = true;
   if (asked || setting.level === 'recorded') { await recall(); return; }
   if (stage.kind === 'gpu' && !measured) play.textContent = 'Measuring';
   await gauge();
-  const { offered, opening: usual } = swarms(body), n = offered.includes(swarm) ? swarm : usual;
+  const { offered, opening: usual } = swarms(body), n = swarm ? held(offered, swarm) : usual;
   dial.hidden = offered.length < 2; dial.querySelectorAll('label').forEach((l) => l.remove());
   for (const size of offered) { const label = document.createElement('label'), input = document.createElement('input'); Object.assign(input, { type: 'radio', name: 'swarm', value: String(size), checked: size === n }); label.append(input, count(size)); dial.append(label); }
   await teach(n);
@@ -254,7 +262,7 @@ async function openBoard(): Promise<void> {
   at.hidden = shut; opens.setAttribute('aria-expanded', String(!shut));
   if (shut) { board?.stop(); return; }
   openPanel(null); board ??= (await import('./board.ts')).openBoard($('board-rows'), {
-    creature: LESSONS[body.id] ? body.id : picked.id, live: setting.runs === 'live', ink: () => ink, still, open: (losses) => { boards ??= opener(); return boards(losses); },
+    creature: LESSONS[body.id] ? body.id : picked.id, live: setting.runs === 'live', ink: () => ink, still, resting: () => resting, open: (losses) => { boards ??= opener(); return boards(losses); },
     begins: () => { boards = null; lesson?.pause(); rest(); }, ends: show,
     offered: async (of) => { await gauge(); return stage.kind === 'gpu' ? swarms(of).offered : SWARMS.slice(0, 2); },
     speeds: async (of) => ({ gpu: stage.kind === 'gpu' ? await measure(stage, of) : null, twin: await twinSpeed(of) }),
@@ -307,7 +315,9 @@ play.addEventListener('click', () => {
 racing.addEventListener('click', () => void startRace());
 back.addEventListener('click', () => { if (race) { race = null; say('showing', lesson ? '' : 'Nothing is running.'); wrote = 0; rest(); fit(); } else { followOne(null); follow.focus(); } });
 share.addEventListener('click', () => void copyLink()); short.addEventListener('change', () => void copyLink());
-dial.addEventListener('change', (e) => { const playing = lesson?.playing; void teach(Number((e.target as HTMLInputElement).value)).then(() => { if (!playing) lesson!.pause(); show(); }); });
+/** A fresh swarm of another size, which learns at once only if the one before it was learning. */
+function resize(n: number): void { const playing = lesson?.playing; dial.querySelectorAll('input').forEach((i) => { i.checked = Number(i.value) === n; }); void teach(n).then(() => { if (!playing) lesson!.pause(); show(); }); }
+dial.addEventListener('change', (e) => resize(Number((e.target as HTMLInputElement).value)));
 for (const kind of FLOORS) {
   const label = document.createElement('label'), input = document.createElement('input');
   Object.assign(input, { type: 'radio', name: 'floor', value: kind, checked: kind === 'flat' }); label.append(input, FLOOR_NAMES[kind]); floors.append(label);
@@ -319,7 +329,8 @@ for (const creature of house) {
   zoo.append(html('label', {}, html('input', { type: 'radio', name: 'creature', value: creature.id, checked: creature === body }), picture, html('span', {}, creature.name)));
 }
 /** Another creature. It starts to learn at once only if the one before it was learning. */
-zoo.addEventListener('change', (e) => { const going = lesson?.playing; put(house.find((b) => b.id === (e.target as HTMLInputElement).value)!, null); introduce(); if (going) void begin(); });
+function choose(id: string): void { const next = house.find((b) => b.id === id), going = lesson?.playing; if (!next || next === body) return; put(next, null); introduce(); if (going) void begin(); }
+zoo.addEventListener('change', (e) => choose((e.target as HTMLInputElement).value));
 watch.addEventListener('click', () => { const on = !asked; put(body, null); asked = on; if (on) void begin(); else { show(); introduce(); } });
 tilt.min = String(-SPEC.floor.steepest); tilt.max = String(SPEC.floor.steepest);
 function readTilt(): Floor {
@@ -345,7 +356,22 @@ addEventListener('hashchange', () => location.reload());
 
 /** For the acceptance run, which looks at the lesson and not only at the words about it. */
 (globalThis as unknown as { room: Room }).room = { get lesson() { return lesson; }, get stage() { return stage; }, get race() { return race?.view ?? null; }, get board() { return board; }, get solo() { return solo?.creature ?? null; } };
-dress($('dress'), () => { ink = readInk(narrow.matches); fit(); });
+const wear = dress($('dress'), () => { ink = readInk(narrow.matches); fit(); });
+
+/** What the site may ask. None of it starts a lesson: only the visitor's Play does. */
+function obey(message: ToProject): void {
+  if (message.type === 'pause' || message.type === 'resume') { resting = message.type === 'pause'; if (resting) board?.stop(); rest(); }
+  if (message.type !== 'control') return;
+  const { name, value } = message;
+  if (name === 'creature') choose(String(value));
+  if (name === 'floor') { const tool = [...floors.querySelectorAll('input')].find((i) => i.value === value); if (tool) { tool.checked = true; lay(); } }
+  if (name === 'swarm' && typeof value === 'number') { if (lesson instanceof Lesson) { const n = held(swarms(body).offered, value); if (n !== swarm) resize(n); } else swarm = held(SWARMS, value); }
+}
+/** The site greets the room as soon as it has loaded. The look is taken up at once, and the rest waits until the room is ready. */
+let ready = false; const waiting: ToProject[] = [];
+const signals = joined((message) => {
+  if (message.type === 'hello') { calm = message.reducedMotion; wear(message.theme); } else if (ready) obey(message); else waiting.push(message);
+});
 narrow.addEventListener('change', () => { ink = readInk(narrow.matches); fit(); });
 new ResizeObserver(fit).observe(field);
 setting = await fetchSetting();
@@ -360,3 +386,4 @@ if (location.hash.startsWith('#s=')) {
   else counters.say(`${read.says} So here is ${the(body)}. Press Play and ${setting.level === 'live' ? 'it learns to walk, on your own device' : 'watch how it learned to walk'}.`);
 }
 show();
+ready = true; waiting.forEach(obey);

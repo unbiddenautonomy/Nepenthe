@@ -12,6 +12,7 @@
   "scripts": {
     "gen": "node scripts/generate.ts",
     "copies": "node scripts/copy-static.ts",
+    "rooms": "npm run build --workspaces --if-present",
     "dev": "npm run gen && astro dev",
     "build": "npm run gen && astro check && tsc -p worker && astro build && node scripts/check-budgets.ts",
     "preview": "wrangler dev --port 4300",

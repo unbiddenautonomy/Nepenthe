@@ -2,7 +2,7 @@ name: Swarm school
 # The room's own rules and tests. They run only when this room's files change, and are held under eight minutes.
 on:
   push:
-    paths: ["packages/swarm-school/**", "tools/swarm/**", ".github/workflows/swarm-school.yml"]
+    paths: ["packages/swarm-school/**", "tools/swarm/**", "src/lib/messages.ts", "rooms/swarm-school.yaml", ".github/workflows/swarm-school.yml"]
   workflow_dispatch:
 concurrency: { group: "swarm-school-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 8
     strategy:
       fail-fast: false
-      matrix: { visits: ["gpu", "cpu,draw", "recorded,look,board", "board-gpu"] }
+      matrix: { visits: ["gpu", "cpu,draw,site", "recorded,look,board", "board-gpu"] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -17,10 +17,10 @@ function change(file: string, from: string | RegExp, to: string) {
 }
 const breaks = (file: string, from: string | RegExp, to: string, message: RegExp) => assert.throws(() => loadAll(change(file, from, to), {}), (e: Error) => e instanceof DataError && message.test(e.message));
 
-test('the real files load, with eight projects and two of them live', () => {
-  const d = loadAll(undefined, {});
-  assert.equal(d.projects.length, 8);
-  assert.deepEqual(d.projects.filter((p) => p.status === 'live').map((p) => p.id).sort(), ['rangrez', 'slipstream']);
+test('the real files load, with eight pinned projects and two of them live', () => {
+  const d = loadAll(undefined, {}), pinned = d.projects.filter((p) => p.pin);
+  assert.equal(pinned.length, 8);
+  assert.deepEqual(pinned.filter((p) => p.status === 'live').map((p) => p.id).sort(), ['rangrez', 'slipstream']);
   assert.deepEqual(d.tuner.map((p) => p.id), ['rangrez', 'slipstream']);
 });
 test('a mistake in a project file stops the build and names the file', () => {

@@ -9,6 +9,7 @@ Needs Node 22.23 or newer.
 ```sh
 npm install
 npm run copies      # builds SlipStream from its pinned commit into /play/slipstream/
+npm run rooms       # builds the rooms in packages/ into /play/
 npm run build       # checks the files, builds the pages, checks the budgets
 npm run preview     # http://localhost:4300
 npm test            # the data files, messages, guide and enquiry rules

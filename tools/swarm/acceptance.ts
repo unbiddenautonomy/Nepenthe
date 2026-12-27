@@ -1,10 +1,10 @@
 /**
  * Opens the built room the way a visitor does, once with a software GPU and once with WebGPU switched off.
  * A third visit draws a creature, races it and opens its link. A fourth finds the learner switched off. The next reads
- * every word on the page by day and by night, in every accent. The last two open the Board and make one of its runs,
- * on the twin and on the software GPU.
+ * every word on the page by day and by night, in every accent. Two open the Board and make one of its runs, on the twin
+ * and on the software GPU. The last one frames the room, as the site does, and speaks to it.
  *   npm run build -w @nepenthe/swarm-school && npm run acceptance -w @nepenthe/swarm-school
- *   --shots <folder> keeps pictures of what it saw, and --visits gpu,cpu,draw,recorded,look,board,board-gpu picks what to run
+ *   --shots <folder> keeps pictures of what it saw, and --visits gpu,cpu,draw,recorded,look,board,board-gpu,site picks what to run
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,7 +20,7 @@ declare const room: Room;
 /** Counted before the page's own code runs: work given to the GPU, threads started, and messages to them. */
 declare const sent: { gpu: number; threads: number; messages: number };
 
-const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'gpu,cpu,draw,recorded,look,board,board-gpu' } } });
+const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'gpu,cpu,draw,recorded,look,board,board-gpu,site' } } });
 if (shots) mkdirSync(shots, { recursive: true });
 const home = fileURLToPath(new URL('../../public', import.meta.url)), PATH = '/play/swarm-school/', TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2' };
 const serve: Serve = (path) => { const file = join(home, path.endsWith('/') ? `${path}index.html` : path); return path.startsWith(PATH) && existsSync(file) ? { type: TYPES[file.split('.').at(-1)!] ?? 'application/octet-stream', body: readFileSync(file) } : path === '/favicon.ico' ? { type: 'image/x-icon', body: '' } : null; };
@@ -336,8 +336,29 @@ async function board(kind: 'gpu' | 'cpu'): Promise<void> {
   }, kind === 'gpu');
 }
 
-const began = performance.now(), asked = visits.split(','), all: Record<string, () => Promise<void>> = { gpu: () => visit('gpu'), cpu: () => visit('cpu'), draw: draws, recorded, look: looks, board: () => board('cpu'), 'board-gpu': () => board('gpu') };
+/** A page from the same address frames the room, as the site does, and speaks the site's own messages. */
+async function framed(): Promise<void> {
+  const say = says('In the site\'s window'), HOST = '/play/host.html', host = `<!doctype html><meta charset="utf-8"><title>Host</title><style>body{margin:0}iframe{width:100%;height:100vh;border:0}</style><script>
+    var told = []; addEventListener('message', (e) => told.push(e.data)); var ask = (m) => document.querySelector('iframe').contentWindow.postMessage({ v: 1, ...m }, location.origin);
+  </script><iframe src="${PATH}"></iframe><script>document.querySelector('iframe').addEventListener('load', () => { ask({ type: 'hello', theme: 'dark', muted: false, reducedMotion: true }); ask({ type: 'control', name: 'floor', value: 'steps' }); ask({ type: 'control', name: 'swarm', value: 5000 }); });</script>`;
+  await withBrowser((path) => (path === HOST ? { type: TYPES['html']!, body: host } : serve(path)), async (browser, address) => {
+    const page = await browser.newPage({ viewport: { width: 1000, height: 750 } }); page.on('pageerror', (e) => say(false, e.message)); await page.goto(address + HOST);
+    const inner = page.frames()[1]!, told = () => page.evaluate(() => (globalThis as unknown as { told: { type: string; name?: string; value?: number }[] }).told), ask = (m: object) => page.evaluate((message) => (globalThis as unknown as { ask(m: object): void }).ask(message), m);
+    await inner.waitForFunction(() => document.querySelector('#play')?.textContent === 'Play' && document.documentElement.dataset['theme'] === 'dark');
+    const asked = await inner.evaluate(() => ({ dress: document.querySelector<HTMLElement>('#dress')!.hidden, floor: document.querySelector<HTMLInputElement>('#floors input:checked')!.value, lesson: room.lesson === null }));
+    say(asked.dress && asked.floor === 'steps' && asked.lesson, 'it takes the site\'s night and puts its own switches away, lays the floor that was asked for, and does not begin to learn');
+    await inner.click('#play'); await inner.waitForFunction(() => (room.lesson?.curve.length ?? 0) >= 3, undefined, { timeout: PATIENCE }); await page.waitForTimeout(1200);
+    const names = (await told()).map((m) => m.name ?? m.type), values = (await told()).filter((m) => m.name === 'generation').map((m) => m.value!), swarm = await inner.evaluate(() => (room.stage.kind === 'cpu' ? room.lesson!.shown : 0));
+    say(names[0] === 'ready' && ['generation', 'walking'].every((n) => names.includes(n)) && values.every((v, i) => !i || v > values[i - 1]!) && swarm === 256, `it says it is ready, and then how the lesson goes: generation ${values.join(', ')}. A swarm of 5,000 is held to the ${swarm} that this device can keep up`);
+    await ask({ type: 'pause' }); await page.waitForTimeout(300); const rested = await inner.evaluate(async () => { const { work } = room.lesson!; await new Promise((go) => setTimeout(go, 700)); return room.lesson!.work === work && room.lesson!.playing; });
+    await ask({ type: 'resume' }); const on = await inner.evaluate(() => room.lesson!.work); await inner.waitForFunction((n) => room.lesson!.work > n, on, { timeout: PATIENCE }); say(rested, 'it rests while the site asks for it, and goes on afterwards');
+    await ask({ type: 'control', name: 'creature', value: 'worm' }); await inner.waitForFunction(() => document.querySelector<HTMLInputElement>('#zoo input:checked')!.value === 'worm' && (room.lesson?.curve.length ?? 0) > 0, undefined, { timeout: PATIENCE });
+    say(true, 'another creature takes its place, and learns because the one before it was learning');
+  }, false);
+}
+
+const began = performance.now(), asked = visits.split(','), all: Record<string, () => Promise<void>> = { gpu: () => visit('gpu'), cpu: () => visit('cpu'), draw: draws, recorded, look: looks, board: () => board('cpu'), 'board-gpu': () => board('gpu'), site: framed };
 /** The software GPU takes most of a processor to itself, so the visits without one share the rest, one after the other. */
 const inTurn = async (...names: string[]) => { for (const name of names) if (asked.includes(name)) await all[name]!(); };
-await Promise.all([inTurn('gpu', 'board-gpu'), inTurn('cpu', 'draw', 'recorded', 'look', 'board')]);
+await Promise.all([inTurn('gpu', 'board-gpu'), inTurn('cpu', 'draw', 'recorded', 'look', 'board', 'site')]);
 console.log(`${((performance.now() - began) / 1000).toFixed(0)} seconds`);

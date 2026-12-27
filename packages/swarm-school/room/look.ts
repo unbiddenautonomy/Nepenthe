@@ -63,6 +63,8 @@ export const TRACE = { wide: 112, high: 30, gap: 14 } as const;
 export const FLOOR_NAMES: Record<FloorKind, string> = { flat: 'Flat', tilt: 'Tilt', steps: 'Steps', gap: 'A gap', ice: 'Ice' };
 /** The swarms on the dial. The twin always takes the first. */
 export const SWARMS = [256, 1024, 4096, 16384] as const;
+/** Whether the visitor asked for less motion, on their device or through the site. */
+export interface Still { readonly matches: boolean }
 /** The seed of the opening run. A typical one: at 256 creatures it walks after 25 generations, the middle of seeds 1 to 20. */
 export const SEED = 7;
 /** How see-through a creature of the crowd is made as the swarm grows, so that a large one is still a cloud and a small one can be seen. */

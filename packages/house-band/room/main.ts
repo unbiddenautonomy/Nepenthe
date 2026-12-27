@@ -121,9 +121,9 @@ function goTo(part: SectionName): void {
   for (let i = here + 1; i <= here + (2 * SIDE) / SECTION; i++) if (placeOf(track, i * SECTION).name === part) { turnTo(track.number, true, i * SECTION); return; }
 }
 new Asking(mixer, { go: (part) => goTo(part === 'break' ? 'Break' : 'Drop'), next: () => $('next').click() }, async () => {
-  const answer = await fetch('band.bin');
+  const answer = await fetch('band-model.json');
   if (!answer.ok) throw new Error(`The model did not arrive (${answer.status}).`);
-  return new Reader(await answer.arrayBuffer());
+  return new Reader(Uint8Array.from(atob(await answer.json() as string), (c) => c.charCodeAt(0)).buffer);
 });
 $<HTMLFormElement>('ask').onsubmit = (e) => {
   e.preventDefault();

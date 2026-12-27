@@ -3,7 +3,7 @@
  *   node scripts/page.ts [--serve]
  * esbuild comes with the site's own tools.
  */
-import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +24,8 @@ export async function buildPage(entries: Record<string, string> = PARTS): Promis
   mkdirSync(DIST, { recursive: true });
   await build({ absWorkingDir: HERE, entryPoints: entries, outdir: DIST, bundle: true, format: 'esm', target: 'es2022', logLevel: 'warning' });
   for (const file of ['index.html', 'look.css', 'room.css']) copyFileSync(join(HERE, 'room', file), join(DIST, file));
-  copyFileSync(join(HERE, 'ask/model/band.bin'), join(DIST, 'band.bin'));
+  // As text, because some hosts will not serve a file of bare numbers.
+  writeFileSync(join(DIST, 'band-model.json'), JSON.stringify(readFileSync(join(HERE, 'ask/model/band.bin')).toString('base64')));
 }
 async function sizes(): Promise<boolean> {
   let fits = true;

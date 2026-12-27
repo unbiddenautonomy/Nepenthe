@@ -105,7 +105,7 @@ async function visit(name: Name, browser: Browser, url: string): Promise<void> {
   await page.fill('#words', 'book me a flight to paris'); await page.press('#words', 'Enter'); await page.waitForTimeout(300);
   const cannot = await page.textContent('#heard');
   check(name, 'says so when it cannot do something', /can’t|not sure/.test(cannot ?? '') && (await told()).bpm === '110 BPM', cannot?.slice(0, 40));
-  check(name, 'the model comes only when someone types, and the words go nowhere', early === 0 && asked.length === 1 && asked[0]!.endsWith('/band.bin'), asked.join(' '));
+  check(name, 'the model comes only when someone types, and the words go nowhere', early === 0 && asked.length === 1 && asked[0]!.endsWith('/band-model.json'), asked.join(' '));
   await page.click('#reset');
   await page.click('#next'); await page.waitForTimeout(1500);
   const next = await state();

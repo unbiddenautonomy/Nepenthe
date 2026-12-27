@@ -12,6 +12,7 @@ A room where a visitor bets on tomorrow's weather in an Indian city against ECMW
 | `table.py` | The whole archive as arrays: what was forecast, and what then happened |
 | `correct.py` | Our corrections of temperature and rain, and the band around them |
 | `monthly.py` | Fits the corrections once a month, and replayed them once over the history |
+| `grade.py` | The league: averages, intervals, ranks, each city's own test, and how honest the chances of rain are |
 | `watch.py` | The age of each source, the runs missed, and forecasters whose week was strange |
 | `backfill.py` | The history since 1 March 2024, once |
 
@@ -35,5 +36,7 @@ The workflow `forecast-job` runs the job three times a day from main and pushes 
 **Rain** is read from the text of each airport report: rain, drizzle, snow or hail now or in the past hour. NOAA's own weather columns also count the forecast that ends many reports, such as `TEMPO 3000 TSRA`, so they are not used.
 
 **Our corrections** learn from the two models' own misses. `running` is the AI model plus its average miss over the last 30 known days. `line` is a straight-line fit on both models for each city, hour and lead. `ours` is one set of boosted trees for all cities, on both models, their recent misses and the season. `half_band` is half the width of a band around `ours` that should hold four outcomes in five. For rain, `usual` is how often it rains there at that time of year, `ours` a logistic fit for each city, and `trees` one set of trees for all. They are fitted again in the first run of each month, on what was known before the month began, and saved under `models`. A test shuffles every later outcome and expects the same answers. If the corrections break, the run is saved without them.
+
+**A gap is called real** when its 95% interval is clear of zero. Which model does better drifts slowly, so neighbouring days are no separate proof: days are drawn again in blocks of twenty, and each city's Diebold-Mariano test counts twenty days of likeness, where the paper would count at most four. Among the thirty cities, at most one call in ten is expected to be false.
 
 Forecasts are based on data and products of the European Centre for Medium-Range Weather Forecasts (ECMWF), [www.ecmwf.int](https://www.ecmwf.int), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). They are reduced to thirty points and converted to °C and millimetres.

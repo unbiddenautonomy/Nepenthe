@@ -24,15 +24,27 @@ KNOWN_AFTER = np.array([[0, 1] if p.live else [4, 4] for p in PLACES])
 @dataclass
 class Table:
     first: date              # the first run
-    physics: np.ndarray      # °C [place, run, lead, slot]
+    # °C [place, run, lead, slot]
+    physics: np.ndarray
     ai: np.ndarray
-    ours: np.ndarray         # our correction as it was given, replayed or live
-    half: np.ndarray         # and half the width of its band
-    truth: np.ndarray        # °C [place, day, slot]
-    physics_mm: np.ndarray   # mm in the day [place, run, lead]
+    ours: np.ndarray         # our corrections as they were given, replayed or live
+    half: np.ndarray         # half the width of the band around `ours`
+    line: np.ndarray
+    running: np.ndarray
+    same: np.ndarray         # as a run's file has it. The history keeps none
+    # °C [place, day, slot]
+    truth: np.ndarray        # the airport's thermometer
+    analysis: np.ndarray     # ECMWF's own analysis
+    # [place, run, lead]
+    physics_mm: np.ndarray   # mm in the day
     ai_mm: np.ndarray
-    chance: np.ndarray       # the ensemble's, from 0 to 1
+    chance: np.ndarray       # the ensemble's, from 0 to 1, like all that follow
+    usual: np.ndarray
+    rain_ours: np.ndarray
+    rain_trees: np.ndarray
+    rain_same: np.ndarray    # as a run's file has it
     wet: np.ndarray          # 1 or 0 [place, day], NaN where the day is not graded on rain
+    live: np.ndarray         # whether a run was saved in time, with our corrections in it [run]
 
     @property
     def runs(self) -> int:
@@ -49,7 +61,8 @@ def empty(first: date, last: date) -> Table:
     """A table with nothing in it, for the runs from the first to the last."""
     runs, n = (last - first).days + 1, len(PLACES)
     hole = lambda *shape: np.full((n, *shape), np.nan)
-    return Table(first, *(hole(runs, LEADS, 2) for _ in range(4)), hole(runs + LEADS, 2), *(hole(runs, LEADS) for _ in range(3)), hole(runs + LEADS))
+    return Table(first, *(hole(runs, LEADS, 2) for _ in range(7)), *(hole(runs + LEADS, 2) for _ in range(2)),
+                 *(hole(runs, LEADS) for _ in range(7)), hole(runs + LEADS), np.zeros(runs, dtype=bool))
 
 
 def numbers(values: list) -> np.ndarray:
@@ -60,11 +73,13 @@ def add_run(t: Table, day: date, data: dict) -> None:
     """One run's file, saved or about to be."""
     r = t.index(day)
     for s, slot in enumerate(SLOTS):
-        for name, into in (("physics", t.physics), ("ai", t.ai), ("ours", t.ours), ("half_band", t.half)):
+        for name, into in (("same", t.same), ("physics", t.physics), ("ai", t.ai), ("line", t.line), ("running", t.running), ("ours", t.ours), ("half_band", t.half)):
             if name in data[slot]:
                 into[:, r, :, s] = numbers(data[slot][name])
-    for name, into in (("physics_mm", t.physics_mm), ("ai_mm", t.ai_mm), ("ensemble", t.chance)):
-        into[:, r] = numbers(data["rain"][name])
+    for name, into in (("same", t.rain_same), ("physics_mm", t.physics_mm), ("ai_mm", t.ai_mm), ("ensemble", t.chance), ("usual", t.usual), ("ours", t.rain_ours), ("trees", t.rain_trees)):
+        if name in data["rain"]:
+            into[:, r] = numbers(data["rain"][name])
+    t.live[r] = data["late"] is False and data["models"] is not None
 
 
 def add_history(t: Table, folder) -> None:
@@ -85,6 +100,9 @@ def add_history(t: Table, folder) -> None:
         total = np.full((len(PLACES), runs, LEADS + 1), np.nan)
         total[n[rain], r[rain], step[rain] // 24 - 1] = value[rain]
         into_mm[:] = np.maximum(np.diff(total, axis=2), 0)
+    for s, (name, at) in enumerate((("ifs", 0), ("an12", None))):
+        a, n, d = spots(pd.read_parquet(folder / "forecasts.parquet", filters=[("model", "==", name), ("param", "==", "2t")] + ([("step", "==", at)] if at is not None else [])), "run", days)
+        t.analysis[n, d, s] = a.v.to_numpy(dtype=float)
     c, n, r = spots(pd.read_parquet(folder / "rain-chance.parquet"), "run", runs)
     t.chance[n, r, c.lead.to_numpy() - 1] = c.chance_over_1mm.to_numpy(dtype=float) / 100
     o, n, d = spots(pd.read_parquet(folder / "airports.parquet"), "day", days)
@@ -93,7 +111,12 @@ def add_history(t: Table, folder) -> None:
     if (path := folder / "corrections.parquet").exists():
         g, n, r = spots(pd.read_parquet(path), "run", runs)
         lead, slot = g.lead.to_numpy() - 1, (g.slot == "pm").to_numpy().astype(int)
-        t.ours[n, r, lead, slot], t.half[n, r, lead, slot] = g.ours.to_numpy(dtype=float), g.half_band.to_numpy(dtype=float)
+        for name, into in (("line", t.line), ("running", t.running), ("ours", t.ours), ("half_band", t.half)):
+            into[n, r, lead, slot] = g[name].to_numpy(dtype=float)
+    if (path := folder / "rain-corrections.parquet").exists():
+        g, n, r = spots(pd.read_parquet(path), "run", runs)
+        for name, into in (("usual", t.usual), ("ours", t.rain_ours), ("trees", t.rain_trees)):
+            into[n, r, g.lead.to_numpy() - 1] = g[name].to_numpy(dtype=float)
 
 
 def read(archive: Archive, last: date, first: date = date(2024, 3, 1)) -> Table:
@@ -108,5 +131,6 @@ def read(archive: Archive, last: date, first: date = date(2024, 3, 1)) -> Table:
         if 0 <= (d := t.index(day)) < t.truth.shape[1]:
             data = archive.read("days", day)
             t.truth[:, d] = numbers([data["am"], data["pm"]]).T
+            t.analysis[:, d] = numbers([data["analysis_am"], data["analysis_pm"]]).T
             t.wet[:, d] = numbers(data["rain"])
     return t

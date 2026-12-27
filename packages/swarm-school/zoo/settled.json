@@ -1,7 +1,7 @@
 {
-  "hound": {"weight":12,"walked":8,"of":10,"suits":true},
-  "dromedary": {"weight":12,"walked":7,"of":10,"suits":false},
-  "kangaroo": {"weight":12,"walked":6,"of":10,"suits":false},
+  "hound": {"weight":24,"walked":6,"of":10,"suits":false},
+  "dromedary": {"weight":4.8,"walked":7,"of":10,"suits":false},
+  "kangaroo": {"weight":12,"walked":10,"of":10,"suits":true},
   "stool": {"weight":12,"walked":8,"of":10,"suits":true},
   "tent": {"weight":48,"walked":9,"of":10,"suits":true},
   "worm": {"weight":12,"walked":9,"of":10,"suits":true}

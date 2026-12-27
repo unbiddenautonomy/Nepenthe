@@ -1,7 +1,6 @@
 import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
-import { LEVELS, LinkError, fromLink, type GameId, type Saved, type Side } from '@nepenthe/board-core';
+import { LEVELS, LinkError, PRACTICE, fromLink, type GameId, type Saved, type Side } from '@nepenthe/board-core';
 import { DEFAULT_THEME, picture, sheet, theme as findTheme, THEMES, wearing } from '../../themes/index.ts';
-import { PRACTICE } from '../ask.ts';
 import { keep, kept, keptGame } from '../remember.ts';
 import { createSession, type Arrow, type Happening, type Session } from '../session.ts';
 import { play as sound } from '../sound.ts';
@@ -44,7 +43,7 @@ export function App() {
       const v = String(c.value ?? '');
       if (c.name === 'game' && GAMES.some((g) => g.id === v)) setTable(v as GameId);
       if (c.name === 'theme' && findTheme(v)) setThemeId(v);
-      if (c.name === 'level' && /^[0-3]$/.test(v)) here().setLevel(+v);
+      if (c.name === 'level' && /^\d$/.test(v)) here().setLevel(+v);
       const d = c.name === 'dice' && v.match(/^([1-6])\D?([1-6])$/);
       if (d) here().realDice(+d[1]!, +d[2]!);
     }
@@ -194,7 +193,7 @@ export function App() {
       <aside>
         <Show when={s().you() !== 'both'}>
           <Choice name={`level-${s().id}`} class="levels" label={s().id === 'backgammon' ? 'Games it has practised' : 'How far it looks'} value={s().level()} pick={(v) => s().setLevel(v)}
-            options={s().id === 'backgammon' ? PRACTICE.map((n, i) => ({ value: i, label: n.toLocaleString('en-US') })) : LEVELS.map((l, i) => ({ value: i, label: l.name, about: `Up to ${l.positions.toLocaleString('en-US')} positions` }))} />
+            options={s().id === 'backgammon' ? PRACTICE.map((n, i) => ({ value: i, label: n.toLocaleString('en-US') })) : LEVELS[s().id as 'chess' | 'checkers'].map((l, i) => ({ value: i, label: l.name, about: `Up to ${l.positions.toLocaleString('en-US')} positions` }))} />
         </Show>
         <Show when={s().id === 'backgammon'} fallback={<Show when={s().you() !== 'both'}><SearchView s={s()} showing={showLine()} show={setShowLine} /></Show>}><PracticeView s={s()} show={setThreeLine} /></Show>
         <Moves s={s()} />

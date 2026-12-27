@@ -1,13 +1,22 @@
 {
   "chess": [
     {
-      "level": "Casual",
+      "level": "Easy",
       "against": "Beginner",
       "games": 200,
-      "wins": 199,
-      "draws": 0,
-      "losses": 1,
-      "score": 99.5
+      "wins": 192,
+      "draws": 1,
+      "losses": 7,
+      "score": 96.3
+    },
+    {
+      "level": "Casual",
+      "against": "Easy",
+      "games": 200,
+      "wins": 195,
+      "draws": 1,
+      "losses": 4,
+      "score": 97.8
     },
     {
       "level": "Club",

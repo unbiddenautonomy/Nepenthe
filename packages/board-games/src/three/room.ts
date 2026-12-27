@@ -268,7 +268,7 @@ export async function openRoom(o: { canvas: HTMLCanvasElement; theme: Theme; sma
   }
   /** Moves the camera back until the whole board fits the space the page leaves for it. */
   function frameFor(id: GameId) {
-    const e = extent(id), W = e.wide / 2 + e.rim, D = e.deep / 2 + e.rim, [w, d] = id === 'backgammon' && upright ? [D, W] : [W, D], tall = id === 'chess' ? 1.35 : 0.25, a = lean(), t = Math.tan((camera.fov * Math.PI) / 360), pad = upright ? 6 : 14;
+    const e = extent(id), W = e.wide / 2 + e.rim, D = e.deep / 2 + e.rim, [w, d] = id === 'backgammon' && upright ? [D, W] : [W, D], tall = id === 'chess' ? 1.72 : 0.25, a = lean(), t = Math.tan((camera.fov * Math.PI) / 360), pad = upright ? 6 : 14;
     const see = (r: number) => {
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [-DEEP, 0, tall]) {

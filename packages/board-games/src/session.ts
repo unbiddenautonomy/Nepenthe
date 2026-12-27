@@ -1,8 +1,8 @@
 /** One table: its game, whose turn it is, what the visitor has picked up, and the bot across from them. */
 import { batch, createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js';
-import { Backgammon, Checkers, Chess, LEVELS, remark, toLink, type GameId, type Hop, type Position, type Ranked, type Result, type Saved, type Side, type Step, type Thought } from '@nepenthe/board-core';
+import { Backgammon, Checkers, Chess, LEVELS, PRACTICE, remark, toLink, type GameId, type Hop, type Position, type Ranked, type Result, type Saved, type Side, type Step, type Thought } from '@nepenthe/board-core';
 import { hireBot, Stopped } from './bot.ts';
-import { PRACTICE, type Fortune, type Turn } from './ask.ts';
+import type { Fortune, Turn } from './ask.ts';
 import { applyChanges, applyHop, firstTokens, inward, outward } from './follow.ts';
 import type { Token } from './layout.ts';
 
@@ -18,7 +18,7 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export function createSession(id: GameId, o: { active: () => boolean; visible: () => boolean; still: () => boolean; /** Never asks a bot anything. */ quiet?: boolean; saved?: Saved | null; happen: (h: Happening, value?: number | string) => void }) {
   const bot = hireBot();
   const [seed, setSeed] = createSignal(o.saved?.seed ?? freshSeed());
-  const [level, setLevelRaw] = createSignal(o.saved?.level ?? (id === 'backgammon' ? 2 : 1));
+  const [level, setLevelRaw] = createSignal(o.saved?.level ?? { chess: 2, checkers: 1, backgammon: 2 }[id]);
   const [you, setYou] = createSignal<Side | 'both'>(o.saved?.you ?? (id === 'checkers' ? 1 : 0));
   const [moves, setMoves] = createSignal<number[]>(o.saved?.moves ?? []);
   const [cursor, setCursor] = createSignal(moves().length);
@@ -280,7 +280,7 @@ export function createSession(id: GameId, o: { active: () => boolean; visible: (
     /** Picks a piece up for a drag. False when it cannot move. */
     lift(place: number) { if (!yours() || needsRoll() || !ready().includes(place)) return false; if (picked() !== place) { drop(); setPicked(place); } return true; },
     turnBoard: () => setTurned(!turned()),
-    setLevel(v: number) { bot.stop(); setLevelRaw(Math.max(0, Math.min(id === 'backgammon' ? PRACTICE.length - 1 : LEVELS.length - 1, v))); },
+    setLevel(v: number) { bot.stop(); setLevelRaw(Math.max(0, Math.min((id === 'backgammon' ? PRACTICE : LEVELS[id]).length - 1, v))); },
     setYou(v: Side | 'both') { bot.stop(); clear(); setYou(v); if (v !== 'both') setTurned(v === 1); },
     fresh() { batch(() => { bot.stop(); setSeed(freshSeed()); setRolls([]); begin(); setRolled(-1); setAuto(false); cut([]); setSaid('A new game.'); }); },
     load(g: Saved, replay: boolean) {
@@ -306,11 +306,11 @@ export function createSession(id: GameId, o: { active: () => boolean; visible: (
       const ply = base().ply;
       try {
         if (table instanceof Backgammon) {
-          const { board, side, roll: r } = table, best = (await bot.ask({ do: 'play', board, side, roll: r, stop: 2 }))[0]!, play = table.plays()[best.play]!;
+          const { board, side, roll: r } = table, best = (await bot.ask({ do: 'play', board, side, roll: r, stop: PRACTICE.length - 1 }))[0]!, play = table.plays()[best.play]!;
           if (base().ply !== ply) return;
           setHint({ arrows: play.hops.map((h) => ({ from: outward(side, h.from), to: outward(side, h.from - h.die) })), text: `The most practised bot would play ${table.notation(best.play)}.` });
         } else {
-          const t = await bot.ask({ do: 'think', game: table.id, moves: [...played], level: 2, seed: seed() });
+          const t = await bot.ask({ do: 'think', game: table.id, moves: [...played], level: LEVELS[table.id].length - 2, seed: seed() });
           if (base().ply !== ply) return;
           const path = table.path(t.move);
           setHint({ arrows: path.slice(1).map((to, i) => ({ from: path[i]!, to })), text: `You could ${table.idea(t.move)}.` });

@@ -54,14 +54,15 @@ Chess, checkers and backgammon live in this repository and need no server. The p
 | --- | --- |
 | `packages/board-core` | Rules, search, saved backgammon players, seeded dice and the link format. No screen |
 | `packages/board-games` | The page. `themes/README.md` says how to add a look or swap in finished pieces |
-| `tools/train-backgammon` | The program that trained the backgammon players, and its results |
+| `tools/train-backgammon` | The programs that trained the backgammon players, and their results |
 
 ```sh
 npm run dev -w packages/board-games              # the page alone, while working on it
 npm test -w packages/board-core -w packages/board-games  # rules, move counts, 10,000 random games of each, theme folders
 npm run check -w packages/board-games            # plays the built page in a browser; BROWSER=firefox or webkit
 node packages/board-core/scripts/levels.ts       # plays each level against the one below it, about an hour
-node tools/train-backgammon/train.ts             # trains the backgammon players again
+node tools/train-backgammon/train.ts             # trains the first three backgammon players again
+# tools/train-backgammon/master.cpp trains the fourth and strongest; its first lines say how
 ```
 
 `?game=` picks the table, `?theme=` the material, `?stone=` the precious stone, and `?lift=1` replays a stored game with no bot. A shared link holds the game after the `#`. Raise `RULES` in `packages/board-core/src/link.ts` when a rule, a move order or a random stream changes, so that an old link says so.

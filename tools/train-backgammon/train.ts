@@ -4,9 +4,10 @@
  *
  *   node tools/train-backgammon/train.ts [seeds]     about ten minutes; each seed takes one processor core
  *
- * Writes results.json here, and the three networks of the seed it picks to packages/board-core/nets.
+ * Writes results.json here, and the three networks of the seed it picks to packages/board-core/nets. The fourth and
+ * strongest player comes from master.cpp, and its line in results.json is left as it is.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { left, Plays, startBoard, type Board } from '../../packages/board-core/src/backgammon.ts';
 import { choose, curve, HIDDEN, INPUTS, inputs, pack, SIZE, unpack, type Net } from '../../packages/board-core/src/net.ts';
@@ -111,7 +112,8 @@ if (isMainThread) {
     // The dial needs three stops that rank in order, and a caption that is true: practice first makes it worse.
     const passes = (r: SeedResult) => r.wins['10000 v 100']! >= 0.6 && r.wins['300000 v 10000']! >= 0.6 && r.wins['1000 v 100']! < 0.5;
     const pick = done.filter((d) => passes(d.result)).sort((a, b) => b.result.wins['300000 v 10000']! - a.result.wins['300000 v 10000']!)[0];
-    writeFileSync(new URL('results.json', import.meta.url), JSON.stringify({ gamesPerPairing: MATCH, shipped: pick?.result.seed ?? null, seeds: done.map((d) => d.result) }, null, 2) + '\n');
+    const file = new URL('results.json', import.meta.url), { master } = JSON.parse(readFileSync(file, 'utf8')) as { master: unknown };
+    writeFileSync(file, JSON.stringify({ gamesPerPairing: MATCH, shipped: pick?.result.seed ?? null, seeds: done.map((d) => d.result), master }, null, 2) + '\n');
     if (!pick) { console.error('No seed ranks its three stops in order.'); process.exit(1); }
     const dir = new URL('../../packages/board-core/nets/', import.meta.url);
     mkdirSync(dir, { recursive: true });

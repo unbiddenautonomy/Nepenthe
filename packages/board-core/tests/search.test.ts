@@ -5,7 +5,7 @@ import { Chess } from '../src/chess.ts';
 import { LEVELS, scoreText, search, type Searchable } from '../src/search.ts';
 import type { Position } from '../src/game.ts';
 
-const best = (p: Position & Searchable, level = 3) => { const t = search(p, LEVELS[level]!, 1); return { ...t, says: p.notation(t.move) }; };
+const best = (p: Position & Searchable, level = LEVELS.chess.at(-1)!) => { const t = search(p, level, 1); return { ...t, says: p.notation(t.move) }; };
 test('it finds forced mates and winning tactics', () => {
   for (const [fen, move, score] of [
     ['6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', 'Rd8#', '#1'],
@@ -15,11 +15,11 @@ test('it finds forced mates and winning tactics', () => {
   ] as const) { const t = best(new Chess(fen)); assert.equal(t.says, move, fen); if (score) assert.equal(scoreText(t.score), score); }
 });
 test('it takes a double jump when one wins, and sees that a side with no move has lost', () => {
-  const t = best(new Checkers('c3,g1/d4,d6,h8 l'), 2);
+  const t = best(new Checkers('c3,g1/d4,d6,h8 l'), LEVELS.checkers[2]);
   assert.equal(new Checkers('c3,g1/d4,d6,h8 l').path(t.move).length, 3);
 });
 test('no level looks at more positions than it may, and equal positions get equal answers however they were reached', () => {
-  for (const make of [() => new Chess(), () => new Checkers()]) for (const level of LEVELS.slice(0, 3)) {
+  for (const make of [() => new Chess(), () => new Checkers()]) for (const level of LEVELS[make().id].slice(0, -1)) {
     const a = make(), b = make();
     // The same four moves in another order, with a move tried and taken back.
     for (const m of [0, 0, 1, 1]) a.play(a.legal()[m]!);
@@ -32,7 +32,7 @@ test('no level looks at more positions than it may, and equal positions get equa
   }
 });
 test('the tree says how each first move was judged', () => {
-  const p = new Chess('r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 1'), t = search(p, LEVELS[2]!, 1);
+  const p = new Chess('r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 1'), t = search(p, LEVELS.chess[3]!, 1);
   assert.equal(t.tree.length, 5);
   assert.equal(t.tree[0]!.move, t.move);
   assert.ok(t.tree.some((b) => b.unseen > 0));

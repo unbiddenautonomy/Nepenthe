@@ -25,12 +25,10 @@ export interface Searchable {
 }
 
 export type Level = { name: string; positions: number; within: number };
-export const LEVELS: Level[] = [
-  { name: 'Beginner', positions: 500, within: 100 },
-  { name: 'Casual', positions: 5_000, within: 33 },
-  { name: 'Club', positions: 50_000, within: 0 },
-  { name: 'Strong', positions: 400_000, within: 0 },
-];
+const BEGINNER = { name: 'Beginner', positions: 500, within: 100 }, EASY = { name: 'Easy', positions: 2_000, within: 60 }, CASUAL = { name: 'Casual', positions: 5_000, within: 33 };
+const CLUB = { name: 'Club', positions: 50_000, within: 0 }, STRONG = { name: 'Strong', positions: 400_000, within: 0 };
+/** Easiest first. A saved game keeps its level as a place in this list. */
+export const LEVELS: Record<'chess' | 'checkers', Level[]> = { chess: [BEGINNER, EASY, CASUAL, CLUB, STRONG], checkers: [BEGINNER, CASUAL, CLUB, STRONG] };
 
 export const MATE = 30_000;
 const NEAR_MATE = MATE - 500, INFINITE = 31_000, DEEPEST = 60, STRIDE = 256;

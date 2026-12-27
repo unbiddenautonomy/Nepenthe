@@ -1,7 +1,6 @@
 /** What the backgammon bot thinks, how much it has practised, and what its younger selves would do. */
 import { createEffect, createMemo, createSignal, For, on, Show } from 'solid-js';
-import type { Backgammon, Ranked } from '@nepenthe/board-core';
-import { PRACTICE } from '../ask.ts';
+import { PRACTICE, type Backgammon, type Ranked } from '@nepenthe/board-core';
 import { outward } from '../follow.ts';
 import type { Arrow, Session } from '../session.ts';
 import results from '../../../../tools/train-backgammon/results.json';
@@ -20,20 +19,20 @@ export function PracticeView(p: { s: Session; show: (a: Arrow[]) => void }) {
   const yourTurn = () => s.live() && !s.over() && !s.needsRoll() && !s.thinking();
   const ask = async () => { const key = s.base().ply; setAsking(true); setAsked(true); try { const a = await s.askAll(); if (s.base().ply === key) setAll(a); } catch { /* the button is still there to press again */ } setAsking(false); };
   const nudge = () => !asked() && yourTurn() && s.moves().length >= 4;
-  const three = createMemo(() => { const a = all(); return a && s.base().ply < Infinity ? a.map((list, i) => ({ games: PRACTICE[i]!, best: describe(s, s.base().ply, list, 1)[0]!, among: a[2]!.findIndex((r) => r.play === list[0]!.play) + 1 })) : []; });
+  const stages = createMemo(() => { const a = all(); return a && s.base().ply < Infinity ? a.map((list, i) => ({ games: PRACTICE[i]!, best: describe(s, s.base().ply, list, 1)[0]!, among: a.at(-1)!.findIndex((r) => r.play === list[0]!.play) + 1 })) : []; });
   const last = createMemo(() => { const m = s.considered(); return m && s.base().ply >= m.ply ? { ...m, best: describe(s, m.ply, m.list, 5) } : null; });
   const wins = results.seeds.find((x) => x.seed === results.shipped)?.wins as Record<string, number> | undefined;
   return (
     <section class="mind" aria-label="What the bot thinks">
       <Fortune s={s} />
       <div class="ask" classList={{ nudge: nudge() }}>
-        <button type="button" class="strong wide" disabled={!yourTurn() || asking()} onClick={ask}>Ask all three</button>
-        <p class="cap">{all() ? 'The best play here, to each of them.' : yourTurn() ? 'What would the bot play here after 100, 10,000 and 300,000 games of practice?' : 'Roll first. Then ask what each stage of its practice would play.'}</p>
-        <Show when={three().length}>
-          <ol class="three">
-            <For each={three()}>{(t) => (
+        <button type="button" class="strong wide" disabled={!yourTurn() || asking()} onClick={ask}>Ask all four</button>
+        <p class="cap">{all() ? 'The best play here, to each of them.' : yourTurn() ? 'What would the bot play here after 100, 10,000, 300,000 and 2,000,000 games of practice?' : 'Roll first. Then ask what each stage of its practice would play.'}</p>
+        <Show when={stages().length}>
+          <ol class="stages">
+            <For each={stages()}>{(t) => (
               <li><button type="button" onClick={() => p.show(t.best.arrows)} onPointerEnter={() => p.show(t.best.arrows)}>
-                <small>{count(t.games)} games</small><b>{t.best.notation}</b><span>{t.games === 300_000 ? `${pct(t.best.chance)} to win` : t.among === 1 ? 'the same choice' : `its ${ordinal(t.among)} choice of ${all()![2]!.length} to the last one`}</span>
+                <small>{count(t.games)} games</small><b>{t.best.notation}</b><span>{t.games === PRACTICE.at(-1) ? `${pct(t.best.chance)} to win` : t.among === 1 ? 'the same choice' : `its ${ordinal(t.among)} choice of ${all()!.at(-1)!.length} to the last one`}</span>
               </button></li>
             )}</For>
           </ol>
@@ -48,7 +47,7 @@ export function PracticeView(p: { s: Session; show: (a: Arrow[]) => void }) {
         </details>
       )}</Show>
       <Dice s={s} />
-      <Show when={wins}>{(w) => <p class="cap">It knew only the legal moves, then played itself. At first that made it worse: after 1,000 games it beat its own 100-game self just {pct(w()['1000 v 100']!)} of the time. After 10,000 it won {pct(w()['10000 v 100']!)}. The 300,000-game player beats that one {pct(w()['300000 v 10000']!)} of the time.</p>}</Show>
+      <Show when={wins}>{(w) => <p class="cap">It knew only the legal moves, then played itself. At first that made it worse: after 1,000 games it beat its own 100-game self just {pct(w()['1000 v 100']!)} of the time. After 10,000 it won {pct(w()['10000 v 100']!)}. The 300,000-game player beats that one {pct(w()['300000 v 10000']!)} of the time. The last one has a larger network and also weighs every roll you could answer with. It beats the 300,000-game player {pct(results.master.ahead['2000000 v 300000'])} of the time, which is a lot between good players, because the dice decide so many games.</p>}</Show>
     </section>
   );
 }

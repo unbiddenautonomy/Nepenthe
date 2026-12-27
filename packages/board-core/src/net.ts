@@ -1,10 +1,13 @@
 /**
- * The backgammon player's judgement: 197 inputs, 40 hidden units, one output, the chance that the side to move wins.
+ * The backgammon player's judgement: 197 inputs, a layer of hidden units, one output, the chance that the side to move wins.
+ * Its three younger selves have 40 hidden units, and the strongest has more.
  * It runs in whole numbers with a lookup table, so every device ranks the plays the same way.
  */
 import { left, Plays, type Board } from './backgammon.ts';
 
 export const INPUTS = 197, HIDDEN = 40, SIZE = INPUTS * HIDDEN + HIDDEN + 1;
+/** The four stops on the dial, in games of practice. */
+export const PRACTICE = [100, 10_000, 300_000, 2_000_000];
 /** Inputs are kept as thirtieths, which makes every one of them whole. */
 const UNIT = 30, ONE = 32767, STEPS = 4096, REACH = 8;
 
@@ -45,7 +48,7 @@ const TABLE = Int32Array.from({ length: STEPS + 1 }, (_, i) => Math.floor(squash
 /** The same table for ordinary fractions, so the training program learns with the curve the page uses. */
 export const curve = (x: number) => (x <= -REACH ? 0 : x >= REACH ? 1 : TABLE[Math.floor(((x + REACH) * STEPS) / (2 * REACH))]! / ONE);
 
-/** A trained network as 16-bit whole numbers: 7,921 weights, then the scale they were stored at. */
+/** A trained network as 16-bit whole numbers: its weights, then the scales they were stored at. */
 export type Net = { hidden: Int16Array; out: Int16Array; hiddenScale: number; outScale: number };
 export function pack(w: ArrayLike<number>): Uint8Array {
   const scale = (from: number, to: number) => { let top = 0; for (let i = from; i < to; i++) top = Math.max(top, Math.abs(w[i]!)); return Math.floor(ONE / top); };
@@ -55,20 +58,21 @@ export function pack(w: ArrayLike<number>): Uint8Array {
   return new Uint8Array(bytes.buffer);
 }
 export function unpack(bytes: Uint8Array): Net {
-  if (bytes.byteLength !== SIZE * 2 + 8) throw new Error('this is not a saved network');
-  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), all = Int16Array.from({ length: SIZE }, (_, i) => v.getInt16(i * 2, true));
-  return { hidden: all.slice(0, INPUTS * HIDDEN), out: all.slice(INPUTS * HIDDEN), hiddenScale: v.getUint32(SIZE * 2, true), outScale: v.getUint32(SIZE * 2 + 4, true) };
+  const size = (bytes.byteLength - 8) / 2, units = (size - 1) / (INPUTS + 1);
+  if (!(units > 0) || !Number.isInteger(units)) throw new Error('this is not a saved network');
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), all = Int16Array.from({ length: size }, (_, i) => v.getInt16(i * 2, true));
+  return { hidden: all.slice(0, INPUTS * units), out: all.slice(INPUTS * units), hiddenScale: v.getUint32(size * 2, true), outScale: v.getUint32(size * 2 + 4, true) };
 }
 
-const at = new Int32Array(80), x = new Int32Array(80), sums = new Int32Array(HIDDEN);
+const at = new Int32Array(80), x = new Int32Array(80), sums = new Int32Array(256);
 /** The raw output for the side to move. Bigger is better, and it orders plays exactly as the chance does. */
 export function judge(net: Net, b: Board, from: number, side: number) {
-  const n = inputs(b, from, side, at, x), w = net.hidden;
-  sums.fill(0);
-  for (let k = 0; k < n; k++) { const row = at[k]! * HIDDEN, v = x[k]!; for (let j = 0; j < HIDDEN; j++) sums[j]! += v * w[row + j]!; }
+  const n = inputs(b, from, side, at, x), w = net.hidden, units = net.out.length - 1;
+  sums.fill(0, 0, units);
+  for (let k = 0; k < n; k++) { const row = at[k]! * units, v = x[k]!; for (let j = 0; j < units; j++) sums[j]! += v * w[row + j]!; }
   const span = REACH * UNIT * net.hiddenScale;
-  let out = net.out[HIDDEN]! * ONE;
-  for (let j = 0; j < HIDDEN; j++) { const s = sums[j]!; out += net.out[j]! * (s <= -span ? 0 : s >= span ? ONE : TABLE[Math.floor(((s + span) * STEPS) / (2 * span))]!); }
+  let out = net.out[units]! * ONE;
+  for (let j = 0; j < units; j++) { const s = sums[j]!; out += net.out[j]! * (s <= -span ? 0 : s >= span ? ONE : TABLE[Math.floor(((s + span) * STEPS) / (2 * span))]!); }
   return out;
 }
 /** The raw output as a chance from 0 to 1. */
@@ -97,6 +101,18 @@ export function choose(net: Net, b: Board, side: number, x1: number, x2: number,
 /** The chance of winning before the dice are thrown: the average over all 21 rolls, each played as well as it can be. */
 export function beforeRoll(net: Net, b: Board, side: number) {
   let sum = 0;
-  for (let p = 1; p <= 6; p++) for (let q = p; q <= 6; q++) sum += rank(net, b, side, p, q)[0]!.chance * (p === q ? 1 : 2);
+  for (let p = 1; p <= 6; p++) for (let q = p; q <= 6; q++) {
+    const i = choose(net, b, side, p, q);
+    sum += (wins(plays.boards, i, side) ? 1 : 1 - chance(net, judge(net, plays.boards, i * 50, side ^ 1))) * (p === q ? 1 : 2);
+  }
   return sum / 36;
+}
+const CLOSE = 6;
+/** What a stop on the dial thinks of a roll, best first. The most practised one also weighs every answer to its six best plays. */
+export function ponder(stop: number, net: Net, b: Board, side: number, x1: number, x2: number): Ranked[] {
+  const first = rank(net, b, side, x1, x2);
+  if (stop < PRACTICE.length - 1 || first.length === 1 || first[0]!.chance === 1) return first;
+  plays.list(b, side, x1, x2);
+  const close = first.slice(0, CLOSE).map(({ play }) => ({ play, after: plays.boards.slice(play * 50, play * 50 + 50) }));
+  return [...close.map(({ play, after }) => ({ play, chance: 1 - beforeRoll(net, after, side ^ 1) })).sort((p, q) => q.chance - p.chance || p.play - q.play), ...first.slice(CLOSE)];
 }

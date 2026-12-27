@@ -62,8 +62,8 @@ function readLine(s: Session, ply: number, moves: number[], most: number): { tex
 export function expected(s: Session) {
   const b = s.base(), step = s.steps().at(-1), t = s.thought();
   if (s.id === 'backgammon' || s.you() === 'both' || !s.live()) return null;
-  if (s.thinking() && step) return { ...readLine(s, b.ply, step.line, 5), score: step.score, positions: step.positions, depth: step.depth, limit: LEVELS[s.level()]!.positions };
-  if (t && t.ply + 1 === b.ply) return { ...readLine(s, b.ply, t.of.line.slice(1), 4), score: t.of.score, positions: t.of.positions, depth: t.of.depth, limit: LEVELS[s.level()]!.positions };
+  if (s.thinking() && step) return { ...readLine(s, b.ply, step.line, 5), score: step.score, positions: step.positions, depth: step.depth, limit: LEVELS[s.id][s.level()]!.positions };
+  if (t && t.ply + 1 === b.ply) return { ...readLine(s, b.ply, t.of.line.slice(1), 4), score: t.of.score, positions: t.of.positions, depth: t.of.depth, limit: LEVELS[s.id][s.level()]!.positions };
   return null;
 }
 

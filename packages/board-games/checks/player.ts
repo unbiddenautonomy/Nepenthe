@@ -2,13 +2,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { Page } from 'playwright-core';
-import { Backgammon, Checkers, Chess, LEVELS, open, rank, search, toLink, unpack, type GameId, type Side } from '@nepenthe/board-core';
+import { Backgammon, Checkers, Chess, LEVELS, open, PRACTICE, ponder, search, toLink, unpack, type GameId, type Side } from '@nepenthe/board-core';
 import { outward } from '../src/follow.ts';
 
 const net = (games: number) => unpack(new Uint8Array(readFileSync(new URL(`../../board-core/nets/practice-${games}.bin`, import.meta.url))));
-const nets = [net(100), net(10_000), net(300_000)];
+const nets = PRACTICE.map(net);
 type Game = Chess | Checkers | Backgammon;
-const answer = (t: Game, level: number, seed: number) => (t instanceof Backgammon ? rank(nets[level]!, t.board, t.side, ...t.roll)[0]!.play : search(t, LEVELS[level]!, seed).move);
+const answer = (t: Game, level: number, seed: number) => (t instanceof Backgammon ? ponder(level, nets[level]!, t.board, t.side, ...t.roll)[0]!.play : search(t, LEVELS[t.id][level]!, seed).move);
 /** The places to press for a move: the piece, then every stop. */
 const presses = (t: Game, m: number) => (t instanceof Backgammon ? t.plays()[m]!.hops.map((h) => [outward(t.side, h.from), outward(t.side, h.from - h.die)]) : [t.path(m)]);
 

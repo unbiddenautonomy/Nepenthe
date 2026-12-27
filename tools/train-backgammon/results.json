@@ -54,5 +54,29 @@
         "300000 v 100000": 0.5276
       }
     }
-  ]
+  ],
+  "master": {
+    "games": 2000000,
+    "units": 160,
+    "seed": 2,
+    "wins": {
+      "2000000 v 300000": 0.5522
+    },
+    "ahead": {
+      "gamesPerPairing": 1600,
+      "2000000 v 300000": 0.6194
+    },
+    "gnuBackgammon": {
+      "what": "Single games against GNU Backgammon 1.07 without look-ahead, and its own grade of each move, looking two rolls ahead, in thousandths of a point lost",
+      "gamesPerPairing": 800,
+      "300000": {
+        "won": 0.3975,
+        "lost per move": 13.3
+      },
+      "2000000": {
+        "won": 0.4588,
+        "lost per move": 6.7
+      }
+    }
+  }
 }

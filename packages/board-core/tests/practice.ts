@@ -6,10 +6,10 @@ import { unpack } from '../src/net.ts';
 
 export const file = (games: number) => new Uint8Array(readFileSync(new URL(`../nets/practice-${games}.bin`, import.meta.url)));
 
-/** Two saved players meet 10,000 times. The better one must win 60%, and as often as results.json says. */
-export function beats(better: number, worse: number) {
-  const said = results.seeds.find((s) => s.seed === results.shipped)!.wins as Record<string, number>;
-  const share = match(unpack(file(better)), unpack(file(worse)), 10_000, 99);
-  assert.ok(share >= 0.6, `${share}`);
+/** Two saved players meet. The better one must win its share, and as often as results.json says. */
+export function beats(better: number, worse: number, least = 0.6, games = 10_000) {
+  const said: Record<string, number> = { ...results.seeds.find((s) => s.seed === results.shipped)!.wins, ...results.master.wins };
+  const share = match(unpack(file(better)), unpack(file(worse)), games, 99);
+  assert.ok(share >= least, `${share}`);
   assert.ok(Math.abs(share - said[`${better} v ${worse}`]!) < 0.02, `${share} is not what results.json says`);
 }

@@ -26,7 +26,7 @@ test('a chess game of 80 moves a side fits in a short link', () => {
 test('a link that was cut, changed or made by another version is refused in words', () => {
   const link = toLink(some('chess', 4, 40));
   assert.throws(() => fromLink(link.slice(0, -4)), LinkError);
-  assert.throws(() => fromLink('D' + link.slice(1)), /different version/);
+  assert.throws(() => fromLink('B' + link.slice(1)), /different version/);
   assert.throws(() => fromLink('hello there'), LinkError);
   assert.throws(() => fromLink(''), LinkError);
 });

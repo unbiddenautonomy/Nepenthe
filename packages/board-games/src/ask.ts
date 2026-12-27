@@ -12,5 +12,3 @@ export type Ask =
   | { do: 'fortune'; turns: Turn[] };
 export type Answer = { think: Thought; play: Ranked[]; all: Ranked[][]; fortune: Fortune[] };
 export type Told = { id: number; step: Step } | { id: number; done: Answer[keyof Answer] } | { id: number; failed: string };
-/** The three amounts of practice on the dial, in games. */
-export const PRACTICE = [100, 10_000, 300_000];

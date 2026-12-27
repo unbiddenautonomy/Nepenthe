@@ -18,12 +18,14 @@ export interface Listener {
 export interface Files { thread: string; kit: string }
 
 /** What a browser that does not report its delay is taken to have, in seconds. */
-const USUAL_DELAY = 0.02, HUSH = 400, RING = 3000, LIKELY_RATES = [48000, 44100];
+const USUAL_DELAY = 0.02, SOON = 0.05, LATER = 0.4, HUSH = 400, RING = 3000, LIKELY_RATES = [48000, 44100];
 export class Player {
   state: PlayerState = 'silent';
   private readonly files: Files; private readonly listener: Listener;
   private context: AudioContext | null = null; private node: AudioWorkletNode | null = null; private setting: Promise<void> | null = null;
   private wants: Asked | null = null; private silent: readonly Hand[] = []; private on = false; private timer = 0;
+  /** How far the sound being heard is ahead of the wall clock, and when that was last asked. */
+  private lag: { asked: number; since: number; ahead: number } | null = null;
   /** Whether the sound thread has still to hear of the last track asked for. */
   private owed = false;
   private helper: Worker | null = null; private readonly kits = new Map<number, Promise<Kit>>();
@@ -76,12 +78,17 @@ export class Player {
 
   /** The moment being heard now, on the same clock as each step's `at`. The sound still has to travel to the speakers. */
   heard(): number {
-    const c = this.context;
+    const c = this.context, wall = performance.now() / 1000;
     if (!c) return 0;
-    const stamp = c.getOutputTimestamp?.();
-    // The stamp is what the speakers are playing. It moves in jumps on some devices, so time since it was taken is added.
-    if (stamp?.contextTime && stamp.performanceTime && c.state === 'running') { const t = stamp.contextTime + (performance.now() - stamp.performanceTime) / 1000; if (t <= c.currentTime && t > c.currentTime - 1) return t; }
-    return c.currentTime - (c.outputLatency || c.baseLatency || USUAL_DELAY);
+    if (c.state !== 'running') { this.lag = null; return c.currentTime; }
+    // Asking the device is slow in some browsers and its answers move in jumps, so the wall clock carries on in between.
+    if (!this.lag || wall - this.lag.asked > (wall - this.lag.since < 1 ? SOON : LATER)) {
+      const stamp = c.getOutputTimestamp?.(), told = stamp?.contextTime && stamp.performanceTime ? stamp.contextTime + wall - stamp.performanceTime / 1000 : 0;
+      const at = told && told <= c.currentTime && told > c.currentTime - 1 ? told : c.currentTime - (c.outputLatency || c.baseLatency || USUAL_DELAY), ahead = at - wall;
+      const near = this.lag && wall - this.lag.since >= 1 && Math.abs(ahead - this.lag.ahead) < 0.04;
+      this.lag = { asked: wall, since: this.lag?.since ?? wall, ahead: near ? this.lag!.ahead + (ahead - this.lag!.ahead) * 0.2 : ahead };
+    }
+    return wall + this.lag.ahead;
   }
 
   private be(state: PlayerState): void { if (state !== this.state) { this.state = state; this.listener.state?.(state); } }

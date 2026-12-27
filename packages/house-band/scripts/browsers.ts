@@ -51,7 +51,7 @@ async function visit(name: Name, browser: Browser, url: string): Promise<void> {
   await page.evaluate(() => {
     const { band } = window as unknown as { band: { listener: { step(s: { at: number; number: number }): void }; heard(): number } }, own = band.listener.step, w = window as unknown as { tapped: number; first: number; steps: number };
     w.steps = 0; document.addEventListener('click', () => { w.tapped = performance.now(); w.first = 0; }, true);
-    band.listener.step = (s) => { w.steps++; own(s); if (!w.first) { const look = () => { if (band.heard() >= s.at) w.first ||= performance.now(); else setTimeout(look, 2); }; look(); } };
+    band.listener.step = (s) => { w.steps++; own(s); if (!w.first) { const look = () => { if (band.heard() >= s.at) w.first ||= performance.now(); else setTimeout(look, 4); }; look(); } };
   });
   const state = () => page.evaluate(() => { const w = window as unknown as { band: Player; tapped: number; first: number; steps: number }; return { state: w.band.state, wait: Math.round(w.first - w.tapped), steps: w.steps, name: document.getElementById('name')!.textContent, work: document.getElementById('work')!.textContent, where: document.querySelector('#parts [aria-current=true]')?.textContent ?? '', yours: document.querySelectorAll('#sheet [aria-pressed=true]').length, hash: location.hash }; });
   await page.click('#play'); await page.waitForTimeout(3000);

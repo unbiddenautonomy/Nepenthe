@@ -26,9 +26,8 @@ const RULES: readonly [(g: Told) => boolean, (g: Told, limits: Limits) => string
   [(g) => g.air >= 0.25, (g, limits) => `It springs along, with every foot off the ground ${percent(g.air)} of the time${free(limits)}.`],
   [() => true, (g) => `It keeps a foot on the ground ${percent(1 - g.air)} of the time.`],
 ];
-/** And what ended its run, if anything did. */
-const ENDS = { fall: 'It fell', landing: 'It landed too hard' } as const;
-export const sentenceOf = (gait: Told, limits: Limits = FREE): string => `${RULES.find(([fits]) => fits(gait))![1](gait, limits)}${gait.ended ? ` ${ENDS[gait.ended]} after ${(gait.steps * SPEC.world.dt).toFixed(1)} seconds.` : ''}`;
+/** And that it fell, if that ended its run. */
+export const sentenceOf = (gait: Told, limits: Limits = FREE): string => `${RULES.find(([fits]) => fits(gait))![1](gait, limits)}${gait.ended ? ` It fell after ${(gait.steps * SPEC.world.dt).toFixed(1)} seconds.` : ''}`;
 
 /** What a lesson offers to be measured. */
 interface Lesson { readonly brains: ReadonlyMap<number, Float32Array>; readonly worlds: readonly Laid[]; worldAt(g: number): Laid; readonly showing: { generation: number; at: number } | null }

@@ -3,11 +3,11 @@
   "runs": 720,
   "core_hours": 30.5,
   "bars": {
-    "runs": 1140,
-    "core_hours": 24.9
+    "runs": 1080,
+    "core_hours": 23.7
   },
   "recording_minutes": 1496,
-  "github_minutes": 490,
+  "github_minutes": 519,
   "gpu_hours": 0,
   "dollars": 0,
   "days": 1

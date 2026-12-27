@@ -20,7 +20,7 @@ const airWords = (air: number): string => (air === FREE.air ? 'Air as built' : a
 export const STOP_WORDS = {
   energy: (energy: Limits['energy']) => (energy === null ? ['Endless', 'Energy costs it nothing.'] : [`${energy} a second`, `It comes back fast enough for ${energy} body lengths a second, at an energy per distance of 1. Whoever spends more grows weak until it has rested.`]),
   weight: (weight: number) => (weight === FREE.weight ? ['As built', 'It is very strong for its weight, as only a tiny animal is.'] : [`${heavier(weight)}× as heavy`, `To a muscle, a larger body is a stronger pull of the ground: here ${weight}, and ${FREE.weight} as built.`]),
-  fragility: (fragility: Limits['fragility']) => ([['Unbreakable', 'Falls cost it nothing.'], ['A fall ends its run', 'A fall is anything but a foot on the floor.'], ['So does a hard landing', 'Hard is faster than after a drop of half its height.']] as const)[fragility],
+  fragility: (fragility: Limits['fragility']) => ([['Unbreakable', 'Falls cost it nothing.'], ['A fall ends its run', 'A fall is anything but a foot on the floor.']] as const)[fragility],
   air: (air: number) => [air === FREE.air ? 'As built' : (AIRS[air] ?? 'Thinner'), air === 1 ? 'It takes nothing from a speed.' : `It takes half of any speed in ${((SPEC.world.dt * Math.log(0.5)) / Math.log(air)).toFixed(1)} seconds.`],
   joints: (joints: number) => (joints ? [joints === STOPS.joints[1] ? 'Rub a little' : 'Rub', 'A swing in the body dies out at once.'] : ['As built', 'Nothing rubs in them, and the body swings like the springs it is made of.']),
   grip: (grip: number) => [`${100 * grip}%`, grip === 1 ? 'All that the floor has.' : 'Its feet slip.'],
@@ -32,7 +32,7 @@ export function changes(was: World, now: World): string[] {
   if (floor !== floorWords(was.ground.floor)) words.push(floor);
   if (a.energy !== b.energy) words.push(b.energy === null ? 'Endless energy' : `Energy ${b.energy}`);
   if (a.weight !== b.weight) words.push(b.weight === FREE.weight ? 'Weight as built' : `Weight ${heavier(b.weight)}×`);
-  if (a.fragility !== b.fragility) words.push(['Unbreakable', 'Falls count', 'Hard landings count'][b.fragility]!);
+  if (a.fragility !== b.fragility) words.push(b.fragility ? 'Falls count' : 'Unbreakable');
   if (a.shoves !== b.shoves) words.push(b.shoves ? 'Shoves' : 'No shoves');
   if (a.air !== b.air) words.push(airWords(b.air));
   if (a.joints !== b.joints) words.push(b.joints ? 'Joints rub' : 'Joints as built');
@@ -50,6 +50,6 @@ export const SETTING_NAMES: Readonly<Record<Kind, string>> = { free: 'As built',
 export function inShort(id: string, world: Pick<World, 'limits' | 'pull'>): string {
   const setting = settingOf(id, world), { energy, weight, fragility, shoves, air, joints, grip } = world.limits;
   if (setting === 'free') return SETTING_NAMES.free;
-  const parts = [energy === null ? 'endless energy' : `energy ${energy} a second`, weight === FREE.weight ? 'weight as built' : `${heavier(weight)}× as heavy`, ['unbreakable', 'a fall ends its run', 'a fall or a hard landing ends its run'][fragility]!, ...(shoves ? ['shoves'] : []), ...(air === FREE.air ? [] : [airWords(air).toLowerCase()]), ...(joints ? ['joints that rub'] : []), ...(grip === 1 ? [] : [`${100 * grip}% of the grip`]), ...(world.pull ? ['not all muscles whole'] : [])];
+  const parts = [energy === null ? 'endless energy' : `energy ${energy} a second`, weight === FREE.weight ? 'weight as built' : `${heavier(weight)}× as heavy`, fragility ? 'a fall ends its run' : 'unbreakable', ...(shoves ? ['shoves'] : []), ...(air === FREE.air ? [] : [airWords(air).toLowerCase()]), ...(joints ? ['joints that rub'] : []), ...(grip === 1 ? [] : [`${100 * grip}% of the grip`]), ...(world.pull ? ['not all muscles whole'] : [])];
   return `${setting ? SETTING_NAMES[setting] : 'Your own'}: ${parts.join(', ')}`;
 }

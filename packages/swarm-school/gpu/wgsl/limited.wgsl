@@ -1,9 +1,8 @@
-// The same steps for a creature whose run can end: when it falls, or when it lands too hard. It may weigh more, be
-// shoved, grow weak when its energy is spent, and live in another air and with other joints. This is a program of its own
-// so that a free creature does not pay for any of it.
+// The same steps for a creature whose run can end when it falls. It may weigh more, be shoved, grow weak when its energy
+// is spent, and live in another air and with other joints. This is a program of its own so that a free creature does not
+// pay for any of it.
 struct Limits {
   fall: f32,       // what gravity adds to a downward speed in one step
-  hard: f32,       // the square of the speed at which a landing is too hard
   top: f32,        // the highest point at rest
   air: f32,        // what the air leaves of a speed after a step
   store: f32,      // the work that a full store of energy pays for
@@ -76,8 +75,8 @@ var<private> before: array<f32, MOST_SPRINGS>;    // how far each muscle had got
       var spot = spot_of(next.x);
       var cell = ground[spot.cell];
       if (next.y < cell.x + cell.y * spot.into) {
-        // A fall, or a landing: what counts is the speed that the point arrives with, and a pressed foot has none.
-        if (((limits.feet >> p) & 1u) == 0u || (speed[p].y < 0f && speed[p].y * speed[p].y > limits.hard)) { broken = true; }
+        // A fall is a point on the floor that is no foot.
+        if (((limits.feet >> p) & 1u) == 0u) { broken = true; }
         let into = v.x * cell.z + v.y * cell.w;
         if (into < 0f) {
           let along = (v.x * cell.w - v.y * cell.z) * slide_of(spot.cell);

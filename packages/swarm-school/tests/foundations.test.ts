@@ -118,8 +118,8 @@ test('a link carries every world that the bars can make, and each muscle as it i
   let at = 0;
   // Every stop of each bar, together with many of the others.
   const pick = <T,>(stops: readonly T[], by: number): T => stops[Math.floor(at / by) % stops.length]!;
-  for (; at < 7 * 5 * 3 * 5 * 3 * 4 * 2; at += 11) {
-    const body = randomBody(at), limits = { weight: pick(STOPS.weight, 1), energy: pick(STOPS.energy, 7), fragility: pick(STOPS.fragility, 35), air: pick(STOPS.air, 105), joints: pick(STOPS.joints, 525), grip: pick(STOPS.grip, 1575), shoves: pick([false, true], 6300) }, { muscles } = frameOf(body), pull = at % 3 ? Float32Array.from({ length: muscles }, (_, m) => [STRENGTH.whole, STRENGTH.weak, STRENGTH.slack][(m + at) % 3]!) : null;
+  for (; at < 7 * 5 * 2 * 5 * 3 * 4 * 2; at += 11) {
+    const body = randomBody(at), limits = { weight: pick(STOPS.weight, 1), energy: pick(STOPS.energy, 7), fragility: pick(STOPS.fragility, 35), air: pick(STOPS.air, 70), joints: pick(STOPS.joints, 350), grip: pick(STOPS.grip, 1050), shoves: pick([false, true], 4200) }, { muscles } = frameOf(body), pull = at % 3 ? Float32Array.from({ length: muscles }, (_, m) => [STRENGTH.whole, STRENGTH.weak, STRENGTH.slack][(m + at) % 3]!) : null;
     const shared = { floor: { kind: 'ice' }, points: body.points, springs: body.springs, brain: null, limits, pull } as const, read = readLink(writeLink(shared));
     assert.ok(read.ok, read.ok ? '' : read.says); assert.deepEqual(read.shared, { ...shared, pull: pull?.some((n) => n !== 1) ? pull : null });
   }

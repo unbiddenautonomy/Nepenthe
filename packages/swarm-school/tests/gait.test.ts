@@ -4,7 +4,7 @@ import { frameOf, type Body } from '../core/body.ts';
 import { brainSize } from '../core/brain.ts';
 import { fallsWhenShoved, feetOf, gaitOf, gauge, pushOf } from '../core/gait.ts';
 import { groundOf } from '../core/ground.ts';
-import { MARK, marksAt, PLACE, rest, runnerFor, STEP, stateSize } from '../core/sim.ts';
+import { PLACE, rest, runnerFor, STEP, stateSize } from '../core/sim.ts';
 import { FREE, STRENGTH, worldOf } from '../core/world.ts';
 import { sentenceOf } from '../room/gait.ts';
 import { changes, inShort, settingOf } from '../room/words.ts';
@@ -89,15 +89,8 @@ test('a change has a name of its own on the graphs', () => {
   assert.equal(settingOf('hound', worldOf(ground)), 'free'); assert.equal(settingOf('hound', worldOf(ground, likeAnAnimal('hound'))), 'animal'); assert.equal(settingOf('hound', worldOf(ground, { ...likeAnAnimal('hound'), weight: 7 })), null);
   assert.equal(inShort('hound', worldOf(ground, likeAnAnimal('hound'))), `Like an animal: energy 1.5 a second, ${likeAnAnimal('hound').weight / FREE.weight}× as heavy, a fall ends its run, thin air, joints that rub`);
 });
-test('what ended a run is told apart: a body on the floor, or a hard landing', () => {
-  const frame = frameOf(dog), brain = champion;
-  const under = (limits: object) => worldOf(ground, { ...FREE, weight: 48, ...limits });
-  const endOf = (limits: object) => gaitOf(frame, under(limits), 'network', brain).ended;
+test('a run that a fall ended says so', () => {
+  const endOf = (limits: object) => gaitOf(frameOf(dog), worldOf(ground, { ...FREE, weight: 48, ...limits }), 'network', champion).ended;
   // A brain that learned to bound without weight, in a body that is ten times as heavy.
   assert.equal(endOf({}), null); assert.equal(endOf({ fragility: 1 }), 'fall');
-  // A heavy creature that is dropped from above its own height lands on its feet, and that is too hard.
-  const state = new Float32Array(stateSize(frame, 1)), next = new Float32Array(state.length), feel = gauge(frame, under({ fragility: 2 }), 10), fast = -2 * Math.sqrt(48 * Math.max(...frame.y));
-  rest(frame, state, 0); for (let p = 0; p < frame.points; p++) state[p * PLACE + 3] = fast;
-  feel.add(state); next.set(state); for (let p = 0; p < frame.points; p++) next[p * PLACE + 3] = 0; next[marksAt(frame) + MARK.over] = 1;
-  feel.add(next); assert.equal(feel.read().ended, 'landing');
 });

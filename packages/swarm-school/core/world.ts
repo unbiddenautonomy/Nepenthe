@@ -15,8 +15,8 @@ export interface Limits {
    * end. A creature has a store of it, and one that spends more than comes back grows weak until it has rested.
    */
   energy: number | null;
-  /** 0: unbreakable. 1: a fall ends the run, which is a point that is no foot touching the floor. 2: a hard landing ends it too. */
-  fragility: 0 | 1 | 2;
+  /** 0: unbreakable. 1: a fall ends the run, which is a point that is no foot touching the floor. */
+  fragility: 0 | 1;
   /** The world's gravity. A heavier world is the same thing to a muscle as a larger animal. */
   weight: number;
   /** Four shoves a walk, at moments that a creature cannot know. */
@@ -37,7 +37,7 @@ export const isFree = (limits: Limits): boolean => alike(limits, FREE);
 export const STRENGTH = { whole: 1, weak: f32(1 / 3), slack: 0 } as const;
 /** Where each bar stops. */
 export const STOPS = {
-  energy: [null, 3, 1.5, 1, 0.5], weight: [SPEC.world.gravity, 7, 12, 17, 24, 34, 48], fragility: [0, 1, 2],
+  energy: [null, 3, 1.5, 1, 0.5], weight: [SPEC.world.gravity, 7, 12, 17, 24, 34, 48], fragility: [0, 1],
   /** As built, which takes speed at a rate of 5 a second, then at 2, 1 and 0.2 a second, and none. */
   air: [SPEC.world.drag, 0.9920319148370607, 0.9960079893439915, 0.9992003199146837, 1],
   joints: [0, 0.1, 0.2], grip: [1, 0.3, 0.1, 0.03],
@@ -59,8 +59,6 @@ export const worldAt = (worlds: readonly Laid[], generation: number): Laid | und
 export interface Ends {
   /** The work that a full store of energy pays for, and what comes back in a step. */
   store: number; back: number;
-  /** The square of the speed at which a landing is too hard: that of a drop of half the body's height. */
-  hard: number;
   /** Whether each point is a foot. The other points may not touch the floor of a creature that can fall. */
   foot: Uint8Array;
 }
@@ -72,7 +70,7 @@ export function rubOf({ a, b, springs, points }: Frame, joints: number): Float32
 export function endsOf(frame: Frame, { energy, fragility, weight }: Limits): Ends {
   const one = frame.points * weight * frame.length;
   return {
-    store: energy === null ? Infinity : f32(STORE.lasts * one), back: energy === null ? Infinity : f32(energy * SPEC.world.dt * one), hard: fragility === 2 ? f32(weight * Math.max(...frame.y)) : Infinity,
+    store: energy === null ? Infinity : f32(STORE.lasts * one), back: energy === null ? Infinity : f32(energy * SPEC.world.dt * one),
     foot: Uint8Array.from(frame.y, (y) => (fragility === 0 || y === 0 ? 1 : 0)),
   };
 }

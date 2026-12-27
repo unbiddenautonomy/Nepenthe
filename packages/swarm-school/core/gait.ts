@@ -7,7 +7,7 @@ import type { Frame } from './body.ts';
 import { floorHeight } from './ground.ts';
 import { MARK, marksAt, PLACE, rest, runnerFor, stateSize, STEP } from './sim.ts';
 import { SPEC } from './spec.ts';
-import { endsOf, shovesOf, type Limits, type Shoves, type World } from './world.ts';
+import { shovesOf, type Limits, type Shoves, type World } from './world.ts';
 
 /** How near the floor a point is down, and the body lengths below which energy per distance says nothing. */
 export const GAIT = { near: 0.002, least: 0.1 } as const;
@@ -31,7 +31,7 @@ export interface Gait {
   /** How many steps the run lasted. A limit may have ended it, and then everything above is counted up to that step. */
   steps: number;
   /** What ended it, if anything did. */
-  ended: 'fall' | 'landing' | null;
+  ended: 'fall' | null;
 }
 
 /** The points that touch the floor when the body stands at rest, from hind to fore. */
@@ -54,7 +54,7 @@ export function gauge(frame: Frame, { ground, limits, pull }: World, steps: numb
   const was = new Float32Array(stateSize(frame, 1)), row = Int8Array.from({ length: P }, (_, p) => feet.indexOf(p));
   rest(frame, was, 0);
   const middleX = frame.x.reduce((sum, x) => sum + x, 0) / P, middleY = frame.y.reduce((sum, y) => sum + y, 0) / P;
-  const gravity = limits.weight, { hard } = endsOf(frame, limits); let ended: Gait['ended'] = null;
+  const gravity = limits.weight; let ended: Gait['ended'] = null;
   let work = 0, shaken = 0, air = 0, dragged = 0, leaned = 0, at = 0;
   return {
     add(state) {
@@ -75,8 +75,7 @@ export function gauge(frame: Frame, { ground, limits, pull }: World, steps: numb
       if (!foot) air++;
       if (other) dragged++;
       const jolt = (state[head * PLACE + 3]! - was[head * PLACE + 3]!) / dt;
-      // A landing that was too hard is a foot that came down faster than that, and was stopped.
-      if (state[OVER]) ended = feet.some((p) => { const down = was[p * PLACE + 3]!; return down < 0 && down * down > hard && state[p * PLACE + 3]! > down / 2; }) ? 'landing' : 'fall';
+      if (state[OVER]) ended = 'fall';
       shaken += jolt * jolt; was.set(state.subarray(0, was.length)); at++;
     },
     read() {

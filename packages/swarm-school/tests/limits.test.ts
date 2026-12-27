@@ -73,12 +73,10 @@ test('no creature shakes itself apart at any stop of air and joints, whatever it
 
 /** A box on two feet, dropped with its muscles slack. */
 const box: Body = { v: 1, id: 'box', name: 'Box', points: [[0, 0], [6, 0], [0, 6], [6, 6]], springs: [[0, 1, 1], [0, 2, 0], [1, 3, 0], [2, 3, 0], [0, 3, 0], [1, 2, 0]] };
-test('a fall ends a run that a landing on the feet does not, and a hard landing ends it too', () => {
+test('a fall ends a run that a landing on the feet does not', () => {
   const frame = frameOf(box), high = 0.15, slack = new Float32Array(firstBrain('network', frame, 1).length);
-  const landed = (fragility: 0 | 1 | 2, speed: number, { upside = false, weight = FREE.weight as number } = {}) => walk(frame, slack, under({ fragility, weight }), { start: (state) => { for (let p = 0; p < 4; p++) { if (upside) state[p * PLACE + 1] = high - state[p * PLACE + 1]!; state[p * PLACE + 1]! += 1e-3; state[p * PLACE + 3] = -speed; } } }).over;
+  const landed = (fragility: 0 | 1, speed: number, { upside = false } = {}) => walk(frame, slack, under({ fragility }), { start: (state) => { for (let p = 0; p < 4; p++) { if (upside) state[p * PLACE + 1] = high - state[p * PLACE + 1]!; state[p * PLACE + 1]! += 1e-3; state[p * PLACE + 3] = -speed; } } }).over;
   assert.deepEqual([landed(0, 0), landed(1, 3), landed(1, 0, { upside: true }), landed(0, 0, { upside: true })], [false, false, true, false]);
-  // The speed after a drop of half its height without air. It grows with the weight, because the limit is a height.
-  for (const weight of [4.8, 48]) { const limit = Math.sqrt(weight * high); assert.deepEqual([landed(2, 0.95 * limit, { weight }), landed(2, 1.05 * limit, { weight })], [false, true], `at weight ${weight}`); }
 });
 
 test('weight is gravity, and it makes a creature less strong for its size', () => {

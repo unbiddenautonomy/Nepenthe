@@ -66,7 +66,7 @@ export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: 
   const input = new Float32Array(I), middle = new Float32Array(HIDDEN), signals = new Float32Array(M), pull = new Float32Array(M), target = Float32Array.from(REST);
   const strung = Uint8Array.from(MUSCLE.keys()).filter((s) => MUSCLE[s]! >= 0), STRIDE = stride(frame), MARKS = marksAt(frame);
   // Every line that only a limited run needs stands behind LIMITED, so that a free run goes through the sums it always did.
-  const LIMITED = !isFree(limits), FALL = f32(dt * limits.weight), { store: STORED, back: BACK, hard: HARD, foot: FOOT } = endsOf(frame, limits), HUNGRY = limits.energy !== null, WEAK = f32(STORED * STORE.weak), DRAG = limits.air === FREE.air ? drag : f32(limits.air), RUB = rubOf(frame, limits.joints), slide = slideOf(ground, limits.grip), TOP_Y = Math.max(...frame.y), REACH = strength ? frame.reach.map((r, s) => (MUSCLE[s]! < 0 ? r : f32(r * strength[MUSCLE[s]!]!))) : frame.reach, was = Float32Array.from(REST);
+  const LIMITED = !isFree(limits), FALL = f32(dt * limits.weight), { store: STORED, back: BACK, foot: FOOT } = endsOf(frame, limits), HUNGRY = limits.energy !== null, WEAK = f32(STORED * STORE.weak), DRAG = limits.air === FREE.air ? drag : f32(limits.air), RUB = rubOf(frame, limits.joints), slide = slideOf(ground, limits.grip), TOP_Y = Math.max(...frame.y), REACH = strength ? frame.reach.map((r, s) => (MUSCLE[s]! < 0 ? r : f32(r * strength[MUSCLE[s]!]!))) : frame.reach, was = Float32Array.from(REST);
 
   /** rows x columns of weights at `at`, then one bias a row. Four rows go side by side, which changes the speed and not the sums. */
   const layer = (w: Float32Array, at: number, rows: number, columns: number, from: Float32Array, to: Float32Array) => {
@@ -142,8 +142,8 @@ export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: 
         let nx = f32(x[p]! + f32(DT * u)), ny = f32(y[p]! + f32(DT * v)), place = f32(f32(nx - START) * PER), c = Math.floor(place);
         c = c < 0 ? 0 : c > LAST ? LAST : c;
         if (ny < f32(height[c]! + f32(rise[c]! * f32(place - c)))) {
-          // A fall, or a landing: what counts is the speed that the point arrives with, and a pressed foot has none.
-          if (LIMITED && (!FOOT[p] || (vy[p]! < 0 && f32(vy[p]! * vy[p]!) > HARD))) broken = true;
+          // A fall is a point on the floor that is no foot.
+          if (LIMITED && !FOOT[p]) broken = true;
           const into = f32(f32(u * normalX[c]!) + f32(v * normalY[c]!));
           if (into < 0) {
             const along = f32(f32(f32(u * normalY[c]!) - f32(v * normalX[c]!)) * slide[c]!);

@@ -172,11 +172,11 @@ export class GpuEngine implements Swarm {
     beat.forEach((n, i) => data.setFloat32(16 * (mostPoints + 2 * mostSprings) + 4 * i, n, true));
     return data.buffer;
   }
-  /** Follows runnerFor(). A shader need not know infinity, so a limit that is off is the largest number there is. */
+  /** Follows runnerFor(). Energy without end is a store of 0, of which nothing is ever weak. */
   #limitsData(): ArrayBuffer {
-    const { limits } = this.#world, { store, back, hard, foot } = endsOf(this.#frame, limits), data = new DataView(new ArrayBuffer(64));
-    [f32(SPEC.world.dt * limits.weight), Math.min(hard, f32(3.4e38)), Math.max(...this.#frame.y), f32(limits.air), ...(limits.energy === null ? [0, 0, 0] : [store, back, f32(store * STORE.weak)])].forEach((n, i) => data.setFloat32(4 * i, n, true));
-    data.setUint32(28, foot.reduce((bits, is, p) => bits | (is << p), 0), true);
+    const { limits } = this.#world, { store, back, foot } = endsOf(this.#frame, limits), data = new DataView(new ArrayBuffer(64));
+    [f32(SPEC.world.dt * limits.weight), Math.max(...this.#frame.y), f32(limits.air), ...(limits.energy === null ? [0, 0, 0] : [store, back, f32(store * STORE.weak)])].forEach((n, i) => data.setFloat32(4 * i, n, true));
+    data.setUint32(24, foot.reduce((bits, is, p) => bits | (is << p), 0), true);
     const shoves = limits.shoves ? shovesOf(this.#setup.seed, this.#generation) : null;
     for (let i = 0; i < SHOVE.count; i++) { data.setUint32(32 + 4 * i, shoves ? shoves.at[i]! : NEVER, true); data.setFloat32(48 + 4 * i, shoves ? shoves.push[i]! : 0, true); }
     return data.buffer;

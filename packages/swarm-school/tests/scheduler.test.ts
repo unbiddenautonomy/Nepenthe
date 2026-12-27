@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { Body } from '../core/body.ts';
+import type { Setup, Swarm, Work } from '../core/engine.ts';
+import { groundOf } from '../core/ground.ts';
+import { SPEC } from '../core/spec.ts';
+import { BUDGET } from '../gpu/budget.ts';
+import { Lesson, Planner, type Pair } from '../gpu/scheduler.ts';
+import { CpuEngine } from '../twin/engine.ts';
+
+const body: Body = { v: 1, id: 't', name: 'T', points: [[0, 0], [6, 0], [3, 5]], springs: [[0, 1, 1], [1, 2, 1], [0, 2, 1]] };
+const N = 16, setup = (over: Partial<Setup> = {}): Setup => ({ body, ground: groundOf({ kind: 'flat' }), brain: 'one-layer', method: 'es', n: N, seed: 3, ...over });
+const settle = () => new Promise((go) => setImmediate(go));
+
+/** The twin's real sums with a stopwatch that says whatever a test wants. Answers arrive one frame late, as a GPU's do. */
+class Bench {
+  /** Milliseconds a creature-step, and what making or moving one brain costs. */
+  step: number; brain: number;
+  sent: { work: Work; steps: number; ms: number }[] = []; #late: (() => void)[] = []; #lose!: () => void;
+  constructor(step: number, brain = 20 * step) { this.step = step; this.brain = brain; }
+  swarm(): Swarm { return new Timed(this); }
+  /** A piece of work was sent. Its time is told a frame later. */
+  note(work: Work, steps: number, ms: number, spent: ((ms: number) => void) | null): void { this.sent.push({ work, steps, ms }); if (spent) this.#late.push(() => spent(ms)); }
+  pair(): Pair { return { learner: this.swarm(), replay: this.swarm(), lost: new Promise<void>((go) => { this.#lose = go; }), stepsASecond: 1000 / this.step }; }
+  lose(): void { this.#lose(); }
+  /** One frame: last frame's answers come in, then new work goes out. Returns what was sent. */
+  async frame(lesson: Lesson, now: number) {
+    for (const answer of this.#late.splice(0)) answer();
+    this.sent = []; lesson.frame(now); await settle();
+    return this.sent;
+  }
+}
+class Timed extends CpuEngine {
+  #bench: Bench; #n = N;
+  constructor(bench: Bench) { super(); this.#bench = bench; }
+  override setup(s: Setup): Promise<void> { this.#n = s.n; return super.setup(s); }
+  override step(steps: number): void { super.step(steps); this.#bench.note('step', steps, steps * this.#n * this.#bench.step, this.spent); }
+  override perturb(generation: number): void { super.perturb(generation); this.#bench.note('perturb', 1, this.#n * this.#bench.brain, this.spent); }
+  override update(weights: Float32Array): void { super.update(weights); this.#bench.note('update', 1, this.#n * this.#bench.brain, this.spent); }
+}
+const ms = (sent: readonly { ms: number }[]) => sent.reduce((sum, s) => sum + s.ms, 0);
+
+test('a frame never sends more than its budget, on devices of every speed', async () => {
+  // Creature-steps a second for a swarm of 4,096, folded into the 16 that this test really runs.
+  for (const speed of [2e6, 2e7, 2e8]) {
+    const cost = (1000 / speed) * (4096 / N), bench = new Bench(cost), lesson = new Lesson(async () => bench.pair(), setup());
+    await lesson.start();
+    let whole = 0, most = 0, frames = 700;
+    for (let f = 1; f <= frames; f++) {
+      const sent = await bench.frame(lesson, f * (1000 / 60)), long = sent.some((s) => s.ms > BUDGET.slice + 1e-6 && (s.work !== 'step' || s.steps === SPEC.world.tick));
+      whole += ms(sent); if (!long) most = Math.max(most, ms(sent));
+      assert.ok(sent.every((s) => s.work !== 'step' || s.ms <= BUDGET.most), 'a slice was planned past the most');
+    }
+    assert.equal(lesson.trouble, null);
+    assert.ok(most <= BUDGET.frame + 1e-6, `at ${speed} a frame took ${most.toFixed(2)} ms`);
+    assert.ok(whole / frames <= BUDGET.frame + 1e-6 && whole / frames > BUDGET.frame * 0.5, `at ${speed} the mean frame took ${(whole / frames).toFixed(2)} ms`);
+    assert.ok(lesson.generation > 1, `at ${speed} the learner stood still`);
+  }
+});
+
+test('a device that turns slow is believed at once, and one that is fast again bit by bit', async () => {
+  const cost = 1e-3, bench = new Bench(cost), lesson = new Lesson(async () => bench.pair(), setup());
+  await lesson.start();
+  let now = 0;
+  const run = async (frames: number) => { let most = 0; for (let f = 0; f < frames; f++) most = Math.max(most, ms(await bench.frame(lesson, (now += 1000 / 60)))); return most; };
+  await run(60); bench.step = 3 * cost; bench.brain = 60 * cost;
+  await run(4);
+  assert.ok((await run(200)) <= BUDGET.frame + 1e-6);
+  const slow = lesson.planner.stepsASecond; bench.step = cost; bench.brain = 20 * cost; await run(200);
+  assert.ok(lesson.planner.stepsASecond > 2.7 * slow);
+});
+
+test('a planner that has heard nothing back for two frames sends nothing more', () => {
+  const planner = new Planner(1e6);
+  for (let f = 0; f < 50; f++) { planner.frame(); const steps = planner.slice(256, SPEC.world.episode); if (steps) planner.spend('step', 256, steps); }
+  assert.ok(planner.waiting <= 3 * BUDGET.frame, `${planner.waiting} ms were waiting`);
+  assert.throws(() => { const slow = new Planner(1e5); slow.frame(); slow.slice(4096, 1000); }, /too large/);
+  // One stalled slice is forgiven, and a device that keeps stalling is not.
+  const stalls = new Planner(1e6), send = (took: number) => { stalls.frame(); const steps = stalls.slice(256, 1000); if (steps) stalls.took('step', 256, steps, stalls.spend('step', 256, steps), took); };
+  send(1); send(400); for (let f = 0; f < 40; f++) send(1);
+  assert.ok(stalls.stepsASecond > 5e5);
+  assert.throws(() => { for (let f = 0; f < 200; f++) send(400); }, /too large/);
+});
+
+test('a GPU that stops answering is sent nothing more, not even the replay', async () => {
+  const bench = new Bench(1e-3), lesson = new Lesson(async () => bench.pair(), setup());
+  await lesson.start();
+  let sent = 0;
+  // The answers of each frame are never handed over.
+  for (let f = 1; f <= 200; f++) { bench.sent = []; lesson.frame(f * 16); await settle(); sent += ms(bench.sent); }
+  assert.ok(sent <= 4 * BUDGET.frame, `${sent.toFixed(0)} ms were sent into silence`);
+});
+
+test('nothing runs before Play, while paused or while the page is hidden, and it carries on from the same step', async () => {
+  const bench = new Bench(1e-3), lesson = new Lesson(async () => bench.pair(), setup());
+  assert.deepEqual(await bench.frame(lesson, 16), []);
+  await lesson.start();
+  let now = 100;
+  for (let f = 0; f < 30; f++) await bench.frame(lesson, (now += 16));
+  const { generation } = lesson, at = lesson.showing!.at;
+  lesson.hide(true);
+  for (let f = 0; f < 10; f++) assert.deepEqual(await bench.frame(lesson, (now += 16)), []);
+  lesson.hide(false); lesson.pause();
+  for (let f = 0; f < 10; f++) assert.deepEqual(await bench.frame(lesson, (now += 16)), []);
+  lesson.hide(true); lesson.hide(false);
+  assert.deepEqual(await bench.frame(lesson, (now += 16)), [], 'a page that is shown again must not press Play by itself');
+  assert.equal(lesson.generation, generation); assert.equal(lesson.showing!.at, at);
+  lesson.play();
+  assert.ok((await bench.frame(lesson, (now += 16))).length > 0);
+});
+
+test('the replay keeps its own time on a 60, a 120 and a slow 20 hertz screen, and shows what was scored', async () => {
+  for (const [hertz, lengths] of [[60, 1.2], [120, 1.2], [20, 0.8]] as const) {
+    const bench = new Bench(1e-4), lesson = new Lesson(async () => bench.pair(), setup());
+    await lesson.start();
+    await bench.frame(lesson, 1); const from = lesson.showing!.at;
+    for (let f = 1; f <= hertz; f++) await bench.frame(lesson, 1 + (f * 1000) / hertz);
+    const lived = (lesson.showing!.at - from) * SPEC.world.dt;
+    assert.ok(Math.abs(lived - lengths) < 0.05, `${lived} seconds were shown in one at ${hertz} hertz`);
+    assert.equal(lesson.showing!.generation, 1); assert.equal(lesson.proven, null);
+    for (let f = 1; f <= 4 * hertz; f++) await bench.frame(lesson, 1001 + (f * 1000) / hertz);
+    assert.ok(lesson.showing!.generation > 1);
+  }
+  const bench = new Bench(1e-4), lesson = new Lesson(async () => bench.pair(), setup());
+  await lesson.start();
+  const seen = new Set<number>();
+  for (let f = 1; f < 1500; f++) { await bench.frame(lesson, (f * 1000) / 60); if (lesson.proven) { assert.equal(lesson.proven.same, true); seen.add(lesson.proven.generation); } }
+  assert.ok(seen.size > 4, `only ${seen.size} replays were compared`);
+});
+
+test('a lost device is replaced, and learning carries on from the last checkpoint', async () => {
+  const benches: Bench[] = [], losses: number[] = [], lesson = new Lesson(async (lost) => { losses.push(lost); const b = new Bench(1e-4); benches.push(b); return b.pair(); }, setup({ method: 'random' }));
+  await lesson.start();
+  let now = 0;
+  const until = async (g: number) => { for (let f = 0; f < 5000 && lesson.generation < g; f++) await benches.at(-1)!.frame(lesson, (now += 16)); };
+  await until(11);
+  const before = lesson.curve.slice(0, 8);
+  benches[0]!.lose(); await settle(); await settle();
+  assert.equal(lesson.generation, 9); assert.deepEqual(lesson.curve, before); assert.equal(lesson.playing, true);
+  await until(14);
+  assert.deepEqual(losses, [0, 1]); assert.equal(lesson.trouble, null);
+  // Blind guessing has no momentum to lose, so its curve must be the one that a run without a loss draws.
+  const whole = new Lesson(async () => (benches.push(new Bench(1e-4)), benches.at(-1)!.pair()), setup({ method: 'random' }));
+  await whole.start(); now = 0;
+  for (let f = 0; f < 5000 && whole.generation < 14; f++) await benches.at(-1)!.frame(whole, (now += 16));
+  assert.deepEqual(lesson.curve.slice(0, 13), whole.curve.slice(0, 13));
+});
+
+test('a past generation is rebuilt from its checkpoint, on the floor it ran on', async () => {
+  const bench = new Bench(1e-4), lesson = new Lesson(async () => bench.pair(), setup());
+  await lesson.start();
+  let now = 0;
+  const frames = async (n: number) => { for (let f = 0; f < n; f++) await bench.frame(lesson, (now += 16)); };
+  const until = async (done: () => boolean) => { for (let f = 0; f < 5000 && !done(); f++) await bench.frame(lesson, (now += 16)); };
+  await until(() => lesson.generation >= 6);
+  lesson.setGround(groundOf({ kind: 'steps' }));
+  await until(() => lesson.generation >= 10);
+  lesson.show(5); await frames(1);
+  assert.equal(lesson.showing!.generation, 5);
+  await until(() => lesson.proven?.generation === 5);
+  assert.deepEqual(lesson.proven, { generation: 5, same: true });
+  // And one from after the floor changed.
+  lesson.show(9); await until(() => lesson.proven?.generation === 9);
+  assert.deepEqual(lesson.proven, { generation: 9, same: true });
+});

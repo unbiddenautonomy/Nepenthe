@@ -3,6 +3,7 @@ import type { Body } from '../../packages/swarm-school/core/body.ts';
 import { groundOf } from '../../packages/swarm-school/core/ground.ts';
 import { train } from '../../packages/swarm-school/core/run.ts';
 import { compile, GpuEngine, openDevice } from '../../packages/swarm-school/gpu/engine.ts';
+import { Lesson } from '../../packages/swarm-school/gpu/scheduler.ts';
 import { parity } from '../../packages/swarm-school/gpu/parity.ts';
 
 async function open(workgroup?: number) {
@@ -23,6 +24,26 @@ const checks = {
     const { reached } = await train(engine, { body, ground: groundOf({ kind: 'flat' }), brain: 'network', method: 'es', n, seed }, { generations, untilHalfWalks: true, slice: 100 });
     engine.dispose(); device.destroy();
     return reached;
+  },
+  /** Two clocks on one device: every replay is compared with the learner, and the device is taken away once in the middle. */
+  async lesson(body: Body, n: number, generations: number) {
+    let device: GPUDevice | null = null;
+    const swarms = async () => { const opened = await open(); device = opened.device; return { learner: new GpuEngine(opened.device, opened.pipelines), replay: new GpuEngine(opened.device, opened.pipelines), lost: opened.device.lost, stepsASecond: 5e5 }; };
+    const lesson = new Lesson(swarms, { body, ground: groundOf({ kind: 'flat' }), brain: 'network', method: 'es', n, seed: 11 }), proven = new Map<number, boolean>();
+    let now = 0, lost: { at: number; from: number } | null = null;
+    /** Frames as fast as they come, each telling the lesson that 40 milliseconds passed. */
+    const until = async (done: () => boolean, most = 4000) => { for (let f = 0; f < most && !done() && !lesson.trouble; f++) { lesson.frame((now += 40)); if (lesson.proven) proven.set(lesson.proven.generation, lesson.proven.same); await new Promise((go) => requestAnimationFrame(go)); } };
+    await lesson.start();
+    await until(() => lesson.generation > 10);
+    const at = lesson.generation, before = lesson.curve.slice(0, 8).map((g) => g.median);
+    (device as GPUDevice | null)?.destroy();
+    await until(() => lesson.losses === 1 && lesson.replay !== null);
+    lost = { at, from: lesson.generation };
+    const kept = before.every((m, i) => lesson.curve[i]?.median === m);
+    await until(() => lesson.generation > generations && proven.size > 2);
+    lesson.show(5); await until(() => lesson.proven?.generation === 5);
+    const rebuilt = lesson.proven, result = { proven: [...proven], lost, kept, rebuilt, generation: lesson.generation, trouble: lesson.trouble?.message ?? null };
+    lesson.dispose(); return result;
   },
 };
 export type Checks = typeof checks;

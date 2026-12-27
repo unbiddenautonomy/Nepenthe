@@ -1,7 +1,7 @@
 /** The CPU twin as an engine. It is what the shaders are compared with, and what records the Board. */
 import { firstBrain } from '../core/brain.ts';
 import { frameOf, type Frame } from '../core/body.ts';
-import type { Engine, Setup } from '../core/engine.ts';
+import type { Setup, Swarm } from '../core/engine.ts';
 import type { Ground } from '../core/ground.ts';
 import { freshAdam, moveMiddle, perturbPair, type Adam } from '../core/learners.ts';
 import { rest, runnerFor, score, stateSize, STEP, type Rules, type Runner } from '../core/sim.ts';
@@ -10,8 +10,10 @@ import { SPEC } from '../core/spec.ts';
 /** Where a method starts. Blind guessing starts from a guess as wide as the rest of its guesses. */
 export const startOf = (s: Setup, frame: Frame): Float32Array => firstBrain(s.brain, frame, s.seed, s.method === 'random' ? SPEC.learner.random.spread : SPEC.brain.start);
 
-export class CpuEngine implements Engine {
+export class CpuEngine implements Swarm {
   readonly kind = 'cpu';
+  /** For whoever holds the clock. The twin has none, so it never calls this itself. */
+  spent: ((milliseconds: number) => void) | null = null;
   /** Open for tests and for the replay, which copies them. */
   brains = new Float32Array(0); state = new Float32Array(0); at = 0;
   #setup!: Setup; #frame!: Frame; #middle!: Float32Array; #adam!: Adam; #run!: Runner; #ground!: Ground; #rules: Rules;
@@ -27,6 +29,7 @@ export class CpuEngine implements Engine {
     this.reset();
   }
   setGround(g: Ground): void { this.#ground = g; }
+  take(from: CpuEngine): void { this.brains.set(from.brains.subarray(0, this.brains.length)); this.#ground = from.#ground; }
   perturb(generation: number): void { for (let p = 0; p < this.#setup.n / 2; p++) perturbPair(this.#setup.method, this.#middle, this.brains, this.#setup.seed, generation, p); }
   reset(): void {
     this.#run = runnerFor(this.#frame, this.#ground, this.#setup.brain, {}, this.#rules); this.at = 0;

@@ -34,3 +34,14 @@ export interface Engine {
   setMiddle(brain: Float32Array): void;
   dispose(): void;
 }
+
+/** The pieces of work that the scheduler plans. `show` is a step of the replay. */
+export type Work = 'step' | 'show' | 'perturb' | 'update';
+
+/** An engine that the scheduler can drive. */
+export interface Swarm extends Engine {
+  /** Told how many milliseconds the next piece of work took, once that is known. */
+  spent: ((milliseconds: number) => void) | null;
+  /** Takes over the brains of another swarm on the same device, as many as fit, and its floor from its next reset on. */
+  take(from: this): void;
+}

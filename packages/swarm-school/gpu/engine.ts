@@ -1,7 +1,7 @@
 /** The swarm on the visitor's GPU, behind the same interface as the twin. */
 import { brainSize, metronome } from '../core/brain.ts';
 import { frameOf, type Frame } from '../core/body.ts';
-import type { Engine, Setup } from '../core/engine.ts';
+import type { Setup, Swarm } from '../core/engine.ts';
 import type { Ground } from '../core/ground.ts';
 import { spreadOf, UPDATE, warmUp } from '../core/learners.ts';
 import { stride } from '../core/sim.ts';
@@ -35,13 +35,14 @@ export async function compile(device: GPUDevice, workgroup?: number): Promise<Pi
   return Object.fromEntries(made) as Pipelines;
 }
 
-export class GpuEngine implements Engine {
+export class GpuEngine implements Swarm {
   readonly kind = 'gpu';
+  spent: ((milliseconds: number) => void) | null = null;
   readonly device: GPUDevice;
   readonly workgroup: number;
   readonly clock: GpuClock;
   at = 0;
-  #pipelines: Pipelines; #setup!: Setup; #frame!: Frame; #size = 0; #waiting: Ground | null = null; #fades = { fade1: 1, fade2: 1 };
+  #pipelines: Pipelines; #setup!: Setup; #frame!: Frame; #size = 0; #ground!: Ground; #waiting = false; #fades = { fade1: 1, fade2: 1 };
   #buffers: Record<string, GPUBuffer> = {}; #binds!: Record<Program, GPUBindGroup>;
 
   constructor(device: GPUDevice, pipelines: Pipelines, workgroup = 64) { this.device = device; this.#pipelines = pipelines; this.workgroup = workgroup; this.clock = new GpuClock(device); }
@@ -72,7 +73,14 @@ export class GpuEngine implements Engine {
     this.setMiddle(startOf(s, frame)); this.setGround(s.ground); this.reset();
   }
 
-  setGround(g: Ground): void { this.#waiting = g; }
+  setGround(g: Ground): void { this.#ground = g; this.#waiting = true; }
+
+  take(from: GpuEngine): void {
+    const encoder = this.device.createCommandEncoder(), to = this.#buffers['brains']!;
+    encoder.copyBufferToBuffer(from.#buffers['brains']!, 0, to, 0, to.size);
+    this.device.queue.submit([encoder.finish()]);
+    this.setGround(from.#ground);
+  }
 
   perturb(generation: number): void {
     const { method, n } = this.#setup, noise = new DataView(new ArrayBuffer(16));
@@ -82,7 +90,7 @@ export class GpuEngine implements Engine {
   }
 
   reset(): void {
-    if (this.#waiting) { this.#write('ground', groundData(this.#waiting)); this.#waiting = null; }
+    if (this.#waiting) { this.#write('ground', groundData(this.#ground)); this.#waiting = false; }
     this.at = 0;
     this.#dispatch('reset', Math.ceil(this.#setup.n / this.workgroup));
   }
@@ -139,10 +147,13 @@ export class GpuEngine implements Engine {
 
   #write(name: string, data: ArrayBuffer): void { this.device.queue.writeBuffer(this.#buffers[name]!, 0, data); }
   #dispatch(program: Program, x: number, y = 1, timing?: Timing): void {
+    const spent = program === 'reset' ? null : this.spent;
+    if (spent) timing ??= this.clock.time();
     const encoder = this.device.createCommandEncoder(), pass = encoder.beginComputePass(timing?.pass);
     pass.setPipeline(this.#pipelines[program]); pass.setBindGroup(0, this.#binds[program]); pass.dispatchWorkgroups(x, y); pass.end();
     timing?.close(encoder);
     this.device.queue.submit([encoder.finish()]);
+    if (spent) void timing!.took().then(spent, () => {});
   }
   #bodyData(): ArrayBuffer {
     const { mostPoints, mostSprings } = SPEC.body, f = this.#frame, beat = metronome(this.#setup?.brain ?? 'network'), data = new DataView(new ArrayBuffer(16 * (mostPoints + 2 * mostSprings) + beat.byteLength));

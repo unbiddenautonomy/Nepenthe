@@ -6,7 +6,7 @@ Thousands of point-and-spring creatures learn to walk on the visitor's own GPU. 
 | --- | --- |
 | `core` | The world, the brains, the noise, the floors and the links, as plain arithmetic. `spec.ts` holds every constant once. `sim.ts` is the reference the shaders are tested against |
 | `twin` | The same world as an engine on the processor. It records every published number, and it is what a visitor without WebGPU gets |
-| `gpu` | The same world as an engine on the GPU, in four programs. `constants.ts` writes their constants from `spec.ts`, and `parity.ts` checks them against the twin |
+| `gpu` | The same world as an engine on the GPU, in four programs. `constants.ts` writes their constants from `spec.ts`, and `parity.ts` checks them against the twin. `scheduler.ts` shares each frame between the learner and the replay, on either engine |
 | `exploits` | Creatures that found a hole in the rules, saved with the rules they broke before the hole was closed |
 | `golden` | Where twelve random creatures end an episode, to the bit. A change to the world's arithmetic fails a check |
 | `zoo` | The house creatures, and the body every speed is measured on |

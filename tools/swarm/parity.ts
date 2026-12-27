@@ -27,4 +27,9 @@ await withPage(html, async (page) => { for (const seed of seeds) ours.push((awai
 await onEveryCore<Job, RunRecord>(new URL('./learn.ts', import.meta.url), seeds.map((seed) => ({ body: kite, floor: { kind: 'flat' }, brain: 'network', method: 'es', n: N, seed, generations: LIMIT, untilHalfWalks: true, checkpoints: false })), (r) => { theirs[r.seed - 1] = r.reached ?? LIMIT + 1; });
 const [low, high] = middleHalf(ours), [from, to] = middleHalf(theirs);
 say(low <= to && from <= high, `Learning over ${SEEDS} seeds of ${N}: the middle half of the runs walk at generations ${low} to ${high} on the GPU, and ${from} to ${to} on the twin. ${ours.filter((g, i) => g === theirs[i]).length} of ${SEEDS} seeds walk at the very same generation. ${seconds(learning)}`);
+// The learner and its replay side by side, with the device taken away once.
+const two = performance.now(), { proven, lost, kept, rebuilt, generation, trouble } = await withPage(html, (page) => page.evaluate((b) => checks.lesson(b, 64, 16), kite));
+say(proven.length > 2 && proven.every(([, same]) => same), `Two clocks: ${proven.length} replays had the learner's scores to the bit, for generations ${proven.map(([g]) => g).join(', ')}. ${seconds(two)}`);
+say(rebuilt?.generation === 5 && rebuilt.same, `Generation 5, rebuilt from its checkpoint at generation ${generation}: ${rebuilt?.same ? 'the same scores to the bit' : 'different scores'}`);
+say(!trouble && kept && lost.from === 9, `The device was taken away at generation ${lost.at}, and learning went on from generation ${lost.from}${trouble ? `. Then: ${trouble}` : ''}`);
 process.exitCode = good ? 0 : 1;

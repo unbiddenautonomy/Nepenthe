@@ -15,6 +15,8 @@ import { GpuEngine, type Pipelines } from './engine.ts';
 
 export interface Check { name: string; ok: boolean; found: string }
 const N = 256, EPISODE = SPEC.world.episode;
+/** Swarms of N that the medians of whole episodes are taken over. */
+const DRAWS = 8;
 
 /** The furthest apart that two lists get, leaving out what `skip` says. */
 const furthest = (a: Float32Array, b: Float32Array, skip: (i: number) => boolean = () => false): number => { let most = 0; for (let i = 0; i < a.length; i++) if (!skip(i)) most = Math.max(most, Math.abs(a[i]! - b[i]!)); return a.length === b.length ? most : Infinity; };
@@ -68,14 +70,21 @@ export async function parity(device: GPUDevice, pipelines: Pipelines, bodies: re
     const runs: Float32Array[] = [];
     for (const slice of slices) { gpu.reset(); for (let at = 0; at < EPISODE; at += slice) gpu.step(slice); runs.push(await gpu.read('state')); }
     alike &&= runs.every((r) => sameBits(r, runs[0]!));
-    cpu.reset(); cpu.step(EPISODE);
-    const ours = await gpu.scores(), theirs = await cpu.scores(), spread = (s: Float32Array) => { const sorted = s.slice().sort(); return sorted[Math.floor(s.length * 0.9)]! - sorted[Math.floor(s.length * 0.1)]!; };
+    // One digit in the last place sends single creatures elsewhere, and the middle of 256 of them moves by 3% or more in one run of four, on the twin alone. So the two medians are taken over many more.
+    const ours: number[] = [], theirs: number[] = [];
+    for (let draw = 3; draw < 3 + DRAWS; draw++) {
+      cpu.perturb(draw); gpu.write('brains', cpu.brains);
+      gpu.reset(); for (let at = 0; at < EPISODE; at += slices[0]!) gpu.step(slices[0]!);
+      cpu.reset(); cpu.step(EPISODE);
+      ours.push(...await gpu.scores()); theirs.push(...await cpu.scores());
+    }
+    const sorted = theirs.toSorted((a, b) => a - b), spread = sorted[Math.floor(sorted.length * 0.9)]! - sorted[Math.floor(sorted.length * 0.1)]!;
     // The median can sit near zero for an untrained swarm, so the difference is taken against the larger of the median and the swarm's spread.
-    const g = sumUp(ours, 0, 0).median, c = sumUp(theirs, 0, 0).median;
-    apart.push(Math.abs(g - c) / Math.max(Math.abs(c), spread(theirs))); exact.push(ours.filter((s, i) => s === theirs[i]).length);
+    const g = sumUp(Float32Array.from(ours), 0, 0).median, c = sumUp(Float32Array.from(theirs), 0, 0).median;
+    apart.push(Math.abs(g - c) / Math.max(Math.abs(c), spread)); exact.push(ours.filter((s, i) => s === theirs[i]).length);
   }
   say(`An episode in slices of ${slices.join(', ')} steps: the same bits`, alike, alike ? 'identical' : 'different');
-  say('Whole episodes: the two swarms\' median scores', Math.max(...apart) < 0.03, `${(100 * Math.max(...apart)).toFixed(2)}% apart at most. Creatures with the very same score: ${exact.join(', ')} of ${N}`);
+  say('Whole episodes: the two swarms\' median scores', Math.max(...apart) < 0.03, `${(100 * Math.max(...apart)).toFixed(2)}% apart at most. Creatures with the very same score: ${exact.join(', ')} of ${N * DRAWS}`);
 
   // Two short runs, from start to finish.
   const run = () => train(gpu, setup(bodies[0]!, 'es', 'network'), { generations: 20, slice: 50 }), first = await run(), second = await run();

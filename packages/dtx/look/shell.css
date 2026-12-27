@@ -180,7 +180,7 @@ button:disabled{cursor:default;opacity:.55}
 /* A figure lights once when it changes. */
 .live{border-radius:3px;padding:1px 3px;margin:-1px -3px}
 @media (prefers-reduced-motion:no-preference){
-  .live.rose-0{animation:rose-a var(--flash) linear}.live.rose-1{animation:rose-b var(--flash) linear}.live.fell-0{animation:fell-a var(--flash) linear}.live.fell-1{animation:fell-b var(--flash) linear}
+  .live.rose-0{animation:rose-a var(--flash) steps(6)}.live.rose-1{animation:rose-b var(--flash) steps(6)}.live.fell-0{animation:fell-a var(--flash) steps(6)}.live.fell-1{animation:fell-b var(--flash) steps(6)}
   .floor.settling :is(.frame,.body){transition:left .12s var(--ease),top .12s var(--ease),width .12s var(--ease),height .12s var(--ease)}
   .landing{transition:left .12s var(--ease),top .12s var(--ease),width .12s var(--ease),height .12s var(--ease)}
 }

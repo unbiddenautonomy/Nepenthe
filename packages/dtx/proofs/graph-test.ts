@@ -18,17 +18,20 @@ type G = { proof: Proof };
 
 async function open(more: BrowserContextOptions = {}): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...more }), page = await context.newPage();
-  page.setDefaultTimeout(8000);
+  // WebKit's port for test machines draws without a graphics card, a few frames a second when several desks are open.
+  page.setDefaultTimeout(engine === 'webkit' ? 25_000 : 8000);
   page.on('pageerror', (e) => { want('the chart runs without an error', false, e.message); });
   await page.goto(`${url}/proofs/graph.html`);
   await ready(page);
   return page;
 }
+/** Two whole frames, and a moment. */
+const frames = async (page: Page) => { await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))); await page.waitForTimeout(40); };
 /** Several desks start at once here, on a machine with few cores, so the start alone may take its time. */
 const ready = async (page: Page) => {
   await page.locator('.legend').first().waitFor({ state: 'attached', timeout: 40_000 });
-  // The chart takes its dates and its heights on its first frames, which come late when the machine is busy. It is measured once it has stood still for a while.
-  for (let was = '', same = 0, i = 0; same < 4 && i < 200; i++) { await page.waitForTimeout(80); const is = await stands(page).then((s) => JSON.stringify(s), () => `not yet ${i}`); same = is === was ? same + 1 : 0; was = is; }
+  // The chart takes its dates and its heights on its first frames, which come late when the machine is busy. It is measured once it has stood still through four looks with frames between them.
+  for (let was = '', same = 0, i = 0; same < 4 && i < 200; i++) { await frames(page); const is = await stands(page).then((s) => JSON.stringify(s), () => `not yet ${i}`); same = is === was ? same + 1 : 0; was = is; }
 };
 const id = (page: Page) => page.evaluate(() => (document.querySelector('.body.chart')?.id ?? 'body-pocket-chart').slice(5));
 /** Where the candles stand: the dates in view, the place of two prices and of two bars, all in fractions of a pixel. */

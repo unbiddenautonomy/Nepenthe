@@ -98,7 +98,7 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     await page.keyboard.press('ArrowRight');
     const from = await page.evaluate(() => room.lesson!.floors.at(-1)!.from);
     await page.waitForFunction((g) => room.lesson!.curve.length >= g && room.lesson!.showing!.generation >= g && room.lesson!.showing!.at > 500 && room.lesson!.showing!.at < 800, from, { timeout: 60_000 });
-    const [last, first] = await page.evaluate((g) => [room.lesson!.curve[g - 2]!.walking, room.lesson!.curve[g - 1]!.walking], from), marked = (await page.textContent('#curve'))!.includes('Steps');
+    const [last, first] = await page.evaluate((g) => [room.lesson!.curve[g - 2]!.walking, room.lesson!.curve[g - 1]!.walking], from), marked = await page.waitForFunction(() => document.querySelector('#curve')!.textContent!.includes('Steps'), undefined, { timeout: 5000 }).then(() => true, () => false);
     say(sloped && marked && first! < last!, `steps are laid from generation ${from}, and the share that walks goes from ${Math.round(100 * last!)}% to ${Math.round(100 * first!)}%. The curve marks the change`);
     await look(page, `${kind}-4-steps`, false);
     await page.waitForFunction((g) => room.lesson!.proven!.generation >= g, from, { timeout: 20_000 });

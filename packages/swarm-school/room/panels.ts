@@ -49,7 +49,7 @@ const card: Panel = { id: 'card', title: 'The Card', open(into, scene) {
 
 const trace: Panel = { id: 'trace', title: 'The Trace', open(into, scene) {
   const names = ['Generation being learned', 'Generation on screen', 'Steps in one slice', 'Work in a frame', 'Speed', 'Do both clocks agree?'], cells = names.map(() => html('span'));
-  into.replaceChildren(facts(...names.map((name, i): [string, Node] => [name, cells[i]!])), html('p', { class: 'soft' }, `A generation is ${count(episode)} steps for every creature. The learner cuts them into slices, short enough that the page never stalls. The replay works the generation on screen out a second time, so its scores can be held against the learner's.`));
+  into.replaceChildren(facts(...names.map((name, i): [string, Node] => [name, cells[i]!])), html('p', { class: 'soft' }, `A generation is ${count(episode)} steps for every creature. The learner cuts them into slices, short enough that the page never stalls. The replay works the generation on screen out a second time, so its scores can be held against the learner's. The same seed gives the same lesson every time on one device. Another kind of GPU may round a number another way, and then the lesson goes its own way.`));
   const paint = () => {
     const { lesson, engine, rate } = scene(), live = lesson && !lesson.recorded ? lesson : null, idle = lesson ? 'Nothing learns. This is a recorded lesson.' : 'Nothing is running.', proven = lesson?.proven, measured = (text: () => string) => (live ? (live.playing ? text() : 'Paused') : idle);
     [

@@ -315,7 +315,8 @@ async function board(kind: 'gpu' | 'cpu'): Promise<void> {
     // The room's own lesson makes way for a run, and Stop stops one.
     await page.click('#play'); await page.waitForFunction(() => room.lesson?.playing, undefined, { timeout: PATIENCE });
     const row = kind === 'gpu' ? 'sizes' : 'learning', run = page.locator(`#row-${row} .run`), said = page.locator(`#row-${row} .ran`);
-    await page.locator('#row-champion .run').click(); await page.waitForFunction(() => /generation [1-9]/.test(document.querySelector('#row-champion .ran')!.textContent!), undefined, { timeout: PATIENCE });
+    await page.waitForTimeout(1500); await page.locator('#row-champion .run').click(); await page.waitForFunction(() => /generation [1-9]|too many|stopped/i.test(document.querySelector('#row-champion .ran')!.textContent!), undefined, { timeout: PATIENCE });
+    const begun = (await page.textContent('#row-champion .ran'))!; if (!/generation [1-9]/.test(begun)) { say(false, `a run did not begin: "${begun}"`); return; }
     const waits = await page.evaluate(() => !room.lesson!.playing && room.board!.running); await page.locator('#row-champion .run').click(); await page.waitForFunction(() => document.querySelector('#row-champion .ran')!.textContent === 'Stopped.');
     say(waits && await page.evaluate(() => !room.board!.running) && await quiet(page, 500), 'the room\'s own lesson makes way for a run, and Stop stops it');
 

@@ -1,0 +1,119 @@
+/**
+ * The world, one creature at a time: this is the reference that the shaders are tested against. Every sum and
+ * product is rounded to 32 bits, in the order the plan gives, because the order is part of the specification.
+ */
+import { BEAT, brainSize, metronome, type BrainKind } from './brain.ts';
+import type { Frame } from './body.ts';
+import type { Ground } from './ground.ts';
+import { f32, tanh } from './maths.ts';
+import { INPUTS_A_POINT, METRONOME, SPEC } from './spec.ts';
+
+const { dt, tick: TICK, gravity, drag, stiffness, stroke, softening, topSpeed } = SPEC.world, { hidden: HIDDEN, feel } = SPEC.brain, { cell, cells, start } = SPEC.floor;
+/** The numbers a step uses, in 32 bits. The shaders' constants are written from this same list. */
+export const STEP = {
+  dt: f32(dt), drag: f32(drag), fall: f32(dt * gravity), push: f32(dt * stiffness), stroke: f32(stroke), softening: f32(softening), topSpeed,
+  feel, floorStart: start, cellsAUnit: Math.round(1 / cell), lastCell: cells - 1,
+} as const;
+const { dt: DT, drag: DRAG, fall: FALL, push: PUSH, stroke: STROKE, softening: SOFT, topSpeed: TOP, feel: FEEL, floorStart: START, cellsAUnit: PER, lastCell: LAST } = STEP;
+
+/** Four numbers for each point of each creature: x, y, and the two parts of its velocity. */
+export const PLACE = 4;
+export const stateSize = (frame: Frame, creatures: number): number => creatures * frame.points * PLACE;
+
+/** Puts one creature back at rest on the start pad. */
+export function rest(frame: Frame, state: Float32Array, creature: number): void {
+  for (let p = 0, o = creature * frame.points * PLACE; p < frame.points; p++, o += PLACE) { state[o] = frame.x[p]!; state[o + 1] = frame.y[p]!; state[o + 2] = 0; state[o + 3] = 0; }
+}
+
+/** Body lengths moved since the start. */
+export function score(frame: Frame, state: Float32Array, creature: number): number {
+  let sum = 0;
+  for (let p = 0, o = creature * frame.points * PLACE; p < frame.points; p++, o += PLACE) sum = f32(sum + state[o]!);
+  return f32(f32(f32(sum / frame.points) - frame.startX) / frame.length);
+}
+
+/** Runs one creature from one brain tick to a later one. `steps` is a multiple of 5. */
+export type Runner = (brains: Float32Array, state: Float32Array, creature: number, from: number, steps: number) => void;
+export interface Watch { /** Called after every step, for tests and traces. */ after?: (step: number, signals: Float32Array) => void }
+
+export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: Watch = {}): Runner {
+  const { points: P, springs: S, muscles: M, inputs: I, a: A, b: B, rest: REST, muscle: MUSCLE, length: LENGTH } = frame, D = brainSize(kind, frame), beat = metronome(kind);
+  const { height, rise, normalX, normalY, slide } = ground, { after } = watch, deep = kind !== 'one-layer';
+  const x = new Float32Array(P), y = new Float32Array(P), vx = new Float32Array(P), vy = new Float32Array(P), dx = new Float32Array(P), dy = new Float32Array(P);
+  const input = new Float32Array(I), middle = new Float32Array(HIDDEN), signals = new Float32Array(M), target = Float32Array.from(REST);
+
+  /** rows x columns of weights at `at`, then one bias a row. Four rows go side by side, which changes the speed and not the sums. */
+  const layer = (w: Float32Array, at: number, rows: number, columns: number, from: Float32Array, to: Float32Array) => {
+    const bias = at + rows * columns;
+    let r = 0;
+    for (; r + 4 <= rows; r += 4) {
+      const p = at + r * columns, q = p + columns, s = q + columns, t = s + columns;
+      let e = w[bias + r]!, f = w[bias + r + 1]!, g = w[bias + r + 2]!, h = w[bias + r + 3]!;
+      for (let c = 0; c < columns; c++) {
+        const v = from[c]!;
+        e = f32(e + f32(w[p + c]! * v)); f = f32(f + f32(w[q + c]! * v)); g = f32(g + f32(w[s + c]! * v)); h = f32(h + f32(w[t + c]! * v));
+      }
+      to[r] = tanh(e); to[r + 1] = tanh(f); to[r + 2] = tanh(g); to[r + 3] = tanh(h);
+    }
+    for (; r < rows; r++) {
+      let e = w[bias + r]!;
+      for (let c = 0, p = at + r * columns; c < columns; c++) e = f32(e + f32(w[p + c]! * from[c]!));
+      to[r] = tanh(e);
+    }
+  };
+
+  const think = (brains: Float32Array, at: number, step: number) => {
+    let cx = 0, cy = 0;
+    for (let p = 0; p < P; p++) { cx = f32(cx + x[p]!); cy = f32(cy + y[p]!); }
+    cx = f32(cx / P); cy = f32(cy / P);
+    const now = ((step / TICK) % BEAT) * METRONOME;
+    for (let k = 0; k < METRONOME; k++) input[k] = beat[now + k]!;
+    for (let p = 0, k = METRONOME; p < P; p++, k += INPUTS_A_POINT) {
+      input[k] = f32(f32(x[p]! - cx) / LENGTH); input[k + 1] = f32(f32(y[p]! - cy) / LENGTH);
+      input[k + 2] = f32(vx[p]! * FEEL); input[k + 3] = f32(vy[p]! * FEEL);
+    }
+    if (deep) { layer(brains, at, HIDDEN, I, input, middle); layer(brains, at + HIDDEN * I + HIDDEN, M, HIDDEN, middle, signals); }
+    else layer(brains, at, M, I, input, signals);
+    for (let s = 0; s < S; s++) if (MUSCLE[s]! >= 0) target[s] = f32(REST[s]! * f32(1 + f32(STROKE * signals[MUSCLE[s]!]!)));
+  };
+
+  return (brains, state, creature, from, steps) => {
+    const at = creature * D, home = creature * P * PLACE;
+    for (let p = 0, o = home; p < P; p++, o += PLACE) { x[p] = state[o]!; y[p] = state[o + 1]!; vx[p] = state[o + 2]!; vy[p] = state[o + 3]!; }
+    for (let step = from; step < from + steps; step++) {
+      if (step % TICK === 0) think(brains, at, step);
+      for (let p = 0; p < P; p++) { dx[p] = 0; dy[p] = 0; }
+      for (let s = 0; s < S; s++) {
+        const a = A[s]!, b = B[s]!, ex = f32(x[a]! - x[b]!), ey = f32(y[a]! - y[b]!);
+        const long = f32(f32(Math.sqrt(f32(f32(ex * ex) + f32(ey * ey)))) + SOFT);
+        const pull = f32(f32(PUSH * f32(long - target[s]!)) / long), ix = f32(pull * ex), iy = f32(pull * ey);
+        dx[a] = dx[a]! - ix; dy[a] = dy[a]! - iy; dx[b] = dx[b]! + ix; dy[b] = dy[b]! + iy;
+      }
+      for (let p = 0; p < P; p++) {
+        let u = f32(f32(DRAG * vx[p]!) + dx[p]!), v = f32(f32(f32(DRAG * vy[p]!) + dy[p]!) - FALL);
+        u = u > TOP ? TOP : u < -TOP ? -TOP : u; v = v > TOP ? TOP : v < -TOP ? -TOP : v;
+        // Contact is tested where the point would land, so that a pressed foot is held still and does not creep.
+        let nx = f32(x[p]! + f32(DT * u)), ny = f32(y[p]! + f32(DT * v)), place = f32(f32(nx - START) * PER), c = Math.floor(place);
+        c = c < 0 ? 0 : c > LAST ? LAST : c;
+        if (ny < f32(height[c]! + f32(rise[c]! * f32(place - c)))) {
+          const into = f32(f32(u * normalX[c]!) + f32(v * normalY[c]!));
+          if (into < 0) {
+            const along = f32(f32(f32(u * normalY[c]!) - f32(v * normalX[c]!)) * slide[c]!);
+            u = f32(along * normalY[c]!); v = f32(-along * normalX[c]!);
+            nx = f32(x[p]! + f32(DT * u)); ny = f32(y[p]! + f32(DT * v)); place = f32(f32(nx - START) * PER); c = Math.floor(place);
+            c = c < 0 ? 0 : c > LAST ? LAST : c;
+          }
+          // Still under the ground after the move: out along the cell's normal to the surface.
+          const under = f32(f32(height[c]! + f32(rise[c]! * f32(place - c))) - ny);
+          if (under > 0) { const out = f32(under * normalY[c]!); nx = f32(nx + f32(out * normalX[c]!)); ny = f32(ny + f32(out * normalY[c]!)); }
+        }
+        x[p] = nx; y[p] = ny; vx[p] = u; vy[p] = v;
+      }
+      if (after) {
+        for (let p = 0, o = home; p < P; p++, o += PLACE) { state[o] = x[p]!; state[o + 1] = y[p]!; state[o + 2] = vx[p]!; state[o + 3] = vy[p]!; }
+        after(step, signals);
+      }
+    }
+    for (let p = 0, o = home; p < P; p++, o += PLACE) { state[o] = x[p]!; state[o + 1] = y[p]!; state[o + 2] = vx[p]!; state[o + 3] = vy[p]!; }
+  };
+}

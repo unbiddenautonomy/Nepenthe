@@ -4,13 +4,18 @@ Thousands of point-and-spring creatures learn to walk on the visitor's own GPU. 
 
 | Folder | Holds |
 | --- | --- |
-| `core` | The world, the brains, the noise, the floors and the links, as plain arithmetic. `spec.ts` holds every constant once |
+| `core` | The world, the brains, the noise, the floors and the links, as plain arithmetic. `spec.ts` holds every constant once. `sim.ts` is the reference the shaders are tested against |
+| `golden` | Where twelve random creatures end an episode, to the bit. A change to the world's arithmetic fails a check |
+| `zoo` | The house creatures, and the body every speed is measured on |
 | `tests` | Node's test runner. `npm test` |
 | `scripts` | `check-rules.ts` stops a clock, unseeded random numbers, or a maths function that devices round differently from entering a run |
 
 ```sh
 npm run build -w @nepenthe/swarm-school   # the rules and the types
 npm test -w @nepenthe/swarm-school
+npm run speed -w @nepenthe/swarm-school             # creature-steps a second for the CPU twin, on one core
+npm run golden -w @nepenthe/swarm-school            # do the twelve creatures still end where they were recorded?
+npm run golden -w @nepenthe/swarm-school -- --write # record them again, after a change that raised `edition` in spec.ts
 ```
 
 A run depends on its settings and its seed alone. The noise for every brain number is a hash of the seed, the generation, the pair and the number's place, so a past generation is rebuilt and never stored.

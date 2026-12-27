@@ -8,7 +8,7 @@ import { cosineOfTurn, f32, logOfPart, smallTangent, tanh } from '../core/maths.
 import { noise, noiseAt, pairKey, pcg, stream } from '../core/rng.ts';
 import { SPEC } from '../core/spec.ts';
 import { checkAll, checkFile } from '../scripts/check-rules.ts';
-import { randomBody } from './random-body.ts';
+import { randomBody } from '../scripts/random-body.ts';
 
 const near = (got: number, want: number, within: number, what: string) => assert.ok(Math.abs(got - want) <= within, `${what}: got ${got}, wanted ${want}`);
 

@@ -1,4 +1,4 @@
-/** Random bodies that pass every check, for tests that need many. */
+/** Random bodies that pass every check, for the tests and the golden scores. */
 import { problemsWith, type Body } from '../core/body.ts';
 import { stream } from '../core/rng.ts';
 import { SPEC } from '../core/spec.ts';

@@ -1,8 +1,8 @@
 /** What the desk is showing: its layout, its links, its settings and the pane that has the keyboard. The market's own state stays behind the contracts. */
 import { batch, createContext, createEffect, createMemo, createSignal, getOwner, onCleanup, runWithOwner, untrack, useContext, type Accessor } from 'solid-js';
-import type { Account } from '../contract/broker.ts';
+import type { Account, Exits, Order, Product } from '../contract/broker.ts';
 import type { Desk } from '../contract/connect.ts';
-import type { Clock, Instrument, Interval, Quote, Time } from '../contract/feed.ts';
+import type { Clock, Instrument, Interval, Level, Print, Quote, Time } from '../contract/feed.ts';
 import { lensNames, studiesOf, type Drawing, type StudyAt } from '../desk/charts.ts';
 import type { Draft } from '../desk/command.ts';
 import { functionOf } from '../desk/functions.ts';
@@ -11,8 +11,11 @@ import type { Keys } from '../desk/keys.ts';
 import { add, change, close, dock, grow, panesOf, show, stacksOf, stackWith, type Group, type Node, type PaneAt } from '../desk/layout.ts';
 import { read, renamed, type Arranged, type Carries, type Look, type Saved } from '../desk/saved.ts';
 import { ACCOUNT, ACCOUNT_TALL, SPACES, spaceAsMade, type Content, type Space } from '../desk/spaces.ts';
+import type { Rules } from '../desk/plan.ts';
+import { Queues } from '../desk/queue.ts';
 import type { Rows } from '../desk/table.ts';
-import { groupBy } from '../ui/figures.tsx';
+import { count, groupBy, rupees } from '../ui/figures.tsx';
+import { named } from '../ui/mark.ts';
 
 export const SPEEDS = [1, 5, 20, 60, 120] as const;
 type Linked = Exclude<Group, 0>;
@@ -23,6 +26,10 @@ export interface Range { from: Time; to: Time; by: string }
 export interface Shelf { read(): string | null; write(text: string): void }
 
 const FIRST = 'RELIANCE';
+/** Above this pace nobody can follow each change, so panes draw a few times a second, the tape gives a summary, and no click sends an order. */
+export const TOO_FAST = 10;
+/** Levels of each side in which an order's place is followed. */
+const QUEUED = 20;
 
 export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, link?: Space) {
   const owner = getOwner(), { about } = feed, instruments = new Map(about.instruments.map((i) => [i.id, i])), exists = (id: string) => (instruments.has(id) ? id : FIRST);
@@ -32,7 +39,8 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
   const [said, setSaid] = createSignal(''), [clock, setClock] = createSignal<Clock>(feed.clock()), [account, setAccount] = createSignal<Account>(broker.account());
   const [cross, setCross] = createSignal<Partial<Record<Linked, Cross | undefined>>>({}), [range, setRange] = createSignal<Partial<Record<Linked, Range>>>({});
   const [dressed, setDressed] = createSignal(0);
-  const [draft, setDraft] = createSignal<Draft & { asked: number }>();
+  /** `keep` only turns the order that is there to the other side. */
+  const [draft, setDraft] = createSignal<Draft & { asked: number; keep?: true }>();
   let history: History<Arranged> = fresh(), hush: ReturnType<typeof setTimeout> | undefined, made = 0, speed = 5;
   onCleanup(feed.onClock(setClock));
   onCleanup(broker.onAccount(setAccount));
@@ -75,8 +83,12 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
   function dropLens(name: string): void { alter('took away a lens', { lenses: arranged().lenses.filter((l) => l.name !== name) }); }
   const drawingsOn = (name: string): readonly Drawing[] => arranged().drawings[name] ?? [], draw = (name: string, what: string, to: Drawing[], run = false) => { const { [name]: _, ...others } = arranged().drawings; alter(what, { drawings: to.length ? { ...others, [name]: to } : others }, run); };
 
-  /** The order on a ticket that is open, for the charts of its name. A chart may move its price. */
-  const [writing, setWriting] = createSignal<{ order: Draft; move: (to: { price?: number; trigger?: number }) => void }>();
+  /** The order on a ticket that is open, for the charts of its name. A chart may move its price, and where it is to be left. */
+  const [writing, setWriting] = createSignal<{ order: Draft; move: (to: { price?: number; trigger?: number } & Exits) => void }>();
+  // The size and the product in hand are the same on the ticket, on a ladder and for a click on a chart.
+  const [qty, setQty] = createSignal(100), [product, setProduct] = createSignal<Product>('intraday');
+  /** The order under the pointer, wherever it was pointed at. It lights in every pane. */
+  const [lit, setLit] = createSignal<number>();
 
   const freshId = () => `p${Date.now().toString(36)}-${++made}`;
   /** Where a new pane goes. The ticket stands at the edge of the desk, the account keeps together, and the rest join the pane that has the keyboard. */
@@ -84,8 +96,11 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
     const mine = from && stackWith(now, from.id)!.id, account = ACCOUNT.has(pane.kind) ? stacksOf(now).find((s) => s.panes.some((p) => ACCOUNT.has(p.kind)))?.id : undefined;
     if (apart && mine) return add(now, pane, mine, 'right');
     if (account) return grow(add(now, pane, account), account, 'column', ACCOUNT_TALL);
+    // The ticket and the ladder are used together, so neither hides the other.
+    const other = { TICKET: 'LAD', LAD: 'TICKET' }[pane.kind], beside = other && stacksOf(now).find((s) => s.panes.some((p) => p.kind === other))?.id;
+    if (beside) return add(now, pane, beside, pane.kind === 'LAD' ? 'bottom' : 'top');
     // The list of functions is long and wide, so it goes over a chart when there is one.
-    return pane.kind === 'TICKET' ? dock(now, pane, 296) : add(now, pane, (pane.kind === 'HELP' && stacksOf(now).find((s) => s.panes.some((p) => p.kind === 'GP'))?.id) || mine || '');
+    return other ? dock(now, pane, 296) : add(now, pane, (pane.kind === 'HELP' && stacksOf(now).find((s) => s.panes.some((p) => p.kind === 'GP'))?.id) || mine || '');
   }
   /** Opens a function as a pane: the one already there when one will do, and otherwise a tab in the pane that has the keyboard. */
   function open(kind: string, more: { name?: string; interval?: Interval; apart?: boolean } = {}): string {
@@ -95,7 +110,7 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
     batch(() => {
       if (found) front(id);
       else {
-        const pane: PaneAt = { id, kind, link: from?.link || (kind === 'POS' || kind === 'FUNDS' ? 0 : 1) };
+        const pane: PaneAt = { id, kind, link: from?.link || (ACCOUNT.has(kind) ? 0 : 1) };
         arrange(`opened ${functionOf(kind)?.name.toLowerCase() ?? kind}`, placed(now, pane, from, more.apart));
         // One that is opened beside another of its kind begins as that one is, down to what was changed under its lenses.
         if (more.apart && from?.kind === kind) { hold(id, content()[from.id] ?? {}); const mine = Object.entries(arranged().studies).filter(([k]) => k.startsWith(`${from.id}/`)).map(([k, s]) => [`${id}/${k.slice(from.id.length + 1)}`, s] as const); if (mine.length) setArranged((a) => ({ ...a, studies: { ...a.studies, ...Object.fromEntries(mine) } })); }
@@ -121,7 +136,15 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
   /** Puts an order on the ticket, wherever the ticket is. Nothing is sent from here. */
   let asked = 0;
   function fill(order: Draft): void { batch(() => { if (order.instrument !== nameIn(here())) pick(order.instrument); setDraft({ ...order, asked: ++asked }); }); }
+  const turnTo = (side: Draft['side']): void => { setDraft({ instrument: nameIn(here()), side, type: 'market', asked: ++asked, keep: true }); };
   const write = (order: Draft): void => { batch(() => { fill(order); open('TICKET', { name: order.instrument }); }); };
+  /** A click on a price. It fills the ticket, or sends the order at once when the visitor has asked for that. */
+  async function strike(order: Draft): Promise<void> {
+    // Nobody can aim at a price that moves too fast to read.
+    if (!arranged().rules.click || clock().speed > TOO_FAST) { write(order); return; }
+    const { risk: _, ...o } = order, ack = await broker.place({ qty: qty(), product: product(), validity: 'day', ...o }), at = o.trigger ?? o.price;
+    say(ack.ok ? `Sent: ${o.side === 'buy' ? 'Buy' : 'Sell'} ${count(o.qty ?? qty())} ${named(o.instrument)}${at ? ` at ${rupees(at / 100)}` : ' at market'}` : ack.refusal.says);
+  }
 
   // Panes share one subscription for quotes, however many of them show the same name.
   const quotes = new Map<string, { at: Accessor<Quote | undefined>; set: (q: Quote) => void; users: number }>();
@@ -139,6 +162,23 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
     onCleanup(() => { if (--q.users === 0) queueMicrotask(() => { if (q.users === 0 && quotes.get(id) === q) { quotes.delete(id); askAgain(); } }); });
     return q.at;
   }
+
+  // Every order that waits at a price is followed from its first moment, or nobody could say what stands before it.
+  const lines = new Map<string, Queues>(), [moved, setMoved] = createSignal(0), resting = createMemo(() => [...new Set(account().orders.filter((o) => (o.state === 'open' || o.state === 'part filled') && o.request.price !== undefined).map((o) => o.request.instrument))], [], { equals: (a, b) => a.join() === b.join() });
+  createEffect(() => {
+    const ids = resting(), books = new Map<string, readonly [readonly Level[], readonly Level[]]>();
+    for (const id of [...lines.keys()]) if (!ids.includes(id)) lines.delete(id);
+    if (!ids.length) return;
+    onCleanup(feed.subscribe({ ids, depth: QUEUED, trades: true }, (updates) => {
+      const trades = new Map<string, Print[]>();
+      for (const u of updates) if (u.kind === 'depth') books.set(u.id, [u.bids, u.asks]); else if (u.kind === 'trades') trades.set(u.id, u.trades);
+      const { orders } = broker.account();
+      for (const [id, [bids, asks]] of books) { const q = lines.get(id) ?? new Queues(); lines.set(id, q); q.hear(orders.filter((o) => o.request.instrument === id), bids, asks, trades.get(id) ?? []); }
+      setMoved((n) => n + 1);
+    }));
+  });
+  /** About how many shares stand before an order of the visitor's. */
+  const aheadOf = (o: Order): number | undefined => { moved(); return lines.get(o.request.instrument)?.of(o.id); };
 
   // The day of a name as a line, a point for every five minutes. Quotes carry it on, so the feed is asked only for what came before.
   const sparks = new Map<string, Accessor<readonly number[]>>(), STRETCH = 300;
@@ -165,11 +205,12 @@ export function createShell({ feed, broker, controls }: Desk, shelf?: Shelf, lin
   const run = (to: number) => { if (!controls) { say('This feed runs on its own clock'); return; } if (to > 0) speed = to; controls.speed(to); };
   return {
     feed, broker, controls, about, simulated: about.simulated, instrument: (id: string): Instrument => instruments.get(id)!, has: (id: string) => instruments.has(id),
-    arranged, look, night, root, space, visited, rootOf, focused, zoomed, flipped, said, clock, account, draft, groups, holds, hold, say, alter, list, arrange, front, open, shut, pick, paneOf, here, nameIn, intervalOf, setIntervalOf, fill, write, writing, setWriting, lensOf, studiesOn, restudy, keepLens, dropLens, drawingsOn, draw, quoteOf, sparkOf, setFocused, freshId, dressed,
+    arranged, look, night, root, space, visited, rootOf, focused, zoomed, flipped, said, clock, account, draft, groups, holds, hold, say, alter, list, arrange, front, open, shut, pick, paneOf, here, nameIn, intervalOf, setIntervalOf, fill, write, turnTo, strike, aheadOf, writing, setWriting, qty, setQty, product, setProduct, lit, setLit, lensOf, studiesOn, restudy, keepLens, dropLens, drawingsOn, draw, quoteOf, sparkOf, setFocused, freshId, dressed,
     /** Said once the page has its new colours, so that a canvas can read them. */
     dressedNow: () => setDressed((n) => n + 1),
     /** Turns to a workspace. */
     go: (at: number) => batch(() => { if (!visited().includes(at)) setVisited([...visited(), at]); setSpace(at); setZoomed(undefined); setFocused(panesOf(root())[0]?.id ?? ''); }),
+    rule: (what: string, to: Partial<Rules>) => alter(what, { rules: { ...arranged().rules, ...to } }),
     dress: (what: string, to: Partial<Look>) => alter(what, { look: { ...look(), ...to } }),
     rekey: (what: string, keys: Keys) => alter(what, { keys }),
     link: (id: string, link: Group) => { const now = root(); if (!now) return; const name = nameIn(paneOf(id)); batch(() => { arrange(link ? 'changed a link' : 'let a pane go its own way', change(now, id, { link })); if (!link) hold(id, { name }); }); },

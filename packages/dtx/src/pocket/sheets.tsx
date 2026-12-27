@@ -1,8 +1,12 @@
 /** What rises over a phone screen: the ticket, the day, and the account with the settings. */
-import { createEffect, createSignal, For, on, Show, type JSX } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, on, Show, type JSX } from 'solid-js';
+import type { Position } from '../contract/broker.ts';
+import { RANGES } from '../desk/plan.ts';
 import { coming, happened, today } from '../desk/happened.ts';
 import { timeText } from '../desk/table.ts';
-import { createOrder, keyOf, LASTS, money, PRODUCTS, TYPES, whole } from '../panes/order.ts';
+import { addTo, ContractNote, convert, exitAll, held, PRODUCT, protect, reverse } from '../panes/blotter.tsx';
+import { createOrder, keyOf, LASTS, MEASURES, money, PRODUCTS, TYPES, whole, type Leg } from '../panes/order.ts';
+import { legField, Thoughts } from '../panes/ticket.tsx';
 import { CompareMenu, LensMenu, StudiesMenu, TypeMenu } from '../panes/chart-menus.tsx';
 import { ListMenu } from '../panes/lists.tsx';
 import { LookRows } from '../shell/look.tsx';
@@ -24,18 +28,23 @@ export function Ticket(): JSX.Element {
   createEffect(on(o.waits, (w) => { if (w) setMore(true); }));
   const send = async () => { if (await o.send()) close(); }, up = (n: number, by: number, unit: number) => Math.max(unit, (by > 0 ? Math.floor(n / unit) : Math.ceil(n / unit)) * unit + by * unit), type = (read: (t: string) => number | undefined, set: (n: number) => void) => (text: string) => { const n = read(text); if (n) set(n); };
   const price = (label: string, id: string, value: () => number, set: (n: number) => void) => <Stepper id={id} label={label} value={px(value())} step={(w) => set(up(value(), w, o.i().tick))} type={type(money, set)} />;
+  const leg = (which: Leg) => { const f = legField(o, which); return <Stepper id={`pocket-${which}`} label={f.label} aside={f.away()} blank={f.blank()} value={f.value() === undefined ? '' : f.show(f.value()!)} off={!o.opens()} step={(w) => { const v = f.value(); if (v === undefined) f.first(); else f.set(up(v, w, f.step())); }} type={(text) => { const n = f.read(text); if (n) f.set(n); else if (!text.trim()) f.clear(); }} />; };
   return (
     <Sheet title="Order ticket" class="ticket" open close={close}
       about={<div class="sides" role="radiogroup" aria-label="Side"><For each={['buy', 'sell'] as const}>{(s) => <button role="radio" aria-checked={o.side() === s} data-side={s === 'buy' ? 'B' : 'S'} onClick={() => o.turn(s)}>{s === 'buy' ? 'Buy' : 'Sell'}</button>}</For></div>}>
-      <Stepper id="pocket-qty" label="Shares" value={count(o.qty())} step={(w) => o.setQty(up(o.qty(), w, step()))} type={type(whole, o.setQty)} />
-      <Show when={o.waits()}>{price('Once it trades at', 'pocket-trigger', o.trigger, o.setTrigger)}</Show>
-      <Show when={o.priced()} fallback={<Show when={o.type() === 'market'}><Stepper id="pocket-px" label="At market, near" off value={px(o.last())} step={() => {}} type={() => {}} /></Show>}>{price(o.type() === 'limit' ? 'Limit price' : 'And no worse than', 'pocket-px', o.price, o.setPrice)}</Show>
-      <Show when={more()}>
-        <Choice label="Type" of={keysOf(TYPES)} at={keyOf(TYPES, o.type())} pick={(k) => o.setType(TYPES[k])} />
-        <div class="two"><Choice label="Product" of={keysOf(PRODUCTS)} at={keyOf(PRODUCTS, o.product())} pick={(k) => o.setProduct(PRODUCTS[k])} /><Choice label="How long it waits" of={keysOf(LASTS)} at={keyOf(LASTS, o.validity())} pick={(k) => o.setValidity(LASTS[k])} /></div>
-      </Show>
-      <button class="cost" aria-expanded={more()} onClick={() => setMore(!more())}><span><b class="num">₹{count(Math.round((o.needs()?.needs ?? 0) / 100))}</b> needed</span><small>{more() ? `₹${px(o.needs()?.charges.total ?? 0)} in charges` : `${keyOf(PRODUCTS, o.product())}, ${o.validity() === 'day' ? 'for the day' : 'at once or not at all'}`}</small><Icon of="down" /></button>
-      <Show when={o.says()}>{(s) => <p class="says" classList={{ bad: !s().good }} role="status">{s().says}</p>}</Show>
+      <div class="fields">
+        <Stepper id="pocket-qty" label="Shares" value={count(o.qty())} step={(w) => o.setQty(up(o.qty(), w, step()))} type={type(whole, o.setQty)} />
+        <Show when={o.waits()}>{price('Once it trades at', 'pocket-trigger', o.trigger, o.setTrigger)}</Show>
+        <Show when={o.priced()} fallback={<Show when={o.type() === 'market'}><Stepper id="pocket-px" label="At market, near" off value={px(o.last())} step={() => {}} type={() => {}} /></Show>}>{price(o.type() === 'limit' ? 'Limit price' : 'And no worse than', 'pocket-px', o.price, o.setPrice)}</Show>
+        <Show when={more()}>
+          {leg('stop')}{leg('target')}
+          <div class="chips"><button onClick={() => void o.byRisk()}>Size by risk</button><button disabled={!o.opens()} onClick={() => void o.byRange()}>{RANGES}× range</button><button aria-pressed={o.follows()} disabled={!o.opens()} onClick={() => void o.follow(!o.follows())}>Follow</button><Choice label="How the stop and the target are measured" of={keysOf(MEASURES)} at={keyOf(MEASURES, o.by())} pick={(k) => o.measure(MEASURES[k])} /></div>
+          <Choice label="Type" of={keysOf(TYPES)} at={keyOf(TYPES, o.type())} pick={(k) => o.setType(TYPES[k])} />
+          <div class="two"><Choice label="Product" of={keysOf(PRODUCTS)} at={keyOf(PRODUCTS, o.product())} pick={(k) => o.setProduct(PRODUCTS[k])} /><Choice label="How long it waits" of={keysOf(LASTS)} at={keyOf(LASTS, o.validity())} pick={(k) => o.setValidity(LASTS[k])} /></div>
+        </Show>
+      </div>
+      <button class="cost" aria-expanded={more()} onClick={() => setMore(!more())}><span><b class="num">₹{count(Math.round((o.needs()?.needs ?? 0) / 100))}</b> needed</span><small>{o.risk() !== undefined ? `₹${count(Math.round(o.risk()! / 100))} at risk` : more() ? `₹${px(o.needs()?.charges.total ?? 0)} in charges` : `${keyOf(PRODUCTS, o.product())}, ${o.validity() === 'day' ? 'for the day' : 'at once or not at all'}`}</small><Icon of="down" /></button>
+      <Thoughts of={o} most={more() ? 1 : 2} />
       <Show when={at.look().send === 'slide'} fallback={<button class="sent-by-tap" data-side={o.side() === 'buy' ? 'B' : 'S'} onClick={() => void send()}>{o.words()}</button>}>
         <Slide side={o.side() === 'buy' ? 'B' : 'S'} words={`Slide to ${o.side()} ${count(o.qty())}`} send={() => void send()} /></Show>
     </Sheet>
@@ -72,10 +81,30 @@ export function Account(): JSX.Element {
       <div class="list">
         <p class="note">Paper money. Every charge is worked out by the real rates.</p>
         <dl class="facts-list">{line('Worth now', () => f().worth)}{line('Free', () => f().free)}{line('Held back', () => f().used)}{line('Profit taken', () => f().realised, true)}{line('Profit still open', () => f().open, true)}{line('Charges', () => f().charges.total)}</dl>
+        <button class="onward" onClick={() => pocket.setSheet('note')}><span>Contract note</span><small>Every trade and charge</small><Icon of="right" /></button>
         <h4>This phone</h4>
         <LookRows /><div class="setting"><span>To send an order</span><Choice label="To send an order" of={keysOf(SENDS)} at={keyOf(SENDS, at.look().send)} pick={(k) => at.dress('changed how an order is sent', { send: SENDS[k] })} /></div>
       </div>
     </Sheet>
+  );
+}
+
+export function Note(): JSX.Element { const pocket = usePocket(); return <Sheet title="Contract note" class="tall" close={() => pocket.setSheet(undefined)}><div class="list"><ContractNote at={pocket.use('pocket-note', 'CHG', () => true)} /></div></Sheet>; }
+
+/** One position: where to leave it, and the ways out of it. */
+export function Holding(): JSX.Element {
+  const at = useShell(), pocket = usePocket(), close = () => pocket.setSheet(undefined);
+  let was: Position | undefined;
+  const x = createMemo(() => { const now = held(at).find((p) => `${p.instrument} ${p.product}` === pocket.holding()); return now ?? was; }, undefined, { equals: false });
+  createEffect(() => { was = x(); if (!held(at).some((p) => `${p.instrument} ${p.product}` === pocket.holding())) close(); });
+  const tick = () => at.instrument(x()!.instrument).tick, act = (does: (at: ReturnType<typeof useShell>, x: Position) => void) => () => { const now = x()!; close(); does(at, now); };
+  const leg = (which: Leg) => { const v = () => x()!.exits?.[which], begin = () => Math.round(x()!.last * (1 + (x()!.qty > 0 ? 1 : -1) * (which === 'stop' ? -0.005 : 0.01)) / tick()) * tick(); return <Stepper id={`holding-${which}`} label={which === 'stop' ? 'Stop' : 'Target'} aside={which === 'stop' && x()!.exits?.trail ? 'follows' : ''} blank="None" value={v() === undefined ? '' : px(v()!)} step={(w) => void protect(at, x()!, which, v() === undefined ? begin() : v()! + w * tick())} type={(text) => { const n = money(text); if (n || !text.trim()) void protect(at, x()!, which, n); }} />; };
+  return (
+    <Show when={x()}>{(p) => <Sheet title={`${p().qty > 0 ? 'Long' : 'Short'} ${count(Math.abs(p().qty))} ${named(p().instrument)}`} class="holding" close={close}>
+      <p class="note">{PRODUCT[p().product]}, at {px(p().average)}. Now {px(p().last)}.</p>
+      {leg('stop')}{leg('target')}
+      <div class="ways"><button class="wide" onClick={act((a, y) => void exitAll(a, [y]))}>Exit at market</button><button class="wide" onClick={act(addTo)}>Add</button><button class="wide" onClick={act(reverse)}>Reverse</button><button class="wide" disabled={p().qty < 0} onClick={act((a, y) => void convert(a, y))}>{p().product === 'intraday' ? 'Take delivery' : 'Make it intraday'}</button></div>
+    </Sheet>}</Show>
   );
 }
 

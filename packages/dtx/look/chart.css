@@ -57,6 +57,7 @@
 /* Orders ride on their prices. */
 .level{right:calc(var(--scale,68px) + 8px);cursor:ns-resize}.level[data-kind=held]{cursor:default}
 .level:focus-visible{outline-offset:2px}
+.at-this{position:absolute;right:calc(var(--scale,68px) + 1px);z-index:3;display:grid;place-items:center;width:18px;height:18px;margin-top:-9px;border-radius:5px;background:var(--acc);color:var(--acc-ink)}.at-this .icon{width:12px;height:12px}.at-this:hover{filter:brightness(1.1)}
 .chip.draft{--way:var(--acc);--on:var(--acc-ink)}
 .chip em{padding:0 7px 0 0;color:var(--mute)}
 @container (max-width:560px){.level .chip>:is(span:not(.change),em){display:none}}

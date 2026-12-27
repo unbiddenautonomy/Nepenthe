@@ -14,7 +14,7 @@ export interface DeskFunction {
   takes?: readonly Input[];
 }
 export type Input = 'name' | 'interval' | 'study' | 'lens' | 'order';
-const TAKES: Record<string, readonly Input[]> = { WL: [], Q: ['name'], GP: ['name', 'interval'], IND: ['name', 'study'], DRAW: ['name'], CMP: ['name'], LENS: ['name', 'lens'], VITAL: ['name'], TICKET: ['name'], B: ['order'], ORD: [], POS: [], TRD: [], FUNDS: [], TAPE: ['name'], LAY: [], KEYS: [], HELP: [], FEED: [], DATA: [] };
+const TAKES: Record<string, readonly Input[]> = { WL: [], Q: ['name'], GP: ['name', 'interval'], IND: ['name', 'study'], DRAW: ['name'], CMP: ['name'], LENS: ['name', 'lens'], VITAL: ['name'], TICKET: ['name'], B: ['order'], LAD: ['name'], CHG: [], SIZE: ['name'], ORD: [], POS: [], TRD: [], FUNDS: [], TAPE: ['name'], LAY: [], KEYS: [], HELP: [], FEED: [], DATA: [] };
 
 const lines: Record<FunctionGroup, string> = {
   'Market': `WL|Watchlist|names list
@@ -39,7 +39,7 @@ LENS|Lenses|studies question
 EVID|Evidence board|deep|eight questions`,
   'Trading': `TICKET|Order ticket|buy sell trade
 B|Quick order|buy sell
-LAD|Ladder|next|dom price
+LAD|Ladder|dom price book
 ORD|Orders|working open
 POS|Positions|holdings profit
 TRD|Trades|fills executed
@@ -49,8 +49,8 @@ ALGO|Execution algos|deep|twap vwap iceberg
 GTT|Triggers|deep|good till conditional
 KILL|Kill switch|options|flatten everything
 MARG|Margin calculator|options|span
-CHG|Charges|next|contract note tax brokerage
-SIZE|Position sizer|assistant|risk
+CHG|Contract note|charges tax brokerage
+SIZE|Position sizer|risk how many shares
 PAIR|Pairs ticket|options|spread
 HEDGE|Delta hedge|options|gamma
 SCALE|Scale-in order|deep|ladder in`,

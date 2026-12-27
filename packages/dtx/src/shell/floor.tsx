@@ -78,7 +78,7 @@ export function Floor(p: { steps: (s: Steps) => void }): JSX.Element {
     return { stack: stack.id, zone, box: land[zone as keyof typeof land], ...(slim ? { room: side ? w : h } : {}) };
   }
   const lift = (pane: string) => (e: PointerEvent) => {
-    if (e.button !== 0 || !free() || at.zoomed() || (e.target as Element).closest('.tool,.link,.choice')) return;
+    if (e.button !== 0 || !free() || at.zoomed() || (e.target as Element).closest('button:not([role=tab]),.choice')) return;
     const el = e.currentTarget as HTMLElement, [x0, y0] = [e.clientX, e.clientY];
     // Held from the first moment, because a quick hand is off the header before the next word of it.
     el.setPointerCapture(e.pointerId);

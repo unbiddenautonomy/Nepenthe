@@ -49,7 +49,11 @@ async function screens(width: number, height: number, dark: boolean): Promise<vo
   await page.locator('.slide button').press('Enter'); await page.locator('.dock').waitFor();
   for (const t of ['Markets', 'Positions', 'Play']) { await tab(page, t); await look(t.toLowerCase()); }
   await tab(page, 'Positions'); await page.locator('.positions .choice button', { hasText: 'Orders' }).tap(); await look('orders');
-  await page.locator('.worth').tap(); await look('account'); await page.locator('.close').tap();
+  await page.locator('.worth').tap(); await look('account'); await page.getByRole('button', { name: /^Contract note/ }).tap(); await look('note'); await page.locator('.close').tap();
+  // Something to hold, with a stop and a target over it.
+  await tab(page, 'Trade'); await page.locator('.cost').tap(); await page.getByRole('radio', { name: 'Market', exact: true }).tap(); await page.getByRole('button', { name: 'Size by risk' }).tap(); await rest(page); await page.getByRole('button', { name: 'More, target' }).tap(); await look('ticket, with exits');
+  await page.locator('.slide button').press('Enter'); await page.locator('.dock').waitFor(); await tab(page, 'Positions'); await page.locator('.positions .choice button', { hasText: 'Held' }).tap(); await page.locator('.out.others').first().waitFor(); await look('held');
+  await page.locator('.out.others').first().tap(); await look('holding'); await page.locator('.close').tap(); await tab(page, 'Chart'); await leaf(page, 'Ladder'); await look('ladder, with orders'); await leaf(page, 'Chart');
   await tab(page, 'Markets'); await page.getByRole('button', { name: 'More lists' }).tap(); await look('lists'); await page.locator('.close').tap(); await page.getByRole('button', { name: 'Find a name' }).tap(); await look('finding'); await page.getByRole('button', { name: 'Cancel' }).tap();
   await page.locator('.squawk').tap(); await look('day'); await page.locator('.behind').tap({ position: { x: 20, y: 20 } });
   want(`everything fits a ${width} by ${height} screen, and a thumb, by ${dark ? 'night' : 'day'}`, !bad.length, [...new Set(bad)].slice(0, 5).join(' | '));

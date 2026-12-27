@@ -23,6 +23,7 @@ test('everything that crosses the two contracts is plain data and survives a cop
   assert.ok(placed.ok);
   await broker.place(order({ instrument: 'ITC' })); controls!.step(5);
   await broker.change(placed.id, { qty: 50 }); await broker.cancel(placed.id); await broker.margin([order()]); await broker.place(order({ qty: 0 }));
+  await broker.place(order({ instrument: 'ITC', exits: { stop: desk.feed.quote('ITC').bandLow } })); await broker.protect('ITC', 'intraday', {}); await broker.convert('ITC', 'intraday', 50); await broker.note(); await feed.traded('ITC');
   for (const interval of INTERVALS) await feed.candles('RELIANCE', interval, ...ALL);
   controls!.speed(60); desk.pass(500); stop();
   assert.deepEqual(new Set(heard.map((u) => u.kind)), new Set(['quote', 'depth', 'trades', 'bar']));
@@ -135,4 +136,14 @@ test('the feed and the broker say how the day is set out, and it goes that way',
   assert.deepEqual([...came.keys()], day.map((s) => s.phase));
   for (const s of day) assert.ok(came.get(s.phase)! - s.from >= 0 && came.get(s.phase)! - s.from <= 60, s.phase);
   assert.ok(broker.squareOff > day[1]!.from && broker.squareOff < day[2]!.from);
+});
+
+test('what traded at each price adds up to the day, and joins the trades that come after it without a seam', async () => {
+  const desk = trading('traded'), { feed, controls } = await windowOn(desk), after = new Map<number, number>();
+  desk.run(700);
+  const { until, at } = await feed.traded('RELIANCE'), volume = desk.feed.quote('RELIANCE').volume, sum = (all: Iterable<[number, number]>) => [...all].reduce((a, [, n]) => a + n, 0);
+  assert.equal(sum(at), volume);
+  feed.subscribe({ ids: ['RELIANCE'], trades: true }, (updates) => { for (const u of updates) if (u.kind === 'trades') for (const t of u.trades) if (t.time >= until) after.set(t.px, (after.get(t.px) ?? 0) + t.qty); });
+  for (let i = 0; i < 40; i++) controls!.step(7);
+  assert.equal(volume + sum(after), desk.feed.quote('RELIANCE').volume);
 });

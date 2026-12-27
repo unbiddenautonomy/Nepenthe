@@ -18,11 +18,11 @@ export function Sheet(p: { title: string; about?: JSX.Element; close: () => void
   );
 }
 
-export function Stepper(p: { label: string; id: string; value: string; step: (way: 1 | -1) => void; type: (text: string) => void; off?: boolean }): JSX.Element {
+export function Stepper(p: { label: string; id: string; value: string; step: (way: 1 | -1) => void; type: (text: string) => void; off?: boolean; aside?: string | undefined; blank?: string }): JSX.Element {
   const key = (way: 1 | -1) => <button aria-label={`${way < 0 ? 'Less' : 'More'}, ${p.label.toLowerCase()}`} disabled={p.off} onClick={() => p.step(way)}><Icon of={way < 0 ? 'minus' : 'plus'} /></button>;
   return (
-    <div class="stepper"><label for={p.id}>{p.label}</label>
-      <span class="keyed">{key(-1)}<input id={p.id} inputMode="decimal" autocomplete="off" disabled={p.off} value={p.value} onFocus={(e) => e.currentTarget.select()} onChange={(e) => { p.type(e.currentTarget.value.replaceAll(',', '')); e.currentTarget.value = p.value; }} />{key(1)}</span></div>
+    <div class="stepper"><label for={p.id}>{p.label}{p.aside ? <small class="num"> {p.aside}</small> : null}</label>
+      <span class="keyed">{key(-1)}<input id={p.id} inputMode="decimal" autocomplete="off" disabled={p.off} placeholder={p.blank ?? ''} value={p.value} onFocus={(e) => e.currentTarget.select()} onChange={(e) => { p.type(e.currentTarget.value.replaceAll(',', '')); e.currentTarget.value = p.value; }} />{key(1)}</span></div>
   );
 }
 

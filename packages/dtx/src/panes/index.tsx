@@ -1,8 +1,9 @@
 import type { Component } from 'solid-js';
 import type { PaneUse, Shell } from '../shell/state.ts';
-import { AccountCount, Funds, Orders, Positions, Trades } from './blotter.tsx';
+import { AccountCount, ContractNote, ExitAllButton, Funds, Orders, Positions, Trades } from './blotter.tsx';
 import { Chart, ChartAbout, chartKeys, ChartTools } from './chart.tsx';
 import { FeedStatus, Help, Keys, Layouts, Soon } from './desk.tsx';
+import { Ladder, LadderTools } from './ladder.tsx';
 import { LevelChoice, Quote } from './quote.tsx';
 import { NameAbout } from './parts.tsx';
 import { Tape } from './tape.tsx';
@@ -29,9 +30,10 @@ export const PANES: Record<string, PaneKind> = {
   GP: { title: 'Chart', class: 'chart', body: Chart, about: ChartAbout, tools: ChartTools, main: true, keys: chartKeys },
   TAPE: { title: 'Tape', class: 'tape', body: Tape, about: NameAbout },
   TICKET: { title: 'Order ticket', short: 'Ticket', class: 'ticket', body: Ticket, about: NameAbout },
-  POS: { title: 'Positions', class: 'blotter', body: Positions, count: AccountCount.positions },
+  LAD: { title: 'Ladder', class: 'ladder', body: Ladder, about: NameAbout, tools: LadderTools },
+  POS: { title: 'Positions', class: 'blotter', body: Positions, tools: ExitAllButton, count: AccountCount.positions },
   ORD: { title: 'Orders', class: 'blotter', body: Orders, count: AccountCount.orders },
   TRD: { title: 'Trades', class: 'blotter', body: Trades, count: AccountCount.trades },
-  FUNDS: { title: 'Funds', class: 'blotter', body: Funds },
+  FUNDS: { title: 'Funds', class: 'blotter', body: Funds }, CHG: { title: 'Contract note', short: 'Note', class: 'blotter', body: ContractNote },
   LAY: { title: 'Layouts', body: Layouts }, KEYS: { title: 'Keys', body: Keys }, HELP: { title: 'Help', body: Help }, FEED: { title: 'Feed', body: FeedStatus }, SOON: { title: 'Soon', class: 'soon', body: Soon, main: true },
 };

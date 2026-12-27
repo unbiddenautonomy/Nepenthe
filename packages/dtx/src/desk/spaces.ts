@@ -9,11 +9,11 @@ export type Density = 'comfortable' | 'compact' | 'pro';
 export const SPACES = ['Trade', 'Charts', 'Options', 'Flow', 'Markets', 'News', 'Study', 'Play'] as const;
 /** The panes that are built, and the least room each can work in. */
 export const KINDS: Record<string, Least> = {
-  WL: { w: 200, h: 120 }, Q: { w: 220, h: 120 }, GP: { w: 300, h: 180 }, TAPE: { w: 190, h: 100 }, TICKET: { w: 264, h: 160 }, POS: { w: 260, h: 56 }, ORD: { w: 260, h: 56 }, TRD: { w: 260, h: 56 }, FUNDS: { w: 240, h: 56 },
+  WL: { w: 200, h: 120 }, Q: { w: 220, h: 120 }, GP: { w: 300, h: 180 }, TAPE: { w: 190, h: 100 }, TICKET: { w: 264, h: 160 }, LAD: { w: 250, h: 160 }, CHG: { w: 260, h: 56 }, POS: { w: 260, h: 56 }, ORD: { w: 260, h: 56 }, TRD: { w: 260, h: 56 }, FUNDS: { w: 240, h: 56 },
   LAY: { w: 240, h: 140 }, KEYS: { w: 260, h: 140 }, HELP: { w: 260, h: 140 }, FEED: { w: 240, h: 140 }, SOON: { w: 240, h: 140 },
 };
 /** Panes about the account keep together, in as many pixels as three rows need. */
-export const ACCOUNT = new Set(['POS', 'ORD', 'TRD', 'FUNDS']), ACCOUNT_TALL = 172;
+export const ACCOUNT = new Set(['POS', 'ORD', 'TRD', 'FUNDS', 'CHG']), ACCOUNT_TALL = 172;
 export const leastFor = (p: PaneAt): Least => KINDS[p.kind] ?? { w: 240, h: 120 };
 
 /** Builds a workspace in a line or two. A pane is written as its kind, and the ids come from the workspace. */
@@ -32,7 +32,7 @@ export function spaceAsMade(at: number, density: Density): Space {
   const { content, pane, stack, split } = maker(at), only = (kind: string, link: Group, holds?: Content) => stack(pane(kind, link, holds));
   const made = (): Node => {
     if (at === 1 && density === 'comfortable') return split('row', [only('WL', 1), 304, 'px'], [split('column', [only('GP', 1), 1], [only('POS', 0), 56, 'px']), 1], [only('TICKET', 1), 296, 'px']);
-    if (at === 1) return split('row', [only('WL', 1), 304, 'px'], [split('column', [only('GP', 1), 1], [stack(pane('POS', 0), pane('ORD', 0), pane('TRD', 0), pane('FUNDS', 0)), 172, 'px']), 1], [split('column', [only('TICKET', 1), 352, 'px'], [only('Q', 1), 1]), 306, 'px']);
+    if (at === 1) return split('row', [only('WL', 1), 304, 'px'], [split('column', [only('GP', 1), 1], [stack(pane('POS', 0), pane('ORD', 0), pane('TRD', 0), pane('FUNDS', 0)), 172, 'px']), 1], [split('column', [only('TICKET', 1), 474, 'px'], [stack(pane('LAD', 1), pane('Q', 1)), 1]), 306, 'px']);
     if (at === 2) {
       // Four charts of one name would say its vital signs four times.
       const one = (interval: Interval) => only('GP', 2, { interval, signs: false }), grid = (a: Interval, b: Interval) => split('column', [one(a), 1], [one(b), 1]);

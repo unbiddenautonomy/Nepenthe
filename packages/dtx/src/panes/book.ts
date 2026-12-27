@@ -2,18 +2,29 @@
 import { batch, createEffect, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
 import type { Level, Print } from '../contract/feed.ts';
 import { PressureGauge, type Pressure } from '../desk/pressure.ts';
-import { useShell } from '../shell/state.ts';
+import { TOO_FAST, useShell } from '../shell/state.ts';
 
 /** Levels of each side that are followed. The screen shows five of them until it is asked for the rest. */
 export const DEEP = 20, FIVE = 5;
 /** Trades kept in hand. */
 const KEPT = 4000;
-/** Above this pace nobody can follow each change, so panes draw a few times a second, and the tape gives a summary. */
-export const TOO_FAST = 10;
-const BEAT = 200;
+export const BEAT = 200;
 
 export interface Book { bids: readonly Level[]; asks: readonly Level[]; all?: { bids: number; asks: number } | undefined }
 const NONE: Book = { bids: [], asks: [] };
+
+/** One name's book and nothing else, as often as a hand needs it. */
+export function createDepth(name: Accessor<string>, shown: Accessor<boolean>): Accessor<Book> {
+  const at = useShell(), [book, setBook] = createSignal(NONE);
+  createEffect(() => {
+    const id = name();
+    if (!shown() || at.instrument(id).kind !== 'share') { setBook(NONE); return; }
+    let now = NONE, due: ReturnType<typeof setTimeout> | undefined;
+    const stop = at.feed.subscribe({ ids: [id], depth: DEEP }, (all) => { const first = now === NONE; for (const u of all) if (u.kind === 'depth') now = u; if (first) setBook(now); else due ??= setTimeout(() => { due = undefined; setBook(now); }, BEAT); });
+    onCleanup(() => { stop(); clearTimeout(due); });
+  });
+  return book;
+}
 
 export function createBook(name: Accessor<string>, shown: Accessor<boolean>) {
   const at = useShell(), [book, setBook] = createSignal(NONE), [prints, setPrints] = createSignal<readonly Print[]>([]), [pressure, setPressure] = createSignal<Pressure>(), fast = () => at.clock().speed > TOO_FAST;

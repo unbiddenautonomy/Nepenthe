@@ -51,6 +51,9 @@ jobs:
       - name: The desk's frame, on a tablet and on laptops
         if: ${{ !cancelled() }}
         run: npm run shell-test -w @nepenthe/dtx -- ${{ matrix.engine }}
+      - name: Orders sent all five ways, their stops and targets, and the contract note
+        if: ${{ !cancelled() }}
+        run: npm run trade-test -w @nepenthe/dtx -- ${{ matrix.engine }}
       - name: The desk's own chart, its lenses, studies, drawings, orders and vital signs
         if: ${{ !cancelled() }}
         run: npm run graph-test -w @nepenthe/dtx -- ${{ matrix.engine }}

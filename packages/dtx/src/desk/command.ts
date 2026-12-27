@@ -1,5 +1,5 @@
 import type { OrderRequest, OrderType, Product, Side } from '../contract/broker.ts';
-import { INTERVALS, type Instrument, type Interval } from '../contract/feed.ts';
+import { INTERVALS, type Instrument, type Interval, type Paise } from '../contract/feed.ts';
 import { STUDIES } from '../study/studies.ts';
 import { LENSES } from './charts.ts';
 import { FUNCTIONS, functionOf, type DeskFunction } from './functions.ts';
@@ -8,7 +8,7 @@ import { FUNCTIONS, functionOf, type DeskFunction } from './functions.ts';
  * The command line's grammar. It takes a name, a function, or a whole order, in any case and in most orders, and gives what
  * those words could mean, the likeliest first. It sends nothing: an order fills the ticket and waits.
  */
-export type Draft = Pick<OrderRequest, 'instrument' | 'side' | 'type'> & Partial<Pick<OrderRequest, 'qty' | 'price' | 'trigger' | 'product' | 'validity'>>;
+export type Draft = Pick<OrderRequest, 'instrument' | 'side' | 'type'> & Partial<Pick<OrderRequest, 'qty' | 'price' | 'trigger' | 'product' | 'validity' | 'exits'>> & { /** Rupees to risk, which the size is worked out from. */ risk?: Paise };
 export type Hit =
   | { do: 'name'; id: string; interval?: Interval }
   | { do: 'function'; of: DeskFunction; id?: string; interval?: Interval }
@@ -21,7 +21,7 @@ export interface Known { instruments: readonly Instrument[]; /** The name an ord
 
 const SIDES: Record<string, Side> = { B: 'buy', BUY: 'buy', S: 'sell', SELL: 'sell' };
 const PRODUCTS: Record<string, Product> = { INTRADAY: 'intraday', MIS: 'intraday', DELIVERY: 'delivery', CNC: 'delivery' };
-const MARKET = new Set(['MKT', 'MARKET', 'M']), LIMIT = new Set(['@', 'AT', 'LMT', 'LIMIT', 'L']), STOP = new Set(['SL', 'SL-M', 'STOP', 'TRIGGER']), NOW = new Set(['IOC', 'NOW']);
+const MARKET = new Set(['MKT', 'MARKET', 'M']), LIMIT = new Set(['@', 'AT', 'LMT', 'LIMIT', 'L']), STOP = new Set(['SL', 'SL-M', 'STOP', 'TRIGGER']), NOW = new Set(['IOC', 'NOW']), EXIT = new Set(['EXIT', 'OUT']), TARGET = new Set(['TGT', 'TARGET', 'TP']);
 const PLAIN_INTERVALS: Record<string, Interval> = { D: '1d', DAY: '1d', DAILY: '1d', W: '1w', WEEK: '1w', WEEKLY: '1w', H: '1h', HOUR: '1h', HOURLY: '1h' };
 
 /** The mark is shown and never typed, so it is taken off when it is pasted. */
@@ -58,17 +58,21 @@ const nameFor = (word: string, known: Known): Instrument | undefined => {
   return best && best[0] >= 60 ? best[1] : undefined;
 };
 
-/** `B RELIANCE 100 @ 1298.50`, `S INFY 50 MKT`, `BUY 20 TITAN SL 3400 @ 3405 CNC`. Nothing when it reads like something else. */
+/** `B RELIANCE 100 @ 1298.50`, `S INFY 50 MKT`, `BUY 20 TITAN SL 3400 @ 3405 CNC`, `B ITC @ 280 EXIT 278 TGT 285 RISK 2000`. Nothing when it reads like something else. */
 export function orderIn(words: readonly string[], known: Known): Draft | undefined {
   const side = SIDES[words[0] ?? ''];
   if (!side) return undefined;
-  let id: string | undefined, qty: number | undefined, price: number | undefined, trigger: number | undefined, type: OrderType | undefined, product: Product | undefined, validity: OrderRequest['validity'] | undefined, expects: 'price' | 'trigger' | undefined;
+  let id: string | undefined, qty: number | undefined, price: number | undefined, trigger: number | undefined, type: OrderType | undefined, product: Product | undefined, validity: OrderRequest['validity'] | undefined, expects: 'price' | 'trigger' | 'stop' | 'target' | 'risk' | undefined;
+  const given: { stop?: Paise; target?: Paise; risk?: Paise } = {};
   for (const w of words.slice(1)) {
     const number = paise(w);
-    if (expects && number !== undefined) { if (expects === 'price') price = number; else trigger = number; expects = undefined; }
+    if (expects && number !== undefined) { if (expects === 'price') price = number; else if (expects === 'trigger') trigger = number; else given[expects] = number; expects = undefined; }
     else if (MARKET.has(w)) type = 'market';
     else if (LIMIT.has(w)) expects = 'price';
     else if (STOP.has(w)) expects = 'trigger';
+    else if (EXIT.has(w)) expects = 'stop';
+    else if (TARGET.has(w)) expects = 'target';
+    else if (w === 'RISK') expects = 'risk';
     else if (NOW.has(w)) validity = 'now';
     else if (PRODUCTS[w]) product = PRODUCTS[w];
     else if (number !== undefined) { if (qty === undefined && /^\d+$/.test(w)) qty = Number(w); else if (price === undefined) price = number; else return undefined; }
@@ -77,7 +81,7 @@ export function orderIn(words: readonly string[], known: Known): Draft | undefin
   id ??= known.now;
   if (!id) return undefined;
   type ??= trigger !== undefined ? (price !== undefined ? 'stop limit' : 'stop') : price !== undefined ? 'limit' : 'market';
-  return { instrument: id, side, type, ...(qty ? { qty } : {}), ...(price !== undefined && type !== 'market' ? { price } : {}), ...(trigger !== undefined ? { trigger } : {}), ...(product ? { product } : {}), ...(validity ? { validity } : {}) };
+  return { instrument: id, side, type, ...(qty ? { qty } : {}), ...(price !== undefined && type !== 'market' ? { price } : {}), ...(trigger !== undefined ? { trigger } : {}), ...(product ? { product } : {}), ...(validity ? { validity } : {}), ...(given.stop || given.target ? { exits: { ...(given.stop ? { stop: given.stop } : {}), ...(given.target ? { target: given.target } : {}) } } : {}), ...(given.risk ? { risk: given.risk } : {}) };
 }
 
 /** What some typed words could mean. An empty line gives nothing, and the desk shows its starts instead. */

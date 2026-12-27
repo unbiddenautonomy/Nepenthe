@@ -66,3 +66,11 @@ test('a pane’s numbers go to a file or a spreadsheet with the mark written out
   assert.equal(toText(table, false, '\t').split('\n')[2], 'ITC\t0.05\t-3\t1970-01-02\tplain');
   assert.deepEqual([fileName(rows.title, true), fileName(rows.title, false)], ['RELIANCE-chart-1m-TM.csv', 'RELIANCE-chart-1m.csv']);
 });
+
+test('an order may carry its stop, its target and the rupees to risk', () => {
+  const limit = { instrument: 'RELIANCE', side: 'buy', type: 'limit', price: 129850 };
+  assert.deepEqual(orderIn(wordsOf('b reliance 100 @ 1298.50 exit 1290 tgt 1,315'), known), { ...limit, qty: 100, exits: { stop: 129000, target: 131500 } });
+  assert.deepEqual(orderIn(wordsOf('B RELIANCE @ 1298.50 EXIT 1290 RISK 5000'), known), { ...limit, exits: { stop: 129000 }, risk: 500000 });
+  // SL is the exchange's own word for a trigger, and stays that.
+  assert.equal(orderIn(wordsOf('BUY 20 RELIANCE SL 1300'), known)?.trigger, 130000);
+});

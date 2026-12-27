@@ -6,7 +6,7 @@ import { alone } from '../ui/host.ts';
 export const TABS = ['Markets', 'Chart', 'Positions', 'Play'] as const, PAGES = ['Chart', 'Depth', 'Ladder', 'Options', 'News', 'About'] as const, BOOKS = ['Held', 'Orders', 'Trades'] as const;
 export type Tab = (typeof TABS)[number];
 export type Page = (typeof PAGES)[number];
-export type SheetName = 'ticket' | 'day' | 'account' | 'lists' | 'lens' | 'studies' | 'compare';
+export type SheetName = 'ticket' | 'day' | 'account' | 'lists' | 'lens' | 'studies' | 'compare' | 'note' | 'holding';
 /** A phone runs a market no faster than this, and offers these paces. */
 export const PACES = [1, 5, 20, 60] as const;
 const FASTEST = PACES.at(-1)!;
@@ -14,16 +14,18 @@ const FASTEST = PACES.at(-1)!;
 export function createPocket(desk: Shell) {
   /** A choice that is there again on the next visit. */
   const kept = <T extends string>(id: string, of: readonly T[], first: T) => [createMemo(() => of.find((x) => x === desk.holds(id).choice) ?? first), (to: T) => desk.hold(id, { choice: to })] as const;
-  const [tab, setTab] = kept('pocket-tab', TABS, 'Chart'), [page, setPage] = kept('pocket-page', PAGES, 'Chart'), [book, setBook] = kept('pocket-book', BOOKS, 'Held'), [sheet, setSheet] = createSignal<SheetName>();
+  const [tab, setTab] = kept('pocket-tab', TABS, 'Chart'), [page, setPage] = kept('pocket-page', PAGES, 'Chart'), [book, setBook] = kept('pocket-book', BOOKS, 'Held'), [sheet, setSheet] = createSignal<SheetName>(), [holding, setHolding] = createSignal('');
   const name = createMemo(() => desk.nameIn(undefined));
   const to = (where: Tab, on?: Page) => batch(() => { setTab(where); if (on) setPage(on); setSheet(undefined); });
 
   // Panes ask the desk to open things. On a phone that turns to the screen with that job.
-  const places: Record<string, () => void> = { WL: () => to('Markets'), GP: () => to('Chart', 'Chart'), Q: () => to('Chart', 'Depth'), TAPE: () => to('Chart', 'Depth'), LAD: () => to('Chart', 'Ladder'), DES: () => to('Chart', 'About'), POS: () => { setBook('Held'); to('Positions'); }, ORD: () => { setBook('Orders'); to('Positions'); }, TRD: () => { setBook('Trades'); to('Positions'); }, FUNDS: () => setSheet('account'), TICKET: () => setSheet('ticket') };
+  const places: Record<string, () => void> = { WL: () => to('Markets'), GP: () => to('Chart', 'Chart'), Q: () => to('Chart', 'Depth'), TAPE: () => to('Chart', 'Depth'), LAD: () => to('Chart', 'Ladder'), DES: () => to('Chart', 'About'), POS: () => { setBook('Held'); to('Positions'); }, ORD: () => { setBook('Orders'); to('Positions'); }, TRD: () => { setBook('Trades'); to('Positions'); }, FUNDS: () => setSheet('account'), CHG: () => setSheet('note'), TICKET: () => setSheet('ticket') };
   const shell: Shell = {
     ...desk,
     open: (kind, more = {}) => { batch(() => { if (more.name) desk.pick(more.name); if (more.interval) desk.setIntervalOf('pocket-chart', more.interval); places[kind]?.(); }); return ''; },
     write: (order) => batch(() => { desk.fill(order); setSheet('ticket'); }),
+    // A finger is too wide to send an order by one tap on a price.
+    strike: async (order) => { shell.write(order); },
     run: (speed) => desk.run(Math.min(FASTEST, speed)),
   };
   // A window that was wide may have been running faster.
@@ -40,7 +42,7 @@ export function createPocket(desk: Shell) {
     addEventListener('popstate', () => { if (!armed) return; armed = false; if (sheet()) setSheet(undefined); else if (tab() !== 'Markets') to('Markets'); }, { signal });
     onCleanup(() => off.abort());
   });
-  return { shell, tab, page, setPage, book, setBook, sheet, setSheet, name, to, use };
+  return { shell, tab, page, setPage, book, setBook, sheet, setSheet, name, to, use, holding, /** Opens one position by its name and product. */ hold: (key: string) => batch(() => { setHolding(key); setSheet('holding'); }) };
 }
 export type Pocket = ReturnType<typeof createPocket>;
 export const PocketContext = createContext<Pocket>();

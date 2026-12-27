@@ -1,31 +1,28 @@
 /** The visitor's own part of a chart: what they hold, what is working, and the order still on the ticket. Each is a line at its price, and an order moves with its line. */
-import { createEffect, createMemo, createSignal, onCleanup, type Accessor, type JSX } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, type Accessor, type JSX } from 'solid-js';
 import { render } from 'solid-js/web';
 import { Level, type LevelLook } from '../chart/level.ts';
 import type { Inks } from '../chart/theme.ts';
 import type { ChartView } from '../chart/view.ts';
-import type { Order } from '../contract/broker.ts';
+import type { Order, Position } from '../contract/broker.ts';
+import type { Paise } from '../contract/feed.ts';
 import { useShell } from '../shell/state.ts';
-import { OrderChip } from '../ui/chip.tsx';
 import { Change, count, rupees } from '../ui/figures.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { Panel } from '../ui/menu.tsx';
 import { LIVE } from './blotter.tsx';
+import { LiveChip, moveOrder, placeOf } from './parts.tsx';
 
 /** `price` is in rupees, as the chart has it. */
 interface Mark { key: string; kind: 'held' | 'working' | 'draft'; side: 'buy' | 'sell'; price: number; tag: () => JSX.Element; label: string; move?: (price: number, done: boolean) => void }
-/** An order that waits for its trigger stands there. After that it stands at its limit. */
-const waits = (o: Order): boolean => o.state === 'waiting' || (o.state === 'sent' && o.request.trigger !== undefined);
-const placeOf = (o: Order): number | undefined => (waits(o) ? o.request.trigger : o.request.price);
+const DRAFTS = { trigger: 'Trigger', price: 'Limit', stop: 'Stop', target: 'Target' } as const;
 
 export function rideOn(view: ChartView, inks: Accessor<Inks>, name: Accessor<string>, here: Accessor<boolean>): void {
   const at = useShell(), [moved, setMoved] = createSignal<Record<string, number>>({}), forget = (key: string) => setMoved(({ [key]: _, ...rest }) => rest), paise = (n: number) => Math.round(n * 100);
 
   async function change(o: Order, price: number): Promise<void> {
-    const key = `order ${o.id}`, now = placeOf(o)!, to = paise(price), { request: r } = o;
-    if (to === now) { forget(key); return; }
-    // A stop with a limit moves as one, and keeps the gap between the two.
-    const ack = await at.broker.change(o.id, waits(o) ? { trigger: to, ...(r.price === undefined ? {} : { price: r.price + to - now }) } : { price: to });
-    if (!ack.ok) at.say(ack.refusal.says); else at.say(`Moved to ${rupees(price)}`);
-    forget(key);
+    await moveOrder(at, o, paise(price));
+    forget(`order ${o.id}`);
   }
   const marks = createMemo((): Mark[] => {
     if (!here()) return [];
@@ -36,12 +33,12 @@ export function rideOn(view: ChartView, inks: Accessor<Inks>, name: Accessor<str
       if (o.request.instrument !== id || !LIVE.has(o.state) || px === undefined) continue;
       const now = () => at.account().orders.find((y) => y.id === o.id) ?? o;
       out.push({ key, kind: 'working', side: o.request.side, price: hand[key] ?? px / 100, label: `${o.request.side === 'buy' ? 'Buy' : 'Sell'} ${o.left}, an order’s price`, move: (price, done) => { setMoved((all) => ({ ...all, [key]: price })); if (done) void change(now(), price); },
-        tag: () => <OrderChip order={{ id: o.id, side: o.request.side === 'buy' ? 'B' : 'S', qty: now().left, type: waits(now()) ? (o.request.price === undefined ? 'Stop' : 'Stop limit') : 'Limit', price: moved()[key] ?? (placeOf(now()) ?? px) / 100 }} drop={() => void at.broker.cancel(o.id).then((a) => { if (!a.ok) at.say(a.refusal.says); })} /> });
+        tag: () => <LiveChip order={now()} price={moved()[key] === undefined ? undefined : paise(moved()[key]!)} /> });
     }
     const draft = at.writing();
-    if (draft?.order.instrument === id) for (const which of ['trigger', 'price'] as const) {
-      const px = draft.order[which], now = () => at.writing()?.order ?? draft.order;
-      if (px) out.push({ key: `draft ${which}`, kind: 'draft', side: draft.order.side, price: px / 100, label: `The ${which} of the order you are writing`, move: (price) => { at.writing()?.move({ [which]: paise(price) }); }, tag: () => <span class="chip draft" data-side={now().side === 'buy' ? 'B' : 'S'}><b>{now().side === 'buy' ? 'Buy' : 'Sell'} {count(now().qty ?? 0)}</b><span>{which === 'trigger' ? 'Trigger' : 'Limit'} {rupees((now()[which] ?? px) / 100)}</span><em>not sent</em></span> });
+    if (draft?.order.instrument === id) for (const which of ['trigger', 'price', 'stop', 'target'] as const) {
+      const now = () => at.writing()?.order ?? draft.order, put = (o: typeof draft.order) => (which === 'stop' || which === 'target' ? o.exits?.[which] : o[which]), px = put(draft.order), begins = which === 'trigger' || which === 'price';
+      if (px) out.push({ key: `draft ${which}`, kind: 'draft', side: draft.order.side, price: px / 100, label: `The ${which} of the order you are writing`, move: (price) => { at.writing()?.move({ [which]: paise(price) }); }, tag: () => <span class="chip draft" data-side={now().side === 'buy' ? 'B' : 'S'}><Show when={begins} fallback={<b>{DRAFTS[which]}</b>}><b>{now().side === 'buy' ? 'Buy' : 'Sell'} {count(now().qty ?? 0)}</b></Show><span>{begins ? `${DRAFTS[which]} ` : ''}{rupees((put(now()) ?? px) / 100)}</span><em>not sent</em></span> });
     }
     return out;
   });
@@ -66,4 +63,23 @@ export function rideOn(view: ChartView, inks: Accessor<Inks>, name: Accessor<str
   const fills = createMemo(() => at.account().fills.filter((f) => f.instrument === name()), undefined, { equals: (a, b) => a.length === b.length && a[0] === b[0] });
   createEffect(() => { view.mark(fills().map(({ time, side }) => ({ time, side }))); });
   onCleanup(() => { for (const { clear } of drawn.values()) clear(); });
+}
+
+/** A plus sign that goes with the pointer beside the price scale, and what can be done at the price it is on. */
+export function AtPrice(p: { name: string; aim: { y: number; price: Paise } | undefined; open: (yes: boolean) => void }): JSX.Element {
+  const at = useShell(), [on, setOn] = createSignal<{ y: number; price: Paise }>(), quote = at.quoteOf(p.name), last = () => quote()?.last ?? at.instrument(p.name).previousClose, held = () => at.account().positions.filter((x) => x.instrument === p.name && x.qty);
+  let from!: HTMLButtonElement;
+  const show = (to: { y: number; price: Paise } | undefined) => { setOn(to); p.open(!!to); }, close = () => show(undefined), px = () => rupees(on()!.price / 100);
+  const write = (side: 'buy' | 'sell') => { const { price } = on()!, stop = (price - last()) * (side === 'buy' ? 1 : -1) > 0; close(); void at.strike({ instrument: p.name, side, ...(stop ? { type: 'stop' as const, trigger: price } : { type: 'limit' as const, price }) }); };
+  const protect = async (x: Position) => { const { price } = on()!, leg = (price - last()) * x.qty > 0 ? 'target' as const : 'stop' as const; close(); const done = await at.broker.protect(x.instrument, x.product, { ...x.exits, [leg]: price }); at.say(done.ok ? `The ${leg} stands at ${rupees(price / 100)}` : done.refusal.says); };
+  const way = (side: 'buy' | 'sell') => ((on()!.price - last()) * (side === 'buy' ? 1 : -1) > 0 ? 'stop' : 'limit');
+  return (
+    <Show when={on() ?? p.aim}>{(a) => <>
+      <button ref={from} class="at-this" style={{ top: `${a().y}px` }} tabindex="-1" aria-label={`Orders at ${rupees(a().price / 100)}`} aria-haspopup="menu" aria-expanded={!!on()} onClick={() => show(on() ? undefined : { ...a() })}><Icon of="plus" /></button>
+      <Show when={on()}><Panel from={from} label={`At ${px()}`} menu close={close}><div class="listmenu">
+        <For each={['buy', 'sell'] as const}>{(side) => <button class="pick" role="menuitem" onClick={() => write(side)}><span class={side === 'buy' ? 'up' : 'down'}>{side === 'buy' ? 'Buy' : 'Sell'}</span> {way(side)}<small class="num">{px()}</small></button>}</For>
+        <For each={held()}>{(x) => <button class="pick" role="menuitem" onClick={() => void protect(x)}>{(on()!.price - last()) * x.qty > 0 ? 'Take the profit here' : 'Put the stop here'}<small>{x.product === 'intraday' ? 'Intraday' : 'Delivery'}</small></button>}</For>
+      </div></Panel></Show>
+    </>}</Show>
+  );
 }

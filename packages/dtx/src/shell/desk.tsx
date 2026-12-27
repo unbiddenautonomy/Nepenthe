@@ -35,7 +35,7 @@ function Wall(): JSX.Element {
   const at = useShell(), [listing, setListing] = createSignal(false);
   let steps!: Steps;
 
-  const trade = (side: 'buy' | 'sell') => at.write({ instrument: at.nameIn(at.here()), side, type: 'market' });
+  const trade = (side: 'buy' | 'sell') => at.here()?.kind === 'TICKET' ? at.turnTo(side) : at.write({ instrument: at.nameIn(at.here()), side, type: 'market' });
   /** The chart that has the keyboard, or else the first there is. */
   const onChart = (act: (id: string) => void) => () => { const here = at.here(), id = (here?.kind === 'GP' ? here : panesOf(at.root()).find((p) => p.kind === 'GP'))?.id; if (id) act(id); };
   const does: Record<Action, () => void> = {

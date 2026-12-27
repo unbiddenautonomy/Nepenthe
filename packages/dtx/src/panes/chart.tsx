@@ -16,7 +16,7 @@ import { named } from '../ui/mark.ts';
 import { Panel } from '../ui/menu.tsx';
 import { Choice } from '../ui/pane.tsx';
 import { CompareMenu, LensMenu, StudiesMenu, TypeMenu } from './chart-menus.tsx';
-import { rideOn } from './chart-orders.tsx';
+import { AtPrice, rideOn } from './chart-orders.tsx';
 import { chartAt, numbers, titleOf, type Menu } from './chart-use.ts';
 import { LastOf } from './parts.tsx';
 import { createSigns, SignCells, SignList } from './signs.tsx';
@@ -215,7 +215,10 @@ export function Chart(p: { at: PaneUse; phone?: boolean }): JSX.Element {
       rows: all.map((_, n): Cell[] => { const i = last - n, b = all[i]!; return [b.time, paise(b.open), paise(b.high), paise(b.low), paise(b.close), b.volume, ...studies.map((s) => s.at(i))]; }),
     };
   });
-  const leave = () => { inside = false; setByHand(false); view.point(undefined); shell.point(id, undefined); }, railed = () => !p.phone && (holds().tools ?? chart.wide());
+  // Where the pointer is on the candles, for the plus sign beside the scale. It holds still while its menu is open.
+  const [aim, setAim] = createSignal<{ y: number; price: number }>(), [chosen, setChosen] = createSignal(false);
+  const aimed = (e: PointerEvent) => { if (p.phone || e.pointerType !== 'mouse' || chosen() || e.buttons) return; const y = e.clientY - holder.getBoundingClientRect().top, price = y > 0 && y < (tops()[1] ?? holder.clientHeight - 26) ? view.anchor.coordinateToPrice(y) : null; setAim(price === null || !share() || chart.tool() || (e.target as Element).closest('.level') ? undefined : { y, price: Math.round(price * 100 / tick()) * tick() }); };
+  const leave = () => { if (!chosen()) setAim(undefined); inside = false; setByHand(false); view.point(undefined); shell.point(id, undefined); }, railed = () => !p.phone && (holds().tools ?? chart.wide());
   const kept = () => holds().signs !== false, lined = () => !p.phone && share() && kept() && chart.roomy(), signs = createSigns(name, () => p.at.shown() && !p.phone && (lined() || chart.menu() === 'signs')), shut = () => chart.setMenu(undefined);
   return (
     <div class="plot" ref={root} classList={{ railed: railed(), pocketed: !!p.phone, signed: lined() }} onPointerEnter={() => { inside = true; setByHand(true); }} onPointerLeave={leave}>
@@ -223,7 +226,7 @@ export function Chart(p: { at: PaneUse; phone?: boolean }): JSX.Element {
       <Show when={lined()}><button class="signs" ref={(el) => { strip = el; onCleanup(() => { strip = undefined; }); }} aria-label={`Vital signs of ${named(name())}. ${signs()?.signs.map((s) => `${s.name}: ${s.says}`).join('. ') ?? 'Not read yet'}`} aria-haspopup="dialog" aria-expanded={chart.menu() === 'signs'} onClick={() => chart.setMenu(chart.menu() === 'signs' ? undefined : 'signs')}><SignCells of={signs()} /></button></Show>
       <Show when={chart.menu() === 'signs' && !p.phone}><Panel from={strip ?? edge} label={TITLES.signs} class="vital" close={shut}><div class="read" tabindex="-1" autofocus><SignList of={signs()} name={name()} /></div><button class="tool words back" onClick={() => { shell.hold(id, { signs: !kept() }); if (!kept()) shell.say('Took the signs off this chart. Typing VITAL brings them back'); shut(); }}>{kept() ? 'Take them off this chart' : 'Keep them over this chart'}</button></Panel></Show>
       <Show when={railed() || p.phone}><Tools at={p.at} /></Show>
-      <div class="ground" style={{ '--foot': tops()[1] === undefined ? '100%' : `${tops()[1]}px` }}>
+      <div class="ground" onPointerMove={aimed} style={{ '--foot': tops()[1] === undefined ? '100%' : `${tops()[1]}px` }}>
         <div class="canvas" ref={holder} role="img" aria-label={`Chart of ${named(name())}, ${CALLED[p.at.interval()]}, through the ${lens()} lens. Its numbers are on the other face of this pane`} />
         <Show when={bar()} fallback={<Show when={!share()} fallback={<div class="waits" aria-label="Loading" />}><p class="empty"><Name of={name()} /> says only where it stands for now. Its history comes with the living market.</p></Show>}>{(b) => <>
           <div class="legend" classList={{ over: over() !== undefined, hand: byHand() }}>
@@ -235,6 +238,7 @@ export function Chart(p: { at: PaneUse; phone?: boolean }): JSX.Element {
           <Show when={p.phone}><i class="dots" aria-hidden="true" style={{ top: `${(tops()[1] ?? 0) + 12}px` }}><For each={lensNames(shell.arranged().lenses)}>{(l) => <i classList={{ on: l === lens() }} />}</For></i></Show>
         </>}</Show>
         <Show when={chart.tool()}>{(t) => <p class="hinted" role="status">{TOOL[t()].hint}. <Show when={!p.phone}><kbd>Esc</kbd> puts the tool away</Show></p>}</Show>
+        <Show when={!p.phone && name()} keyed>{(it) => <AtPrice name={it} aim={aim()} open={(yes) => { setChosen(yes); if (!yes) setAim(undefined); }} />}</Show>
         <Show when={!chart.tool() && drawing()}>{(d) => <Picked of={d()} board={board} name={name()} />}</Show>
       </div>
     </div>
@@ -244,8 +248,8 @@ export function Chart(p: { at: PaneUse; phone?: boolean }): JSX.Element {
 /** What can be done with the drawing that is picked. */
 function Picked(p: { of: Drawing; board: Board; name: string }): JSX.Element {
   const at = useShell(), { board } = p, note = () => p.of.of === 'note', tick = () => at.instrument(p.name).tick, snap = (n: number) => Math.round(n / tick()) * tick();
-  /** A plan's entry goes on the ticket as a limit. Nothing is sent. */
-  const write = () => { const [entry, stop] = p.of.at; at.write({ instrument: p.name, side: entry!.price > stop!.price ? 'buy' : 'sell', type: 'limit', price: snap(entry!.price) }); };
+  /** A plan goes on the ticket as a limit with its stop and its target, in the size that the visitor's rule allows. Nothing is sent. */
+  const write = () => { const [entry, stop, target] = p.of.at; at.write({ instrument: p.name, side: entry!.price > stop!.price ? 'buy' : 'sell', type: 'limit', price: snap(entry!.price), exits: { stop: snap(stop!.price), target: snap(target!.price) }, risk: at.arranged().rules.risk }); };
   return (
     <div class="picked" role="toolbar" aria-label={`${TOOL[p.of.of].name}, picked`}>
       <Show when={note()} fallback={<b>{TOOL[p.of.of].name}</b>}><input aria-label="What the note says" placeholder="What it says" maxlength="200" value={p.of.words ?? ''} ref={(el) => { if (!p.of.words) queueMicrotask(() => { el.focus(); }); }} onChange={(e) => { board.change(p.of.id, { words: e.currentTarget.value.trim() }, 'wrote a note'); }} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') { e.currentTarget.blur(); board.choose(undefined); } if (e.key === 'Escape') e.currentTarget.blur(); }} /></Show>

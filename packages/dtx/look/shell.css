@@ -89,6 +89,9 @@ button:disabled{cursor:default;opacity:.55}
 @container (max-width:570px){.frame .about .change{display:none}}
 @container (max-width:660px){.frame[data-kind=GP] .about .change{display:none}}
 @container (max-width:520px){.frame[data-kind=GP] .about .num{display:none}}
+/* Among tabs a name has little room, and one that is cut in half says nothing. */
+.frame:is([data-kind=LAD],[data-kind=Q]) .about{container-type:inline-size;flex:1 1 0}
+@container (max-width:88px){.about>.name{visibility:hidden}}
 .frame .choice{flex:none}
 .tabs{display:flex;height:100%;overflow-x:auto;scrollbar-width:none}
 .tabs button{flex:none;position:relative;padding:0 8px;font-weight:500;color:var(--mute)}

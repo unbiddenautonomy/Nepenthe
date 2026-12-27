@@ -4,9 +4,10 @@ import type { Order, Position } from '../contract/broker.ts';
 import type { Quote } from '../contract/feed.ts';
 import { hits } from '../desk/command.ts';
 import { timeText } from '../desk/table.ts';
-import { held, LIVE, profit, PRODUCT, STATE, termsOf, working } from '../panes/blotter.tsx';
+import { brieflyOf, held, LIVE, profit, stateText, working } from '../panes/blotter.tsx';
 import { Chart, Intervals, LensChips } from '../panes/chart.tsx';
 import { WAITING } from '../panes/desk.tsx';
+import { Ladder } from '../panes/ladder.tsx';
 import { createList, listTitle } from '../panes/lists.tsx';
 import { LastOf } from '../panes/parts.tsx';
 import { Quote as Depth } from '../panes/quote.tsx';
@@ -47,25 +48,26 @@ function Row(p: { id: string; quote: () => Quote | undefined }): JSX.Element {
 }
 
 const LATER: Partial<Record<Page, string>> = {
-  Ladder: 'Every price as a row, and a tap on one writes the order. It comes with the full ticket.', Options: 'The chain, with calls on the left and puts on the right. It comes with the options desk.',
+  Options: 'The chain, with calls on the left and puts on the right. It comes with the options desk.',
   News: 'The wire for this name, and what each headline did to the price. It comes with the living market.',
 };
 /** How far a finger goes across before it turns the page. */
 const SWIPE = 56;
 /** One name, and a deck of pages for it. The name stays and the view changes. */
 export function Deck(p: { shown: () => boolean }): JSX.Element {
-  const pocket = usePocket(), on = (page: Page) => () => p.shown() && pocket.page() === page, chart = pocket.use('pocket-chart', 'GP', on('Chart')), depth = pocket.use('pocket-depth', 'Q', on('Depth')), writing = () => pocket.sheet() === 'ticket';
+  const pocket = usePocket(), on = (page: Page) => () => p.shown() && pocket.page() === page, chart = pocket.use('pocket-chart', 'GP', on('Chart')), depth = pocket.use('pocket-depth', 'Q', on('Depth')), ladder = pocket.use('pocket-ladder', 'LAD', on('Ladder')), writing = () => pocket.sheet() === 'ticket';
   let from: { x: number; y: number } | undefined, tabs!: HTMLDivElement;
   const turn = (by: number) => { const next = PAGES[PAGES.indexOf(pocket.page()) + by]; if (next) pocket.setPage(next); };
   const key = (e: KeyboardEvent) => { const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!by) return; e.preventDefault(); turn(by); queueMicrotask(() => tabs.querySelector<HTMLElement>('[aria-selected=true]')?.focus()); };
   return (
     <section class="screen deck" classList={{ writing: writing() }} aria-label="One name"
-      onPointerDown={(e) => { from = (e.target as Element).closest('.plot') ? undefined : { x: e.clientX, y: e.clientY }; }} onPointerCancel={() => { from = undefined; }}
+      onPointerDown={(e) => { from = (e.target as Element).closest('.plot,.rungs') ? undefined : { x: e.clientX, y: e.clientY }; }} onPointerCancel={() => { from = undefined; }}
       onPointerUp={(e) => { if (!from) return; const x = e.clientX - from.x, y = e.clientY - from.y; from = undefined; if (Math.abs(x) > SWIPE && Math.abs(x) > 2 * Math.abs(y)) turn(x < 0 ? 1 : -1); }}>
       <header class="title"><Name of={pocket.name()} /><span class="tally"><LastOf id={pocket.name()} /></span></header>
       <div class="pages" role="tablist" aria-label="Pages for this name" ref={tabs} onKeyDown={key}><For each={PAGES}>{(n) => <button role="tab" aria-selected={pocket.page() === n} tabindex={pocket.page() === n ? 0 : -1} onClick={() => pocket.setPage(n)}>{n}</button>}</For></div>
       <div class="page chart-page" hidden={pocket.page() !== 'Chart'}><LensChips at={chart} more={() => pocket.setSheet('lens')} /><div class="chart"><Chart at={chart} phone /><Intervals at={chart} phone /></div></div>
       <Show when={pocket.page() === 'Depth'}><div class="page quote"><Depth at={depth} phone /></div></Show>
+      <Show when={pocket.page() === 'Ladder'}><div class="page ladder"><Ladder at={ladder} phone /></div></Show>
       <Show when={pocket.page() === 'About'}><About id={pocket.name()} /></Show>
       <Show when={LATER[pocket.page()]}>{(what) => <div class="page later"><p>{what()}</p></div>}</Show>
     </section>
@@ -110,10 +112,10 @@ export function Positions(): JSX.Element {
       <div class="top"><div class="choice" role="radiogroup" aria-label="What to list"><For each={BOOKS}>{(b) => <button role="radio" aria-checked={pocket.book() === b} onClick={() => pocket.setBook(b)}>{b}<Show when={titles[b]()}>{(n) => <i>{n()}</i>}</Show></button>}</For></div></div>
       <div class="list">
         <Show when={pocket.book() === 'Held'}><For each={keys()} fallback={<p class="empty">Nothing held. Pick a name in Markets to start.</p>}>{(key) => { let was!: Position; const x = () => (was = at.account().positions.find((y) => `${y.instrument} ${y.product}` === key) ?? was); return (
-          <div>{row(x().instrument, <>{signed(x().qty, count)} at {rupees(x().average / 100)}, {PRODUCT[x().product].toLowerCase()}</>, <Change of={profit(x())} />)}<button class="out" aria-label={`Close ${named(x().instrument)}`} onClick={() => exit(x())}>Exit</button></div>
+          <div>{row(x().instrument, <>{signed(x().qty, count)} at {rupees(x().average / 100)}{x().product === 'delivery' ? ', to keep' : ''}</>, <Change of={profit(x())} />)}<button class="out" aria-label={`Close ${named(x().instrument)}`} onClick={() => exit(x())}>Exit</button><button class="out others" aria-label={`More for ${named(x().instrument)}: its stop, its target, and other ways out`} onClick={() => pocket.hold(key)}><Icon of="more" /></button></div>
         ); }}</For></Show>
         <Show when={pocket.book() === 'Orders'}><For each={orders()} fallback={<p class="empty">No orders yet. One you send stands here until it fills.</p>}>{(id) => { const o = (): Order => at.account().orders[id - 1]!, r = () => o().request; return (
-          <div>{row(r().instrument, <>{STATE[o().state]}{o().filled && o().left ? `, ${count(o().filled)} filled` : ''}</>, <><span class={`num ${r().side === 'buy' ? 'up' : 'down'}`}>{r().side === 'buy' ? 'Buy' : 'Sell'} {count(r().qty)}</span><small>{termsOf(r())}</small></>)}<Show when={LIVE.has(o().state)}><button class="out" aria-label={`Cancel the order for ${named(r().instrument)}`} onClick={() => void cancel(id)}>Cancel</button></Show></div>
+          <div>{row(r().instrument, <>{stateText(at, o())}</>, <><span class={`num ${r().side === 'buy' ? 'up' : 'down'}`}>{r().side === 'buy' ? 'Buy' : 'Sell'} {count(r().qty)}</span><small>{brieflyOf(r())}</small></>)}<Show when={LIVE.has(o().state)}><button class="out" aria-label={`Cancel the order for ${named(r().instrument)}`} onClick={() => void cancel(id)}>Cancel</button></Show></div>
         ); }}</For></Show>
         <Show when={pocket.book() === 'Trades'}><For each={at.account().fills.slice(-200).reverse()} fallback={<p class="empty">No trades yet.</p>}>{(f) => <div>{row(f.instrument, timeText(f.time, 'clock'), <><span class={`num ${f.side === 'buy' ? 'up' : 'down'}`}>{f.side === 'buy' ? 'Bought' : 'Sold'} {count(f.qty)}</span><small>at {rupees(f.px / 100)}</small></>)}</div>}</For></Show>
       </div>

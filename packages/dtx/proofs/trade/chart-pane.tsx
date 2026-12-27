@@ -51,7 +51,7 @@ export function ChartPane(p: { look: string }): JSX.Element {
     main.attachPrimitive(new Level(position.average, { colour: inks.soft, onColour: inks.panel }, tag(() => <span class="chip held"><b>Long {position.qty}</b><span>{rupees(position.average)}</span><Change of={(LAST - position.average) * position.qty} /></span>), TICK));
     for (const o of orders) {
       const colour = o.type === 'Stop' || o.side === 'S' && o.type !== 'Target' ? inks.down : inks.up, now = (): Working => working().find((w) => w.id === o.id)!;
-      main.attachPrimitive(new Level(now().price, { colour, onColour: inks.panel, dash: [4, 4] }, tag(() => <OrderChip order={now()} />), TICK, move(o.id)));
+      main.attachPrimitive(new Level(now().price!, { colour, onColour: inks.panel, dash: [4, 4] }, tag(() => <OrderChip order={now()} />), TICK, move(o.id)));
     }
     const buys: SeriesMarker<Time>[] = fills.filter((f) => f.at === '10:46').map((f) => ({ time: at(minute(f.at)), position: 'belowBar', shape: 'arrowUp', color: inks.up }));
     createSeriesMarkers(main, buys);

@@ -9,6 +9,7 @@ const MENUS: Record<string, Menu> = { IND: 'studies', CMP: 'compare', LENS: 'len
 export function openFunction(at: Shell, code: string, more: More = {}): void {
   const menu = MENUS[code];
   if (code === 'B') at.write({ instrument: more.name ?? at.nameIn(at.here()), side: 'buy', type: 'market' });
+  else if (code === 'SIZE') at.write({ instrument: more.name ?? at.nameIn(at.here()), side: 'buy', type: 'market', risk: at.arranged().rules.risk });
   else if (code === 'DATA') at.flip();
   else if (code === 'CMP' && more.name) { const id = at.open('GP'), name = more.name, had = at.holds(id).versus ?? []; if (!had.includes(name)) at.hold(id, { versus: [...had, name].slice(-4) }); }
   else if (code === 'DRAW') at.hold(at.open('GP', more), { tools: true });

@@ -5,7 +5,7 @@ import { Race, RACE_STEPS, type Racer } from '../core/race.ts';
 import { SPEC } from '../core/spec.ts';
 import { Pace } from '../gpu/scheduler.ts';
 import { drawRacers } from './plain-field.ts';
-import type { Theme } from './placeholders.ts';
+import type { RoomInk } from './look.ts';
 
 export class RaceView {
   readonly race: Race; #ground: Ground; #pace = new Pace(); #names: readonly [string, string];
@@ -14,9 +14,9 @@ export class RaceView {
   /** Moves the race on by the time that has passed. */
   frame(now: number): void { const steps = this.#pace.due(now, RACE_STEPS - this.race.at); if (steps) this.race.step(steps); }
   /** `wide` is how many units the field shows at least. Both racers stay in sight. */
-  draw(canvas: HTMLCanvasElement, theme: Theme, wide: number, floorAt: number, sharp: number): void {
+  draw(canvas: HTMLCanvasElement, ink: RoomInk, wide: number, floorAt: number, sharp: number): void {
     const [a, b] = this.race.distances().map((d, i) => d * SPEC.floor.cell + this.race.lanes[i]!.frame.startX) as [number, number], x = (a + b) / 2, across = Math.max(wide, Math.abs(a - b) * 1.6);
-    drawRacers(canvas, this.#ground, this.race.lanes, this.#names, { x, y: floorHeight(this.#ground, x) + (0.5 - floorAt) * across * (canvas.height / canvas.width), wide: across }, theme, sharp);
+    drawRacers(canvas, this.#ground, this.race.lanes, this.#names, { x, y: floorHeight(this.#ground, x) + (0.5 - floorAt) * across * (canvas.height / canvas.width), wide: across }, ink, sharp);
   }
   /** Who won, in a sentence. A square is one square of the drawing grid. */
   get result(): string {

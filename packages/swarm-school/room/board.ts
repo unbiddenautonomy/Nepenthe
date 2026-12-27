@@ -8,7 +8,7 @@ import { house } from '../zoo/house.ts';
 import { curveChart, stripChart } from './board-charts.ts';
 import { gallery } from './gallery.ts';
 import { html } from './make.ts';
-import type { Theme } from './placeholders.ts';
+import type { RoomInk } from './look.ts';
 import { tryRun } from './trial.ts';
 
 export interface Host {
@@ -20,7 +20,7 @@ export interface Host {
   speeds: (body: Body) => Promise<{ gpu: number | null; twin: number }>;
   /** Whether runs may be made here at all. The room's own lesson makes way for one. */
   live: boolean; begins: () => void; ends: () => void;
-  creature: string; theme: () => Theme; still: MediaQueryList;
+  creature: string; ink: () => RoomInk; still: MediaQueryList;
 }
 export interface OpenBoard { /** Gives the engine back to the room. */ stop(): void; readonly running: boolean; readonly ran: readonly Ran[] }
 
@@ -40,7 +40,7 @@ export function openBoard(into: HTMLElement, host: Host): OpenBoard {
   const failed = (e: unknown) => `The run stopped: ${(e as Error).message}`;
 
   function show(row: Row): { section: HTMLElement; draw: () => void } {
-    const charts = html('div', { class: 'charts' }), pick = html('select', { id: `pick-${row.id}` }), run = html('button', { type: 'button', class: 'quiet run' }, 'Run it here'), said = html('p', { class: 'ran', role: 'status' });
+    const charts = html('div', { class: 'charts' }), pick = html('select', { id: `pick-${row.id}` }), run = html('button', { type: 'button', class: 'btn run' }, 'Run it here'), said = html('p', { class: 'ran', role: 'status' });
     let choices: Choice[] = [];
     const chosen = () => choices[pick.selectedIndex]!;
     const paint = () => { const choice = chosen(), mine = ran.get(keyOf(choice)) ?? ran.get(keyOf({ ...choice, untilHalfWalks: false })), is = mine ? row.mine(mine, choice) : null; charts.replaceChildren(stripChart(row.strips(creature), is?.dots ?? []), ...(row.curve ? [curveChart(row.curve(creature, choice), is?.curves ?? [])] : [])); if (run.dataset['going'] === undefined) said.textContent = is?.says ?? ''; };
@@ -64,7 +64,7 @@ export function openBoard(into: HTMLElement, host: Host): OpenBoard {
 
   /** The first row is measured here and now, so it has no recorded runs. */
   function speed(): { section: HTMLElement; draw: () => void } {
-    const says = html('p'), said = html('p', { class: 'ran', role: 'status' }), run = html('button', { type: 'button', class: 'quiet run' }, 'Measure it here');
+    const says = html('p'), said = html('p', { class: 'ran', role: 'status' }), run = html('button', { type: 'button', class: 'btn run' }, 'Measure it here');
     const draw = () => { const of = told.twin[creature], { name } = bodyOf(creature); says.textContent = `The Board's own runs were made on a processor, by the plain version of this world. ${of ? `It works out ${million(of)} million creature-steps a second for the ${name.toLowerCase()} on one core of GitHub's machines.` : ''}`; said.textContent = ''; };
     run.addEventListener('click', () => { run.disabled = true; said.textContent = 'Measuring, for a second or two.'; const body = bodyOf(creature);
       void take(() => host.speeds(body)).then((s) => { if (s) said.textContent = s.gpu ? `This device's GPU works out ${million(s.gpu)} million creature-steps a second for the ${body.name.toLowerCase()}, and one core of its processor ${million(s.twin)} million. The GPU does ${num(s.gpu / s.twin, s.gpu > 10 * s.twin ? 0 : 1)} times as many.` : `One core of this device's processor works out ${million(s.twin)} million creature-steps a second for the ${body.name.toLowerCase()}. There is no GPU to compare it with.`; }, (e) => { said.textContent = failed(e); }).finally(() => { run.disabled = false; }); });
@@ -74,10 +74,10 @@ export function openBoard(into: HTMLElement, host: Host): OpenBoard {
   const shown = [speed(), ...rows.map(show)], day = new Date(`${told.recorded}T12:00`).toLocaleDateString('en-GB', { dateStyle: 'long' });
   picker.addEventListener('change', (e) => { creature = (e.target as HTMLInputElement).value; for (const { draw } of shown) draw(); });
   into.replaceChildren(
-    html('p', {}, `${count(told.runs)} runs, recorded on ${day}. They took ${num(told.hours, 0)} hours of one processor core${told.onGithub === told.runs ? ', on GitHub\'s machines' : ''}. Each line stands for ${told.seeds.length} runs that differ only in their seed, which is the number their luck comes from.`),
+    html('p', {}, `${count(told.runs)} runs, recorded on ${day}. They took ${num(told.hours)} hours of one processor core${told.onGithub === told.runs ? ', on GitHub\'s machines' : ''}. Each line stands for ${told.seeds.length} runs that differ only in their seed, which is the number their luck comes from. The words take all ${told.creatures.length} creatures together, and the charts show the one you pick.`),
     html('p', { class: 'soft' }, 'A dot is one run. The upright mark is the mean of the middle half of the runs, and the bar through it is the 95% interval of that mean. A run that never got there is counted as a failure and is never left out.'),
     picker, ...shown.map((s) => s.section),
-    html('section', { id: 'exploits', 'aria-labelledby': 'title-exploits' }, html('h3', { id: 'title-exploits' }, 'How did it cheat?'), html('p', {}, 'Learning finds the faults of a world before its makers do. Each of these creatures scored well by breaking something, and was kept from before the fault was mended.'), gallery(host.theme, host.still)));
+    html('section', { id: 'exploits', 'aria-labelledby': 'title-exploits' }, html('h3', { id: 'title-exploits' }, 'How did it cheat?'), html('p', {}, 'Learning finds the faults of a world before its makers do. Each of these creatures scored well by breaking something, and was kept from before the fault was mended.'), gallery(host.ink, host.still)));
   for (const { draw } of shown) draw();
   return { stop: () => going?.abort(), get running() { return going !== null; }, ran: made };
 }

@@ -125,15 +125,18 @@ export class GpuEngine implements Swarm {
   }
 
   middle(): Promise<Float32Array> { return this.read('middle'); }
+  state(): Promise<Float32Array> { return this.read('state'); }
+  /** The state of one creature alone, which is cheap enough to ask for in every frame. */
+  creature(i: number): Promise<Float32Array> { const bytes = 4 * stride(this.#frame); return this.read('state', i * bytes, bytes); }
   setMiddle(brain: Float32Array): void {
     this.#write('middle', brain.slice().buffer); this.#write('memory', new ArrayBuffer(8 * this.#size));
     this.#fades = { fade1: 1, fade2: 1 };
   }
 
-  /** Copies one of the buffers back. The page reads the scores and the middle brain. Tests read the rest. */
-  async read(name: string): Promise<Float32Array> {
-    const from = this.#buffers[name]!, to = this.device.createBuffer({ label: `${name} copy`, size: from.size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }), encoder = this.device.createCommandEncoder();
-    encoder.copyBufferToBuffer(from, 0, to, 0, from.size);
+  /** Copies one of the buffers back, or a part of it, counted in bytes. */
+  async read(name: string, start = 0, size = this.#buffers[name]!.size - start): Promise<Float32Array> {
+    const to = this.device.createBuffer({ label: `${name} copy`, size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }), encoder = this.device.createCommandEncoder();
+    encoder.copyBufferToBuffer(this.#buffers[name]!, start, to, 0, size);
     this.device.queue.submit([encoder.finish()]);
     await to.mapAsync(GPUMapMode.READ);
     const copy = new Float32Array(to.getMappedRange()).slice();

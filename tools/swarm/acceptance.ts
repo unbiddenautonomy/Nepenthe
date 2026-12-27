@@ -1,25 +1,28 @@
 /**
  * Opens the built room the way a visitor does, once with a software GPU and once with WebGPU switched off.
- * A third visit draws a creature, races it and opens its link. A fourth finds the learner switched off. The last two
- * open the Board and make one of its runs, on the twin and on the software GPU.
+ * A third visit draws a creature, races it and opens its link. A fourth finds the learner switched off. The next reads
+ * every word on the page by day and by night, in every accent. The last two open the Board and make one of its runs,
+ * on the twin and on the software GPU.
  *   npm run build -w @nepenthe/swarm-school && npm run acceptance -w @nepenthe/swarm-school
- *   --shots <folder> keeps pictures of what it saw, and --visits gpu,cpu,draw,recorded,board,board-gpu picks what to run
+ *   --shots <folder> keeps pictures of what it saw, and --visits gpu,cpu,draw,recorded,look,board,board-gpu picks what to run
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { Page } from 'playwright-core';
+import { ACCENTS } from '../../packages/swarm-school/room/look.ts';
 import type { Room } from '../../packages/swarm-school/room/main.ts';
+import { contrast, MIN_TEXT } from '../../src/lib/paint.ts';
 import { withBrowser, type Serve } from './browser.ts';
 
 declare const room: Room;
 /** Counted before the page's own code runs: work given to the GPU, threads started, and messages to them. */
 declare const sent: { gpu: number; threads: number; messages: number };
 
-const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'gpu,cpu,draw,recorded,board,board-gpu' } } });
+const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'gpu,cpu,draw,recorded,look,board,board-gpu' } } });
 if (shots) mkdirSync(shots, { recursive: true });
-const home = fileURLToPath(new URL('../../public', import.meta.url)), PATH = '/play/swarm-school/', TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json' };
+const home = fileURLToPath(new URL('../../public', import.meta.url)), PATH = '/play/swarm-school/', TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2' };
 const serve: Serve = (path) => { const file = join(home, path.endsWith('/') ? `${path}index.html` : path); return path.startsWith(PATH) && existsSync(file) ? { type: TYPES[file.split('.').at(-1)!] ?? 'application/octet-stream', body: readFileSync(file) } : path === '/favicon.ico' ? { type: 'image/x-icon', body: '' } : null; };
 
 /** Milliseconds. A shared machine that also plays the part of a GPU can be ten times slower than a laptop, and draws a picture nine times a second at best. */
@@ -45,7 +48,7 @@ const look = async (page: Page, name: string, flat = true): Promise<number> => {
     const { data } = pen.getImageData(0, 0, copy.width, Math.floor(copy.height * 0.75)); let some = 0;
     for (let i = 3; i < data.length; i += 4) if (data[i]! > 8) some++;
     const low = pen.getImageData(0, Math.floor(copy.height * 0.9), copy.width, 1).data, solid = low.every((v, i) => v === low[i % 4]) && low[3]! > 200;
-    pen.globalCompositeOperation = 'destination-over'; pen.fillStyle = getComputedStyle(document.querySelector('#field')!).backgroundColor; pen.fillRect(0, 0, copy.width, copy.height);
+    pen.globalCompositeOperation = 'destination-over'; pen.fillStyle = getComputedStyle(document.querySelector('main')!).backgroundColor; pen.fillRect(0, 0, copy.width, copy.height);
     return { inked: some / (data.length / 4), solid, picture: copy.toDataURL('image/png') };
   });
   if (flat && !solid) throw new Error(`The floor has holes in it (${name}).`);
@@ -95,6 +98,19 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     await page.waitForFunction(() => room.lesson!.proven!.generation === 1, undefined, { timeout: 20_000 });
     say(await page.evaluate(() => room.lesson!.proven!.same), 'the timeline goes back to generation 1, and it is the same generation 1');
 
+    // One creature alone, by keyboard and then by hand. Its generation walks again, and scores what it scored before.
+    await page.focus('#follow'); await page.keyboard.press('Enter');
+    const held = await page.evaluate(() => ({ generation: room.lesson!.showing!.generation, solo: room.solo, focus: document.activeElement?.id }));
+    await page.waitForFunction(() => room.lesson!.showing!.at > 900, undefined, { timeout: PATIENCE }); await page.waitForFunction(() => room.lesson!.showing!.at > 200 && room.lesson!.showing!.at < 700, undefined, { timeout: PATIENCE });
+    const inkOf = (id: string) => page.evaluate((c) => { const canvas = document.querySelector<HTMLCanvasElement>(c)!, { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height); return data.some((v, i) => i % 4 === 3 && v > 200); }, id);
+    const again = await page.evaluate(() => room.lesson!.showing!.generation), traced = await inkOf('#traces'), alone = await page.textContent('#solo-says'); if (shots) await page.screenshot({ path: join(shots, `${kind}-solo.png`), fullPage: true });
+    await page.click('#back'); const free = await page.evaluate(() => room.solo === null && !room.lesson!.held && document.activeElement?.id === 'follow');
+    await page.waitForFunction(() => room.lesson!.showing!.at > 200 && room.lesson!.showing!.at < 600, undefined, { timeout: PATIENCE });
+    // The middle of the swarm is in the middle of the field, a little above the floor.
+    const box = (await page.locator('#field').boundingBox())!; await page.locator('#field').click({ position: { x: box.width / 2, y: box.height * 0.74 } });
+    const tapped = await page.waitForFunction(() => room.solo !== null, undefined, { timeout: 10_000 }).then(() => true, () => false); if (tapped) await page.click('#back');
+    say(held.solo === 0 && held.focus === 'back' && again === held.generation && traced && free && tapped, `one creature can be followed, by keyboard or with a tap, and its generation walks again: "${alone}"`);
+
     // Another floor, by keyboard: past the tilt, whose slider shows itself, and on to the steps.
     await page.focus('input[name=floor]:checked'); await page.keyboard.press('ArrowRight');
     const sloped = await page.locator('#tilt').isVisible();
@@ -125,8 +141,8 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     say(!wrong.length && !away.length, wrong.length || away.length ? `trouble: ${[...wrong, ...away].join(' | ')}` : 'no errors, and nothing was fetched from another site');
 
     if (kind === 'cpu') {
-      const calm = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', colorScheme: 'dark' });
-      await calm.goto(address + PATH); await calm.waitForFunction(() => document.querySelector('#play')?.textContent === 'Play'); await calm.click('#play');
+      const calm = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+      await calm.addInitScript(() => { localStorage['theme'] = 'dark'; }); await calm.goto(address + PATH); await calm.waitForFunction(() => document.querySelector('#play')?.textContent === 'Play'); await calm.click('#play');
       await calm.waitForFunction(() => room.lesson?.showing && room.lesson.showing.at > 50);
       const seen = await calm.evaluate(async () => {
         const canvas = document.querySelector<HTMLCanvasElement>('#plain')!, pictures: { picture: string; ended: boolean }[] = [], from = performance.now();
@@ -231,11 +247,60 @@ async function recorded(): Promise<void> {
   }, false);
 }
 
+/** Every colour of text on the page, with the colour behind it. A gradient counts as each of its colours. */
+const words = (page: Page) => page.evaluate(() => {
+  const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })!, known = new Map<string, number[]>();
+  const read = (css: string): number[] => { let c = known.get(css); if (!c) { pen.clearRect(0, 0, 1, 1); pen.fillStyle = css; pen.fillRect(0, 0, 1, 1); const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data; known.set(css, (c = [r!, g!, b!, a! / 255])); } return c; };
+  const over = (top: number[], under: number[]) => [0, 1, 2].map((i) => top[i]! * top[3]! + under[i]! * (1 - top[3]!)).concat(1), hex = (c: number[]) => `#${c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+  const behind = (e: Element | null): number[][] => {
+    if (!e) return [[255, 255, 255, 1]];
+    const { backgroundColor, backgroundImage } = getComputedStyle(e), flat = read(backgroundColor), stops = (backgroundImage.match(/(?:rgba?|color|hsla?|oklab|oklch)\((?:[^()]|\([^()]*\))*\)/g) ?? []).map(read);
+    if (!stops.length && flat[3] === 1) return [flat];
+    const under = flat[3] === 1 ? [flat] : behind(e.parentElement).map((u) => over(flat, u));
+    return stops.length ? stops.flatMap((s) => under.map((u) => over(s, u))) : under;
+  };
+  const pairs = new Map<string, { text: string; on: string; says: string }>(), walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let count = 0;
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+    const e = node.parentElement!, says = node.textContent!.trim();
+    if (!says || e.closest('.unseen, script, noscript, option') || !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    count++; const style = getComputedStyle(e), colour = read(e instanceof SVGElement ? style.fill : style.color);
+    for (const on of behind(e)) { const text = hex(over(colour, on)); pairs.set(text + hex(on), { text, on: hex(on), says: says.slice(0, 40) }); }
+  }
+  return { count, pairs: [...pairs.values()] };
+});
+async function looks(): Promise<void> {
+  const say = says('Look');
+  await withBrowser(serve, async (browser, address) => {
+    const worst = async (size: { width: number; height: number }) => {
+      const page = await browser.newPage({ viewport: size, reducedMotion: 'reduce' }); page.on('pageerror', (e) => say(false, e.message));
+      await page.goto(address + PATH); await page.waitForFunction(() => document.querySelector('#play')?.textContent === 'Play'); await page.click('#play'); await page.waitForFunction(() => room.lesson!.curve.length > 2, undefined, { timeout: PATIENCE }); await page.click('#follow');
+      const low = { ratio: Infinity, says: '' }, wrong: string[] = []; let read = 0;
+      for (const [id, waits] of [['board', '#row-shrink table'], ['card', '.prior'], ['trace', '.facts'], ['ledger', '.facts']] as const) {
+        await page.click(`#${id}-open`); await page.waitForSelector(waits); if (id === 'ledger' && size.width > 700) await page.click('#draw');
+        for (const theme of ['light', 'dark']) for (const accent of ACCENTS) {
+          await page.evaluate(([t, a]) => { Object.assign(document.documentElement.dataset, { theme: t, accent: a }); }, [theme, accent] as const);
+          const { count, pairs } = await words(page); read += count;
+          for (const { text, on, says } of pairs) { const ratio = contrast(text, on); if (ratio < MIN_TEXT) wrong.push(`"${says}" ${text} on ${on}, ${theme} ${accent}, ${ratio.toFixed(2)}`); if (ratio < low.ratio) Object.assign(low, { ratio, says: `"${says}", ${theme} ${accent}` }); }
+        }
+      }
+      await page.close(); return { low, wrong: [...new Set(wrong)], read };
+    };
+    for (const [name, size] of [['a laptop', { width: 1280, height: 800 }], ['a phone', { width: 390, height: 844 }]] as const) { const { low, wrong, read } = await worst(size); say(!wrong.length && read > 1000, wrong.length ? `on ${name}, below ${MIN_TEXT} to 1: ${wrong.slice(0, 12).join(' | ')}` : `on ${name}, ${read} pieces of text by day, by night and in ${ACCENTS.length} accents all reach ${MIN_TEXT} to 1. The faintest is ${low.says} at ${low.ratio.toFixed(2)}`); }
+
+    // A choice made on the site, in another window of the same browser, reaches the room at once, and lasts.
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } }), [one, two] = [await context.newPage(), await context.newPage()];
+    for (const page of [one, two]) { await page.goto(address + PATH); await page.waitForFunction(() => document.querySelector('#play')?.textContent === 'Play'); }
+    const inkOf = () => two.evaluate(() => getComputedStyle(document.body).backgroundColor), day = await inkOf(); await one.click('#night'); await one.click('.sw [data-accent=lime]'); await two.waitForFunction(() => document.documentElement.dataset['accent'] === 'lime'); const night = await inkOf(); await two.reload();
+    say(day !== night && (await inkOf()) === night && (await two.textContent('#night')) === 'Day', 'day, night and the accent are kept, and shared with other pages of the site at once');
+  }, false);
+}
+
 /** The Board: opened, read, and one of its runs made here. Both engines should end where the record did, because a software GPU rounds as the twin does. */
 async function board(kind: 'gpu' | 'cpu'): Promise<void> {
   const say = says(kind === 'gpu' ? 'Board on the software GPU' : 'Board on the twin'), on = kind === 'gpu' ? 'GPU' : 'processor';
   await withBrowser(serve, async (browser, address) => {
-    const page = await browser.newPage(kind === 'gpu' ? { viewport: { width: 1280, height: 800 } } : { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark' }); page.on('pageerror', (e) => say(false, e.message));
+    const page = await browser.newPage(kind === 'gpu' ? { viewport: { width: 1280, height: 800 } } : { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); page.on('pageerror', (e) => say(false, e.message));
+    if (kind === 'cpu') await page.addInitScript(() => { localStorage['theme'] = 'dark'; });
     await page.addInitScript(watch); await page.goto(address + PATH); await page.waitForFunction(() => document.querySelector('#play')?.textContent === 'Play');
     const fetched: string[] = []; page.on('request', (r) => fetched.push(new URL(r.url()).pathname));
     await page.focus('#board-open'); await page.keyboard.press('Enter'); await page.waitForSelector('#row-shrink table');
@@ -271,8 +336,8 @@ async function board(kind: 'gpu' | 'cpu'): Promise<void> {
   }, kind === 'gpu');
 }
 
-const began = performance.now(), asked = visits.split(','), all: Record<string, () => Promise<void>> = { gpu: () => visit('gpu'), cpu: () => visit('cpu'), draw: draws, recorded, board: () => board('cpu'), 'board-gpu': () => board('gpu') };
+const began = performance.now(), asked = visits.split(','), all: Record<string, () => Promise<void>> = { gpu: () => visit('gpu'), cpu: () => visit('cpu'), draw: draws, recorded, look: looks, board: () => board('cpu'), 'board-gpu': () => board('gpu') };
 /** The software GPU takes most of a processor to itself, so the visits without one share the rest, one after the other. */
 const inTurn = async (...names: string[]) => { for (const name of names) if (asked.includes(name)) await all[name]!(); };
-await Promise.all([inTurn('gpu', 'board-gpu'), inTurn('cpu', 'draw', 'recorded', 'board')]);
+await Promise.all([inTurn('gpu', 'board-gpu'), inTurn('cpu', 'draw', 'recorded', 'look', 'board')]);
 console.log(`${((performance.now() - began) / 1000).toFixed(0)} seconds`);

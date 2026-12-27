@@ -10,7 +10,7 @@ import { GpuField } from '../gpu/field.ts';
 import type { Pair } from '../gpu/scheduler.ts';
 import { SPEC } from '../core/spec.ts';
 import { twinPair } from '../twin/remote.ts';
-import { SWARMS } from './placeholders.ts';
+import { SWARMS } from './look.ts';
 
 /** A small note in the browser's own store. It says that the GPU is at work, and a page that finds it died there last time. */
 const NOTE = 'swarm-school:gpu-at-work';

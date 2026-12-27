@@ -7,7 +7,7 @@ import { PROBLEMS, problemsWith, type Body } from '../core/body.ts';
 import { addPoint, BLANK, cycleJoin, hitAt, movePoint, pointAt, removePoint, removeSpring, springBetween, toggleMuscle, type Draft, type Hit } from '../core/draft.ts';
 import { SPEC } from '../core/spec.ts';
 import { wobble } from '../core/wobble.ts';
-import { TOUCH } from './placeholders.ts';
+import { TOUCH } from './look.ts';
 
 const { grid: GRID } = SPEC.body, NS = 'http://www.w3.org/2000/svg', EDGE = 0.9, SIDE = GRID - 1 + 2 * EDGE;
 const make = (name: string, set: Record<string, string | number>): SVGElement => { const e = document.createElementNS(NS, name); for (const [k, v] of Object.entries(set)) e.setAttribute(k, String(v)); return e; };

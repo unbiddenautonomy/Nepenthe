@@ -44,12 +44,16 @@ export class Planner {
   left = 0;
   /** Planned and not reported back yet, in milliseconds. */
   waiting = 0;
+  /** The steps of the learner's last slice. */
+  length = 0;
+  /** Milliseconds that the work took, and the frames it was spread over, since somebody last asked. */
+  #busy = 0; #frames = 0;
 
   constructor(stepsASecond: number, budget: Budget = BUDGET) { const step = 1000 / stepsASecond; this.#budget = budget; this.#cost = { step, show: step, perturb: 20 * step, update: 20 * step }; }
 
   /** How many creatures can be replayed at watching speed in half a frame. An even number, and at least two pairs. */
   shown(n: number): number { return Math.max(4, Math.min(n, SHOWN, 2 * Math.floor(this.#budget.frame / 4 / this.planned('show', 1, tick)))); }
-  frame(): void { this.left = Math.min(this.#budget.frame, this.left + this.#budget.frame); this.#fresh = this.left === this.#budget.frame; }
+  frame(): void { this.#frames++; this.left = Math.min(this.#budget.frame, this.left + this.#budget.frame); this.#fresh = this.left === this.#budget.frame; }
   planned(work: Work, creatures: number, steps = 1): number { return this.#cost[work] * creatures * steps; }
   /** The steps of the learner's next slice, or 0 if it has to wait for a later frame. */
   slice(creatures: number, most: number): number {
@@ -58,7 +62,7 @@ export class Planner {
     if (this.#timed ? this.#over >= 5 : one > this.#budget.most) throw new Error(`A swarm of ${creatures} is too large for this device.`);
     if (this.behind || (one > room && !this.#mayRunOver(one))) return 0;
     this.#fresh = false;
-    return Math.min(most, tick * Math.max(1, Math.floor(room / one)));
+    return (this.length = Math.min(most, tick * Math.max(1, Math.floor(room / one))));
   }
   /** Whether a piece that cannot be cut may go now. */
   fits(work: Work, creatures: number): boolean {
@@ -70,10 +74,12 @@ export class Planner {
   spend(work: Work, creatures: number, steps = 1): number { const cost = this.planned(work, creatures, steps); this.left -= cost; this.waiting += cost; return cost; }
   /** A piece is done. Slower than expected is believed at once, up to three times slower, and faster bit by bit. */
   took(work: Work, creatures: number, steps: number, planned: number, ms: number): void {
-    const cost = ms / (creatures * steps), now = this.#cost[work];
+    const cost = ms / (creatures * steps), now = this.#cost[work]; this.#busy += ms;
     this.waiting = Math.max(0, this.waiting - planned); this.#cost[work] = cost > now ? Math.min(cost, 3 * now) : now + 0.2 * (cost - now);
     if (work === 'step') { this.#timed++; this.#over = ms > this.#budget.most ? this.#over + 1 : 0; }
   }
+  /** The milliseconds of work in a frame, on average since the last call. */
+  perFrame(): number { const ms = this.#busy / Math.max(1, this.#frames); this.#busy = this.#frames = 0; return ms; }
   get stepsASecond(): number { return 1000 / this.#cost.step; }
   /** A piece that is long and cannot be cut would wait for ever, so it goes first in a frame that owes nothing. */
   #mayRunOver(planned: number): boolean { return this.#fresh && planned > this.#budget.slice; }
@@ -113,6 +119,8 @@ export class Lesson {
   /** The last replay that was compared with the learner, and whether the two had the same scores to the bit. */
   proven: { generation: number; same: boolean } | null = null;
   playing = false; hidden = false;
+  /** Somebody follows one creature, so the generation on screen walks again and again until they let go. */
+  held = false;
   /** How often a device was lost, and what went wrong if the lesson can no longer run. */
   losses = 0; trouble: Error | null = null;
   #open: (losses: number) => Promise<Pair>; #setup: Setup; #pair: Pair | null = null; #life = 0;
@@ -171,6 +179,7 @@ export class Lesson {
       replay.setMiddle(brain); replay.setGround(this.floorOf(from + 1).ground); this.#send('perturb', replay, this.#shown, 1, () => replay.perturb(from + 1)); replay.reset();
       this.#show(from + 1);
     }
+    if (this.held && this.showing?.at === episode) { replay.reset(); this.#show(this.showing.generation); }
     const { showing } = this, steps = this.#pace.due(now, showing && !this.planner.behind ? episode - showing.at : 0);
     if (!showing || !steps) return;
     showing.at += steps; this.#send('show', replay, this.#shown, steps, () => replay.step(steps));
@@ -187,7 +196,7 @@ export class Lesson {
       const { ground } = this.floorOf(this.#generation);
       if (ground !== this.#under) { learner.setGround(ground); this.#under = ground; }
       this.#send('perturb', learner, n, 1, () => learner.perturb(this.#generation)); learner.reset();
-      if (!this.showing || this.showing.at >= episode) { replay.take(learner); replay.reset(); this.#show(this.#generation); }
+      if (!this.showing || (this.showing.at >= episode && !this.held)) { replay.take(learner); replay.reset(); this.#show(this.#generation); }
       this.#phase = 'run'; this.#at = 0;
       return true;
     }

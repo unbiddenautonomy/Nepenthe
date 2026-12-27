@@ -171,3 +171,16 @@ test('a past generation is rebuilt from its checkpoint, on the floor it ran on',
   lesson.show(9); await until(() => lesson.proven?.generation === 9);
   assert.deepEqual(lesson.proven, { generation: 9, same: true });
 });
+
+test('a generation that is held walks again and again, and learning goes on beside it', async () => {
+  const bench = new Bench(1e-4), lesson = new Lesson(async () => bench.pair(), setup());
+  await lesson.start();
+  let now = 0;
+  const walk = async () => { for (let f = 0; f < 1000 && lesson.showing?.at !== SPEC.world.episode; f++) await bench.frame(lesson, (now += 1000 / 60)); const scores = (await lesson.replay!.scores()).slice(); await bench.frame(lesson, (now += 1000 / 60)); return scores; };
+  await bench.frame(lesson, (now += 1000 / 60)); lesson.held = true;
+  const { generation } = lesson.showing!, first = await walk(), learned = lesson.generation, second = await walk();
+  assert.deepEqual(second, first); assert.equal(lesson.showing!.generation, generation); assert.ok(lesson.generation > learned);
+  lesson.held = false;
+  for (let f = 0; f < 1000 && lesson.showing!.generation === generation; f++) await bench.frame(lesson, (now += 1000 / 60));
+  assert.ok(lesson.showing!.generation > generation, 'let go, the replay shows what is new');
+});

@@ -2,7 +2,7 @@
 import { num, type Curve, type Mine, type Strips } from '../board/rows.ts';
 import { SPEC } from '../core/spec.ts';
 import { html, svg } from './make.ts';
-import { CHART } from './placeholders.ts';
+import { CHART } from './look.ts';
 
 const share = (part: number) => `${(100 * part).toFixed(2)}%`, ink = (series: number) => `var(--series-${series + 1})`;
 /** A round number at or above n: 1, 2 or 5 and noughts. */
@@ -25,7 +25,7 @@ export function stripChart({ title, unit, places, log, lines }: Strips, mine: Mi
     picture.append(svg('line', { class: 'interval', x1: x(middle.low), x2: x(middle.high), y1: half, y2: half }), svg('line', { class: 'mean', x1: x(middle.mean), x2: x(middle.mean), y1: half - 9, y2: half + 9 }));
     const here = mine.filter((m) => m.line === line);
     for (const { value } of here) picture.append(svg('circle', { class: 'here', cx: x(value), cy: half, r: CHART.dot + 3 }));
-    const failed = values.filter((v) => v === null).length, reads = (v: number | null) => (v === null ? 'never' : num(v, places));
+    const failed = values.filter((v) => v === null).length, reads = (v: number | null) => (v === null ? 'never' : num(v, v < 100 ? places : 0));
     return html('tr', ROW, html('th', { scope: 'row', role: 'rowheader' }, name), html('td', { ...CELL, class: 'strip' }, picture), html('td', CELL, reads(middle.mean)), html('td', CELL, `${reads(middle.low)} to ${reads(middle.high)}`), html('td', CELL, failed ? `${failed} of ${values.length}` : 'none'), ...(mine.length ? [html('td', CELL, here.length ? here.map((m) => reads(m.value)).join(', ') : '')] : []));
   });
   const axis = svg('svg', { height: 18, 'aria-hidden': 'true' }, ...ticks.slice(0, never ? -1 : undefined).map((t) => svg('text', { x: x(t), y: 13, 'text-anchor': 'middle' }, num(t, Number.isInteger(t) ? 0 : 1))), ...(never ? [svg('text', { x: '100%', y: 13, 'text-anchor': 'end' }, 'never')] : []));
@@ -41,7 +41,7 @@ export function curveChart({ title, from, lines }: Curve, mine: Mine['curves']):
   const plot = svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', class: 'plot', 'aria-hidden': 'true' }, ...ticks.map((t) => svg('line', { class: 'grid', x1: 0, x2: 100, y1: y(t), y2: y(t) })), svg('line', { class: 'limit', x1: 0, x2: 100, y1: y(SPEC.walk), y2: y(SPEC.walk) }),
     ...lines.map(({ series, band }) => svg('path', { d: `M${path(band.high)}L${path(band.low, true)}Z`, fill: ink(series), 'fill-opacity': 0.14 })), ...lines.map(({ series, band }) => svg('path', { class: 'line', d: `M${path(band.mean)}`, stroke: ink(series) })), ...mine.map((m, i) => svg('path', { class: i ? 'line mine second' : 'line mine', d: `M${path(m.values)}` })));
   const cross = svg('line', { class: 'cross', y1: 0, y2: 100 }); plot.append(cross);
-  const key = html('ul', { class: 'key' }), slider = html('input', { type: 'range', min: from, max: from + length - 1, value: from + length - 1, 'aria-label': `The generation to read out. ${title}` }), now = html('span'), cells = [...lines.map((l) => ({ name: l.name, colour: ink(l.series), line: 'solid', at: (i: number) => (i < l.band.mean.length ? `${num(l.band.mean[i]!)} (${num(l.band.low[i]!)} to ${num(l.band.high[i]!)})` : '') })), ...mine.map((m, i) => ({ name: m.name, colour: 'var(--text)', line: i ? 'dotted' : 'solid', at: (i: number) => (i < m.values.length ? num(m.values[i]!) : 'over') }))].map(({ name, colour, line, at }) => { const value = html('b'); key.append(html('li', { style: `--key:${colour};--line-style:${line}` }, name, ' ', value)); return { value, at }; });
+  const key = html('ul', { class: 'key' }), slider = html('input', { type: 'range', min: from, max: from + length - 1, value: from + length - 1, 'aria-label': `The generation to read out. ${title}` }), now = html('span'), cells = [...lines.map((l) => ({ name: l.name, colour: ink(l.series), line: 'solid', at: (i: number) => (i < l.band.mean.length ? `${num(l.band.mean[i]!)} (${num(l.band.low[i]!)} to ${num(l.band.high[i]!)})` : '') })), ...mine.map((m, i) => ({ name: m.name, colour: 'var(--fg)', line: i ? 'dotted' : 'solid', at: (i: number) => (i < m.values.length ? num(m.values[i]!) : 'over') }))].map(({ name, colour, line, at }) => { const value = html('b'); key.append(html('li', { style: `--key:${colour};--line-style:${line}` }, name, ' ', value)); return { value, at }; });
   const read = (g: number) => { const i = g - from; cross.setAttribute('x1', String(x(i))); cross.setAttribute('x2', String(x(i))); now.textContent = `Generation ${g}`; slider.setAttribute('aria-valuetext', `Generation ${g}`); for (const { value, at } of cells) value.textContent = at(i); };
   slider.addEventListener('input', () => read(Number(slider.value)));
   const frame = html('div', { class: 'curve', role: 'img', 'aria-label': `${title}. The slider below reads it out.` }, html('div', { class: 'scale' }, ...ticks.map((t) => html('span', { style: `top:${y(t).toFixed(1)}%` }, num(t, Number.isInteger(t) ? 0 : 1)))), plot, html('div', { class: 'along', 'aria-hidden': 'true' }, ...marks(from, from + length - 1).filter((g) => g >= from && g < from + length).map((g) => html('span', { style: `left:${x(g - from).toFixed(1)}%` }, String(g)))));

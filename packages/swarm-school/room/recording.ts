@@ -10,7 +10,7 @@ import type { Generation } from '../core/run.ts';
 import { SPEC } from '../core/spec.ts';
 import { Pace, type Laid, type Showing } from '../gpu/scheduler.ts';
 import { floorName, LESSON, proofOf, setupOf, type StoredLesson } from '../zoo/lesson.ts';
-import { TIME } from './placeholders.ts';
+import { TIME } from './look.ts';
 
 const { tick, episode } = SPEC.world, { shown, shows } = LESSON;
 
@@ -18,7 +18,7 @@ const { tick, episode } = SPEC.world, { shown, shows } = LESSON;
 export class Recording {
   readonly recorded = true; readonly shown = shown; readonly work = 0;
   readonly stored: StoredLesson; readonly curve: Generation[];
-  showing: Showing | null = null; playing = false; hidden = false; trouble: Error | null = null;
+  showing: Showing | null = null; playing = false; hidden = false; held = false; trouble: Error | null = null;
   proven: { generation: number; same: boolean } | null = null;
   #body: Body; #swarm: Swarm | null; #ground: Ground; #middles: Float32Array[]; #pace = new Pace(); #at = 0; #rested = 0; #busy = false;
 
@@ -50,7 +50,8 @@ export class Recording {
     if (!this.playing || this.hidden || !swarm || !showing || this.#busy) return;
     if (showing.at === episode) {
       this.#rested ||= now;
-      if (this.#at === shows.length - 1) this.playing = false; else if (now - this.#rested > TIME.between) this.#begin(this.#at + 1);
+      if (this.held) { if (now - this.#rested > TIME.between) this.#begin(this.#at); }
+      else if (this.#at === shows.length - 1) this.playing = false; else if (now - this.#rested > TIME.between) this.#begin(this.#at + 1);
       return;
     }
     const steps = this.#pace.due(now, episode - showing.at);

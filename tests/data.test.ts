@@ -9,7 +9,7 @@ import { contrast, resolvePair } from '../src/lib/paint.ts';
 /** A copy of the data files in a temporary folder, with one file changed. */
 function change(file: string, from: string | RegExp, to: string) {
   const dir = mkdtempSync(join(tmpdir(), 'site-'));
-  for (const f of ['rooms', 'posters', 'loops', 'site.yaml', 'floors.yaml', 'themes.yaml', 'paint.yaml', 'office.md', 'answers.yaml']) cpSync(f, join(dir, f), { recursive: true });
+  for (const f of ['rooms', 'posters', 'loops', 'site.yaml', 'floors.yaml', 'themes.yaml', 'paint.yaml', 'words']) cpSync(f, join(dir, f), { recursive: true });
   const text = readFileSync(join(dir, file), 'utf8');
   assert.notEqual(text.replace(from, to), text, 'the test changed nothing');
   writeFileSync(join(dir, file), text.replace(from, to));
@@ -36,8 +36,9 @@ test('a colour pair that cannot be read stops the build', () => {
   breaks('paint.yaml', '#AF4530', '#C4553B', /text on terracotta .* below 4\.5:1/);
   breaks('rooms/mixit.yaml', 'lime', 'chartreuse', /not on the paint chart/);
 });
-test('a link in office.md to a project that does not exist stops the build', () => {
-  breaks('office.md', '(topgun)', '(topgum)', /"topgum" is not a project/);
+test('a link in the words to a project that does not exist stops the build', () => {
+  breaks('words/plaiground.yaml', 'proof: mausam', 'proof: mausan', /plaiground\.yaml: "mausan" is not a project/);
+  breaks('words/plaiground.yaml', 'text: A browser', 'text: "A [drone](topgum)"', /"topgum" is not a project/);
 });
 test('small text passes on the panels in day and night, in all seven accents', () => {
   const css = readFileSync('src/styles/tokens.css', 'utf8');

@@ -81,34 +81,10 @@ export const ChartFile = z.strictObject({
   colours: z.record(z.string(), hex),
 });
 export const SiteFile = z.strictObject({
-  name: z.string(),
-  trade: z.string(),
-  description: z.string(),
+  /** The file in words/ that the site speaks with. */
+  words: z.string().regex(/^[a-z0-9-]+$/, 'the name of a file in words/, without .yaml'),
   house: z.boolean(),
   workers_dev: z.string().regex(/^[a-z0-9-]*$/),
+  /** The site's own domain. Empty: its workers.dev address. */
+  address: z.string().regex(/^(https:\/\/[a-z0-9.-]+)?$/, 'https:// and a domain, with nothing after it'),
 });
-export const OfficeHead = z.strictObject({
-  draft: z.boolean().optional(),
-  /** The small line above the name, and the words that type after "I build". */
-  kicker: z.string(),
-  builds: z.array(z.string()).min(1),
-  /** Text here may link to a project as [words](project-id). */
-  about: z.array(z.string()).min(1),
-  /** The four plain facts. A list of `live` or `building` fills itself from the project files. */
-  facts: z.array(z.union([z.strictObject({ label: z.string(), text: z.string() }), z.strictObject({ label: z.string(), list: z.enum(['live', 'building']) })])),
-  offers: z.array(z.strictObject({ title: z.string(), line: z.string(), points: z.array(z.string()).optional(), proof: z.string().optional() })),
-  steps: z.array(z.strictObject({ title: z.string(), line: z.string() })),
-  /** Fields with no project to show yet. */
-  skills_planned: z.array(z.strictObject({ name: z.string(), note: z.string() })).optional(),
-  results: z.array(z.string()),
-  contact: z.array(z.strictObject({ label: z.string(), href: z.string() })),
-});
-export const AnswerFile = z.array(
-  z.strictObject({
-    words: z.array(z.string()).min(1),
-    text: z.string(),
-    links: z.array(z.strictObject({ label: z.string(), href: z.string() })).optional(),
-    open: z.string().optional(),
-  }),
-);
-export type Answer = z.infer<typeof AnswerFile>[number];

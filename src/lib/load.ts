@@ -2,7 +2,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { z } from 'zod';
-import { AnswerFile, ChartFile, Floor, OfficeHead, RoomFile, SiteFile, Theme } from './schema.ts';
+import { ChartFile, Floor, RoomFile, SiteFile, Theme } from './schema.ts';
+import { fill, PERSONAL, WordsFile } from './words.ts';
 import { resolvePair, type Pair } from './paint.ts';
 
 export type Project = RoomFile & {
@@ -15,10 +16,10 @@ export type Project = RoomFile & {
 
 export class DataError extends Error {}
 
-function read<T extends z.ZodType>(path: string, schema: T): z.infer<T> {
+function read<T extends z.ZodType>(path: string, schema: T, prepare = (raw: unknown) => raw): z.infer<T> {
   let raw: unknown;
   try {
-    raw = parse(readFileSync(path, 'utf8'));
+    raw = prepare(parse(readFileSync(path, 'utf8')));
   } catch (e) {
     throw new DataError(`${path}: ${(e as Error).message}`);
   }
@@ -27,7 +28,7 @@ function read<T extends z.ZodType>(path: string, schema: T): z.infer<T> {
   return r.data;
 }
 
-/** A link to a project inside a line of office.md: [words](project-id). */
+/** A link to a project inside a line of the words: [words](project-id). */
 export const LINK = /\[([^\]]+)\]\(([a-z0-9-]+)\)/g;
 
 type Env = Record<string, string | undefined>;
@@ -35,20 +36,21 @@ type Env = Record<string, string | undefined>;
 /**
  * Reads every data file and checks it. `COPY_<ID>` in the environment replaces a project's address,
  * which is how a copy running on this machine is shown before the site has a Cloudflare account.
- * `EXTRA_ROOMS` adds a second folder of project files, for tests.
+ * `EXTRA_ROOMS` adds a second folder of project files, for tests. `WORDS` picks another words file for one build, and
+ * `WORDS_DIR` is a second folder to look for it in. `SITE_ADDRESS` stands in for the site's address.
  */
 export function loadAll(root = process.cwd(), env: Env = process.env) {
   const at = (...p: string[]) => join(root, ...p);
   const site = read(at('site.yaml'), SiteFile);
+  if (env.WORDS) site.words = env.WORDS;
+  const wordsPath = [at('words'), ...(env.WORDS_DIR ? [env.WORDS_DIR] : [])].map((d) => join(d, `${site.words}.yaml`)).find(existsSync);
+  if (!wordsPath) throw new DataError(`site.yaml: words/${site.words}.yaml does not exist here. README, "The words", says where the other files are kept`);
+  const words = read(wordsPath, WordsFile, fill);
+  const address = env.SITE_ADDRESS ?? (site.address || (site.workers_dev ? `https://plaiground.${site.workers_dev}.workers.dev` : ''));
+  if (words.voice === 'we' && PERSONAL.test(`${site.workers_dev} ${address}`)) throw new DataError(`site.yaml: visitors would see a personal name in the address ${address}`);
   const chart = read(at('paint.yaml'), ChartFile);
   const floors = read(at('floors.yaml'), z.array(Floor));
-  const themes = read(at('themes.yaml'), z.array(Theme));
-  const answers = read(at('answers.yaml'), AnswerFile);
-
-  const [, head = '', body = ''] = readFileSync(at('office.md'), 'utf8').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? [];
-  const officeHead = OfficeHead.safeParse(parse(head));
-  if (!officeHead.success) throw new DataError(`office.md: ${officeHead.error.issues[0]?.message}`);
-  const office = { ...officeHead.data, body: body.trim().split(/\n\s*\n/) };
+  const themes = read(at('themes.yaml'), z.array(Theme)).map((t) => ({ ...t, name: words.grid.names[t.id] ?? t.name }));
 
   const dirs = [at('rooms'), ...(env.EXTRA_ROOMS ? [env.EXTRA_ROOMS] : [])];
   const spare = Object.keys(chart.colours);
@@ -77,8 +79,9 @@ export function loadAll(root = process.cwd(), env: Env = process.env) {
     }
   }
   const byId = new Map(projects.map((p) => [p.id, p]));
-  const named = [...office.offers.flatMap((o) => o.proof ?? []), ...[...office.about, ...office.facts.flatMap((f) => ('text' in f ? f.text : []))].flatMap((t) => [...t.matchAll(LINK)].map((m) => m[2]!))];
-  for (const id of named) if (!byId.has(id)) throw new DataError(`office.md: "${id}" is not a project`);
+  const lines = [...words.about.text, ...words.about.facts.flatMap((f) => ('text' in f ? f.text : []))];
+  for (const id of [...words.offer.cards.flatMap((c) => c.proof ?? []), ...lines.flatMap((t) => [...t.matchAll(LINK)].map((m) => m[2]!))])
+    if (!byId.has(id)) throw new DataError(`${wordsPath}: "${id}" is not a project`);
 
   const order = [...themes.map((t) => t.id), ...floors.map((f) => f.id)];
   projects.sort((a, b) => order.indexOf(a.sectionId) - order.indexOf(b.sectionId) || (a.featured ?? 99) - (b.featured ?? 99) || a.title.localeCompare(b.title));
@@ -88,10 +91,17 @@ export function loadAll(root = process.cwd(), env: Env = process.env) {
     return { id, name: list[0]!.sectionName, projects: list };
   });
   const slider = [...shown].sort((a, b) => (a.featured ?? 99) - (b.featured ?? 99) || a.title.localeCompare(b.title));
-  const skills = [...new Set(slider.flatMap((p) => p.skills ?? []))].map((name) => ({ name, projects: slider.filter((p) => p.skills?.includes(name)), note: '' }));
-  for (const s of office.skills_planned ?? []) if (!skills.some((k) => k.name === s.name)) skills.push({ name: s.name, projects: [], note: s.note });
+  /** The grid on Home: a cell for each section or skill, and the projects in it. */
+  const soon = words.grid.soon;
+  const section = words.grid.by === 'section';
+  const named = section
+    ? [...themes, ...sections.filter((s) => !themes.some((t) => t.id === s.id))].map((s) => ({ name: s.name, note: soon[s.id], projects: slider.filter((p) => p.sectionId === s.id) }))
+    : [...new Set([...slider.flatMap((p) => p.skills ?? []), ...Object.keys(soon)])].map((name) => ({ name, note: soon[name], projects: slider.filter((p) => p.skills?.includes(name)) }));
+  const grid = named.filter((c) => c.projects.length || c.note);
+  /** The small labels on a project. */
+  const tags = (p: Project) => (section ? [p.sectionName] : (p.skills ?? []));
   return {
-    site, chart, floors, themes, answers, office, projects, sections, slider, skills,
+    site, words, address, chart, floors, themes, projects, sections, slider, grid, tags,
     planned: projects.filter((p) => p.status === 'planned'),
     archive: projects.filter((p) => p.status === 'retired'),
     /** Planned work has no page of its own. */

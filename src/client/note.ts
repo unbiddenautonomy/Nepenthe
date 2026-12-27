@@ -1,4 +1,5 @@
 /** The contact forms: sent without leaving the page, with the answer written under the button. */
+import { say as put } from '../lib/fill.ts';
 document.addEventListener('submit', async (e) => {
   const form = e.target as HTMLFormElement;
   if (!form.matches('[data-note]')) return;
@@ -13,7 +14,7 @@ document.addEventListener('submit', async (e) => {
     const body = (await r.json()) as { ok?: boolean; error?: string };
     if (!body.ok) throw new Error(body.error);
     form.reset();
-    say.textContent = `Thank you, ${fields.name!.trim()}. Your note is sent, and I will answer at ${fields.email}.`;
+    say.textContent = put(form.dataset.sent!, { visitor: fields.name!.trim(), email: fields.email! });
   } catch (err) {
     say.textContent = (err instanceof Error && !(err instanceof TypeError) && !(err instanceof SyntaxError) && err.message) || 'That did not send. Check your connection and try again.';
   }

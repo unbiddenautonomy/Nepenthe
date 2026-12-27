@@ -1,15 +1,18 @@
 /**
  * Drives the built site in a real browser. It builds with Rangrez's own Worker running on this machine,
  * so nothing here touches Cloudflare. Needs a Chromium: set CHROME to its path. ONLY="words" runs just the checks with those words in their name.
+ * PORT moves it to other ports. WORDS and WORDS_DIR run the same checks on another words file, which is how the switch in site.yaml is tested.
  */
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { loadAll } from '../src/lib/load.ts';
+import { say } from '../src/lib/fill.ts';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright-core';
 
-const SITE = 'http://localhost:4310', GAME = 'http://localhost:4311';
+const PORT = Number(process.env.PORT ?? 4310), SITE = `http://localhost:${PORT}`, GAME = `http://localhost:${PORT + 1}`;
 const running: ChildProcess[] = [];
 const state = mkdtempSync(join(tmpdir(), 'acceptance-'));
 const serve = async (args: string[], url: string) => {
@@ -25,6 +28,9 @@ copyFileSync('loops/mausam.mp4', join(extra, 'ninth.mp4'));
 writeFileSync(join(extra, 'ninth.yaml'), 'id: ninth\ntitle: Ninth Thing\nplain: A test project\nroom: Test\nfloor: office\nsize: s\nskills: [Testing things]\nstatus: live\nlevel: 0\nway: frame\nentry: https://example.com/\nposter: ninth.webp\nloop: ninth.mp4\nfeatured: 1\ntry: Nothing.\nwhy: To test.\n');
 writeFileSync(join(extra, 'old.yaml'), 'id: old\ntitle: Old Thing\nplain: A retired project\nroom: Test\nfloor: office\nsize: s\nstatus: retired\nlevel: 0\nway: frame\nentry: https://example.com/\nposter: ninth.webp\ntry: Nothing.\nwhy: To test.\n');
 writeFileSync(join(extra, 'soon.yaml'), 'id: soon\ntitle: Soon Thing\nplain: A planned project\nroom: Test\nfloor: office\nsize: s\nstatus: planned\nlevel: 0\nway: frame\nposter: ninth.webp\ntry: Nothing.\nwhy: To test.\n');
+
+const { words, slider } = loadAll(undefined, { ...process.env, EXTRA_ROOMS: extra });
+const pages = ['/', '/work', '/p/rangrez', ...(words.settings.pages.with_me ? ['/with-me'] : [])];
 
 const chrome = [process.env.CHROME, '/opt/pw-browsers/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && existsSync(p));
 let browser: Browser | undefined;
@@ -48,14 +54,14 @@ try {
   execFileSync('npm', ['run', '-s', 'rooms'], { stdio: ['ignore', 'ignore', 'inherit'] });
   execFileSync('npm', ['run', '-s', 'build'], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, COPY_RANGREZ: `${GAME}/`, EXTRA_ROOMS: extra } });
   await Promise.all([
-    serve(['--port', '4310', '--inspector-port', '9510', '--var', 'DESK_KEY:acceptance'], `${SITE}/`),
-    serve(['--config', '.scratch/rangrez/wrangler.jsonc', '--port', '4311', '--inspector-port', '9511'], `${GAME}/`),
+    serve(['--port', `${PORT}`, '--inspector-port', `${PORT + 5200}`, '--var', 'DESK_KEY:acceptance'], `${SITE}/`),
+    serve(['--config', '.scratch/rangrez/wrangler.jsonc', '--port', `${PORT + 1}`, '--inspector-port', `${PORT + 5201}`], `${GAME}/`),
   ]);
   browser = await chromium.launch({ ...(chrome ? { executablePath: chrome } : {}), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
   await Promise.all([
-    check('trade, name and "Get in touch" show on a 360 by 640 screen, and nothing is wider than it', phone, async (p) => {
-      for (const u of ['/', '/work', '/with-me', '/p/rangrez']) { await p.goto(u); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 360, u); }
+    check('the kicker, the name and the contact button show on a 360 by 640 screen, and nothing is wider than it', phone, async (p) => {
+      for (const u of pages) { await p.goto(u); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 360, u); }
       await p.goto('/');
       for (const l of [p.locator('.hero .kicker'), p.locator('h1'), p.locator('.top .btn.fill')]) {
         const b = (await l.boundingBox())!;
@@ -63,7 +69,7 @@ try {
       }
     }),
     check('controls on a phone are at least 44 px', phone, async (p) => {
-      for (const u of ['/', '/work', '/with-me', '/p/rangrez']) {
+      for (const u of pages) {
         await p.goto(u);
         const small = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.btn, .back, .arr, .top button, .turn label, .bot, input:not(.sr):not([type=hidden]):not([tabindex])')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.height < 43.5 || (r.width < 43.5)) && !e.closest('.trap'); }).map((e) => `${e.className} ${e.textContent!.trim()}`));
         assert.deepEqual(small, [], u);
@@ -72,14 +78,14 @@ try {
     check('no project code and one loop at most before a tap, and nothing from another site', {}, async (p) => {
       const asked: string[] = [];
       p.on('request', (r) => asked.push(r.url()));
-      await p.goto('/#projects');
+      await p.goto('/#things');
       await p.waitForTimeout(1500);
       assert.equal(asked.filter((u) => u.startsWith(GAME) || u.includes('/play/')).length, 0);
       assert.ok(new Set(asked.filter((u) => u.endsWith('.mp4'))).size <= 1);
       assert.equal(asked.filter((u) => !u.startsWith(SITE)).length, 0);
     }),
     check('the slider moves by keyboard, arrow, dot and link, and never by itself', {}, async (p) => {
-      await p.goto('/#projects');
+      await p.goto('/#things');
       const at = async (n: string) => p.waitForFunction((v) => document.querySelector('.count')!.textContent!.startsWith(v), n);
       await at('01');
       await p.locator('#track').focus();
@@ -87,13 +93,13 @@ try {
       await p.click('[data-step="1"]'); await at('03');
       await p.click('[data-to="0"]'); await at('01');
       await p.waitForTimeout(3000); await at('01');
-      await p.locator('#skills a', { hasText: 'SlipStream' }).first().click(); await at('04');
+      await p.locator('#grid a', { hasText: 'SlipStream' }).first().click(); await at('04');
     }),
-    check('a ninth file reaches the slider, the skills grid, the index, search and its own page, and "featured" moves it up', {}, async (p) => {
+    check('a ninth file reaches the slider, the grid, the index, search and its own page, and "featured" moves it up', {}, async (p) => {
       await p.goto('/');
-      assert.equal(await p.locator('.slide').count(), 9);
+      assert.equal(await p.locator('.slide').count(), slider.length);
       assert.equal(await p.locator('.slide h3').first().textContent(), 'Ninth Thing');
-      await p.locator('#skills').getByText('Testing things').waitFor();
+      await p.locator('#grid a', { hasText: 'Ninth Thing' }).waitFor();
       await p.goto('/work');
       await p.fill('[name=q]', 'ninth');
       assert.equal(await p.locator('[data-item]:visible').count(), 1);
@@ -104,7 +110,7 @@ try {
       assert.equal(await p.locator('h1').innerText(), 'Ninth Thing');
     }),
     check('the portal opens over Home, changes the address, dives on, and Back returns to the same place', {}, async (p) => {
-      await p.goto('/#projects');
+      await p.goto('/#things');
       await p.waitForTimeout(1200);
       await p.click('.pips [data-to="1"]'); await p.waitForTimeout(900);
       await p.click('#on-rangrez .btn.fill');
@@ -118,8 +124,8 @@ try {
       await p.waitForTimeout(1500);
       await p.goBack();
       await p.waitForFunction(() => !document.querySelector('.detail h1') && !document.documentElement.classList.contains('closing'));
-      assert.match(p.url(), /\/#projects$/);
-      assert.match(await p.title(), /^Nachiket/);
+      assert.match(p.url(), /\/#things$/);
+      assert.equal(await p.title(), words.title);
       assert.ok(Math.abs((await p.evaluate(() => scrollY)) - y) < 4, 'the page kept its place');
       assert.match((await p.locator('.count').textContent())!, /^03/);
       await p.goForward();
@@ -152,9 +158,9 @@ try {
     check('day, night and accent are kept from page to page', {}, async (p) => {
       await p.goto('/');
       await p.click('#theme');
-      await p.click('[data-accent-to=mint]');
+      await p.click('[data-accent-to=coral]');
       await p.goto('/p/mausam');
-      assert.deepEqual(await p.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.dataset.accent]), ['dark', 'mint']);
+      assert.deepEqual(await p.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.dataset.accent]), [words.settings.theme === 'light' ? 'dark' : 'light', 'coral']);
     }),
     check('the droid opens, answers and closes by keyboard', {}, async (p) => {
       await p.goto('/work');
@@ -162,7 +168,7 @@ try {
       await p.keyboard.press('Enter');
       await p.keyboard.type('hello');
       await p.keyboard.press('Enter');
-      await p.waitForFunction(() => [...document.querySelectorAll('.clog .b')].filter((b) => b.textContent === 'jalsa toh rehvana').length === 2);
+      await p.waitForFunction((line) => [...document.querySelectorAll('.clog .b')].filter((b) => b.textContent === line).length === 2, words.guide.line);
       await p.keyboard.press('Escape');
       assert.equal(await p.locator('#chat').isVisible(), false);
     }),
@@ -230,16 +236,16 @@ try {
       await p.locator('#games .plate a', { hasText: 'SlipStream' }).click();
       await p.waitForURL('**/p/slipstream');
       await p.waitForTimeout(1500);
-      await p.getByText('Something like this for you?').click();
+      await p.getByText(words.things.ask).click();
       const form = p.locator('.detail [data-note]');
       await form.locator('[name=name]').fill('Test <b>One</b>');
       await form.locator('[name=email]').fill('one@example.com');
       await form.locator('[name=message]').fill('A race for a shop window.');
-      await form.getByRole('button', { name: 'Send' }).click();
-      await p.getByText('Your note is sent').waitFor();
-      const desk = await p.request.get('/desk', { headers: { authorization: `Basic ${btoa('nachiket:acceptance')}` } });
+      await form.getByRole('button', { name: words.contact.button }).click();
+      await p.getByText(say(words.contact.sent, { visitor: 'Test <b>One</b>', email: 'one@example.com' })).waitFor();
+      const desk = await p.request.get('/desk', { headers: { authorization: `Basic ${btoa('desk:acceptance')}` } });
       const html = await desk.text();
-      assert.match(html, /Something like SlipStream<\/b> \(from SlipStream\)/);
+      assert.ok(html.includes(`${say(words.things.subject, { project: 'SlipStream' })}</b> (from SlipStream)`));
       assert.match(html, /A race for a shop window/);
       assert.ok(!html.includes('<b>One</b>'), 'the desk escapes what visitors type');
       assert.equal((await p.request.get('/desk')).status(), 401);
@@ -251,11 +257,11 @@ try {
       assert.equal(await p.locator('[data-power]').getAttribute('href'), `${GAME}/`);
       await p.locator('label[for=back]').click();
       await p.getByText('Each game is its own small server').waitFor();
-      await p.getByText('Something like this for you?').click();
+      await p.getByText(words.things.ask).click();
       await p.fill('[name=name]', 'No Script');
       await p.fill('[name=email]', 'two@example.com');
       await p.fill('[name=message]', 'Hello.');
-      await p.getByRole('button', { name: 'Send' }).click();
+      await p.getByRole('button', { name: words.contact.button }).click();
       await p.waitForURL('**/sent');
     }),
     check('the test page passes every frame message both ways', {}, async (p) => {
@@ -265,8 +271,27 @@ try {
       assert.deepEqual(await types(await p.locator('#heard li').allInnerTexts()), ['ready', 'signal', 'score']);
       assert.deepEqual(await types(await p.frameLocator('#child').locator('#heard li').allInnerTexts()), ['hello', 'control', 'pause', 'resume']);
     }),
+    check('the words file sets the name, the labels, the look and the pages, and nothing of the other file is left', {}, async (p) => {
+      await p.goto('/');
+      const text = async (l: string) => (await p.locator(l).allTextContents()).map((t) => t.trim());
+      assert.deepEqual(await text('h1.name'), [words.name]);
+      assert.equal(await p.locator('h1.name').innerText(), words.name, 'the styling changes no capitals');
+      assert.deepEqual(await text('h1.name b'), words.accent_letters ? [words.accent_letters] : []);
+      assert.deepEqual(await text('.jump a'), Object.values(words.hero.jumps));
+      assert.deepEqual(await text('main .sh h2'), [words.about.title, words.offer.title, words.grid.title, words.things.title, words.contact.title]);
+      assert.equal(await p.getAttribute('meta[name=description]', 'content'), words.description);
+      assert.deepEqual(await p.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.dataset.accent]), [words.settings.theme, words.settings.accent]);
+      assert.deepEqual(await text('footer a'), ['Home', words.nav.all, ...(words.settings.pages.with_me ? [words.with_me!.link] : []), ...words.contact.extra.map((e) => e.label)]);
+      for (const id of Object.keys(words.hero.jumps)) assert.equal(await p.locator(`section#${id}`).count(), 1, `#${id} leads somewhere`);
+      assert.equal((await p.request.get('/with-me')).status(), words.settings.pages.with_me ? 200 : 404);
+      await p.goto('/p/mausam');
+      assert.equal(await p.locator('.client > p').count(), words.settings.client_lines ? 1 : 0);
+      await p.goto('/sent');
+      await p.getByText(words.contact.sent_page).waitFor();
+      assert.equal(await p.locator('.top .btn.fill').getAttribute('href'), '/#contact');
+    }),
     check('no page shows the House switch while its flag is off', {}, async (p) => {
-      for (const u of ['/', '/work', '/p/rangrez', '/with-me']) { await p.goto(u); assert.equal(await p.locator('a[href^="/house"]').count(), 0); }
+      for (const u of pages) { await p.goto(u); assert.equal(await p.locator('a[href^="/house"]').count(), 0); }
     }),
   ]);
 } finally {

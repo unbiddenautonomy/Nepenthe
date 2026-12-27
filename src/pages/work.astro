@@ -2,8 +2,10 @@
 import Page from '../components/Page.astro';
 import Index from '../components/Index.astro';
 import Contact from '../components/Contact.astro';
+import { data } from '../lib/data.ts';
+const { nav, things, contact } = data.words;
 ---
-<Page title="All projects" here="/work">
-  <Index kicker="Projects" h1="Everything I have built or am building" line="The live ones open right here. The rest say how far along they are." />
-  <Contact title="Did one of these come close?" line="Tell me which one, and what yours would need to do differently." />
+<Page title={nav.all} description={`${things.index_title}. ${things.index_line}`} here="/work">
+  <Index kicker={things.kicker} h1={things.index_title} line={things.index_line} />
+  <Contact title={contact.index_title} line={contact.index_line} />
 </Page>

@@ -1,6 +1,5 @@
 /** The droid. It hovers, looks at the pointer, twirls now and then, and for now answers everything with one line. */
 import { one, still } from './env.ts';
-const LINE = 'jalsa toh rehvana';
 const box = one('#droid')!, bot = one<HTMLButtonElement>('.bot', box)!, chat = one('#chat', box)!, log = one('.clog', box)!, bubble = one('.say', box)!, eyes = one<SVGGElement>('#eyes', box)!;
 const input = one<HTMLInputElement>('input', chat)!;
 
@@ -8,7 +7,7 @@ const add = (text: string, kind: string) => { const p = document.createElement('
 const answer = () => {
   const p = add('···', 'b dots');
   bot.classList.add('talk');
-  setTimeout(() => { p.className = 'b'; p.textContent = LINE; bot.classList.remove('talk'); log.scrollTop = log.scrollHeight; }, still ? 0 : 650);
+  setTimeout(() => { p.className = 'b'; p.textContent = bubble.textContent; bot.classList.remove('talk'); log.scrollTop = log.scrollHeight; }, still ? 0 : 650);
 };
 const show = (on: boolean) => {
   chat.hidden = !on;

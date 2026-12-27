@@ -1,0 +1,31 @@
+---
+/** The pages a words file can turn on. With `with_me: false` there is no such page, and nothing links to one. */
+import Page from '../components/Page.astro';
+import Picture from '../components/Picture.astro';
+import Contact from '../components/Contact.astro';
+import { data } from '../lib/data.ts';
+export const getStaticPaths = () => (data.words.settings.pages.with_me ? [{ params: { page: 'with-me' } }] : []);
+const { words, projects } = data;
+const me = words.with_me!;
+const cards = words.offer.cards;
+---
+<Page title={me.link} description={cards.map((o) => o.title).join('. ')} here="/with-me">
+  <section><div class="wrap in">
+    <p class="kicker">{me.kicker}</p>
+    <h1>{me.title}</h1>
+    {me.text.map((t) => <p class="lede">{t}</p>)}
+  </div></section>
+  <section id="kinds"><div class="wrap">
+    <header class="sh in"><p class="kicker">{me.kinds.kicker}</p><h2>{me.kinds.title}</h2></header>
+    <div class="kinds">{cards.map((o) => {
+      const p = projects.find((x) => x.id === o.proof);
+      return <article class="kind in"><h3>{o.title}</h3><p>{o.line}</p>{p && <a class="shot" href={`/p/${p.id}`} data-from={p.id}><div class="win"><Picture project={p} sizes="320px" loop={false} badge={false} /></div>See {p.title}</a>}</article>;
+    })}</div>
+  </div></section>
+  {me.results.length > 0 && <section id="results"><div class="wrap"><header class="sh in"><p class="kicker">{me.results_head.kicker}</p><h2>{me.results_head.title}</h2></header><ul class="results in">{me.results.map((r) => <li>{r}</li>)}</ul></div></section>}
+  <section id="steps"><div class="wrap">
+    <header class="sh in"><p class="kicker">{me.steps_head.kicker}</p><h2>{me.steps_head.title}</h2></header>
+    <ol class="steps in">{me.steps.map((s) => <li><h3>{s.title}</h3><p>{s.line}</p></li>)}</ol>
+  </div></section>
+  <Contact />
+</Page>

@@ -11,7 +11,7 @@ const seen = (file: string, done = new Set<string>()): Set<string> => {
   for (const m of readFileSync(join('dist', file), 'utf8').matchAll(/(?:from|import)\s*["']\.\/([\w.-]+\.js)["']/g)) seen(join(file, '..', m[1]!), done);
   return done;
 };
-const pages = ['index.html', 'work.html', 'with-me.html', ...readdirSync('dist/p').map((f) => `p/${f}`)];
+const pages = ['index.html', 'work.html', 'with-me.html', ...readdirSync('dist/p').map((f) => `p/${f}`)].filter((f) => existsSync(join('dist', f)));
 let most = 0;
 for (const page of pages) {
   const html = readFileSync(join('dist', page), 'utf8');

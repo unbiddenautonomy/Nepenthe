@@ -12,7 +12,7 @@ if (form) {
       g.hidden = (theme !== '' && g.id !== theme) || list.every((i) => i.hidden);
     }
     const n = items.filter((i) => !i.hidden && !i.closest<HTMLElement>('[data-group]')!.hidden).length;
-    one('[role=status]', form)!.textContent = n === 1 ? '1 project' : `${n || 'No'} projects`;
+    one('[role=status]', form)!.textContent = `${n || 'No'} ${n === 1 ? form.dataset.one : form.dataset.many}`;
     one('[data-none]')!.hidden = n > 0;
   };
   form.addEventListener('input', run);

@@ -91,7 +91,7 @@ main,footer{position:relative;z-index:1}
 .top{position:sticky;top:10px;z-index:20;width:min(1072px,100% - 20px);margin:10px auto 0;border-radius:16px;background:color-mix(in srgb,var(--pan) 80%,transparent);backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);box-shadow:0 0 0 1px var(--ed),inset 0 1px 0 var(--eh),0 12px 28px -16px var(--shade)}
 .top .bar{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 8px 0 18px}
 .brand{font:600 16px var(--sans);letter-spacing:-.015em;text-decoration:none;margin-right:auto}
-.brand b{color:var(--acc)}
+.brand b{color:var(--acc);font-weight:inherit}
 .sw{display:flex;align-items:center;padding:0 5px;border:1px solid var(--line);border-radius:999px}
 .sw button{width:22px;height:30px;display:grid;place-items:center;border:0;background:none;cursor:pointer;padding:0}
 .sw button::before{content:"";width:16px;height:16px;border-radius:50%;background:var(--c)}
@@ -126,6 +126,9 @@ h3{font-family:var(--sans)}
 .hero .kicker{margin:0 0 6px}
 .title{position:relative;width:100%;height:clamp(96px,12.5vw,158px);margin:6px 0 12px}
 .name{margin:0;height:100%;display:grid;place-items:center;font:650 clamp(44px,8vw,96px)/1 var(--sans);letter-spacing:-.04em;color:var(--acc)}
+/* A name with accent letters: the word takes the text colour, and those letters the accent. */
+.name.two{color:var(--fg);font-size:clamp(44px,9.2vw,104px);white-space:nowrap}
+.name b{font-weight:inherit;color:var(--acc)}
 .build{position:relative;margin:0;font:450 clamp(17px,1.8vw,21px)/1.2 var(--sans);letter-spacing:-.012em;min-height:1.2em;color:var(--soft)}
 .build .ty{color:var(--acc)}
 .build .cur{display:inline-block;width:.42em;height:.08em;background:var(--acc);margin-left:.08em;border-radius:2px;animation:blink 1s steps(1) infinite}

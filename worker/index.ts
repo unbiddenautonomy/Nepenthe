@@ -1,4 +1,4 @@
-/** The site's only server code: stores a note, and shows the stored ones to Nachiket. Pages are static files. */
+/** The site's only server code: stores a note, and shows the stored ones at /desk. Pages are static files. */
 interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
@@ -22,7 +22,7 @@ export function readNote(f: Record<string, unknown>): Note | string {
   // `subject` and `message` come from the site's form. `sentence`, `reply` and `note` are the names the stored table uses.
   const note: Note = { name: text('name'), reply: text('email') || text('reply'), sentence: text('subject') || text('sentence'), note: text('message') || text('note'), project: text('like') };
   if (!note.name) return 'Please add your name.';
-  if (!note.reply) return 'Please add an email address, so I can answer.';
+  if (!note.reply) return 'Please add an email address, so an answer can reach you.';
   if (!note.note && !note.sentence) return 'Please write a few words about what you need.';
   for (const k of Object.keys(LIMITS) as (keyof Note)[]) if (note[k].length > LIMITS[k]) return `The ${SAYS[k]} is too long.`;
   return note;

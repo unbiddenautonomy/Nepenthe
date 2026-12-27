@@ -3,25 +3,27 @@ import Page from '../components/Page.astro';
 import Linked from '../components/Linked.astro';
 import Slider from '../components/Slider.astro';
 import Contact from '../components/Contact.astro';
+import Name from '../components/Name.astro';
 import { data } from '../lib/data.ts';
-const { site, office, projects, slider, skills } = data;
+const { words, projects, slider, grid } = data;
+const { hero, about, offer, nav, things, settings } = words;
 const names = (list: 'live' | 'building') => slider.filter((p) => p.status === list);
-const jumps = [['about', 'About'], ['do', 'What I do'], ['skills', 'Skills'], ['projects', 'Projects']];
+const jumps = Object.entries(hero.jumps);
 ---
-<Page title={`${site.name}. ${office.kicker}`} here="/">
+<Page title={words.title} here="/">
   <section class="hero" id="hero">
-    <p class="kicker">{office.kicker}</p>
-    {/* Nachiket's name. A neural network behind each letter is planned here. Keep the block's height, so nothing else moves when it comes. */}
-    <div class="title" id="title"><h1 class="name">{site.name}</h1></div>
-    <p class="build"><span class="sr">{site.trade}</span><span aria-hidden="true">I build <span class="ty" data-words={office.builds.join('|')}>{office.builds[0]}</span><span class="cur"></span></span></p>
+    <p class="kicker">{hero.kicker}</p>
+    {/* The name. A neural network behind each letter is planned here. Keep the block's height, so nothing else moves when it comes. */}
+    <div class="title" id="title"><h1 class:list={['name', { two: words.accent_letters }]}><Name /></h1></div>
+    <p class="build"><span class="sr">{hero.sentence}</span><span aria-hidden="true">{hero.lead} <span class="ty" data-words={hero.types.join('|')}>{hero.types[0]}</span><span class="cur"></span></span></p>
     <nav class="jump" id="jump" aria-label="On this page">{jumps.map(([id, label]) => <a class="btn" href={`#${id}`}>{label}</a>)}</nav>
   </section>
 
   <section id="about"><div class="wrap">
-    <header class="sh in"><p class="kicker">About</p><h2>A little background</h2></header>
+    <header class="sh in"><p class="kicker">{about.kicker}</p><h2>{about.title}</h2></header>
     <div class="about">
-      <div class="say-it in">{office.about.map((t) => <p><Linked text={t} /></p>)}</div>
-      <div class="stats hud in" style="--d:1">{office.facts.map((f) => {
+      <div class="say-it in">{about.text.map((t) => <p><Linked text={t} /></p>)}</div>
+      <div class="stats hud in" style="--d:1">{about.facts.map((f) => {
         const list = 'list' in f ? names(f.list) : [];
         const few = list.slice(0, list.length > 3 ? 2 : 3);
         return ('text' in f || list.length > 0) && <div class="cell"><h3>{f.label}</h3><p>{'text' in f ? <Linked text={f.text} /> : <>{few.map((p, i) => <>{i > 0 && (i === list.length - 1 ? ' and ' : ', ')}<a class="lnk" href={`#on-${p.id}`}>{p.title}</a></>)}{few.length < list.length && ' and more'}</>}</p></div>;
@@ -29,28 +31,28 @@ const jumps = [['about', 'About'], ['do', 'What I do'], ['skills', 'Skills'], ['
     </div>
   </div></section>
 
-  <section id="do"><div class="wrap">
-    <header class="sh in"><p class="kicker">What I do</p><h2>Where I can help</h2></header>
-    <div class="cards">{office.offers.map((o, i) => {
+  <section id="offer"><div class="wrap">
+    <header class="sh in"><p class="kicker">{offer.kicker}</p><h2>{offer.title}</h2></header>
+    <div class="cards">{offer.cards.map((o, i) => {
       const p = projects.find((x) => x.id === o.proof);
       return <article class="card hud in" style={`--d:${i}`}>
         <h3>{o.title}</h3>
         {o.points ? <ul>{o.points.map((t) => <li>{t}</li>)}</ul> : <p>{o.line}</p>}
-        {p && <a class="proof" href={`#on-${p.id}`}><img src={`/media/${p.id}-480.webp`} width="64" height="40" alt="" loading="lazy" /><span>Proof<b>{p.title}, {(p.plain ?? '').replace(/^A /, '').replace(/^./, (c) => c.toLowerCase()).replace(/^3d/, '3D')}</b></span></a>}
+        {p && <a class="proof" href={`#on-${p.id}`}><img src={`/media/${p.id}-480.webp`} width="64" height="40" alt="" loading="lazy" /><span>{offer.proof}<b>{p.title}, {(p.plain ?? '').replace(/^A /, '').replace(/^./, (c) => c.toLowerCase()).replace(/^3d/, '3D')}</b></span></a>}
       </article>;
     })}</div>
-    <p class="after in"><a class="btn" href="/with-me">How I work with people</a></p>
+    {settings.pages.with_me && offer.link && <p class="after in"><a class="btn" href="/with-me">{offer.link}</a></p>}
   </div></section>
 
-  <section id="skills"><div class="wrap">
-    <header class="sh in"><p class="kicker">Skills</p><h2>Fields, and where each one is used</h2></header>
-    <div class="grid hud in">{skills.map((s) => <div class="cell"><h3>{s.name}</h3><p>{s.projects.map((p, i) => <>{i > 0 && ', '}<a class="lnk" href={`#on-${p.id}`}>{p.title}</a></>)}{s.note}</p></div>)}</div>
+  <section id="grid"><div class="wrap">
+    <header class="sh in"><p class="kicker">{words.grid.kicker}</p><h2>{words.grid.title}</h2></header>
+    <div class="grid hud in">{grid.map((s) => <div class="cell"><h3>{s.name}</h3><p>{s.projects.map((p, i) => <>{i > 0 && ', '}<a class="lnk" href={`#on-${p.id}`}>{p.title}</a></>)}{s.projects.length === 0 && s.note}</p></div>)}</div>
   </div></section>
 
-  <section id="projects">
-    <div class="wrap"><header class="sh in"><p class="kicker">Projects</p><h2>Open one and try it</h2></header></div>
+  <section id="things">
+    <div class="wrap"><header class="sh in"><p class="kicker">{things.kicker}</p><h2>{things.title}</h2></header></div>
     <Slider projects={slider} />
-    <p class="after"><a class="btn" href="/work">All projects</a></p>
+    <p class="after"><a class="btn" href="/work">{nav.all}</a></p>
   </section>
 
   <Contact />

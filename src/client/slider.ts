@@ -1,4 +1,4 @@
-/** The project slider: a row the browser scrolls and snaps. It never moves by itself. */
+/** The slider: a row the browser scrolls and snaps. It never moves by itself. */
 import { all, one, settle, still } from './env.ts';
 import { playLoop } from './loops.ts';
 import { prefetch } from './portal.ts';
@@ -26,10 +26,10 @@ if (track) {
   track.addEventListener('scroll', () => set(place()), { passive: true });
   box.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('[data-step],[data-to]');
-    if (b) go(b.dataset.to ? Number(b.dataset.to) : now + Number(b.dataset.step));
+    if (b) go(b.dataset.to ? Number(b.dataset.to) : place() + Number(b.dataset.step));
   });
   track.addEventListener('keydown', (e) => {
-    const to = { ArrowRight: now + 1, ArrowLeft: now - 1, Home: 0, End: slides.length - 1 }[e.key];
+    const to = { ArrowRight: place() + 1, ArrowLeft: place() - 1, Home: 0, End: slides.length - 1 }[e.key];
     if (to === undefined) return;
     e.preventDefault();
     go(to);
@@ -43,7 +43,7 @@ if (track) {
     if (!slide) return;
     e.preventDefault();
     go(slides.indexOf(slide), true);
-    one('#projects')!.scrollIntoView({ behavior: still ? 'instant' : 'smooth' });
+    one('#things')!.scrollIntoView({ behavior: still ? 'instant' : 'smooth' });
     one('.btn', slide)!.focus({ preventScroll: true });
   });
   // The portal closes into the project it showed last.

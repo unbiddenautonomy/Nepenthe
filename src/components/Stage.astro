@@ -2,8 +2,11 @@
 /** The window a project runs in, and what stands beside it. Nothing of the project loads before the button is pressed. */
 import type { Project } from '../lib/load.ts';
 import Picture from './Picture.astro';
+import { data } from '../lib/data.ts';
 interface Props { project: Project }
 const { project: p } = Astro.props;
+const { grid, thing } = data.words;
+const tags = data.tags(p);
 const ready = p.status === 'live' || p.status === 'retired';
 const open = ready && p.src;
 ---
@@ -12,7 +15,7 @@ const open = ready && p.src;
   <button class="shut" type="button" data-close hidden data-when="on">Close {p.title}</button>
   <div class="dside">
     <div><small>Try this</small><p>{p.try}</p></div>
-    {p.skills && <div><small>Fields</small><p>{p.skills.join(' · ')}</p></div>}
+    {tags.length > 0 && <div><small>{grid.by === 'section' ? 'Section' : 'Fields'}</small><p>{tags.join(' · ')}</p></div>}
     {open ? (
       <div class="go">
         <a class="btn fill" data-power role="button" href={open}><span data-when="off">Launch it</span><span data-when="on" hidden>Close it</span></a>
@@ -20,7 +23,7 @@ const open = ready && p.src;
         <a class="btn" href={open} target="_blank" rel="noopener" data-when="on" hidden>Own tab</a>
       </div>
     ) : (
-      <p class="wait">{ready ? 'This copy is being put in place.' : 'Still being built.'} {p.loop ? 'For now the window shows a recording.' : 'A recording comes first, then the project itself.'}</p>
+      <p class="wait">{ready ? 'This copy is being put in place.' : 'Still being built.'} {p.loop ? 'For now the window shows a recording.' : `A recording comes first, then the ${thing.one} itself.`}</p>
     )}
   </div>
 </section>

@@ -9,6 +9,7 @@ import Arrow from './Arrow.astro';
 interface Props { project: Project }
 const { project: p } = Astro.props;
 const row = data.slider;
+const { settings, things, thing, nav } = data.words;
 const at = row.indexOf(p);
 const n = row.length;
 const pad = (v: number) => String(v).padStart(2, '0');
@@ -37,12 +38,12 @@ const facts = [
     <div class="cols">{back.notes && <p>{back.notes}</p>}<dl>{facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl></div>
   </section>
   <section class="client">
-    {p.client_line && <p>{p.client_line}</p>}
-    <details><summary class="btn">Something like this for you?</summary><Note project={p} /></details>
+    {settings.client_lines && p.client_line && <p>{p.client_line}</p>}
+    <details><summary class="btn">{things.ask}</summary><Note project={p} /></details>
   </section>
-  <nav class="dnav" aria-label="Other projects">
+  <nav class="dnav" aria-label={`Other ${thing.many}`}>
     {prev && prev !== p && <a class="btn" href={`/p/${prev.id}`} data-dir="-1"><Arrow left />{prev.title}</a>}
-    {data.site.house && <a class="btn" href={`/house/${p.id}`}>See it in the House</a>}
+    {data.site.house && <a class="btn" href={`/house/${p.id}`}>{nav.house}</a>}
     {next && next !== p && <a class="btn" href={`/p/${next.id}`} data-dir="1">{next.title}<Arrow /></a>}
   </nav>
 </div></article>

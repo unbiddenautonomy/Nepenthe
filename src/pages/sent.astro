@@ -1,4 +1,6 @@
 ---
 import Page from '../components/Page.astro';
+import { data } from '../lib/data.ts';
+const { contact, nav } = data.words;
 ---
-<Page title="Your note is sent" noindex contact="/with-me#contact"><section><div class="wrap"><p class="kicker">Contact</p><h1>Your note is sent</h1><p class="lede">I have it, and I will answer by email.</p><p class="lede"><a class="btn" href="/work">All projects</a></p></div></section></Page>
+<Page title="Your note is sent" noindex contact="/#contact"><section><div class="wrap"><p class="kicker">{contact.kicker}</p><h1>Your note is sent</h1><p class="lede">{contact.sent_page}</p><p class="lede"><a class="btn" href="/work">{nav.all}</a></p></div></section></Page>

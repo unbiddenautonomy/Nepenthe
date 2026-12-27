@@ -5,18 +5,18 @@ import Picture from './Picture.astro';
 import Arrow from './Arrow.astro';
 interface Props { h1: string; kicker: string; line?: string }
 const { h1, kicker, line } = Astro.props;
-const { sections, archive, planned } = data;
+const { sections, archive, planned, words } = data;
 const groups = [...sections, ...(archive.length ? [{ id: 'archive', name: 'Archive', projects: archive }] : [])];
 const state = { live: 'Live', building: 'Being built', retired: 'Retired, still open', planned: 'Planned' };
 ---
 <section><div class="wrap">
   <header class="in"><p class="kicker">{kicker}</p><h1>{h1}</h1>{line && <p class="lede">{line}</p>}</header>
-  <form role="search" data-filter class="filter in">
-    <div role="group" aria-label="Theme">
+  <form role="search" data-filter data-one={words.thing.one} data-many={words.thing.many} class="filter in">
+    <div role="group" aria-label="Section">
       <button class="btn" type="button" data-theme-to="" aria-pressed="true">Everything</button>
       {groups.map((g) => <button class="btn" type="button" data-theme-to={g.id} aria-pressed="false">{g.name}</button>)}
     </div>
-    <input type="search" name="q" placeholder="Search" aria-label="Search the projects" autocomplete="off" />
+    <input type="search" name="q" placeholder="Search" aria-label={`Search the ${words.thing.many}`} autocomplete="off" />
     <p class="sr" role="status"></p>
   </form>
 </div></section>
@@ -25,7 +25,7 @@ const state = { live: 'Live', building: 'Being built', retired: 'Retired, still 
     <div class="group" id={g.id} data-group>
       <h2>{g.name}</h2>
       <ul>{g.projects.map((p) => (
-        <li class="plate hud" data-item data-from={p.id} data-text={`${p.title} ${p.plain ?? ''} ${p.about ?? ''} ${p.try} ${p.skills?.join(' ') ?? ''}`.toLowerCase()}>
+        <li class="plate hud" data-item data-from={p.id} data-text={`${p.title} ${p.plain ?? ''} ${p.about ?? ''} ${p.try} ${p.sectionName} ${p.skills?.join(' ') ?? ''}`.toLowerCase()}>
           <div class="win"><Picture project={p} sizes="(max-width: 560px) 90vw, 300px" loop={false} badge={false} /></div>
           <div>
             <span class="st" data-live={p.status === 'live' || undefined}>{state[p.status]}</span>
@@ -37,6 +37,6 @@ const state = { live: 'Live', building: 'Being built', retired: 'Retired, still 
       </ul>
     </div>
   ))}
-  <p class="lede" data-none hidden>Nothing matches that. Try a shorter word, or write to me about it.</p>
+  <p class="lede" data-none hidden>Nothing matches that. Try a shorter word.</p>
   {planned.length > 0 && <div class="group"><h2>In the works</h2><ul>{planned.map((p) => <li><b>{p.title}.</b> {p.about ?? p.plain}</li>)}</ul></div>}
 </div></section>

@@ -1,4 +1,4 @@
-# Portfolio site
+# plAIground
 
 One set of project files, two modes. The website is the default. The House comes later under `/house` and reads the same files.
 
@@ -12,7 +12,7 @@ npm run copies      # builds SlipStream from its pinned commit into /play/slipst
 npm run rooms       # builds the rooms in packages/ into /play/
 npm run build       # checks the files, builds the pages, checks the budgets
 npm run preview     # http://localhost:4300
-npm test            # the data files, messages, guide and enquiry rules
+npm test            # the data files, words, messages, guide and note rules
 npm run acceptance  # drives the built site in a browser, with Rangrez running on this machine
 ```
 
@@ -20,7 +20,7 @@ To open Rangrez locally, prepare it with `node scripts/deploy-demos.ts --prepare
 
 ## Add a project
 
-Add `rooms/<id>.yaml` and `posters/<poster>`. Nothing else. `src/lib/schema.ts` holds every field; the build stops on a mistake and names the file. `featured` sets its place in the slider, `skills` puts it in the skills grid, and `blank: true` draws a cover until there is a real poster.
+Add `rooms/<id>.yaml` and `posters/<poster>`. Nothing else. `src/lib/schema.ts` holds every field; the build stops on a mistake and names the file. `featured` sets its place in the slider, `theme` puts it in a section, `skills` puts it in the grid when the grid goes by skill, and `blank: true` draws a cover until there is a real poster.
 
 | File | Holds |
 | --- | --- |
@@ -28,8 +28,19 @@ Add `rooms/<id>.yaml` and `posters/<poster>`. Nothing else. `src/lib/schema.ts` 
 | `src/styles/tokens.css` | The approved look's colours, day and night, and the seven accents. `npm test` checks the contrast of small text |
 | `paint.yaml` | The House's colour chart. Text contrast is checked at every build |
 | `themes.yaml`, `floors.yaml` | The site's sections, and the House's floors |
-| `office.md`, `answers.yaml` | The words on Home and `/with-me`, and the guide's written answers |
-| `site.yaml` | Name, the House switch, the Cloudflare account name |
+| `words/` | Every word about the site itself, and its switches. One file is on at a time |
+| `site.yaml` | Which words file is on, the House switch, the Cloudflare account name |
+
+## The words
+
+`words:` in `site.yaml` names the file in `words/` that the whole site speaks with. Change that one line and build, and the name, headings, buttons, titles, form messages, droid, grid and pages all change. Change it back and the build is the same as before, file for file.
+
+- `words/plaiground.yaml` is on. The personal version, `nachiket.yaml`, has the same keys. It is kept out of this repository while the repository is public, so `.gitignore` leaves it out. To try it from another folder: `WORDS=nachiket WORDS_DIR=<folder> npm run build`.
+- `{thing}`, `{things}`, `{Thing}`, `{Things}` and `{name}` are filled in from the file itself. Never type "app" or "project" into a template: read `data.words.thing`.
+- `grid.by: section` lists `themes.yaml`, named by `grid.names`. `grid.by: skill` lists the `skills` in the project files.
+- `settings.pages.with_me: false` means no such page, and no link to one.
+- `scripts/check-words.ts` reads everything the build made. It stops on a personal name while the voice is `we`, on a link to a page that is off, on "project" when the file says something else, and on a name in other capitals.
+- `WORDS=other WORDS_DIR=tests/words npm run acceptance` drives the site with every switch the other way round.
 
 ## The look
 
@@ -44,7 +55,7 @@ Approved on 24 Dec 2026. `src/styles/lab.css` holds it. `src/client/wall.ts` dra
 
 ## Go live
 
-1. Set `workers_dev` in `site.yaml` to the new account's workers.dev name.
+1. Set `workers_dev` in `site.yaml` to the new account's workers.dev name. Visitors see it in every address, so the build refuses one with a personal name in it.
 2. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as Actions secrets. A push to `main` then deploys. The deploy stops if the key opens any other account.
 3. Set the desk password: `npx wrangler secret put DESK_KEY`. Notes are read at `/desk`; until the password exists that page does not.
 

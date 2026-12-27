@@ -80,7 +80,8 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     await page.waitForFunction(() => room.lesson!.curve.length >= 3 && room.lesson!.showing!.at > 400 && room.lesson!.showing!.at < 700, undefined, { timeout: PATIENCE });
     const running = await look(page, `${kind}-2-early`);
     say(running > still, `the replay is drawn (${(100 * running).toFixed(1)}% of the field is inked)`);
-    await page.waitForFunction(() => room.lesson!.curve.some((g) => g.walking >= 0.5), undefined, { timeout: 2 * PATIENCE });
+    // GitHub's machines have taken from 137 to 228 seconds here, and a slower one passed 240.
+    await page.waitForFunction(() => room.lesson!.curve.some((g) => g.walking >= 0.5), undefined, { timeout: 4 * PATIENCE });
     const curve = await page.evaluate(() => room.lesson!.curve.map((g) => g.median));
     say(curve.at(-1)! > curve[0]! + 2, `the curve rises: the middle of the swarm went from ${curve[0]!.toFixed(1)} to ${curve.at(-1)!.toFixed(1)} body lengths in ${curve.length} generations`);
     await page.waitForFunction(() => /Half the swarm walks/.test(document.querySelector('#spoken')!.textContent!), undefined, { timeout: 5000 });

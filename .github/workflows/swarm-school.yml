@@ -27,7 +27,7 @@ jobs:
   # The room, opened the way a visitor does. A software GPU takes a whole machine, so that visit gets one to itself.
   visits:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix: { visits: ["gpu", "cpu,draw,site", "recorded,look,board", "board-gpu"] }

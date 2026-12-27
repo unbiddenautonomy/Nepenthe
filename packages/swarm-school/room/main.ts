@@ -1,0 +1,393 @@
+/** The room: one field, two clocks, and a Play button. Nothing learns and nothing runs on the GPU until Play, Teach or Race is pressed. */
+import { frameOf, type Body } from '../core/body.ts';
+import { packBrain, unpackBrain } from '../core/brain.ts';
+import type { Setup } from '../core/engine.ts';
+import { floorHeight, FLOORS, groundOf, type Floor, type Ground } from '../core/ground.ts';
+import { readLink, writeLink, type LinkBrain } from '../core/link.ts';
+import type { Racer } from '../core/race.ts';
+import { PLACE, stride } from '../core/sim.ts';
+import { SPEC } from '../core/spec.ts';
+import type { View } from '../gpu/field.ts';
+import { GpuEngine } from '../gpu/engine.ts';
+import { BUDGET, TWIN_BUDGET } from '../gpu/budget.ts';
+import { Lesson, type Pair } from '../gpu/scheduler.ts';
+import type { RemoteSwarm } from '../twin/remote.ts';
+import { house } from '../zoo/house.ts';
+import { DistanceChart, drawCurve, floorWords } from './charts.ts';
+import { dress } from './dress.ts';
+import { Editor } from './editor.ts';
+import { Instruments } from './instruments.ts';
+import { LESSONS } from './lessons.ts';
+import { fade, FLOOR_NAMES, readInk, SEED, SIZE, SWARMS, TIME, TOUCH } from './look.ts';
+import { html, svg } from './make.ts';
+import type { ToProject } from '../../../src/lib/messages.ts';
+import type { Scene } from './panels.ts';
+import { atRest, drawPlainly } from './plain-field.ts';
+import { RaceView } from './race-view.ts';
+import type { OpenBoard } from './board.ts';
+import { Recording } from './recording.ts';
+import { fetchSetting, readSetting } from './setting.ts';
+import { joined } from './site.ts';
+import { nearest, placeOf, Traces } from './solo.ts';
+import { cpuPair, gpuPair, measure, note, openGpu, player, swarmsFor, twinSpeed, type Stage, type Swarms } from './stage.ts';
+import { Wall } from './wall.ts';
+
+export interface Room { readonly lesson: Lesson | Recording | null; readonly stage: Stage; readonly race: RaceView | null; readonly board: OpenBoard | null; /** The creature that is followed alone. */ readonly solo: number | null }
+const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T, button = (id: string) => $<HTMLButtonElement>(id);
+const play = button('play'), again = button('again'), racing = button('race'), back = button('back'), share = button('share'), watch = button('watch'), follow = button('follow'), another = button('another'), short = $<HTMLInputElement>('short'), dial = $<HTMLFieldSetElement>('dial'), floors = $<HTMLFieldSetElement>('floors'), zoo = $<HTMLFieldSetElement>('zoo');
+const field = $('field'), plain = $<HTMLCanvasElement>('plain'), time = $<HTMLInputElement>('time'), tilt = $<HTMLInputElement>('tilt');
+/** A distance to one place, with a real minus sign, and no minus before nothing. */
+const lengths = (n: number) => n.toFixed(1).replace(/^-0\.0$/, '0.0').replace('-', '−');
+const say = (id: string, text: string) => { const at = $(id); if (at.textContent !== text) at.textContent = text; }, count = (n: number) => n.toLocaleString('en-GB');
+/** What the site has asked for: less motion, and that nothing runs for now. */
+let calm = false, resting = false;
+const less = matchMedia('(prefers-reduced-motion: reduce)'), still = { get matches() { return calm || less.matches; } }, narrow = matchMedia(`(max-width: ${SIZE.wideFrom - 1}px)`);
+
+/** The creature on the field, and the floor that the visitor chose. The replay may still be on the floor before it. */
+let body: Body = house[0]!, frame = frameOf(body), ground = groundOf({ kind: 'flat' });
+/** The brain that a link brought, until a swarm here has learned something. */
+let guest: LinkBrain | null = null;
+/** The house creature that was picked last, which is the one to race. */
+let picked: Body = body;
+/** Whether anything may learn here at all, and whether the visitor asked for this creature's recorded lesson. */
+let setting = readSetting(null), asked = false;
+let stage: Stage, lesson: Lesson | Recording | null = null, turn = 0, race: { view: RaceView; brain: LinkBrain; floor: Floor } | null = null, canvas = $<HTMLCanvasElement>('gpu'), swarm = 0;
+/** Creature-steps a second of a device that is not measured yet. */
+const GUESS = 3e5;
+/** Creature-steps a second: what the lesson makes now, which it shares with the replay and the pictures, and what this device can do, once that is measured. A lesson is planned with the second one, which also says what swarms the device can carry. */
+let rate = GUESS, able = 0;
+/** Where the last look at the replay found the middle of the swarm, and where the camera is on its way there. */
+let middle = frame.startX, camera = frame.startX;
+/** The generation whose end has been looked at. With reduced motion only that moment is drawn, once and from the right place. */
+let ended = 0;
+let ink = readInk(narrow.matches), looked = 0, looking = false, drawing = false, wrote = 0, shownBefore = 0, shownAt = 0, curveDrawn = -1, told = 0, passed = { at: 0, work: 0 };
+const chart = new DistanceChart($('bar'), $('bar-text')), wall = new Wall($('wall'), $('tape')), counters = new Instruments($('counters')), traces = new Traces($<HTMLCanvasElement>('traces'));
+/** The creature that is followed alone, the generation it belongs to, and how the last look at the scores placed it. */
+let solo: { creature: number; generation: number; next: number } | null = null;
+
+/** The floor on the screen. */
+const underfoot = (): Ground => (lesson?.showing ? lesson.floorOf(lesson.showing.generation).ground : ground);
+const across = () => (field.clientWidth < SIZE.wideFrom ? SIZE.narrow : SIZE.wide) * frame.length, sharp = () => Math.min(2, devicePixelRatio);
+const view = (): View => { const wide = across(); return { x: camera, y: floorHeight(underfoot(), camera) + (0.5 - SIZE.floorAt) * wide * (field.clientHeight / field.clientWidth), wide }; };
+const inkFor = (creatures: number) => { const { crowd: [r, g, b, a], thick, thickStar, line } = ink; return { ...ink, crowd: [r, g, b, fade(a, creatures) * (solo ? SIZE.alone : 1)] as const, thick: thick * sharp(), thickStar: thickStar * sharp(), line: line * sharp() }; };
+/** Slides the wall and the tape under the camera. */
+function slide(seen: View): void { const one = (field.clientWidth * frame.length) / seen.wide; wall.place(field.clientWidth / 2 + ((frame.startX - seen.x) * field.clientWidth) / seen.wide, one, field.clientWidth); }
+function fit(): void {
+  const width = Math.round(field.clientWidth * sharp()), height = Math.round(field.clientHeight * sharp());
+  for (const c of [canvas, plain]) if (c.width !== width || c.height !== height) { c.width = width; c.height = height; }
+  if (race) drawRace(race.view); else if (lesson?.showing) draw(); else { slide(view()); drawPlainly(plain, frame, underfoot(), atRest(frame), 0, view(), inkFor(1)); }
+}
+
+/** The lamps stand at body lengths, and two racers have two of those, so the wall is bare during a race. */
+const drawRace = (one: RaceView) => one.draw(plain, ink, across(), SIZE.floorAt, sharp());
+function draw(): void {
+  const replay = lesson?.replay, showing = lesson?.showing;
+  if (race || !replay || !showing || (still.matches && ended !== showing.generation)) return;
+  const seen = view(), star = solo?.creature ?? 0; slide(seen);
+  if (stage.kind === 'gpu' && replay instanceof GpuEngine) {
+    stage.field.draw(replay, lesson!.shown, star, seen, inkFor(lesson!.shown));
+    if (solo) { const { at } = showing, of = solo; void replay.creature(star).then((state) => { if (solo === of) traces.add(at, state.subarray(PLACE * frame.points)); }, () => {}); }
+    return;
+  }
+  if (drawing) return;
+  const under = underfoot(), of = frame, { at } = showing; drawing = true;
+  void (replay as RemoteSwarm).state().then((state) => {
+    drawing = false; if (race || lesson?.replay !== replay) return;
+    drawPlainly(plain, of, under, state, star, seen, inkFor(lesson.shown));
+    if (solo?.creature === star) { const slack = star * stride(of) + PLACE * of.points; traces.add(at, state.slice(slack, slack + of.muscles)); }
+  });
+}
+
+/** How far the replay's creatures have got, a few times a second. The camera and the chart follow from it. */
+function look(): void {
+  const replay = lesson?.replay, showing = lesson?.showing;
+  if (!replay || !showing) return;
+  const over = showing.at === SPEC.world.episode;
+  if (!over) ended = 0;
+  // From the start again, whether it is another generation or the same one for whoever is followed.
+  if (showing.generation !== shownBefore || showing.at < shownAt) { shownBefore = showing.generation; camera = middle = frame.startX; wall.reached(0); }
+  shownAt = showing.at;
+  if (looking || (looked++ % TIME.look && !over)) return;
+  looking = true;
+  replay.scores().then((now) => {
+    looking = false;
+    if (lesson?.replay !== replay || lesson.showing?.generation !== showing.generation) return;
+    const star = solo?.creature ?? 0; middle = frame.startX + (solo ? now[star]! : now.toSorted()[now.length >> 1]!) * frame.length; wall.reached(now[star]!);
+    if (solo) { const { place, of, next } = placeOf(now, star); solo.next = next; say('solo-says', `${star < 2 ? 'The champion' : `Creature ${count(star + 1)}`} of generation ${count(showing.generation)}: ${lengths(now[star]!)} body lengths so far, number ${count(place)} of ${count(of)}. Its generation walks again and again until you go back.`); }
+    if (over) { ended = showing.generation; if (still.matches) camera = middle; }
+    if (!still.matches || over) chart.draw(now);
+  }, () => { looking = false; });
+}
+
+function write(now: number): void {
+  if (!lesson || now - wrote < TIME.counters) return;
+  const { curve, generation, showing, work, recorded } = lesson, last = recorded ? curve[(showing?.generation ?? 1) - 1] : curve.at(-1), walking = last?.walking ?? 0, drawn = recorded ? (showing?.generation ?? 0) : curve.length;
+  if (!recorded && passed.at && now > passed.at) rate = 0.7 * rate + 0.3 * ((1000 * (work - passed.work)) / (now - passed.at));
+  wrote = now; passed = { at: now, work };
+  signals.tell({ generation: recorded ? (showing?.generation ?? 1) : generation, walking, champion: last?.champion ?? 0 }, now);
+  const part = { value: `${Math.round(100 * walking)}%`, name: recorded ? 'of them walked' : 'walking' };
+  if (recorded) counters.show([{ first: true, name: 'A recorded lesson, generation', value: String(showing?.generation ?? 1) }, part, { value: count(lesson.stored.n), name: 'creatures in the swarm' }], walking);
+  else counters.show([{ first: true, name: 'Generation', value: count(generation) }, { first: true, name: 'on screen', value: showing ? count(showing.generation) : 'none' }, part, { value: `${(rate / 1e6).toPrecision(2)} million`, name: 'creature-steps a second on this device' }], walking);
+  if (showing && recorded) say('showing', `Showing generation ${showing.generation} of ${generation} · recorded on ${new Date(`${lesson.stored.recorded}T12:00`).toLocaleDateString('en-GB', { dateStyle: 'long' })}, and ${lesson.shown} of its creatures are worked out again on this device`);
+  else if (showing) say('showing', `Showing generation ${count(showing.generation)} · the learner is at ${count(generation)}${lesson.shown < swarm ? ` · ${count(lesson.shown)} of ${count(swarm)} are drawn` : ''}`);
+  if (drawn !== curveDrawn) {
+    curveDrawn = drawn; drawCurve($('curve'), $('curve-text'), curve, lesson.floors, showing?.generation ?? 0);
+    $('past').hidden = racing.disabled = share.disabled = !curve.length; follow.disabled = !showing;
+    time.max = String(Math.max(1, curve.length)); if (document.activeElement !== time && showing) time.value = String(showing.generation); say('past-now', time.value);
+  }
+  if (last && walking >= 0.5) {
+    const { from, ground: { floor } } = lesson.floorOf(last.generation);
+    if (told !== from) { told = from; say('spoken', `Generation ${last.generation}. Half the swarm walks${lesson.floors.length > 1 ? ` on this floor: ${floorWords(floor)}` : ''}.`); }
+  }
+}
+
+/** Two loops of frames would run the lesson twice as fast, so there is only ever one. */
+let frames = 0;
+const run = () => { cancelAnimationFrame(frames); frames = requestAnimationFrame(tick); };
+function tick(now: number): void {
+  if (resting) return;
+  if (race) {
+    race.view.frame(now);
+    if (!still.matches || race.view.race.over) drawRace(race.view);
+    if (race.view.race.over) { say('showing', race.view.result); say('spoken', race.view.result); show(); } else run();
+    return;
+  }
+  if (!lesson) return;
+  lesson.frame(now); look();
+  if (!still.matches) camera += (middle - camera) * TIME.follow;
+  draw(); write(now);
+  if (lesson.trouble && stage.kind === 'cpu' && !lesson.recorded) { giveUp(`This device is too slow for a swarm to learn on, so here are recorded lessons.`); void begin(); return; }
+  if (lesson.trouble) { tell(`Learning stopped: ${lesson.trouble.message}`); show(); return; }
+  if (lesson.playing && !lesson.hidden) run(); else show();
+}
+const tell = (text: string) => { const at = $('notice'); at.hidden = !text; at.textContent = text; };
+/** Learning rests while the page is hidden, when the site asks for it, during a race, and under a drawing sheet that covers the field. */
+function rest(): void { lesson?.hide(document.hidden || resting || race !== null || $<HTMLDialogElement>('editor').matches(':modal')); show(); if (!resting && (race ? !race.view.race.over : lesson?.playing)) run(); }
+function show(): void {
+  play.disabled = race !== null || (setting.level === 'recorded' && !LESSONS[body.id]); play.textContent = lesson?.playing ? 'Pause' : 'Play';
+  const live = setting.level === 'live', onGpu = stage.kind === 'gpu' && !!lesson && !lesson.recorded;
+  canvas.hidden = !onGpu || race !== null; plain.hidden = !canvas.hidden;
+  if (race?.view.race.over) racing.textContent = 'Race again'; else racing.replaceChildren('Race', html('span', { class: 'more' }, `\u00a0${the(rival())}`)); racing.disabled = race ? !race.view.race.over : !lesson?.curve.length && !guest;
+  back.hidden = !race && !solo; back.replaceChildren('Back', html('span', { class: 'more' }, race || !solo ? '\u00a0to the swarm' : '\u00a0to all of them')); $('key').hidden = $('wall').hidden = $('tape').hidden = race !== null; $('solo').hidden = !solo || race !== null; follow.hidden = race !== null || solo !== null; say('star', solo && solo.creature > 1 ? 'The one you follow' : 'The champion: what the swarm has learned so far'); follow.disabled = !lesson?.showing; share.disabled = !race && !lesson?.curve.length && !guest;
+  watch.hidden = !live || !LESSONS[body.id] || race !== null; watch.textContent = asked ? 'Let it learn live' : 'Watch its recorded lesson';
+  button('draw').hidden = !live; if (!live || lesson?.recorded) dial.hidden = true;
+  note.write(((onGpu && lesson!.playing) || (stage.kind === 'gpu' && !!board?.running)) && !document.hidden);
+}
+
+let opening: Promise<Stage> | null = null;
+/** Another device after a loss: the GPU once more, and after a second loss the twin. The room and the Board may lose the same one, and whoever notices first opens the next. */
+function opener(): (losses: number) => Promise<Pair> {
+  let mine = stage;
+  return async (losses) => {
+    if (losses && mine === stage && stage.kind === 'gpu') stage = await (opening ??= (async (): Promise<Stage> => (losses > 1 ? { kind: 'cpu', why: 'The GPU was lost twice' } : ((await openGpu(canvas)) ?? { kind: 'cpu', why: 'The GPU was lost' })))().finally(() => { opening = null; }));
+    mine = stage; const at: Swarms = stage.kind === 'gpu' ? gpuPair(stage) : cpuPair();
+    return { ...at, ...(stage.kind === 'gpu' ? { stepsASecond: able || GUESS, budget: BUDGET } : { stepsASecond: GUESS, budget: TWIN_BUDGET }) };
+  };
+}
+/** The room's own swarm is made smaller where the twin has to carry it. */
+function open(): (losses: number) => Promise<Pair> {
+  const next = opener();
+  return async (losses) => {
+    const pair = await next(losses);
+    if (stage.kind === 'gpu') return pair;
+    if (losses) tell(`${stage.why}, so a smaller swarm carries on on the processor.`);
+    swarm = SWARMS[0]; queueMicrotask(show);
+    return { ...pair, n: swarm };
+  };
+}
+function forget(): void { lesson?.dispose(); lesson = null; turn++; curveDrawn = -1; told = 0; wrote = 0; shownBefore = shownAt = 0; solo = null; wall.reached(0); signals.again(); passed = { at: 0, work: 0 }; looking = drawing = false; }
+async function teach(n: number): Promise<void> {
+  board?.stop(); forget(); swarm = n;
+  const setup: Setup = { body, ground, brain: 'network', method: 'es', n, seed: SEED };
+  lesson = new Lesson(open(), setup);
+  await lesson.start(); rest();
+}
+/** This creature's recorded lesson, from its first generation. */
+async function recall(): Promise<void> {
+  board?.stop(); forget(); const mine = turn, stored = await LESSONS[body.id]!();
+  if (mine !== turn) return;
+  lesson = new Recording(player(), stored, body, ground);
+  await lesson.start(); say('spoken', `A recorded lesson: ${the(body)} learns to walk.`); rest();
+}
+/** From here on nothing learns. A creature without a recorded lesson makes way for the one picked last. */
+function giveUp(why: string): void { setting = { ...setting, level: 'recorded' }; tell(why); if (!LESSONS[body.id]) put(picked, null); }
+/** The short measurement, once a visit. */
+async function gauge(): Promise<void> { if (stage.kind === 'gpu' && !able) { note.write(true); rate = able = (await measure(stage, body)).own; note.write(false); } }
+const swarms = (of: Body) => swarmsFor(stage, of, able, setting.largest[Math.min(screen.width, screen.height) < SIZE.wideFrom ? 'phone' : 'laptop']);
+/** The largest swarm on offer that is no larger than the one asked for. */
+const held = (offered: readonly number[], asked: number): number => offered.filter((n) => n <= asked).at(-1) ?? offered[0]!;
+/** A fresh swarm of the size that suits this device. The first one waits for the short measurement. */
+async function begin(): Promise<void> {
+  play.disabled = true;
+  if (asked || setting.level === 'recorded') { await recall(); return; }
+  if (stage.kind === 'gpu' && !able) play.textContent = 'Measuring';
+  await gauge();
+  const { offered, opening: usual } = swarms(body), n = swarm ? held(offered, swarm) : usual;
+  dial.hidden = offered.length < 2; dial.querySelectorAll('label').forEach((l) => l.remove());
+  for (const size of offered) { const label = document.createElement('label'), input = document.createElement('input'); Object.assign(input, { type: 'radio', name: 'swarm', value: String(size), checked: size === n }); label.append(input, count(size)); dial.append(label); }
+  await teach(n);
+}
+/** Another creature on the field, at rest and untaught. */
+function put(next: Body, brain: LinkBrain | null, on: Floor = ground.floor): void {
+  forget(); race = null; asked = false;
+  body = next; if (LESSONS[body.id]) picked = body;
+  zoo.querySelectorAll('input').forEach((i) => { i.checked = i.value === body.id; });
+  frame = frameOf(body); guest = brain; camera = middle = frame.startX;
+  if (floorWords(on) !== floorWords(ground.floor)) { ground = groundOf(on); floors.querySelector<HTMLInputElement>(`input[value=${on.kind}]`)!.checked = true; tilt.value = String(on.degrees ?? tilt.value); $('slope').hidden = on.kind !== 'tilt'; if (on.kind === 'tilt') readTilt(); }
+  $('shared').hidden = true; $('bar').replaceChildren(); $('curve').replaceChildren(); $('past').hidden = true;
+  show(); fit();
+}
+
+/** The brain to race and to share: this swarm's champion, or the one that came with the link. It has 8 bits a number, so that a link carries exactly what raced. */
+async function best(): Promise<LinkBrain | null> { const champion = await lesson?.champion(); return champion ? { kind: 'network', ...packBrain(champion.brain) } : guest; }
+/** What stands on the field before Play. */
+const introduce = () => counters.say( setting.level === 'live' ? `${called(body)}, untaught. Press Play and it learns to walk, on your own device.` : `${called(body)}. Press Play to watch how it learned to walk.`);
+const the = ({ name }: Body) => `the ${name.toLowerCase()}`, called = (of: Body) => `The ${of.name.toLowerCase()}`;
+/** The house creature on the other lane. In a recorded lesson a creature would meet itself, so there it is the next one. */
+const rival = (): Body => (lesson?.recorded ? house[(house.indexOf(picked) + 1) % house.length]! : picked);
+async function startRace(): Promise<void> {
+  const [brain, { houseRacer }] = await Promise.all([race?.brain ?? best(), import('../zoo/champions.ts')]), against = rival(), names = [lesson?.recorded ? called(body) : 'Yours', called(against)] as const;
+  if (!brain) return;
+  const mine: Racer = { body, kind: brain.kind, brain: unpackBrain(brain) };
+  race = { view: new RaceView(mine, houseRacer(against), ground, names), brain, floor: ground.floor };
+  say('showing', `${names[0]} against ${the(against)}, for 8 seconds of their own time.`); rest(); fit();
+}
+async function copyLink(): Promise<void> {
+  const brain = race?.brain ?? (await best());
+  const link = location.href.split('#')[0] + writeLink({ floor: race?.floor ?? ground.floor, points: body.points, springs: body.springs, brain: short.checked ? null : brain }), box = $<HTMLInputElement>('link');
+  $('shared').hidden = false; box.value = link;
+  try { await navigator.clipboard.writeText(link); say('spoken', 'The link is copied.'); share.textContent = 'Copied'; setTimeout(() => { share.textContent = 'Copy link'; }, TIME.copied); } catch { box.focus(); box.select(); say('spoken', 'The link is in the box, ready to copy.'); }
+}
+
+/** The Board, once somebody has opened it. While one of its runs goes, the room's own lesson rests. */
+let board: OpenBoard | null = null;
+async function openBoard(): Promise<void> {
+  const at = $('board'), shut = !at.hidden, opens = button('board-open');
+  at.hidden = shut; opens.setAttribute('aria-expanded', String(!shut));
+  if (shut) { board?.stop(); return; }
+  openPanel(null); board ??= (await import('./board.ts')).openBoard($('board-rows'), {
+    creature: LESSONS[body.id] ? body.id : picked.id, live: setting.runs === 'live', ink: () => ink, still, resting: () => resting, open: (losses) => { boards ??= opener(); return boards(losses); },
+    begins: () => { boards = null; lesson?.pause(); rest(); }, ends: show,
+    carried: async (of) => { await gauge(); return swarms(of).carried; },
+    speeds: async (of) => ({ gpu: stage.kind === 'gpu' ? (await measure(stage, of)).stepsASecond : null, twin: await twinSpeed(of) }),
+  });
+  $('board-title').scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' }); $('board-title').focus({ preventScroll: true });
+}
+let boards: ReturnType<typeof opener> | null = null;
+button('board-open').addEventListener('click', () => void openBoard());
+
+/** The Card, the Trace and the Ledger, one at a time. */
+let panel: { id: string; paint: () => void } | null = null;
+const scene = (): Scene => ({ body, lesson, engine: stage.kind === 'gpu' && !lesson?.recorded ? 'GPU' : 'processor', rate });
+const panelButtons = ([['card', 'The Card'], ['trace', 'The Trace'], ['ledger', 'The Ledger']] as const).map(([id, name]) => { const opens = html('button', { type: 'button', class: 'btn', id: `${id}-open`, 'aria-expanded': 'false', 'aria-controls': 'panel' }, name); opens.addEventListener('click', () => void openPanel(panel?.id === id ? null : id)); return { id, opens }; });
+$('panels').append(...panelButtons.map((b) => b.opens));
+async function openPanel(id: string | null): Promise<void> {
+  const chosen = id ? (await import('./panels.ts')).PANELS.find((one) => one.id === id)! : null, at = $('panel');
+  panel = chosen && { id: chosen.id, paint: chosen.open($('panel-body'), scene) }; at.hidden = !chosen;
+  for (const b of panelButtons) b.opens.setAttribute('aria-expanded', String(b.id === id));
+  if (!chosen) return;
+  if (!$('board').hidden) void openBoard();
+  say('panel-title', chosen.title); $('panel-title').scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth', block: 'start' }); $('panel-title').focus({ preventScroll: true });
+}
+setInterval(() => { if (!document.hidden) panel?.paint(); }, TIME.counters);
+
+/** Follows one creature of the generation on screen, which then walks again and again. */
+function followOne(creature: number | null): void {
+  if (!lesson?.showing || race) return;
+  // Its generation is held, so that the creature stays the one that was picked.
+  solo = creature === null ? null : { creature, generation: lesson.showing.generation, next: 0 }; lesson.held = solo !== null;
+  show(); if (solo) { traces.begin(frame.muscles); looked = 0; look(); } if (!lesson.playing) draw();
+}
+field.addEventListener('click', (e) => {
+  const replay = lesson?.replay, at = lesson?.showing?.generation;
+  if (!replay || race) return;
+  const box = field.getBoundingClientRect(), seen = view(), one = seen.wide / box.width, x = seen.x + (e.clientX - box.left - box.width / 2) * one, y = seen.y - (e.clientY - box.top - box.height / 2) * one;
+  void (replay as GpuEngine | RemoteSwarm).state().then((state) => { if (lesson?.replay !== replay || lesson.showing?.generation !== at) return; const found = nearest(frame, state, x, y, TOUCH.finger * one); if (found !== null) followOne(found); }, () => {});
+});
+follow.addEventListener('click', () => { followOne(0); back.focus(); });
+another.addEventListener('click', () => { if (solo) followOne(solo.next); });
+
+const editor = new Editor({ sheet: $<HTMLDialogElement>('editor'), grid: $<SVGSVGElement>('grid'), says: $('draft-says'), needs: $('draft-needs'), undo: button('undo'), remove: button('remove'), clear: button('clear'), teach: button('teach'), close: button('editor-close') }, (drawn) => { put(drawn, null); void begin(); });
+button('draw').addEventListener('click', () => { editor.open(narrow.matches); rest(); });
+$('editor').addEventListener('close', () => { button('draw').focus(); rest(); });
+
+play.addEventListener('click', () => {
+  if (!lesson) { void begin(); return; }
+  if (lesson.playing) lesson.pause(); else { board?.stop(); lesson.play(); }
+  rest(); say('spoken', lesson.playing ? 'Learning' : 'Paused');
+});
+racing.addEventListener('click', () => void startRace());
+back.addEventListener('click', () => { if (race) { race = null; say('showing', lesson ? '' : 'Nothing is running.'); wrote = 0; rest(); fit(); } else { followOne(null); follow.focus(); } });
+share.addEventListener('click', () => void copyLink()); short.addEventListener('change', () => void copyLink());
+/** A fresh swarm of another size, which learns at once only if the one before it was learning. */
+function resize(n: number): void { const playing = lesson?.playing; dial.querySelectorAll('input').forEach((i) => { i.checked = Number(i.value) === n; }); void teach(n).then(() => { if (!playing) lesson!.pause(); show(); }); }
+dial.addEventListener('change', (e) => resize(Number((e.target as HTMLInputElement).value)));
+for (const kind of FLOORS) {
+  const label = document.createElement('label'), input = document.createElement('input');
+  Object.assign(input, { type: 'radio', name: 'floor', value: kind, checked: kind === 'flat' }); label.append(input, FLOOR_NAMES[kind]); floors.append(label);
+}
+for (const creature of house) {
+  const tall = Math.max(...creature.points.map(([, y]) => y)), wide = Math.max(...creature.points.map(([x]) => x));
+  // Its picture: every spring, and all six on one scale, so that the tent looks smaller than the camel.
+  const picture = svg('svg', { viewBox: `${wide / 2 - 8} ${tall - 12.6} 16 13.2`, 'aria-hidden': 'true' }, svg('path', { d: creature.springs.map(([a, b]) => `M${creature.points[a]!.map((n, i) => (i ? tall - n : n)).join(' ')}L${creature.points[b]!.map((n, i) => (i ? tall - n : n)).join(' ')}`).join('') }));
+  zoo.append(html('label', {}, html('input', { type: 'radio', name: 'creature', value: creature.id, checked: creature === body }), picture, html('span', {}, creature.name)));
+}
+/** Another creature. It starts to learn at once only if the one before it was learning. */
+function choose(id: string): void { const next = house.find((b) => b.id === id), going = lesson?.playing; if (!next || next === body) return; put(next, null); introduce(); if (going) void begin(); }
+zoo.addEventListener('change', (e) => choose((e.target as HTMLInputElement).value));
+watch.addEventListener('click', () => { const on = !asked; put(body, null); asked = on; if (on) void begin(); else { show(); introduce(); } });
+tilt.min = String(-SPEC.floor.steepest); tilt.max = String(SPEC.floor.steepest);
+function readTilt(): Floor {
+  const floor = { kind: 'tilt', degrees: Number(tilt.value) } as const, words = floorWords(floor).replace('Tilt ', '');
+  say('tilt-now', words); tilt.setAttribute('aria-valuetext', words);
+  return floor;
+}
+/** Lays the floor that the two tools say. The learner takes it up at its next generation. */
+function lay(): void {
+  const kind = floors.querySelector<HTMLInputElement>('input:checked')!.value as Floor['kind'], floor = kind === 'tilt' ? readTilt() : { kind };
+  $('slope').hidden = kind !== 'tilt';
+  if (floorWords(floor) === floorWords(ground.floor)) return;
+  ground = groundOf(floor); lesson?.setGround(ground); curveDrawn = -1;
+  if (lesson) say('spoken', `${floorWords(floor)}, from generation ${lesson.floors.at(-1)!.from}.`); else fit();
+}
+floors.addEventListener('change', lay); tilt.addEventListener('input', readTilt); tilt.addEventListener('change', lay);
+time.addEventListener('input', () => { say('past-now', time.value); });
+time.addEventListener('change', () => { lesson?.show(Number(time.value)); });
+again.addEventListener('click', () => { note.write(false); location.reload(); });
+document.addEventListener('visibilitychange', rest);
+addEventListener('pagehide', () => note.write(false));
+addEventListener('hashchange', () => location.reload());
+
+/** For the acceptance run, which looks at the lesson and not only at the words about it. */
+(globalThis as unknown as { room: Room }).room = { get lesson() { return lesson; }, get stage() { return stage; }, get race() { return race?.view ?? null; }, get board() { return board; }, get solo() { return solo?.creature ?? null; } };
+const wear = dress($('dress'), () => { ink = readInk(narrow.matches); fit(); });
+
+/** What the site may ask. None of it starts a lesson: only the visitor's Play does. */
+function obey(message: ToProject): void {
+  if (message.type === 'pause' || message.type === 'resume') { resting = message.type === 'pause'; if (resting) board?.stop(); rest(); }
+  if (message.type !== 'control') return;
+  const { name, value } = message;
+  if (name === 'creature') choose(String(value));
+  if (name === 'floor') { const tool = [...floors.querySelectorAll('input')].find((i) => i.value === value); if (tool) { tool.checked = true; lay(); } }
+  if (name === 'swarm' && typeof value === 'number') { if (lesson instanceof Lesson) { const n = held(swarms(body).offered, value); if (n !== swarm) resize(n); } else swarm = held(SWARMS, value); }
+}
+/** The site greets the room as soon as it has loaded. The look is taken up at once, and the rest waits until the room is ready. */
+let ready = false; const waiting: ToProject[] = [];
+const signals = joined((message) => {
+  if (message.type === 'hello') { calm = message.reducedMotion; wear(message.theme); } else if (ready) obey(message); else waiting.push(message);
+});
+narrow.addEventListener('change', () => { ink = readInk(narrow.matches); fit(); });
+new ResizeObserver(fit).observe(field);
+setting = await fetchSetting();
+const died = note.read(), gpu = died || setting.level === 'recorded' ? null : await openGpu(canvas);
+stage = gpu ?? { kind: 'cpu', why: died ? 'This page closed without warning while the GPU was at work' : 'This browser offers no WebGPU' };
+introduce();
+if (setting.level === 'recorded') { giveUp('Nothing learns here for now. These are recorded lessons, worked out again on your device as you watch.'); }
+else if (stage.kind === 'cpu') { tell(`${stage.why}, so a smaller swarm learns on the processor.`); again.hidden = !died; }
+if (location.hash.startsWith('#s=')) {
+  const read = readLink(location.hash);
+  if (read.ok) { put({ v: 1, id: 'shared', name: 'Shared creature', points: read.shared.points, springs: read.shared.springs }, read.shared.brain, read.shared.floor); counters.say(`A creature that somebody shared.${read.shared.brain ? ' Race it as it came, or press' : ' Press'} Play and a new swarm learns its body from nothing.`); }
+  else counters.say(`${read.says} So here is ${the(body)}. Press Play and ${setting.level === 'live' ? 'it learns to walk, on your own device' : 'watch how it learned to walk'}.`);
+}
+show();
+ready = true; waiting.forEach(obey);

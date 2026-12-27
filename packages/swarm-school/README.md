@@ -1,0 +1,53 @@
+# Swarm school
+
+Thousands of point-and-spring creatures learn to walk on the visitor's own GPU. Nothing is downloaded and nothing is trained beforehand.
+
+| Folder | Holds |
+| --- | --- |
+| `core` | The world, the brains, the noise, the floors, the links, the drawing rules, the wobble test and the race, as plain arithmetic. `spec.ts` holds every constant once. `sim.ts` is the reference the shaders are tested against |
+| `twin` | The same world as an engine on the processor. It records every published number, and it is what a visitor without WebGPU gets, in a thread of its own |
+| `gpu` | The same world as an engine on the GPU, in four programs. `constants.ts` writes their constants from `spec.ts`, and `parity.ts` checks them against the twin. `scheduler.ts` shares each frame between the learner and the replay, on either engine. `field.ts` draws the replay from the GPU's own memory |
+| `room` | The page. `main.ts` runs it, `stage.ts` picks the GPU or the twin, `editor.ts` is the drawing sheet, `race-view.ts` shows a race, `recording.ts` plays a recorded lesson, `board.ts` shows the Board and makes its runs with `trial.ts`, `gallery.ts` replays the exploits, `panels.ts` fills the Card, the Trace and the Ledger, and `solo.ts` follows one creature. The look is the site's: `tokens.css` is a copy of the site's own file, `room.css` adds the few colours that only this room needs, and `look.ts` holds every size and timing |
+| `board` | `plan.ts` lists every run the Board needs, `records` holds one line for each, `stats.ts` turns runs into numbers, `results.json` is what the page shows, and `rows.ts` says it in sentences. `ledger.json` is what the room has cost |
+| `exploits` | Creatures that found a hole in the rules, saved with the rules they broke before the hole was closed |
+| `golden` | Where twelve random creatures end an episode, to the bit. A change to the world's arithmetic fails a check |
+| `zoo` | The six house creatures, their trained champions and their recorded lessons. The dog is the body every speed is measured on |
+| `public` | `setting.json`, which is served beside the page |
+| `tests` | Node's test runner. `npm test` |
+| `scripts` | `check-rules.ts` stops a clock, unseeded random numbers, or a maths function that devices round differently from entering a run. `check-budgets.ts` stops a page over 70 KB, and a zoo or a Board over its own mark |
+
+```sh
+npm run dev -w @nepenthe/swarm-school     # the room, at /play/swarm-school/
+npm run build -w @nepenthe/swarm-school   # the rules, the types, the page and its size
+npm test -w @nepenthe/swarm-school
+npm run speed -w @nepenthe/swarm-school             # creature-steps a second for the CPU twin, on one core
+npm run learn -w @nepenthe/swarm-school -- --bodies kite --seeds 4   # train swarms on the twin and print a table
+npm run floors -w @nepenthe/swarm-school -- --bodies dog  # how a swarm that walks on the flat copes with every other floor
+npm run zoo -w @nepenthe/swarm-school              # train the six house creatures again, and store their champions and lessons
+npm run board -w @nepenthe/swarm-school            # record the runs of the Board that have no record yet, on every core. Stop it and start it as you like
+npm run board -w @nepenthe/swarm-school -- --check 3  # make three recorded runs again and compare
+npm run board-results -w @nepenthe/swarm-school    # work out what the page shows from the records
+npm run ledger -w @nepenthe/swarm-school -- --repo owner/name  # count the runs, GitHub's minutes and the days of work again, for the Ledger
+npm run fuzz -w @nepenthe/swarm-school              # over 10,000 random bodies through the wobble test and the twin, timed
+npm run parity -w @nepenthe/swarm-school            # the GPU programs against the twin, on Chromium's software GPU
+npm run acceptance -w @nepenthe/swarm-school        # opens the built room as a visitor does, with a software GPU and without WebGPU, draws a creature, and holds every word on the page to the site's contrast mark by day, by night and in all seven accents
+npm run bench -w @nepenthe/swarm-school             # build the bench page, to open on a real device
+npm run golden -w @nepenthe/swarm-school            # do the twelve creatures still end where they were recorded?
+npm run golden -w @nepenthe/swarm-school -- --write # record them again, after a change that raised `edition` in spec.ts
+```
+
+A run depends on its settings and its seed alone. The noise for every brain number is a hash of the seed, the generation, the pair and the number's place, so a past generation is rebuilt and never stored.
+
+A visitor draws a body on a grid of 16 by 16 squares. `core/draft.ts` keeps each change inside the rules that every body has to pass, and `core/wobble.ts` drives sixteen copies of the finished body at random for two seconds before it may learn. A body that lives at the speed limit, or that stretches to three times its size, is sent back with its busiest point marked.
+
+A race runs on the twin on every device, with both brains in 8 bits. A link holds the same 8-bit brain and the floor, so it runs the same race to the bit wherever it is opened.
+
+A lesson is a real run of 1,024 creatures on the twin. Its file holds the middle brain of 18 of its 40 generations, and a fingerprint of the first 64 creatures' scores on each of the 25 floors the room can lay. The room works those creatures out again on the visitor's device and compares the fingerprint, so a lesson walks as it was recorded, to the bit.
+
+The Board is 720 runs: 36 lines of 20 seeds. They are recorded by the twin with one command that runs the same way on GitHub's machines and on a laptop. The workflow `swarm-board` splits them over 18 machines when `board/request.json` changes on a branch, or by hand, and hands the records back as one file to download, and once more as text in its log, for a place that cannot reach the file. It never pushes. Each record carries a fingerprint of its numbers and of its last brain, and every push makes three of them again. A headline is the interquartile mean of its runs with a 95% interval from 50,000 resamples, after Agarwal and others (2021), and a run that never got there counts as a failure. `tests/board.test.ts` checks the statistics against the authors' own library.
+
+Run it here makes one of the same runs on the visitor's device. On the twin it ends where the record did, to the bit. A real GPU may round a number another way, and the page says so.
+
+Day, night and the accent are kept in the browser under the names that the site uses, so a choice made there counts here at once. The lamps on the wall stand at every five body lengths, and light up when the creature that is drawn in full gets there.
+
+`setting.json` can be changed without a new build. With `"level": "recorded"` nothing learns and no GPU is used: the room plays its lessons. With `"board_runs": "recorded"` the Board loses its Run it here buttons. `largest_swarm` caps the swarm on a small screen and on a large one. A file that is missing or damaged changes nothing.

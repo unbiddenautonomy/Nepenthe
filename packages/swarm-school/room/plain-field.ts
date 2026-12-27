@@ -17,27 +17,25 @@ function under(floor: Ground | Track, i: number): { ground: Ground; at: number; 
   return { ground: floor.ground, at: i - turn * long, up: turn * floor.climb };
 }
 
-/** Clears the canvas and lays the floor, if there is one to lay. Returns the pen, and where a place in the world lies on the canvas. */
-function lay(canvas: HTMLCanvasElement, floor: Ground | Track | null, view: View, ink: Pick<Ink, 'floor' | 'edge' | 'ice' | 'line' | 'pale'>) {
+/** Clears the canvas and lays the floor. Returns the pen, and where a place in the world lies on the canvas. */
+function lay(canvas: HTMLCanvasElement, floor: Ground | Track, view: View, ink: Pick<Ink, 'floor' | 'edge' | 'ice' | 'line' | 'pale'>) {
   const pen = canvas.getContext('2d')!, { width, height } = canvas, one = width / view.wide, x = (at: number) => width / 2 + (at - view.x) * one, y = (at: number) => height / 2 - (at - view.y) * one;
   pen.clearRect(0, 0, width, height); pen.lineCap = pen.lineJoin = 'round';
-  if (floor) {
-    const first = Math.floor((view.x - view.wide / 2 - start) / cell), row = Array.from({ length: Math.ceil(view.wide / cell) + 2 }, (_, k) => { const { ground, at, up } = under(floor, first + k), high = ground.height[at]! + up; return { left: x(start + (first + k) * cell), right: x(start + (first + k + 1) * cell), high: y(high), then: y(high + ground.rise[at]!), icy: ground.slide[at]! > 0.5 }; });
-    for (const icy of [false, true]) {
-      pen.fillStyle = css(icy ? ink.ice : ink.floor); pen.beginPath();
-      for (const c of row) if (c.icy === icy) { pen.moveTo(c.left, height); pen.lineTo(c.left, c.high); pen.lineTo(c.right, c.then); pen.lineTo(c.right, height); }
-      pen.fill();
-    }
-    pen.strokeStyle = css(ink.edge); pen.lineWidth = ink.line; pen.beginPath();
-    for (const c of row) { pen.lineTo(c.left, c.high + ink.line / 2); pen.lineTo(c.right, c.then + ink.line / 2); }
-    pen.stroke();
+  const first = Math.floor((view.x - view.wide / 2 - start) / cell), row = Array.from({ length: Math.ceil(view.wide / cell) + 2 }, (_, k) => { const { ground, at, up } = under(floor, first + k), high = ground.height[at]! + up; return { left: x(start + (first + k) * cell), right: x(start + (first + k + 1) * cell), high: y(high), then: y(high + ground.rise[at]!), icy: ground.slide[at]! > 0.5 }; });
+  for (const icy of [false, true]) {
+    pen.fillStyle = css(icy ? ink.ice : ink.floor); pen.beginPath();
+    for (const c of row) if (c.icy === icy) { pen.moveTo(c.left, height); pen.lineTo(c.left, c.high); pen.lineTo(c.right, c.then); pen.lineTo(c.right, height); }
+    pen.fill();
   }
+  pen.strokeStyle = css(ink.edge); pen.lineWidth = ink.line; pen.beginPath();
+  for (const c of row) { pen.lineTo(c.left, c.high + ink.line / 2); pen.lineTo(c.right, c.then + ink.line / 2); }
+  pen.stroke();
   /** A creature whose run is over is drawn paler. */
   const fade = (frame: Frame, state: Float32Array, home: number) => { pen.globalAlpha = state[home + marksAt(frame) + MARK.over] ? ink.pale : 1; };
-  const crowd = (frame: Frame, state: Float32Array, creature: number, [right, up]: readonly [number, number], colour: Colour, thick: number) => {
+  const crowd = (frame: Frame, state: Float32Array, creature: number, colour: Colour, thick: number) => {
     const home = creature * stride(frame); fade(frame, state, home);
     pen.strokeStyle = css(colour); pen.lineWidth = thick; pen.beginPath();
-    for (let s = 0; s < frame.springs; s++) { const a = home + PLACE * frame.a[s]!, b = home + PLACE * frame.b[s]!; pen.moveTo(x(state[a]! + right), y(state[a + 1]! + up)); pen.lineTo(x(state[b]! + right), y(state[b + 1]! + up)); }
+    for (let s = 0; s < frame.springs; s++) { const a = home + PLACE * frame.a[s]!, b = home + PLACE * frame.b[s]!; pen.moveTo(x(state[a]!), y(state[a + 1]!)); pen.lineTo(x(state[b]!), y(state[b + 1]!)); }
     pen.stroke();
   };
   /** One creature in full. A muscle swells as it shortens. */
@@ -56,11 +54,12 @@ function lay(canvas: HTMLCanvasElement, floor: Ground | Track | null, view: View
   return { pen, x, y, crowd, star };
 }
 
-/** The one creature that is drawn in full. The floor, and a crowd that stands `shift` away from where it started, are drawn under it, unless the GPU has done that on a canvas of its own. */
-export function drawPlainly(canvas: HTMLCanvasElement, frame: Frame, one: Float32Array, view: View, ink: Ink, floor: Track | null, swarm?: { state: Float32Array; shift: readonly [number, number] }): void {
-  const { crowd, star } = lay(canvas, floor, view, ink);
-  if (swarm) for (let i = swarm.state.length / stride(frame) - 1; i >= 0; i--) crowd(frame, swarm.state, i, swarm.shift, ink.crowd, ink.thick);
-  star(frame, one, { ...ink, thick: ink.thickStar });
+/** One creature in full, on its floor. */
+export const drawPlainly = (canvas: HTMLCanvasElement, frame: Frame, one: Float32Array, view: View, ink: Ink, floor: Track): void => lay(canvas, floor, view, ink).star(frame, one, { ...ink, thick: ink.thickStar });
+/** A swarm on its floor, where there is no GPU to draw it. */
+export function drawSwarm(canvas: HTMLCanvasElement, frame: Frame, state: Float32Array, view: View, ink: Ink, floor: Track): void {
+  const { crowd } = lay(canvas, floor, view, ink);
+  for (let i = state.length / stride(frame) - 1; i >= 0; i--) crowd(frame, state, i, ink.crowd, ink.thick);
 }
 
 /** One or two creatures with their names over them. The first is the visitor's, and it is drawn last and thicker. */

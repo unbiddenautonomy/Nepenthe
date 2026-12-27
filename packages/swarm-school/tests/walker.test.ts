@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { frameOf } from '../core/body.ts';
 import { floorHeight, FLOORS, groundOf, trackOf } from '../core/ground.ts';
 import { brainOf } from '../core/learners.ts';
-import { MARK, marksAt, rest, runnerFor, stateSize, stride } from '../core/sim.ts';
+import { MARK, marksAt, PLACE, rest, runnerFor, stateSize, stride } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
 import { FREE, worldOf, type Limits } from '../core/world.ts';
 import { RISE, Walker } from '../core/walker.ts';
@@ -54,4 +54,15 @@ test('the walker goes on as any creature of a swarm, from the middle of its test
   const brain = brainOf('es', champion, 3, 9, creature); assert.deepEqual(brain, swarm.brains.slice(creature * champion.length, (creature + 1) * champion.length));
   const w = walker(flat, limits); w.step(1300); w.become(mine(), swarm.at, 10, 0); w.learn(brain); w.step(200); swarm.step(200);
   assert.deepEqual(w.state, mine()); assert.equal(w.gone, 10);
+});
+
+test('a picture between two ticks lies between them, also where a stretch of the floor is left behind', () => {
+  const walker = new Walker(frame, 'network', 1), place = () => walker.gone + walker.x, middle = (state: Float32Array) => { let sum = 0; for (let p = 0; p < frame.points; p++) sum += state[PLACE * p]!; return walker.gone + sum / frame.points; };
+  walker.live(worldOf(flat)); assert.deepEqual(walker.between(0.5), walker.state); walker.learn(champion); let moved = 0, stretches = 0;
+  for (let i = 0; i < 3000; i++) {
+    const before = place(), { gone } = walker; walker.step(SPEC.world.tick); const now = place();
+    assert.ok(Math.abs(middle(walker.between(0)) - before) < 1e-4 && Math.abs(middle(walker.between(1)) - now) < 1e-4 && Math.abs(middle(walker.between(0.5)) - (before + now) / 2) < 1e-4, `step ${walker.at}`);
+    moved = Math.max(moved, Math.abs(now - before)); stretches += Number(walker.gone !== gone);
+  }
+  assert.ok(moved > 0 && stretches > 0);
 });

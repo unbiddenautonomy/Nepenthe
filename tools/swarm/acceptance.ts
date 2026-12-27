@@ -44,24 +44,26 @@ const watch = () => {
 };
 /** Prints each line as it is known, so that a visit that breaks off still leaves the ones before. */
 const says = (who: string) => (ok: boolean, text: string): void => { if (!ok) process.exitCode = 1; console.log(`${ok ? 'pass' : 'FAIL'}  ${who}: ${text}`); };
-/** How much of the field is painted, as a share, and a picture of it. A GPU's canvas can only be read in the same breath as it is drawn. */
-const look = async (page: Page, name: string, flat = true): Promise<number> => {
-  const { inked, solid, picture } = await page.evaluate(() => {
-    const [gpu, plain] = [document.querySelector<HTMLCanvasElement>('#gpu')!, document.querySelector<HTMLCanvasElement>('#plain')!], copy = document.createElement('canvas'), pen = copy.getContext('2d')!;
-    copy.width = plain.width; copy.height = plain.height;
-    const { stage, lesson } = room;
-    if (!gpu.hidden && stage.kind === 'gpu' && lesson?.replay) stage.field.again();
-    for (const from of [gpu, plain]) if (!from.hidden) pen.drawImage(from, 0, 0);
+/** How much of the field and of the swarm's strip is painted, as shares, and a picture of the two. Only what a visitor can see counts. A GPU's canvas can only be read in the same breath as it is drawn. */
+const look = async (page: Page, name: string, flat = true): Promise<{ field: number; strip: number }> => {
+  const { field, strip, solid, picture } = await page.evaluate(() => {
+    const canvases = ['#plain', '#gpu', '#crowd'].map((id) => document.querySelector<HTMLCanvasElement>(id)!), [plain, gpu, crowd] = canvases as [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement], seen = (c: HTMLCanvasElement) => c.checkVisibility(), { stage, lesson } = room;
+    const both = document.createElement('canvas'); both.width = plain.width; both.height = plain.height + gpu.height; const all = both.getContext('2d')!; all.fillStyle = getComputedStyle(document.querySelector('main')!).backgroundColor; all.fillRect(0, 0, both.width, both.height);
     // Only the part above the floor counts, because the floor is always there.
-    const { data } = pen.getImageData(0, 0, copy.width, Math.floor(copy.height * 0.75)); let some = 0;
-    for (let i = 3; i < data.length; i += 4) if (data[i]! > 8) some++;
-    const low = pen.getImageData(0, Math.floor(copy.height * 0.9), copy.width, 1).data, solid = low.every((v, i) => v === low[i % 4]) && low[3]! > 200;
-    pen.globalCompositeOperation = 'destination-over'; pen.fillStyle = getComputedStyle(document.querySelector('main')!).backgroundColor; pen.fillRect(0, 0, copy.width, copy.height);
-    return { inked: some / (data.length / 4), solid, picture: copy.toDataURL('image/png') };
+    const read = (shown: HTMLCanvasElement[], down: number, above: number) => {
+      const copy = document.createElement('canvas'), pen = copy.getContext('2d')!; copy.width = shown[0]?.width ?? 1; copy.height = shown[0]?.height ?? 1;
+      for (const c of shown) pen.drawImage(c, 0, 0);
+      const { data } = pen.getImageData(0, 0, copy.width, Math.max(1, Math.floor(copy.height * above))); let some = 0; for (let i = 3; i < data.length; i += 4) if (data[i]! > 8) some++;
+      const low = pen.getImageData(0, Math.floor(copy.height * 0.95), copy.width, 1).data; all.drawImage(copy, 0, down);
+      return { inked: some / (data.length / 4), solid: low.every((v, i) => v === low[i % 4]) && low[3]! > 200 };
+    };
+    if (seen(gpu) && stage.kind === 'gpu' && lesson?.replay) stage.field.again();
+    const strip = read([gpu, crowd].filter(seen), plain.height, 0.8), field = read([plain].filter(seen), 0, 0.75);
+    return { field: field.inked, strip: strip.inked, solid: field.solid && strip.solid, picture: both.toDataURL('image/png') };
   });
   if (flat && !solid) throw new Error(`The floor has holes in it (${name}).`);
   if (shots) { writeFileSync(join(shots, `${name}-field.png`), Buffer.from(picture.split(',')[1]!, 'base64')); await page.screenshot({ path: join(shots, `${name}-page.png`), fullPage: true }); }
-  return inked;
+  return { field, strip };
 };
 const quiet = (page: Page, time: number) => page.evaluate(async (t) => { const before = { ...sent }; await new Promise((go) => setTimeout(go, t)); return sent.gpu === before.gpu && sent.messages === before.messages; }, time);
 
@@ -77,7 +79,7 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
 
     await page.waitForTimeout(700);
     const before = await page.evaluate(() => ({ ...sent })), still = await look(page, `${kind}-1-before`);
-    say(!before.gpu && !before.threads && still > 0.0005, `before Play nothing runs, and a creature stands on its floor (${(100 * still).toFixed(1)}% of the field is inked)`);
+    say(!before.gpu && !before.threads && still.field > 0.0005 && still.strip > 0.0005, `before Play nothing runs, and a creature stands on its floor (${(100 * still.field).toFixed(1)}% of the field is inked)`);
     say((await page.textContent('#notice'))!.includes('processor') === (kind === 'cpu'), `the page says which engine it uses: "${(await page.textContent('#notice')) || 'nothing, because it is the usual one'}"`);
 
     // By keyboard alone.
@@ -87,7 +89,7 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     await page.waitForFunction(() => room.lesson?.playing);
     await page.waitForFunction(() => room.lesson!.curve.length >= 3 && room.lesson!.showing!.at > 400 && room.lesson!.showing!.at < 700, undefined, { timeout: PATIENCE });
     const running = await look(page, `${kind}-2-early`);
-    say(running > still, `the replay is drawn (${(100 * running).toFixed(1)}% of the field is inked)`);
+    say(running.field > 0.0005 && running.strip > still.strip, `the one that walks is seen on the field (${(100 * running.field).toFixed(1)}% of it is inked), and the swarm in its strip (${(100 * running.strip).toFixed(1)}%)`);
     // The learner gets a share of each frame, and a processor that plays the GPU spends most of a frame on drawing. So while the swarm learns to walk the window is small and nothing moves in it: 25 generations took GitHub's machines from 3 to over 8 minutes at full size.
     await page.emulateMedia({ reducedMotion: 'reduce' }); await page.setViewportSize({ width: 480, height: 480 });
     await page.waitForFunction(() => room.lesson!.curve.some((g) => g.walking >= 0.5), undefined, { timeout: 4 * PATIENCE }).catch(async (e: Error) => { throw new Error(`After ${await page.evaluate(() => room.lesson!.curve.length)} generations half the swarm does not walk. ${e.message}`); });
@@ -130,7 +132,10 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     // The one in front is in the middle of the field, a little above the floor.
     const box = (await page.locator('#field').boundingBox())!; await page.locator('#field').click({ position: { x: box.width / 2, y: box.height * 0.74 } });
     const tapped = await page.waitForFunction(() => room.solo !== null, undefined, { timeout: 10_000 }).then(() => true, () => false); if (tapped) await page.click('#back');
-    say(held.solo === 0 && held.focus === 'back' && again === held.generation && traced && free && tapped, `one creature can be followed, by keyboard or with a tap, and its generation walks again: "${alone}"`);
+    // One of the swarm, with a tap in its strip.
+    await page.waitForFunction(() => room.lesson!.showing!.at < 200, undefined, { timeout: PATIENCE }); const lane = (await page.locator('#swarm').boundingBox())!; await page.locator('#swarm').click({ position: { x: lane.width * (2 / 16 + 0.03), y: lane.height * 0.6 } });
+    const other = await page.waitForFunction(() => room.solo !== null, undefined, { timeout: 10_000 }).then(() => true, () => false); if (other) await page.click('#back');
+    say(held.solo === 0 && held.focus === 'back' && again === held.generation && traced && free && tapped && other, `one creature can be followed, by keyboard, with a tap on the one that walks or with a tap in the swarm's strip, and its generation walks again: "${alone}"`);
 
     // Another floor, by keyboard: past the tilt, whose slider shows itself, and on to the steps.
     await page.focus('input[name=floor]:checked'); await page.keyboard.press('ArrowRight');

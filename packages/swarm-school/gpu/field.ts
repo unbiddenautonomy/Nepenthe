@@ -10,7 +10,7 @@ export interface View {
   /** The place in the middle of the canvas, in the world's units, and how many units the canvas is wide. */
   x: number; y: number; wide: number;
 }
-/** The crowd is drawn thin in one colour. The star is drawn thick, with a pen of its own: its muscles, then its plain springs and joints. */
+/** The swarm is drawn thin in one colour. The star is drawn thick, with a pen of its own: its muscles, then its plain springs and joints. */
 export interface Ink { thick: number; thickStar: number; line: number; /** How much of a creature is left once its run is over. */ pale: number; crowd: Colour; muscle: Colour; bone: Colour; floor: Colour; edge: Colour; ice: Colour }
 type Pens = Record<'surface' | 'spring', GPURenderPipeline>;
 const SAMPLES = 4;
@@ -39,8 +39,8 @@ export class GpuField {
     return new GpuField(device, context, { surface, spring });
   }
 
-  /** The swarm stands `shift` away from where it started. Draws nothing while two pictures are still being drawn, so that a slow GPU drops frames and does not fall behind. */
-  draw(replay: GpuEngine, creatures: number, [right, up]: readonly [number, number], track: Track, view: View, ink: Ink): void {
+  /** Draws nothing while two pictures are still being drawn, so that a slow GPU drops frames and does not fall behind. */
+  draw(replay: GpuEngine, creatures: number, track: Track, view: View, ink: Ink): void {
     const { canvas } = this.#context, { width, height } = canvas;
     if (!width || !height || this.#waiting > 1) return;
     if (this.#of !== replay) {
@@ -58,7 +58,7 @@ export class GpuField {
       this.#device.queue.writeBuffer(this.#stretch, 0, Float32Array.from({ length: 4 * STRETCH.long }, (_, k) => { const i = STRETCH.from + (k >> 2); return [ground.height[i]!, ground.rise[i]!, Number(ground.slide[i]! > 0.5), 0][k % 4]!; }));
     }
     const numbers = new Float32Array(32), across = 2 / view.wide, flat = ([r, g, b, a]: Colour) => [r * a, g * a, b * a, a], { start, cell } = SPEC.floor;
-    numbers.set([view.x, view.y, across, (across * width) / height, width, height, right, up, ...[ink.crowd, ink.floor, ink.edge, ink.ice].flatMap(flat)]);
+    numbers.set([view.x, view.y, across, (across * width) / height, width, height, 0, 0, ...[ink.crowd, ink.floor, ink.edge, ink.ice].flatMap(flat)]);
     numbers.set([ink.thick, ink.line, ink.pale, start + STRETCH.from * cell, track.long, track.climb], 25); new Uint32Array(numbers.buffer)[24] = creatures;
     this.#device.queue.writeBuffer(this.#view, 0, numbers);
     this.again();

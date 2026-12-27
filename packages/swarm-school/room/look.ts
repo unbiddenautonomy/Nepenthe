@@ -33,8 +33,8 @@ export const SIZE = {
   exploit: 8, exploitLeast: 0.15,
   /** Body lengths between two lamps on the wall behind the field. The first one stands where walking begins. */
   bay: 5,
-  /** How much of the crowd is left while one creature is followed. */
-  alone: 0.3,
+  /** The swarm's strip: where it begins and how much it shows, in body lengths, how far up it the floor lies, and the room that a creature needs over its floor. The chart of how far they got has the same scale. */
+  strip: { from: -2, wide: 16, floorAt: 0.14, room: 1.2 },
   /** The distance chart: body lengths from, to, and to a bar. */
   bar: { from: -2, to: 14, step: 0.5 },
 } as const;
@@ -47,8 +47,6 @@ export const TIME = {
   counters: 250,
   /** Milliseconds that the button says a link was copied. */
   copied: 2000,
-  /** Steps in which a swarm that starts its test comes up. */
-  up: 75,
   /** Milliseconds between two generations of a recorded lesson. */
   between: 500,
 } as const;

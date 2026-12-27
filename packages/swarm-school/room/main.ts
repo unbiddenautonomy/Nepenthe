@@ -28,7 +28,7 @@ import { fade, FLOOR_NAMES, readInk, SEED, SIZE, SWARMS, TIME, TOUCH } from './l
 import { html, svg } from './make.ts';
 import type { ToProject } from '../../../src/lib/messages.ts';
 import type { Scene } from './panels.ts';
-import { drawPlainly } from './plain-field.ts';
+import { drawPlainly, drawSwarm } from './plain-field.ts';
 import { RaceView } from './race-view.ts';
 import type { OpenBoard } from './board.ts';
 import { Recording } from './recording.ts';
@@ -43,7 +43,7 @@ import { WorldPanel, type Lives } from './world.ts';
 export interface Room { readonly lesson: Lesson | Recording | null; readonly stage: Stage; readonly race: RaceView | null; readonly board: OpenBoard | null; /** The creature that is followed alone. */ readonly solo: number | null; /** The one that walks on. */ readonly walker: Walker; readonly gait: GaitPanel }
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T, button = (id: string) => $<HTMLButtonElement>(id);
 const play = button('play'), again = button('again'), racing = button('race'), back = button('back'), share = button('share'), watch = button('watch'), follow = button('follow'), another = button('another'), restart = button('restart'), shoving = button('shove'), short = $<HTMLInputElement>('short'), dial = $<HTMLFieldSetElement>('dial'), floors = $<HTMLFieldSetElement>('floors'), zoo = $<HTMLFieldSetElement>('zoo');
-const field = $('field'), plain = $<HTMLCanvasElement>('plain'), time = $<HTMLInputElement>('time'), tilt = $<HTMLInputElement>('tilt');
+const field = $('field'), strip = $('swarm'), plain = $<HTMLCanvasElement>('plain'), crowd = $<HTMLCanvasElement>('crowd'), time = $<HTMLInputElement>('time'), tilt = $<HTMLInputElement>('tilt');
 /** A distance to one place, with a real minus sign, and no minus before nothing. */
 const lengths = (n: number) => n.toFixed(1).replace(/^-0\.0$/, '0.0').replace('-', '−');
 const say = (id: string, text: string) => { const at = $(id); if (at.textContent !== text) at.textContent = text; }, count = (n: number) => n.toLocaleString('en-GB');
@@ -90,34 +90,39 @@ const across = () => (field.clientWidth < SIZE.wideFrom ? SIZE.narrow : SIZE.wid
 const view = (): View => { const wide = across(); return { x: camera - walker.gone, y: level - walker.climbed + (0.5 - SIZE.floorAt) * wide * (field.clientHeight / field.clientWidth), wide }; };
 /** How high the floor lies where the camera is. The camera looks over a pit, which is as wide as this. */
 const PIT = SPEC.floor.gapCells * SPEC.floor.cell, floorAhead = () => { const { ground } = walker.track, x = camera - walker.gone; return walker.climbed + Math.max(floorHeight(ground, x - PIT), floorHeight(ground, x + PIT)); };
-/** Where the swarm on the screen stands, in the walker's own places. */
-const shift = () => [test.gone - walker.gone, test.climbed - walker.climbed] as const;
-/** A swarm that starts its test comes up out of nothing. */
-const inkFor = (creatures: number) => { const { crowd: [r, g, b, a], thick, thickStar, line } = ink, up = still.matches ? 1 : Math.min(1, (lesson?.showing?.at ?? 0) / TIME.up); return { ...ink, crowd: [r, g, b, fade(a, creatures) * up * (solo ? SIZE.alone : 1)] as const, thick: thick * sharp(), thickStar: thickStar * sharp(), line: line * sharp() }; };
+/** What the swarm's strip shows: its test from the start line on, on the same scale as the chart. A floor that climbs or falls is shown smaller, so that all of it is in sight. */
+function stripView(): View {
+  const { from, wide, floorAt, room } = SIZE.strip, { length, startX } = frame, { ground } = walker.track, shape = strip.clientWidth / strip.clientHeight;
+  const floors = Array.from({ length: wide + 1 }, (_, i) => startX + (from + i) * length).map((x) => Math.max(floorHeight(ground, x - PIT), floorHeight(ground, x + PIT))), low = Math.min(...floors), high = Math.max(...floors) - low;
+  const across = Math.max(wide * length, ((high + room * length) / (1 - floorAt)) * shape);
+  return { x: startX + from * length + across / 2, y: low + (0.5 - floorAt) * (across / shape), wide: across };
+}
+/** Marks the start, and every distance at which a lamp stands on the wall. */
+function mark({ x, wide }: View): void { marks.forEach((m, i) => { m.style.left = `${(100 * ((frame.startX + i * SPEC.walk * frame.length - x) / wide + 0.5)).toFixed(2)}%`; }); }
+const marks = ['Start', ...[1, 2].map((n) => String(n * SPEC.walk))].map((name) => html('i', {}, name)); $('marks').append(...marks);
+const inkFor = (creatures: number) => { const { crowd: [r, g, b, a], thick, thickStar, line } = ink; return { ...ink, crowd: [r, g, b, fade(a, creatures)] as const, thick: thick * sharp(), thickStar: thickStar * sharp(), line: line * sharp() }; };
 /** Slides the wall and the tape under the camera. */
 function slide({ wide }: View): void { const one = (field.clientWidth * frame.length) / wide; wall.place(field.clientWidth / 2 + ((frame.startX - camera) * field.clientWidth) / wide, one, field.clientWidth); }
 function fit(): void {
-  const width = Math.round(field.clientWidth * sharp()), height = Math.round(field.clientHeight * sharp());
-  for (const c of [canvas, plain]) if (c.width !== width || c.height !== height) { c.width = width; c.height = height; }
-  if (race) drawRace(race.view); else if (lesson?.showing) draw(); else { slide(view()); drawPlainly(plain, frame, walker.state, view(), inkFor(1), walker.track); }
+  for (const [box, c] of [[field, plain], [strip, canvas], [strip, crowd]] as const) { const width = Math.round(box.clientWidth * sharp()), height = Math.round(box.clientHeight * sharp()); if (c.width !== width || c.height !== height) { c.width = width; c.height = height; } }
+  mark(stripView());
+  if (race) drawRace(race.view); else if (lesson?.showing) draw(); else { drawOne(); drawSwarm(crowd, frame, walker.state, stripView(), inkFor(1), walker.track); }
 }
 
 /** The lamps stand at body lengths, and two racers have two of those, so the wall is bare during a race. */
 const drawRace = (one: RaceView) => one.draw(plain, ink, across(), SIZE.floorAt, sharp());
+function drawOne(): void { const seen = view(); slide(seen); drawPlainly(plain, frame, still.matches ? walker.state : walker.between(pace.part), seen, inkFor(1), walker.track); }
 function draw(): void {
   const replay = lesson?.replay, showing = lesson?.showing;
   if (race || !replay || !showing || (still.matches && ended !== showing.generation)) return;
   if (solo) traces.add(walker.at % SPEC.world.episode, walker.state.slice(PLACE * frame.points, PLACE * frame.points + frame.muscles));
-  if (stage.kind === 'gpu' && replay instanceof GpuEngine) {
-    const seen = view(), inks = inkFor(lesson!.shown); slide(seen);
-    stage.field.draw(replay, lesson!.shown, shift(), walker.track, seen, inks); drawPlainly(plain, frame, walker.state, seen, inks, null);
-    return;
-  }
+  drawOne();
+  if (stage.kind === 'gpu' && replay instanceof GpuEngine) { stage.field.draw(replay, lesson!.shown, walker.track, stripView(), inkFor(lesson!.shown)); return; }
   if (drawing) return;
   drawing = true;
   void (replay as RemoteSwarm).state().then((state) => {
     drawing = false; if (race || lesson?.replay !== replay) return;
-    const seen = view(); slide(seen); drawPlainly(plain, frame, walker.state, seen, inkFor(lesson.shown), walker.track, { state, shift: shift() });
+    drawSwarm(crowd, frame, state, stripView(), inkFor(lesson.shown), walker.track);
   });
 }
 
@@ -209,7 +214,7 @@ function rest(): void { lesson?.hide(document.hidden || resting || race !== null
 function show(): void {
   restart.hidden = !lesson?.recorded || !lesson.over || race !== null; play.disabled = race !== null || (setting.level === 'recorded' && !LESSONS[body.id]); play.textContent = lesson?.playing ? 'Pause' : 'Play';
   const live = setting.level === 'live', onGpu = stage.kind === 'gpu' && !!lesson && !lesson.recorded;
-  canvas.hidden = !onGpu || race !== null; plain.hidden = !canvas.hidden;
+  canvas.hidden = !onGpu; crowd.hidden = onGpu;
   if (race?.view.race.over) racing.textContent = 'Race again'; else racing.replaceChildren('Race', html('span', { class: 'more' }, `\u00a0${the(rival())}`)); racing.disabled = race ? !race.view.race.over : !lesson?.curve.length && !guest;
   back.hidden = !race && !solo; back.replaceChildren('Back', html('span', { class: 'more' }, race || !solo ? '\u00a0to the swarm' : '\u00a0to all of them')); $('key').hidden = $('wall').hidden = $('tape').hidden = race !== null; $('solo').hidden = !solo || race !== null; follow.hidden = race !== null || solo !== null; say('star', solo && solo.creature > 1 ? 'The one you follow' : 'The champion: what the swarm has learned so far'); follow.disabled = !lesson?.showing; share.disabled = !race && !lesson?.curve.length && !guest;
   watch.hidden = !live || !LESSONS[body.id] || race !== null; watch.textContent = asked ? 'Let it learn live' : 'Watch its recorded lesson';
@@ -354,13 +359,15 @@ async function followOne(creature: number | null): Promise<void> {
   if (state) { walker.become(state, at, test.gone, test.climbed); walker.learn(brainOf('es', champion!, lesson.recorded ? lesson.stored.seed : SEED, generation, creature!)); walker.due = 0; }
   show(); if (solo) { traces.begin(frame.muscles); looked = 0; look(); } if (!lesson.playing) draw();
 }
-field.addEventListener('click', (e) => {
-  const replay = lesson?.replay, at = lesson?.showing?.generation;
+/** The place in the world under a finger, and how much of the world a pixel is. */
+function under(box: HTMLElement, { x, y, wide }: View, e: MouseEvent) { const { left, top, width, height } = box.getBoundingClientRect(), one = wide / width; return { x: x + (e.clientX - left - width / 2) * one, y: y - (e.clientY - top - height / 2) * one, one }; }
+field.addEventListener('click', (e) => { const { x, y, one } = under(field, view(), e); if (nearest(frame, walker.state, x, y, TOUCH.finger * one) !== null) void followOne(0); });
+strip.addEventListener('click', (e) => {
+  const replay = lesson?.replay, at = lesson?.showing?.generation, { x, y, one } = under(strip, stripView(), e);
   if (!replay || race) return;
-  const box = field.getBoundingClientRect(), seen = view(), [right, up] = shift(), one = seen.wide / box.width, x = seen.x + (e.clientX - box.left - box.width / 2) * one, y = seen.y - (e.clientY - box.top - box.height / 2) * one;
   void (replay as GpuEngine | RemoteSwarm).state().then((state) => {
     if (lesson?.replay !== replay || lesson.showing?.generation !== at) return;
-    const found = nearest(frame, walker.state, x, y, TOUCH.finger * one) ?? nearest(frame, state, x - right, y - up, TOUCH.finger * one); if (found !== null) void followOne(found);
+    const found = nearest(frame, state, x, y, TOUCH.finger * one); if (found !== null) void followOne(found);
   }, () => {});
 });
 follow.addEventListener('click', () => { void followOne(0); back.focus(); });

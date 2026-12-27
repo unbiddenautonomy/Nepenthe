@@ -3,7 +3,6 @@ struct View {
   // Clip space is (place - middle) * scale, and a line is `thick` pixels wide on a canvas of `size` pixels.
   middle: vec2f, scale: vec2f,
   size: vec2f,
-  shift: vec2f,                                               // from where the swarm started to where it is drawn
   crowd: vec4f, floor: vec4f, edge: vec4f, ice: vec4f,        // colours, already multiplied by their alpha
   creatures: u32,                                             // how many are drawn
   thick: f32,
@@ -28,8 +27,8 @@ struct Out { @builtin(position) at: vec4f, @location(0) @interpolate(flat) colou
   let creature = view.creatures - 1u - i / shape.springs;
   let ends = body.ends[i % shape.springs];
   let home = creature * shape.stride;
-  let a = seen(state[home + ends.x].xy + view.shift) * view.size;
-  let b = seen(state[home + ends.y].xy + view.shift) * view.size;
+  let a = seen(state[home + ends.x].xy) * view.size;
+  let b = seen(state[home + ends.y].xy) * view.size;
   let along = (b - a) / max(length(b - a), 1e-3);
   // Two triangles, corner by corner: which side of the line, and which end of it.
   let side = select(-1f, 1f, corner == 1u || corner == 2u || corner == 4u);

@@ -24,6 +24,8 @@ export class Pace {
     this.#owed -= steps;
     return steps;
   }
+  /** How much of the next tick has passed, from 0 to 1. */
+  get part(): number { return Math.min(1, this.#owed / tick); }
   /** Time passes without anybody watching. */
   rest(): void { this.#last = 0; }
   /** From the start again. */

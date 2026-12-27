@@ -38,8 +38,11 @@ h3{font:600 17px/1.3 var(--sans);letter-spacing:-.012em}
 .fold{position:absolute;top:0;right:0;width:var(--cut);height:var(--cut);z-index:2;pointer-events:none}
 .fold::after{content:"";position:absolute;inset:0;clip-path:polygon(0 0,100% 100%,73% 27%);background:linear-gradient(to top right,transparent 50%,var(--acc-base) 50%,var(--acc-base) calc(50% + 1.5px),var(--fold-a) calc(50% + 1.5px),var(--fold-b) 80%)}
 #stage{display:grid;gap:18px}
-#field{position:relative;height:46svh;min-height:240px;overflow:hidden;border-radius:14px;clip-path:polygon(0 0,calc(100% - var(--cut) + 4px) 0,100% calc(var(--cut) - 4px),100% 100%,0 100%);background:linear-gradient(180deg,var(--pan),var(--pan2) 78%);cursor:pointer}
-#field canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#field{position:relative;height:42svh;min-height:220px;overflow:hidden;border-radius:14px;clip-path:polygon(0 0,calc(100% - var(--cut) + 4px) 0,100% calc(var(--cut) - 4px),100% 100%,0 100%);background:linear-gradient(180deg,var(--pan),var(--pan2) 78%);cursor:pointer}
+#field canvas,#swarm canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* The swarm runs its test in a strip of its own, so that nothing covers the one that walks. */
+#swarm{position:relative;height:64px;margin-top:6px;overflow:hidden;border-radius:10px;background:linear-gradient(180deg,var(--pan),var(--pan2) 78%);cursor:pointer}
+#marks i{position:absolute;inset:0 auto 0 0;border-left:1px solid var(--ed);padding:4px 0 0 6px;font:500 11px/1.4 var(--mono);color:var(--mute)}
 #wall{position:absolute;inset:0}
 .bay{position:absolute;inset:0 auto 0 0;width:var(--bay);border-right:1px solid var(--ed);box-shadow:inset -2.5px 0 0 -1px var(--eh),inset 1.5px 0 0 var(--eh);will-change:transform}
 .bay i{position:absolute;right:-3px;top:11%;height:50%;width:5px;border-radius:3px;background:var(--loff);box-shadow:0 0 0 1px var(--ed);transition:background .5s,box-shadow .5s}
@@ -128,7 +131,7 @@ select{font:500 16px var(--sans);color:var(--fg);background:var(--solid);border:
 @media(min-width:720px) and (max-width:959px){#graphs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:720px){
 .strips tbody th{min-width:11rem}
-#field{height:min(56svh,560px)}
+#field{height:min(46svh,460px)}#swarm{height:104px}
 #stage:has(dialog[open]){grid-template-columns:minmax(0,1fr) 380px}dialog[open]{position:static;width:auto;padding:0}#grid{max-width:none}
 #tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
 .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -147,5 +150,5 @@ main{width:100%;margin:0;padding:26px 14px 22px;border-radius:0;box-shadow:none;
 /* In the site's window the page around the room has said its name already, and the window is its frame. Play stands in sight. */
 [data-framed] main{width:100%;margin:0;padding:12px;border-radius:0;box-shadow:none}[data-framed] main::before{content:none}
 [data-framed] main>header{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media(min-width:720px){[data-framed] #field{height:max(230px,100svh - 306px)}}
+@media(min-width:720px){[data-framed] #field{height:max(210px,100svh - 416px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

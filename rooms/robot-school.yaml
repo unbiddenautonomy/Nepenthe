@@ -1,7 +1,7 @@
 id: robot-school
 title: Robot school
 plain: A robot policy weighs thirty plans and picks one
-about: One fingertip has to set a tray. Before each move it draws thirty plans out of noise and follows one.
+about: One fingertip has to set a tray. It draws thirty plans out of noise, follows one, and thinks again before every move.
 room: Workshop
 floor: lab
 theme: ai
@@ -33,6 +33,6 @@ back:
       - { id: noise, label: Noise, note: thirty draws }
       - { id: network, label: Network, note: 0.6 MB }
       - { id: plans, label: Plans, note: sixteen moves each }
-      - { id: finger, label: Finger, note: carries out four }
+      - { id: finger, label: Finger, note: a move at a time }
       - { id: hand, label: Your hand, note: moves anything }
     links: [[table, network], [noise, network], [network, plans], [plans, finger], [finger, table], [hand, table]]

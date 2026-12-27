@@ -17,7 +17,7 @@ import { flag } from './pool.ts';
 
 const out = flag('out'); if (!out) throw new Error('Say where the weights go: --out file.rsw.');
 const method = flag('method') ?? 'flow', seed = flag('seed') ?? '0', rounds = Number(flag('rounds') ?? 0), many = flag('many') ?? '300', corrected = Number(flag('corrected') ?? many);
-const train = (flag('train') ?? '').split(' ').filter(Boolean), first = (flag('first') ?? flag('train') ?? '').split(' ').filter(Boolean), score = (flag('score') ?? '--carries 8,4').split(' ').filter(Boolean);
+const train = (flag('train') ?? '').split(' ').filter(Boolean), first = (flag('first') ?? flag('train') ?? '').split(' ').filter(Boolean), score = (flag('score') ?? '--carries 8,1').split(' ').filter(Boolean);
 const folder = mkdtempSync(join(tmpdir(), 'teach-')), here = (file: string) => fileURLToPath(new URL(file, import.meta.url)), python = process.env['PYTHON'] ?? 'python';
 /** Where each round's corrections start among the teaching layouts, so that no two rounds share one. */
 const FROM = 7000 / Math.max(1, rounds);

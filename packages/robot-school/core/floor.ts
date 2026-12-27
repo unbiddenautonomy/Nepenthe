@@ -12,17 +12,19 @@ import type { World } from './world.ts';
 
 export const KEPT = 12;
 const { outputs } = SPEC.policy, LOW = -0.5, WIDE = 2, PARTS = 4095, MARK = 'RSF1';
-/** One episode: its link, how it ended, and the move that each of its plans was made at. */
-export interface FloorEpisode { link: string; fingerprint: string; steps: number; fan: boolean; plans: number[] }
+/** One episode: its link, how it ended, the move that each of its plans was made at, and a 1 for each plan whose fan was kept. */
+export interface FloorEpisode { link: string; fingerprint: string; steps: number; plans: number[]; fans: string }
 interface Head { v: 1; spec: string; recorded: string; episodes: FloorEpisode[] }
 export interface Floor { recorded: string; episodes: { episode: Episode; fingerprint: string; actor: Actor }[] }
 
 const packed = (steps: number, fan: boolean) => 4 * outputs + (fan ? Math.ceil((1.5 * steps * KEPT * outputs)) : 0);
+/** Where each plan of an episode begins, from the episode's own beginning, and last where the episode ends. */
+const places = (e: FloorEpisode): number[] => { const at = [0]; for (const f of e.fans) at.push(at.at(-1)! + packed(e.steps, f === '1')); return at; }, sizeOf = (e: FloorEpisode) => places(e).at(-1)!;
 
-export function writeFloor(recorded: string, episodes: readonly { about: Omit<FloorEpisode, 'plans' | 'fan'>; plans: readonly { move: number; plan: Plan; candidates: number }[] }[]): Uint8Array {
-  const head: Head = { v: 1, spec: SPEC_HASH, recorded, episodes: episodes.map(({ about, plans }) => ({ ...about, fan: !!plans[0]?.plan.fan, plans: plans.map((p) => p.move) })) };
+export function writeFloor(recorded: string, episodes: readonly { about: Omit<FloorEpisode, 'plans' | 'fans'>; plans: readonly { move: number; plan: Plan; candidates: number }[] }[]): Uint8Array {
+  const head: Head = { v: 1, spec: SPEC_HASH, recorded, episodes: episodes.map(({ about, plans }) => ({ ...about, plans: plans.map((p) => p.move), fans: plans.map((p) => (p.plan.fan ? 1 : 0)).join('') })) };
   let text = JSON.stringify(head); while (text.length % 4) text += ' ';
-  const file = new Uint8Array(8 + text.length + head.episodes.reduce((sum, e) => sum + e.plans.length * packed(e.steps, e.fan), 0)), view = new DataView(file.buffer);
+  const file = new Uint8Array(8 + text.length + head.episodes.reduce((sum, e) => sum + sizeOf(e), 0)), view = new DataView(file.buffer);
   for (let i = 0; i < 4; i++) file[i] = MARK.charCodeAt(i);
   view.setUint32(4, text.length, true); for (let i = 0; i < text.length; i++) file[8 + i] = text.charCodeAt(i);
   let at = 8 + text.length;
@@ -39,11 +41,11 @@ export function writeFloor(recorded: string, episodes: readonly { about: Omit<Fl
 
 /** One recorded episode's plans, as something the player can ask. */
 function actorOf(view: DataView, method: Method, about: FloorEpisode, from: number): Actor {
-  const each = packed(about.steps, about.fan);
+  const starts = places(about);
   return { method, plan(_before: World, now: World, key: PlanKey): Plan {
     const which = about.plans.indexOf(key.move); if (which < 0) throw new Error('This recording has no plan for that move.');
-    const at = from + which * each, moves = Float32Array.from({ length: outputs }, (_, j) => view.getFloat32(at + 4 * j, true));
-    if (!about.fan || key.candidates === 1) return { moves };
+    const at = from + starts[which]!, moves = Float32Array.from({ length: outputs }, (_, j) => view.getFloat32(at + 4 * j, true));
+    if (about.fans[which] !== '1' || key.candidates === 1) return { moves };
     const fan = new Float32Array((about.steps + 1) * KEPT * outputs), noise = new Float32Array(outputs);
     for (let c = 0; c < KEPT; c++) { const k = candidateKey(key.seed, key.move, c); for (let j = 0; j < outputs; j++) noise[j] = noiseAt(k, j); fromNet(now, noise, fan, c * outputs); }
     for (let n = 0; n < about.steps * KEPT * outputs; n++) { const o = at + 4 * outputs + 3 * (n >> 1), v = n & 1 ? ((view.getUint8(o + 1) & 15) << 8) | view.getUint8(o + 2) : (view.getUint8(o) << 4) | (view.getUint8(o + 1) >> 4); fan[KEPT * outputs + n] = LOW + (WIDE * v) / PARTS; }
@@ -57,7 +59,7 @@ export function readFloor(file: Uint8Array): Floor {
   let text = ''; for (const b of file.subarray(8, 8 + size)) text += String.fromCharCode(b);
   const head = JSON.parse(text) as Head; if (head.v !== 1 || head.spec !== SPEC_HASH) throw no('they were made for a table with other rules');
   let at = 8 + size;
-  const episodes = head.episodes.map((about) => { const read = readLink(about.link); if (!read.ok) throw no(read.says); const actor = actorOf(view, read.episode.method, about, at); at += about.plans.length * packed(about.steps, about.fan); return { episode: read.episode, fingerprint: about.fingerprint, actor }; });
+  const episodes = head.episodes.map((about) => { const read = readLink(about.link); if (!read.ok) throw no(read.says); const actor = actorOf(view, read.episode.method, about, at); at += sizeOf(about); return { episode: read.episode, fingerprint: about.fingerprint, actor }; });
   if (at !== file.length) throw no('the file is not as long as it says');
   return { recorded: head.recorded, episodes };
 }

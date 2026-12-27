@@ -72,8 +72,8 @@ After new weights: `npm run golden -- --write`, `npm run board-page`, `npm run f
 - **Diffusion** uses Diffusion Policy's own schedule, a squared cosine, and not evenly rising noise.
 - **Training rows** stop where everything first lies in place, are turned and mirrored as the table allows, and every kind of row is drawn equally often: pushing each thing, the spoon's last stretch, walking, and having the tumbler in the way.
 - **Corrections.** Half of the demonstrations begin with the policy that was taught so far. The planner takes its hand and shows how to go on, as in DAgger and HG-DAgger. The policy's own moves are never learned from. `npm run teach` does the whole of it.
-- **The policy plans again every four moves,** where Diffusion Policy carries out eight. Four was chosen on the checking layouts, and the Board shows 1, 2, 4, 8 and 16.
+- **The policy plans again before every move,** where Diffusion Policy carries out eight. That was chosen on checking and teaching layouts, where the fewer moves it carried out the more trays it set, and the Board shows 1, 2, 4, 8 and 16. The room shows all thirty plans at every fourth move, so that a person can follow it.
 - **Diffusion names the finished plan,** as flow matching does here. Asked for the noise, as in the paper, it does not set one full tray at this size and with this training. The Board shows both.
 - **Training is longer,** 60,000 steps of 512 rows. It mattered more than twice the demonstrations did.
-- **The first moves of a plan count for more in training,** halving with every four moves, because only the first of them are carried out.
+- **The first moves of a plan count for more in training,** halving with every four moves, because it plans again long before the last.
 - **A tumbler comes down in some lessons,** because that is what a visitor is asked to do.

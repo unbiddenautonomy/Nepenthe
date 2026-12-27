@@ -98,7 +98,9 @@ export function play(episode: Episode, cast: Cast | Actor, onMove?: (world: Worl
   return run.outcome();
 }
 /** What an episode asks for unless it is told otherwise. The network writes sixteen moves, as in Diffusion Policy. The
- *  paper carries out eight of them. Here four did far better with the spoon on the checking layouts, so four is where the
- *  room opens. The Board shows 1, 4, 8 and 16. */
-export const OPENING = { steps: 4, carries: 4 } as const;
+ *  paper carries out eight of them before it plans again. Here the fewer the better, on layouts kept for such choices, so
+ *  the room carries out one and plans again before every move. The Board shows the others too. */
+export const OPENING = { steps: 4, carries: 1 } as const;
+/** The plans that are weighed are shown every so many moves. In between, the policy plans with the one candidate that it needs. */
+export const LOOKS = 4;
 export const episodeOf = (some: Pick<Episode, 'lesson' | 'layout' | 'method'> & Partial<Episode>): Episode => ({ ...OPENING, seed: some.layout, changes: [], switches: [], ...some });

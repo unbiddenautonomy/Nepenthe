@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainThread } from 'node:worker_threads';
 import { textFrom } from '../../packages/robot-school/core/bytes.ts';
-import { episodeOf, Run as Playing, type Actor, type Outcome } from '../../packages/robot-school/core/episode.ts';
+import { episodeOf, OPENING, Run as Playing, type Actor, type Outcome } from '../../packages/robot-school/core/episode.ts';
 import type { Episode } from '../../packages/robot-school/core/link.ts';
 import { planner } from '../../packages/robot-school/core/planner.ts';
 import { Policy, readWeights, type WeightsHead } from '../../packages/robot-school/core/policy.ts';
@@ -128,6 +128,6 @@ if (import.meta.main && isMainThread) {
     });
     // How long the answers took, kept apart so that two recordings of one thing are the same file.
     const times = join(ROOM, 'board', 'minutes.json'), spent = existsSync(times) ? (JSON.parse(readFileSync(times, 'utf8')) as Record<string, number>) : {}; spent[run.name] = Number(((spent[run.name] ?? 0) + (PARTS * (Date.now() - began)) / 60000).toFixed(2)); writeFileSync(times, `${JSON.stringify(spent, null, 1)}\n`);
-    console.log(`${run.name}: ${record.scores.filter((s) => s.set === 'test' && s.steps === 4).map((s) => `${s.lesson}${s.shove ? ` shoved ${s.shove}` : ''}${s.carries === 4 ? '' : ` carries ${s.carries}`} ${(100 * s.success).toFixed(1)}%`).slice(0, 7).join(', ')}`);
+    console.log(`${run.name}: ${record.scores.filter((s) => s.set === 'test' && s.steps === 4).map((s) => `${s.lesson}${s.shove ? ` shoved ${s.shove}` : ''}${s.carries === OPENING.carries ? '' : ` carries ${s.carries}`} ${(100 * s.success).toFixed(1)}%`).slice(0, 7).join(', ')}`);
   }
 }

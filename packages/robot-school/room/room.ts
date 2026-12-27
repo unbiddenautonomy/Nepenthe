@@ -26,6 +26,9 @@ const [FIRST, END] = SPEC.sets.test, MANY = END - FIRST;
 /** What the dial offers. A hundred steps are for the Board alone. */
 export const dial = (method: Method): readonly number[] => STEPS[method].filter((k) => k <= 16);
 
+/** How many plans were weighed at the last look. */
+const manyIn = ({ look, run }: Player): number => (look?.plan.fan ? look.plan.fan.length / SPEC.policy.outputs / (run.steps + 1) : 1);
+
 /** One row of choices that a keyboard moves through as one control. */
 function choices<T extends string>(name: string, all: readonly T[], label: (one: T) => string, pick: (one: T) => void): { box: HTMLFieldSetElement; show(one: T, enabled?: boolean): void } {
   const inputs = new Map<T, HTMLInputElement>(), labels = all.map((one) => { const input = el('input', { type: 'radio', name, value: one }); input.addEventListener('change', () => pick(one)); inputs.set(one, input); return el('label', {}, input, el('span', {}, label(one))); });
@@ -76,7 +79,7 @@ export function roomMode(root: HTMLElement, setting: Setting, floor: Floor | nul
   const others = METHODS.map((m) => ({ m, b: button(NAMES[m], () => void sameMoment(m)) })), same = el('div', { className: 'same' }, el('p', { className: 'label' }, 'Same moment, other policy'), el('div', { className: 'row' }, ...others.map(({ b }) => b)));
 
   const cells = ['Move', 'In place', 'Plans weighed', 'Time to think'].map((name) => { const b = el('b', {}, '\u2013'); return { b, cell: el('div', {}, el('span', {}, name), b) }; }), glass = el('div', { className: 'glass', ariaHidden: 'true' }, ...cells.map(({ cell }) => cell));
-  const key = el('ul', { className: 'key' }, el('li', { className: 'takes' }, 'What it does next'), el('li', { className: 'later' }, 'The rest of that plan'), el('li', {}, 'Other plans it weighs'));
+  const key = el('ul', { className: 'key' }, el('li', { className: 'takes' }, 'Where it goes next'), el('li', { className: 'later' }, 'The rest of that plan'), el('li', {}, 'Other plans it weighs'));
   const main = el('main', { className: 'room' }, el('header', {}, el('p', { className: 'kicker' }, 'A robot policy, on your own device'), el('h1', {}, 'Robot school'), el('p', { className: 'lead' }, 'One fingertip has to set the tray. Before it moves, it draws many plans out of noise and follows one. Move anything on the table, and it plans again.')),
     el('div', { className: 'wide' }, el('section', { className: 'stage', ariaLabel: 'The table' }, el('div', { className: 'hud' }, el('div', { className: 'top' }, canvas), el('i', { className: 'fold', ariaHidden: 'true' })), says, key, described),
       el('section', { className: 'controls', ariaLabel: 'Controls' }, glass, el('div', { className: 'row' }, tumbler, copied), methods.box, el('div', { className: 'pair' }, dials.flow.box, dials.diffusion.box, paces.box), stepper, same, lessons.box, layoutRow, el('details', { className: 'keys' }, el('summary', {}, 'Move things with the keyboard'), el('div', { className: 'row' }, ...handles.map(({ b }) => b))))));
@@ -126,7 +129,7 @@ export function roomMode(root: HTMLElement, setting: Setting, floor: Floor | nul
   });
   const dressed = dress(() => draw()); main.append(panels.box, dressed.box);
   function trace(): void {
-    if (!player) return; const { run } = player, stepping = run.method === 'flow' || run.method === 'diffusion', actor = ready.get(run.method), weighs = run.plan?.fan ? run.plan.fan.length / SPEC.policy.outputs / (run.steps + 1) : 1, d = [thaliDone(run.world), ...(has(lesson, 'spoon') ? [spoonDone(run.world)] : [])];
+    if (!player) return; const { run } = player, stepping = run.method === 'flow' || run.method === 'diffusion', actor = ready.get(run.method), weighs = manyIn(player), d = [thaliDone(run.world), ...(has(lesson, 'spoon') ? [spoonDone(run.world)] : [])];
     [String(run.move), `${d.filter(Boolean).length} of ${d.length}`, String(weighs), floor ? 'recorded' : thought.ms ? `${thought.ms.toFixed(thought.ms < 10 ? 1 : 0)} ms` : '\u2013'].forEach((text, i) => { const { b } = cells[i]!; if (b.textContent !== text) b.textContent = text; });
     panels.tell({ move: run.move, why: thought.why, ms: thought.ms, steps: stepping ? run.steps : 0, candidates: weighs, fast: !actor || !('fast' in actor) || !!actor.fast, layout: named(), seed: episode.seed });
   }
@@ -134,7 +137,7 @@ export function roomMode(root: HTMLElement, setting: Setting, floor: Floor | nul
   // An episode.
   const told = {
     now: () => performance.now(),
-    onPlan(_plan: Plan, why: Why, ms: number) { thought = { ms, why }; if (!floor && ms) signals.plan(ms, performance.now()); if (pace === 'step') { scrub.value = '1'; refresh(); } if (player) { describe(player.run.world); trace(); } },
+    onPlan(_plan: Plan, why: Why, ms: number, looks: boolean) { thought = { ms: looks ? ms : thought.ms, why }; if (!floor && ms) signals.plan(thought.ms, performance.now()); if (pace === 'step' && looks) { scrub.value = '1'; refresh(); } if (player) { describe(player.run.world); trace(); } },
     onEnd(outcome: Outcome) {
       last = outcome; ended++; rested = 0; signals.outcome(outcome);
       say(outcome.success ? `${NAMES[player!.run.method]}: everything in place at move ${outcome.moves}.` : outcome.tipped ? `${NAMES[player!.run.method]}: it tipped the tumbler at move ${outcome.moves}.` : `${NAMES[player!.run.method]}: out of time after ${outcome.moves} moves.`);
@@ -229,13 +232,13 @@ export function roomMode(root: HTMLElement, setting: Setting, floor: Floor | nul
   function draw(): void {
     if (!player) return;
     const { run, origin, phase } = player, w = held ? withHeld(run.world, held) : player.shown, plan = run.plan;
-    view.draw(w, plan && phase !== 'over' && !held ? (pen) => drawFan(pen, { plan, steps: run.steps, carries: run.episode.carries, formed: pace === 'step' && phase === 'thinking' && player!.waits ? Number(scrub.value) : player!.formed, carried: player!.carried, x: origin[0], y: origin[1] }) : undefined);
+    view.draw(w, plan && phase !== 'over' && !held ? (pen) => drawFan(pen, { plan, origin, look: player!.look!, steps: run.steps, formed: pace === 'step' && phase === 'thinking' && player!.waits ? Number(scrub.value) : player!.formed, since: player!.since }) : undefined);
     drawn++;
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
   new ResizeObserver(() => draw()).observe(canvas);
   const move = (still: boolean) => { calm = still; if (player) player.hold = calm ? 0 : LOOK.hold; };
   less.addEventListener('change', () => move(less.matches));
-  Object.defineProperty(globalThis, 'robotSchool', { configurable: true, get: (): Probe | null => player && { world: player.run.world.slice(), phase: player.phase, move: player.run.move, method: player.run.method, steps: player.run.steps, lesson, layout: episode.layout, candidates: player.run.plan?.fan ? player.run.plan.fan.length / SPEC.policy.outputs / (player.run.steps + 1) : 1, drawn, ended, last, ms: thought.ms, why: thought.why, changes: episode.changes.length, link: writeLink(episode) } });
+  Object.defineProperty(globalThis, 'robotSchool', { configurable: true, get: (): Probe | null => player && { world: player.run.world.slice(), phase: player.phase, move: player.run.move, method: player.run.method, steps: player.run.steps, lesson, layout: episode.layout, candidates: manyIn(player), drawn, ended, last, ms: thought.ms, why: thought.why, changes: episode.changes.length, link: writeLink(episode) } });
   open(); listen(obey);
 }

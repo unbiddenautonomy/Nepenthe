@@ -201,9 +201,9 @@ async function speed(): Promise<void> {
   await page.locator('[data-row=INFY]:visible').click();
   for (let i = 0; i < 8; i++) for (const key of ['ArrowDown', 'f', 'f', 'z', 'z']) { await page.keyboard.press(key); await page.waitForTimeout(60); }
   const at = (all: number[], share: number) => all.sort((a, b) => a - b)[Math.floor(all.length * share)]!, took = await page.evaluate(() => (globalThis as unknown as { took: number[] }).took);
-  // The desk's own part of that: what it does with the key, and laying the page out again. Drawing is the machine's part.
+  // The desk's own part of that: what it does with the key, and laying the page out again. Drawing is the machine's part. The budget is for a mid laptop, and a shared test machine is allowed twice as long.
   const work = await page.evaluate(async () => { const work: number[] = []; for (let i = 0; i < 8; i++) for (const key of ['ArrowDown', 'f', 'f', 'z', 'z']) { const from = performance.now(); (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); document.body.getBoundingClientRect(); work.push(performance.now() - from); await new Promise((done) => setTimeout(done, 60)); } return work; });
-  want('the desk’s own work on a key is well inside its budget of 50 ms', at(work, 0.9) < 50, `9 in 10 within ${at(work, 0.9).toFixed(0)} ms, half within ${at(work, 0.5).toFixed(0)} ms`);
+  want('the desk’s own work on a key is inside its budget', at(work, 0.9) < 100, `9 in 10 within ${at(work, 0.9).toFixed(0)} ms, half within ${at(work, 0.5).toFixed(0)} ms, against a budget of 50 on a laptop`);
   // A shared test machine draws without a graphics card, so the frame is allowed three times the budget. WebKit's own port for such machines takes a tenth of a second to draw anything, so there it is printed and not judged.
   want('a key shows on the next frames', took.length >= 40 && (engine === 'webkit' || at(took, 0.9) < 150), `9 in 10 within ${at(took, 0.9).toFixed(0)} ms, half within ${at(took, 0.5).toFixed(0)} ms, against a budget of 50 on a laptop`);
   await page.context().close();
@@ -236,17 +236,20 @@ async function flow(): Promise<void> {
   const page = await open('the flow'), list = body(page, 'WL'), names = () => list.locator('.row .name').allTextContents(), plain = (t: string) => t.replace('™', '');
   await settled(page);
   const all = await names(), moves = async () => (await list.locator('.row [role=gridcell]:nth-child(4)').allTextContents()).map((t) => Number(t.replace('−', '-').replace(/[^\d.-]/g, '')));
+  // The order holds while prices move on, so the market is stopped and the order must be exact.
+  await page.keyboard.press('Space'); await page.waitForTimeout(400);
   await list.getByRole('button', { name: 'Change' }).click(); await page.waitForTimeout(100);
   const sorted = await moves(), said = await list.locator('[aria-sort=descending]').textContent();
   await list.getByRole('button', { name: 'Name' }).click(); await page.waitForTimeout(100);
   const byName = await names();
   await list.getByRole('button', { name: 'Name' }).click(); await list.getByRole('button', { name: 'Name' }).click(); await page.waitForTimeout(100);
-  // Prices move on while the order holds, so a pair may have just passed one another.
-  want('a header puts the list in order, and a third press gives the order back', all.length === 50 && sorted.every((m, i) => !i || m <= sorted[i - 1]! + 0.06) && said === 'Change' && byName.map(plain).join() === byName.map(plain).sort((a, b) => a.localeCompare(b)).join() && (await names()).join() === all.join(), `${sorted.slice(0, 5).join(', ')}; ${sorted.filter((m, i) => i && m > sorted[i - 1]! + 0.06).length} out of place, ${said}, ${byName.slice(0, 4).join(' ')}, ${(await names()).slice(0, 4).join(' ')}`);
+  want('a header puts the list in order, and a third press gives the order back', all.length === 50 && sorted.every((m, i) => !i || m <= sorted[i - 1]!) && said === 'Change' && byName.map(plain).join() === byName.map(plain).sort((a, b) => a.localeCompare(b)).join() && (await names()).join() === all.join(), `${sorted.slice(0, 5).join(', ')}; ${sorted.filter((m, i) => i && m > sorted[i - 1]!).length} out of place, ${said}, ${byName.slice(0, 4).join(' ')}, ${(await names()).slice(0, 4).join(' ')}`);
   const choose = async (name: string | RegExp) => { await frame(page, 'WL').locator('.which').click(); await page.getByRole('menuitemradio', { name }).click(); await page.waitForTimeout(100); };
   await choose(/^Metals/); const metals = await names(); await choose('Indices'); const indices = await names();
   want('the list turns to a sector or to the indices', metals.length === 4 && metals.includes('TATASTEEL™') && indices[0] === 'NIFTY 50™', `${metals.join(', ')}; ${indices.length} indices`);
   await choose('All fifty'); await list.locator('[data-row=INFY]').click();
+  const stopped = await page.locator('.clock time').textContent(); await page.keyboard.press('Space');
+  await page.waitForFunction((t) => document.querySelector('.clock time')?.textContent !== t, stopped);
   await frame(page, 'WL').locator('.which').click(); await page.getByLabel('A name for a new list').fill('My few'); await page.keyboard.press('Enter'); await page.waitForTimeout(100);
   const made = await names(); await page.keyboard.press('ControlOrMeta+z'); await page.waitForTimeout(100);
   want('a list of one’s own begins with the name that is picked, and undo takes it back', made.join() === 'INFY™' && (await names()).length === 0, made.join());

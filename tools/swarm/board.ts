@@ -19,11 +19,13 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { isMainThread, parentPort } from 'node:worker_threads';
 import { BOARD, GROUPS, SEEDS, type BoardRecord, type Group } from '../../packages/swarm-school/board/plan.ts';
+import { frameOf } from '../../packages/swarm-school/core/body.ts';
 import { packBrain, unpackBrain } from '../../packages/swarm-school/core/brain.ts';
 import type { Setup } from '../../packages/swarm-school/core/engine.ts';
 import { groundOf } from '../../packages/swarm-school/core/ground.ts';
 import { fingerprint } from '../../packages/swarm-school/core/rng.ts';
 import { train } from '../../packages/swarm-school/core/run.ts';
+import { PLACE, rest, runnerFor, score, stateSize } from '../../packages/swarm-school/core/sim.ts';
 import { SPEC } from '../../packages/swarm-school/core/spec.ts';
 import { CpuEngine } from '../../packages/swarm-school/twin/engine.ts';
 import { floorName } from '../../packages/swarm-school/zoo/lesson.ts';
@@ -36,16 +38,21 @@ const short = (n: number) => Number(n.toFixed(3));
 /** Creature-steps, at most. */
 const cost = ({ group: g }: Job) => g.n * SPEC.world.episode * (g.generations + (g.floors ? BOARD.floors.length * (BOARD.relearn + 1) : 0)) * (g.untilHalfWalks ? 0.4 : 1);
 
-async function run({ group: g, seed }: Job): Promise<BoardRecord> {
-  const from = performance.now(), setup: Setup = { body: g.body, ground: flat, brain: g.brain, method: g.method, n: g.n, seed }, { generations, reached, middle } = await train(new CpuEngine(), setup, { generations: g.generations, untilHalfWalks: g.untilHalfWalks });
-  const list = (k: 'champion' | 'median' | 'walking') => generations.map((one) => short(one[k])), numbers: Pick<BoardRecord, 'champion' | 'median' | 'walking' | 'reached' | 'eight' | 'floors'> = { champion: list('champion'), median: list('median'), walking: list('walking'), reached };
+/** One creature with this brain, for one episode. */
+function alone({ group: g }: Job, brain: Float32Array, ground = flat): { score: number; clamped: number } {
+  const frame = frameOf(g.body), state = new Float32Array(stateSize(frame, 1)); let held = 0;
+  const after = () => { for (let p = 0, o = 0; p < frame.points; p++, o += PLACE) if (Math.max(Math.abs(state[o + 2]!), Math.abs(state[o + 3]!)) >= SPEC.world.topSpeed) held++; };
+  rest(frame, state, 0); runnerFor(frame, ground, g.brain, { after })(brain, state, 0, 0, SPEC.world.episode);
+  return { score: short(score(frame, state, 0)), clamped: Number((held / frame.points / SPEC.world.episode).toFixed(5)) };
+}
+async function run(job: Job): Promise<BoardRecord> {
+  const { group: g, seed } = job, from = performance.now(), setup: Setup = { body: g.body, ground: flat, brain: g.brain, method: g.method, n: g.n, seed }, { generations, reached, middle } = await train(new CpuEngine(), setup, { generations: g.generations, untilHalfWalks: g.untilHalfWalks });
+  const list = (k: 'champion' | 'median' | 'walking') => generations.map((one) => short(one[k])), numbers: Pick<BoardRecord, 'champion' | 'median' | 'walking' | 'reached' | 'last' | 'eight' | 'floors'> = { champion: list('champion'), median: list('median'), walking: list('walking'), reached, last: alone(job, middle) };
   if (g.floors) {
-    // Creature 0 of a swarm is its middle brain, unchanged.
-    const alone = async (brain: Float32Array, ground = flat) => { const engine = new CpuEngine(); await engine.setup({ ...setup, ground, n: 4 }); engine.setMiddle(brain); engine.perturb(1); engine.reset(); engine.step(SPEC.world.episode); return short((await engine.scores())[0]!); };
-    numbers.eight = await alone(unpackBrain(packBrain(middle))); numbers.floors = {};
+    numbers.eight = alone(job, unpackBrain(packBrain(middle))).score; numbers.floors = {};
     for (const floor of BOARD.floors) {
       const ground = groundOf(floor), on = await train(new CpuEngine(), { ...setup, ground }, { generations: g.generations + BOARD.relearn, from: { generation: g.generations, middle } });
-      numbers.floors[floorName(floor)] = [...on.generations.map((one) => short(one.champion)), await alone(on.middle, ground)];
+      numbers.floors[floorName(floor)] = [...on.generations.map((one) => short(one.champion)), alone(job, on.middle, ground).score];
     }
   }
   return { v: 1, spec: spec(), group: g.id, seed, ...numbers, hash: fingerprint(JSON.stringify(numbers) + fingerprint(middle)), node: process.versions.node, on: process.env['GITHUB_ACTIONS'] ? 'github' : 'by hand', seconds: Math.round((performance.now() - from) / 1000) };

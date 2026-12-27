@@ -42,9 +42,11 @@ export interface BoardRecord {
   /** One value a generation: the champion's score, the middle of the swarm, and the share that walked. */
   champion: number[]; median: number[]; walking: number[];
   reached: number | null;
-  /** The last champion's score with its brain in 8 bits. */
+  /** The champion that the run ended with, alone on the flat: its score, and the share of its points held by the world's speed limit. */
+  last: { score: number; clamped: number };
+  /** The same champion's score with its brain in 8 bits. */
   eight?: number;
-  /** For each other floor: the flat champion's score there, then its score after each generation of learning on. */
+  /** For each other floor: the same champion's score there, then its score after each generation of learning on. */
   floors?: Record<string, number[]>;
   /** A fingerprint of the numbers above and of the last brain's bits. Two machines that agree on it agreed on every step. */
   hash: string;

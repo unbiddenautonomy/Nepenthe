@@ -1,6 +1,6 @@
 {
   "dromedary": {"distance":4.713,"air":0.524,"dragged":0.027,"steps":1000,"ended":null},
-  "dromedary_animal": {"distance":6.54,"air":0.29,"dragged":0,"steps":1000,"ended":null},
+  "dromedary_animal": {"distance":4.628,"air":0.624,"dragged":0,"steps":1000,"ended":null},
   "hound": {"distance":5.35,"air":0.643,"dragged":0.008,"steps":1000,"ended":null},
   "hound_animal": {"distance":5.656,"air":0.386,"dragged":0.003,"steps":744,"ended":"fall"},
   "kangaroo": {"distance":3.591,"air":0.195,"dragged":0,"steps":1000,"ended":null},

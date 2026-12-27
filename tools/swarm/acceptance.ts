@@ -100,11 +100,12 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     say(curve.at(-1)! > curve[0]! + 2, `the curve rises: the middle of the swarm went from ${curve[0]!.toFixed(1)} to ${curve.at(-1)!.toFixed(1)} body lengths in ${curve.length} generations`);
     await page.waitForFunction(() => /Half the swarm walks/.test(document.querySelector('#spoken')!.textContent!), undefined, { timeout: 5000 });
     say(true, `a screen reader hears "${await page.textContent('#spoken')}"`);
-    await page.waitForFunction(() => room.lesson!.proven !== null && room.lesson!.showing!.at > 500 && room.lesson!.showing!.at < 800, undefined, { timeout: 30_000 });
+    await page.waitForFunction(() => room.lesson!.proven !== null && room.lesson!.showing!.at > 500 && room.lesson!.showing!.at < 800, undefined, { timeout: PATIENCE });
     say(await page.evaluate(() => room.lesson!.proven!.same), `the replay scored what the learner scored, to the bit. It reads "${await page.textContent('#counters')}" and "${await page.textContent('#showing')}"`);
     await look(page, `${kind}-3-walking`);
-    const same = await page.waitForFunction(() => room.gait.at?.generation === room.lesson!.showing!.generation, undefined, { timeout: 10_000 }).then(() => true, () => false), drawn = await page.locator('#graphs svg').evaluateAll((all) => all.every((g) => g.querySelector('path')!.getAttribute('d')!.length > 20));
-    say(same && drawn, `the gait is measured for the generation on screen, and all four graphs are drawn: "${await page.textContent('#gait-says')}"`);
+    // It measures a few generations at a time, and a graph has no line before one of them has a number.
+    const drawn = await page.waitForFunction(() => room.gait.at?.generation === room.lesson!.showing!.generation && [...document.querySelectorAll('#graphs svg')].every((g) => (g.querySelector('path')?.getAttribute('d') ?? '').length > 20), undefined, { timeout: 10_000 }).then(() => true, () => false);
+    say(drawn, `the gait is measured for the generation on screen, and all four graphs are drawn: "${await page.textContent('#gait-says')}"`);
 
     // Its test starts again with every generation, and the champion in front does not. One that stumbles may go back a while before it is set on its feet, so it gets 18 seconds to come 4 body lengths.
     const on = await page.evaluate(async () => {

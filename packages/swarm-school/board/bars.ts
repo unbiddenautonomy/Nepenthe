@@ -12,10 +12,8 @@ export const BARS = {
   /** These runs choose a setting, so they keep away from the Board's seeds, on which nothing is chosen. */
   firstSeed: 1, seeds: 10, n: 512, generations: 60,
   weights: [4.8, 12, 24, 48],
-  /** A creature's own weight is the heaviest at which this many of its ten champions pass the walking mark, or else the one where most do. */
+  /** A creature's own weight is the heaviest at which this many of its ten champions pass the walking mark, or else the one where most do. A tie goes to `ties.json`. */
   enough: 8,
-  /** At a stop of a bar a creature still learns to walk if this many do. */
-  half: 5,
 } as const;
 
 /** Limits in a few characters: energy, fragility, weight, the stops of air, joints and grip, then an s for shoves. */
@@ -40,8 +38,11 @@ export interface BarRecord {
 
 /** How many of a group's champions passed the walking mark. */
 export const walked = (records: readonly BarRecord[], id: string): number => records.filter((r) => r.group === id && r.gait.distance >= SPEC.walk).length;
-/** A creature's own weight, by the rule above, and how many of its swarms walked with it. Of two weights that do as well, the heavier. */
-export function settle(records: readonly BarRecord[], body: string): Settled {
+/** Of weights that did as well as each other: the generation at which half of a swarm of 256 walked, or null if that took more than 150, for seeds 1 to 20. Made by `npm run learn`. */
+export type Ties = Readonly<Record<string, Readonly<Record<string, readonly (number | null)[]>>>>;
+/** A creature's own weight, by the rule above, and how many of its swarms walked with it. Of weights that do as well, the one where a swarm learns soonest, and the heaviest if that is not known. */
+export function settle(records: readonly BarRecord[], body: string, ties: Ties = {}): Settled {
   const tried = BARS.weights.map((weight) => { const n = walked(records, barGroup(body, { ...likeAnAnimal(body), weight })); return { weight, walked: n, of: BARS.seeds, suits: n >= BARS.enough }; }).reverse();
-  return tried.find((t) => t.suits) ?? tried.reduce((best, t) => (t.walked > best.walked ? t : best));
+  const soon = ({ weight }: Settled): number => { const all = (ties[body]?.[weight] ?? []).map((g) => g ?? Infinity).sort((a, b) => a - b); return all[all.length >> 1] ?? Infinity; };
+  return tried.find((t) => t.suits) ?? tried.reduce((best, t) => (t.walked > best.walked || (t.walked === best.walked && soon(t) < soon(best)) ? t : best));
 }

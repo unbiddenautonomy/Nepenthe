@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { isMainThread, parentPort } from 'node:worker_threads';
+import ties from '../../packages/swarm-school/board/ties.json' with { type: 'json' };
 import { BAR_GROUPS, BAR_SEEDS, barGroup, BARS, settle, walked, WEIGHT_GROUPS, type BarRecord } from '../../packages/swarm-school/board/bars.ts';
 import { BOARD, GROUPS, SEEDS, type BoardRecord, type Group } from '../../packages/swarm-school/board/plan.ts';
 import { frameOf } from '../../packages/swarm-school/core/body.ts';
@@ -91,7 +92,7 @@ else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { home, groups, seeds } = plan, to = o.to ?? home, began = performance.now(), minutes = () => (performance.now() - began) / 60_000, now = spec(), kept = readRecords<Kept>(to).filter((r) => r.spec === now), cores = Number(o.cores);
   const jobs: Job[] = groups.filter((g) => g.id.includes(o.only)).flatMap((group) => seeds.slice(0, Number(o.seeds)).map((seed) => ({ group, seed })));
   if (o.settle) {
-    const records = kept as BarRecord[], lines = house.map(({ id }) => { const own = settle(records, id), hard = walked(records, barGroup(id, { ...likeAnAnimal(id), fragility: 2 })); console.log(`${id.padEnd(7)} weight ${own.weight}, where ${own.walked} of ${BARS.seeds} swarms learned to walk. After hard landings too, ${hard} did.`); return `  ${JSON.stringify(id)}: ${JSON.stringify(own)}`; });
+    const records = kept as BarRecord[], lines = house.map(({ id }) => { const own = settle(records, id, ties), hard = walked(records, barGroup(id, { ...likeAnAnimal(id), fragility: 2 })); console.log(`${id.padEnd(7)} weight ${own.weight}, where ${own.walked} of ${BARS.seeds} swarms learned to walk. After hard landings too, ${hard} did.`); return `  ${JSON.stringify(id)}: ${JSON.stringify(own)}`; });
     writeFileSync(at('../zoo/settled.json'), `{\n${lines.join(',\n')}\n}\n`);
   } else if (o.join) {
     const have = new Map(kept.map((r) => [key(r), r]));

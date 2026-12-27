@@ -1,5 +1,5 @@
 {
-  "hound": {"weight":24,"walked":6,"of":10,"suits":false},
+  "hound": {"weight":12,"walked":6,"of":10,"suits":false},
   "dromedary": {"weight":4.8,"walked":7,"of":10,"suits":false},
   "kangaroo": {"weight":12,"walked":10,"of":10,"suits":true},
   "stool": {"weight":12,"walked":8,"of":10,"suits":true},

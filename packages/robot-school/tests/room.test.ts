@@ -15,6 +15,8 @@ import { stream } from '../core/rng.ts';
 import { inTheWay, lift, putDown, under, withHeld, write } from '../room/hand.ts';
 import { AT, fingerprintOf, present, snapshot } from '../core/world.ts';
 import { Player, type Why } from '../room/player.ts';
+import { ID, CONTROLS, readControl, SIGNALS, Signals } from '../room/site.ts';
+import { parse } from 'yaml';
 
 test('the page plays the episode that Node plays, however uneven its clock, and only shows what has happened', () => {
   for (const pace of ['slow', 'live'] as const) {
@@ -79,4 +81,16 @@ test('a setting that is missing or damaged changes nothing', () => {
   for (const bad of [null, 7, {}, { v: 2, level: 'recorded' }, { v: 1, level: 'x', candidates: { phone: -3, laptop: 1e9 }, thinking: 'never' }]) assert.deepEqual(readSetting(bad), USUAL);
   assert.deepEqual(readSetting(JSON.parse(readFileSync(new URL('../public/setting.json', import.meta.url), 'utf8'))), USUAL);
   assert.deepEqual(readSetting({ v: 1, level: 'recorded', candidates: { phone: 10 }, thinking: 'live' }), { level: 'recorded', candidates: { phone: 10, laptop: 30 }, thinking: 'live', runs: 'recorded' });
+});
+
+test('the site hears what is new and nothing twice, and asks only for what the room has', () => {
+  const sent: [string, number | string][] = [], signals = new Signals((name, value) => sent.push([name, value]));
+  signals.method('flow'); signals.method('flow'); signals.method('planner'); signals.plan(8.44, 0); signals.plan(9, 999); signals.plan(7, 1000);
+  signals.outcome({ success: true, tipped: false }); signals.outcome({ success: false, tipped: true }); signals.outcome({ success: false, tipped: false });
+  assert.deepEqual(sent, [['method', 'flow'], ['method', 'planner'], ['plan_ms', 8.4], ['plan_ms', 7], ['outcome', 'success'], ['outcome', 'tipped'], ['outcome', 'timeout']]);
+  for (const [name, value, want] of [['method', 'regression', { method: 'regression' }], ['steps', 8, { steps: 8 }], ['steps', '2', { steps: 2 }], ['lesson', 'B', { lesson: 'B' }]] as const) assert.deepEqual(readControl({ name, value }), want);
+  for (const [name, value] of [['method', 'magic'], ['steps', 16], ['steps', 3], ['lesson', 'E'], ['colour', 'red'], ['method', 4]] as const) assert.equal(readControl({ name, value }), null);
+  assert.equal(readControl({ name: 'steps' }), null);
+  const room = parse(readFileSync(new URL('../../../rooms/robot-school.yaml', import.meta.url), 'utf8')) as Record<string, unknown>;
+  assert.deepEqual([room['id'], room['signals'], room['controls']], [ID, [...SIGNALS], [...CONTROLS]]);
 });

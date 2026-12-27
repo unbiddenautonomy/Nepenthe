@@ -113,5 +113,6 @@ main{width:100%;margin:0;padding:26px 14px 22px;border-radius:0;box-shadow:none;
 /* In the site's window the page around the room has said its name already, and the window is its frame. */
 [data-framed] main{width:100%;margin:0;padding:12px;border-radius:0;box-shadow:none}[data-framed] main::before{content:none}
 [data-framed] main>header{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[data-framed] .dress{display:none}
 @media(min-width:900px){[data-framed] .room>.wide,[data-framed] .room .wide{grid-template-columns:minmax(0,min(100svh - 120px,56%)) minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

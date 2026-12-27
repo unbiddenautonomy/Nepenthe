@@ -4,7 +4,7 @@ import { behind, draw } from './layout.ts';
 import { AT } from './world.ts';
 
 export type Side = 'left' | 'right';
-type Point = readonly [number, number];
+export type Point = readonly [number, number];
 /**
  * The side of `block` that a path passed on, for somebody looking from `from` to `to` with y pointing down. It is read
  * where the path comes level with the block for the first time. Null when it never does.

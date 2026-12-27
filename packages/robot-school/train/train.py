@@ -100,7 +100,7 @@ def example(method, plan, seen, kept, draw, early=1.0):
     return input_rows(mixed, 100 * t, seen), plan if method == 'flow' else plan - noise
 
 
-def train(seen, plans, method, seed, steps, kinds=None, hidden=SPEC['hidden'], batch=256, rate=1e-3, decay=0.999, turn=True, early=1.0, muon=0.0, say=print):
+def train(seen, plans, method, seed, steps, kinds=None, hidden=SPEC['hidden'], batch=256, rate=1e-3, decay=0.999, turn=True, early=1.0, muon=0.0, near=1.0, say=print):
     torch.manual_seed(seed)
     draw, kept = torch.Generator().manual_seed(seed), kept_signal()
     net, best = Net(hidden), Net(hidden)
@@ -110,12 +110,16 @@ def train(seen, plans, method, seed, steps, kinds=None, hidden=SPEC['hidden'], b
     opts = [torch.optim.AdamW([p for p in mine if not any(p is q for q in square)], rate, fused=True)] + ([torch.optim.Muon(square, muon, weight_decay=0.0)] if muon else [])
     rates = [torch.optim.lr_scheduler.OneCycleLR(o, o.param_groups[0]['lr'], total_steps=steps, pct_start=0.05, cycle_momentum=False) for o in opts]
     piles = [torch.arange(len(seen))] if kinds is None else [pile for k in kinds.unique() if len(pile := (kinds == k).nonzero()[:, 0])]
+    # The first moves of a plan are carried out, and the later ones are planned again before their turn comes. So the first
+    # four can count for more, the next four for half as much, and so on.
+    counts = torch.tensor([max(1.0, near * 0.5 ** (j // 8)) for j in range(OUTPUTS)])
+    counts /= counts.mean()
     total = 0.0
     for step in range(steps):
         i = torch.cat([pile[torch.randint(0, len(pile), (batch // len(piles) + (n < batch % len(piles)),), generator=draw)] for n, pile in enumerate(piles)])
         now, then = turned(seen[i], plans[i], draw) if turn else (seen[i], plans[i])
         x, want = example(method, then, now, kept, draw, early)
-        loss = ((net(x) - want) ** 2).mean()
+        loss = ((net(x) - want) ** 2 * counts).mean()
         for o in opts:
             o.zero_grad()
         loss.backward()
@@ -167,6 +171,7 @@ def main():
     ask.add_argument('--batch', type=int, default=256)
     ask.add_argument('--rate', type=float, default=1e-3)
     ask.add_argument('--muon', type=float, default=0.0)
+    ask.add_argument('--near', type=float, default=1.0, help='how much more the first four moves of a plan count than the last')
     ask.add_argument('--threads', type=int, default=1)
     ask.add_argument('--out', required=True)
     ask.add_argument('--full', help='where to put the same network at full precision')
@@ -175,7 +180,7 @@ def main():
     torch.set_num_threads(a.threads)
     head, seen, plans, kinds = read_rows(a.rows)
     began = time.time()
-    net = train(seen, plans, a.method, a.seed, a.steps, None if a.plain_draw else kinds, a.hidden, early=a.early, batch=a.batch, rate=a.rate, muon=a.muon)
+    net = train(seen, plans, a.method, a.seed, a.steps, None if a.plain_draw else kinds, a.hidden, early=a.early, batch=a.batch, rate=a.rate, muon=a.muon, near=a.near)
     trained = {'rows': head['name'], 'demos': head['demos'], 'seed': a.seed, 'steps': a.steps, 'minutes': round((time.time() - began) / 60, 2), 'machine': a.machine}
     save(a.out, net, a.method, trained)
     if a.full:

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/check-rules.ts && tsc -p . && vite build --logLevel warn",
+    "build": "node scripts/check-rules.ts && tsc -p . && vite build --logLevel warn && node scripts/check-budgets.ts",
     "golden": "node scripts/golden.ts",
     "speed": "node ../../tools/robot/speed.ts",
     "kernel": "node scripts/build-kernel.ts",
@@ -17,6 +17,7 @@
     "board": "node ../../tools/robot/board.ts",
     "board-page": "node ../../tools/robot/board-page.ts",
     "floor": "node ../../tools/robot/record-floor.ts",
+    "loop": "node ../../tools/robot/record-loop.ts",
     "teach": "node ../../tools/robot/teach.ts",
     "test": "node --test \"tests/*.test.ts\"",
     "visit": "node ../../tools/robot/visit.ts"

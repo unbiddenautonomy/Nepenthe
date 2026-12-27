@@ -1,0 +1,38 @@
+id: robot-school
+title: Robot school
+plain: A robot policy weighs thirty plans and picks one
+about: One fingertip has to set a tray. Before each move it draws thirty plans out of noise and follows one.
+room: Workshop
+floor: lab
+theme: ai
+skills: [Robotics and drones, Machine learning]
+size: m
+status: live
+level: 3
+way: native
+package: packages/robot-school
+entry: /play/robot-school/
+poster: robot-school.webp
+loop: robot-school.mp4
+paint: [racing-blue, ivory]
+face: [100, 400]
+try: Move the tumbler into its way and watch the plans split.
+why: A policy trained here by flow matching, with its rivals and its failures on the same page.
+client_line: The method behind current robot learning, trained on a laptop and running on your phone.
+signals: [method, outcome, plan_ms]
+controls: [method, steps, lesson]
+back:
+  runs_on: Your device. About 0.6 MB of weights, and nothing leaves the device
+  monthly_cost_usd: 0
+  notes: >-
+    The table, the teacher and the network are written from scratch, and the same episode ends the same to the last bit in every browser that was tried.
+    A planner that knows the whole table still beats the policy, and the Board says by how much.
+  flow:
+    nodes:
+      - { id: table, label: Table, note: exact to the bit }
+      - { id: noise, label: Noise, note: thirty draws }
+      - { id: network, label: Network, note: 0.6 MB }
+      - { id: plans, label: Plans, note: sixteen moves each }
+      - { id: finger, label: Finger, note: carries out four }
+      - { id: hand, label: Your hand, note: moves anything }
+    links: [[table, network], [noise, network], [network, plans], [plans, finger], [finger, table], [hand, table]]

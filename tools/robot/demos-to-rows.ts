@@ -38,11 +38,13 @@ export function rowsOf(demo: Demo): Float32Array {
   const wrong = wrongWith(demo); if (wrong) throw new Error(`${demo.lesson} ${demo.layout}: ${wrong}`);
   mayTune(demo.layout);
   const { plans } = SPEC.policy, rows = new Float32Array(demo.moves.length * WIDE), last = demo.moves.length - SPEC.success.hold;
-  /** A plan with a jog in it is not what the teacher meant to do. */
-  const meant = (m: number) => !demo.jogs?.some(([from, many]) => from < m + plans && from + many > m);
+  /** A plan with a jog in it is not what the teacher meant to do, and nor is one in which a tumbler came down. */
+  const meant = (m: number) => !demo.jogs?.some(([from, many]) => from < m + plans && from + many > m) && !(demo.drop && demo.drop.move > m && demo.drop.move < m + plans);
   let many = 0;
   let before: World | null = null;
   replay(demo, (world, m) => {
+    // The policy sees a tumbler that has just been put down as one at rest, as it does in an episode.
+    if (demo.drop?.move === m) before?.set(world.subarray(AT.tumbler, AT.tumbler + 8), AT.tumbler);
     // Rows stop where everything first lay in place. A row that says "wait here" teaches the policy to wait.
     if (m <= last && meant(m)) {
       const at = many++ * WIDE;

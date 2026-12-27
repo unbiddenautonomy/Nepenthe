@@ -85,13 +85,13 @@ async function rowsFor(taught: NonNullable<Run['taught']>): Promise<string> {
   if (existsSync(out)) return out;
   const files: string[] = [], made = async (name: string, ...args: string[]) => { const file = join(folder, name); if (!existsSync(file)) { await node('make-demos.ts', '--out', `${file}.part`, ...args); renameSync(`${file}.part`, file); } files.push(file); };
   await made(`shown-${taught === 'the lesson' ? LESSON.shown : taught}.jsonl`, '--many', String(taught === 'the lesson' ? LESSON.shown : taught));
-  if (taught === 'the lesson') for (const c of LESSON.corrected) await made(`corrected-${c.learner}.jsonl`, '--many', String(c.many), '--from', String(c.from), '--learner', join(ROOM, 'train', 'learners', `${c.learner}.rsw`));
+  if (taught === 'the lesson') for (const [i, c] of LESSON.corrected.entries()) await made(`corrected-${i + 1}.jsonl`, '--many', String(c.many), '--from', String(c.from), '--lessons', c.lessons, '--carries', String(c.carries), ...(c.drops ? ['--drops'] : []), '--learner', join(ROOM, 'train', 'learners', `${c.learner}.rsw`));
   await node('demos-to-rows.ts', '--out', `${out}.part`, ...files); renameSync(`${out}.part`, out);
   return out;
 }
 async function train(run: Run): Promise<void> {
   const file = weightsFile(run.name), rows = await rowsFor(run.taught!), full = RUNS.find((r) => r.full && r.name === `${run.name}-full`) && weightsFile(`${run.name}-full`), budget = run.taught === 'the lesson' ? TRAINING.lesson : TRAINING.count; mkdirSync(join(KEPT, 'weights'), { recursive: true });
-  await command(PYTHON, [join(ROOM, 'train', 'train.py'), '--rows', rows, '--method', run.rule ?? run.method, '--seed', String(run.seed), '--steps', String(budget), '--batch', String(TRAINING.batch), '--out', `${file}.part`, ...(full ? ['--full', `${full}.part`] : [])]);
+  await command(PYTHON, [join(ROOM, 'train', 'train.py'), '--rows', rows, '--method', run.rule ?? run.method, '--seed', String(run.seed), '--steps', String(budget), '--batch', String(TRAINING.batch), '--near', String(TRAINING.near), '--out', `${file}.part`, ...(full ? ['--full', `${full}.part`] : [])]);
   renameSync(`${file}.part`, file); if (full) renameSync(`${full}.part`, full);
 }
 

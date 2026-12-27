@@ -17,5 +17,9 @@ jobs:
       - run: npm ci
       - run: npm run build -w @nepenthe/swarm-school
       - run: npm test -w @nepenthe/swarm-school
+      - name: The GPU programs against the CPU twin, on a software GPU
+        run: |
+          npx playwright-core install --with-deps chromium
+          npm run parity -w @nepenthe/swarm-school
       - name: How fast the CPU twin is on this machine
         run: npm run speed -w @nepenthe/swarm-school

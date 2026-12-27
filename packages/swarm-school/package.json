@@ -8,6 +8,11 @@
     "golden": "node scripts/golden.ts",
     "speed": "node ../../tools/swarm/speed.ts",
     "learn": "node ../../tools/swarm/learn.ts",
+    "parity": "node ../../tools/swarm/parity.ts",
+    "bench": "node ../../tools/swarm/bench.ts",
     "test": "node --test \"tests/*.test.ts\""
+  },
+  "devDependencies": {
+    "vite": "^8.4.5"
   }
 }

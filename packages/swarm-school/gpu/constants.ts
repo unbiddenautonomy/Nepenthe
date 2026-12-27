@@ -1,0 +1,31 @@
+/** Writes the shaders' constants from the same values the twin uses, so that the two cannot drift apart. */
+import { BEAT } from '../core/brain.ts';
+import { f32, LN2, LOG, ROOT2, SINE, TANH } from '../core/maths.ts';
+import { UPDATE } from '../core/learners.ts';
+import { PCG, SECOND, WEYL } from '../core/rng.ts';
+import { STEP } from '../core/sim.ts';
+import { INPUTS_A_POINT, METRONOME, SPEC } from '../core/spec.ts';
+
+export const NO_MUSCLE = 255, NO_BEST = 0xffffffff, METHOD = { es: 0, ars: 1, random: 2 } as const;
+const real = (n: number) => `${f32(n)}f`, whole = (n: number) => `${n >>> 0}u`;
+
+const reals: Record<string, number> = {
+  DT: STEP.dt, DRAG: STEP.drag, FALL: STEP.fall, PUSH: STEP.push, ANSWER: STEP.answer, SOFTENING: STEP.softening, TOP_SPEED: STEP.topSpeed, FEEL: STEP.feel,
+  FLOOR_START: STEP.floorStart, CELLS_A_UNIT: STEP.cellsAUnit, LAST_CELL: STEP.lastCell,
+  LN2, ROOT2, TANH_LIMIT: TANH.limit,
+  ES_RATE: UPDATE.rate, KEEP_MEAN: UPDATE.keep1, ADD_MEAN: UPDATE.add1, KEEP_SQUARE: UPDATE.keep2, ADD_SQUARE: UPDATE.add2, TINY: UPDATE.tiny, ARS_RATE: UPDATE.arsRate,
+};
+SINE.forEach((n, i) => { reals[`SINE_${2 * i + 1}`] = n; });
+LOG.forEach((n, i) => { reals[`LOG_${2 * i + 1}`] = n; });
+for (let i = 1; i < TANH.top.length; i++) { reals[`TANH_TOP_${i}`] = TANH.top[i]!; reals[`TANH_UNDER_${i}`] = TANH.under[i]!; }
+
+const wholes: Record<string, number> = {
+  MOST_POINTS: SPEC.body.mostPoints, MOST_SPRINGS: SPEC.body.mostSprings, MOST_INPUTS: METRONOME + INPUTS_A_POINT * SPEC.body.mostPoints, METRONOME, HIDDEN: SPEC.brain.hidden,
+  BEAT, TICK: SPEC.world.tick, FLOOR_CELLS: SPEC.floor.cells,
+  PCG_MULTIPLY: PCG.multiply, PCG_ADD: PCG.add, PCG_MIX: PCG.mix, WEYL, SECOND, NO_MUSCLE, NO_BEST, METHOD_ARS: METHOD.ars, METHOD_RANDOM: METHOD.random,
+};
+
+export const constants = (workgroup = 64): string => [
+  ...Object.entries(reals).map(([name, n]) => `const ${name} = ${real(n)};`),
+  ...Object.entries({ ...wholes, WORKGROUP: workgroup }).map(([name, n]) => `const ${name} = ${whole(n)};`),
+].join('\n');

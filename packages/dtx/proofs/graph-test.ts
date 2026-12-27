@@ -114,7 +114,7 @@ async function shapes(): Promise<void> {
   const page = await open(), pane = await id(page), before = await still(page), wrong: string[] = [];
   for (const type of TYPES) {
     await page.locator('[data-menu=type]').click(); await page.getByRole('menuitemradio', { name: type, exact: true }).click(); // Heikin-Ashi may reach a little further than the bars it is made of, and lines leave out the highs and lows, so the scale is theirs to set.
-    if (!await comes(async () => { const now = await stands(page); return Math.abs(now.first - before.first) + Math.abs(now.last - before.last) + Math.abs(now.from - before.from) <= 0.01; })) wrong.push(type);
+    if (!await comes(async () => { const now = await stands(page); return Math.abs(now.first - before.first) + Math.abs(now.last - before.last) + Math.abs(now.from - before.from) <= 0.01; })) wrong.push(`${type} ${which(before, await stands(page))}`);
   }
   want('seven ways to draw the bars keep the same dates in view', !wrong.length, wrong.join());
   await page.locator('[data-menu=type]').click(); await page.getByRole('menuitemradio', { name: 'Candles', exact: true }).click();

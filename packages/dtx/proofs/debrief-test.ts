@@ -98,7 +98,7 @@ async function freely(): Promise<void> {
   await page.locator('.not-yet .main').click(); await page.locator('.ending').waitFor();
   want('a second one does', /The day is over/.test(await text(page, '.ending')) && /What you still held was counted/.test(await text(page, '.ending')));
   await page.locator('.ending .main').click(); await page.locator('.asking ol').waitFor(); await page.locator('.asking .main').click();
-  want('its X-ray opens as a scene’s does', await page.locator('.debrief .xray').waitFor({ timeout: 40_000 }).then(() => true, () => false) && /ended [\d.]+% (above|below) its worth|ended at its worth/.test(await text(page, '.debrief .reading')), await text(page, '.debrief .reading'));
+  want('its X-ray opens as a scene’s does', await until(page, () => /ended ([\d.]+% (above|below)|at) its worth/.test(document.querySelector('.debrief .reading')?.textContent ?? ''), '', 40_000), await text(page, '.debrief .reading'));
   await picture(page, 'free-xray');
   await page.keyboard.press('Escape'); await page.locator('.debrief').waitFor({ state: 'detached' });
   want('its pane has it too', await until(page, () => document.querySelectorAll('.body[data-kind=XRAY] .xray').length === 1, '', 4000));

@@ -32,9 +32,12 @@ export class Player {
   private last: Plan | null = null;
   private moved = false;
 
-  constructor(episode: Episode, cast: Cast, pace: Pace, hold: number, candidates: number, told: Told = {}) {
-    this.run = new Run(episode, cast, candidates); this.pace = pace; this.hold = hold; this.told = told; this.from = snapshot(this.run.world);
-    this.think();
+  /** `at` plays the episode up to that move at once, without showing it, and begins there. */
+  constructor(episode: Episode, cast: Cast, pace: Pace, hold: number, candidates: number, told: Told = {}, at = 0) {
+    this.run = new Run(episode, cast, 1); this.pace = pace; this.hold = hold; this.told = told;
+    while (this.run.move < at && !this.run.over) this.run.next();
+    this.run.candidates = candidates; this.from = snapshot(this.run.world);
+    if (this.run.over) this.phase = 'over'; else this.think();
   }
 
   /** Asks for the next plan if one is due. True when there is a new one. */
@@ -49,6 +52,9 @@ export class Player {
 
   /** Something was put on the table by hand, or the method changed: the episode already says so, and the plan is made again now. */
   again(byHand: boolean): void { if (this.phase === 'over') return; this.moved = byHand; this.from = snapshot(this.run.world); this.think(); }
+
+  /** Shows the move that is under way as finished, so that a hand can take hold of what is on the table now. */
+  finish(): void { if (this.phase === 'moving') this.spent = MOVE; }
 
   /** Whether time does anything here. When not, the page has nothing to draw. */
   get waits(): boolean { return this.phase === 'over' || (this.phase === 'thinking' && this.pace === 'step' && this.spent >= this.hold); }

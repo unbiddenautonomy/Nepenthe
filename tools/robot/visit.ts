@@ -11,7 +11,8 @@ import { episodeOf, play } from '../../packages/robot-school/core/episode.ts';
 import { shipped } from '../../packages/robot-school/scripts/golden.ts';
 import type { Probe as RoomProbe } from '../../packages/robot-school/room/room.ts';
 import { replay, type Demo } from '../../packages/robot-school/core/demo.ts';
-import { nextMove } from '../../packages/robot-school/core/planner.ts';
+import { nextMove, planner } from '../../packages/robot-school/core/planner.ts';
+import { readLink } from '../../packages/robot-school/core/link.ts';
 import { AT } from '../../packages/robot-school/core/world.ts';
 import type { BenchResult } from '../../packages/robot-school/room/bench.ts';
 import { withRoom, type BrowserName } from './browser.ts';
@@ -95,9 +96,37 @@ const VISITS: Record<string, (browser: Browser, address: string) => Promise<void
     assert.equal(await small.evaluate(() => document.documentElement.scrollWidth), 390, 'nothing hangs over the side of a phone'); if (flag('shots')) await small.screenshot({ path: `${flag('shots')}/room-phone.png` });
     assert.deepEqual(wrong, []);
   },
+  /** Hands on the table: a tumbler dropped in the way, a thing dragged off, the same moment with another method, and a link that plays it all again in a fresh page. */
+  async hands(browser, address) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }), wrong: string[] = []; page.on('pageerror', (e) => wrong.push(e.message));
+    const probe = (p: Page) => p.evaluate(() => { const r = (globalThis as unknown as { robotSchool: RoomProbe | null }).robotSchool; return r && { ...r, world: [...r.world] }; }) as Promise<unknown> as Promise<RoomProbe | null>;
+    const until = async (p: Page, what: string, is: (r: RoomProbe) => boolean) => { for (const end = Date.now() + 60000; Date.now() < end; await p.waitForTimeout(20)) { const r = await probe(p); if (r && is(r)) return r; } throw new Error(`Never saw ${what}.`); };
+    await page.goto(address); await until(page, 'the room', (r) => r.phase === 'moving');
+    await page.getByRole('radio', { name: 'Thali', exact: true }).check(); await until(page, 'lesson A', (r) => r.lesson === 'A' && r.move >= 2); await page.getByRole('radio', { name: 'Step by step', exact: true }).check();
+    await page.getByRole('button', { name: 'Put a tumbler in the way' }).click(); const put = await until(page, 'a tumbler', (r) => r.changes === 1 && r.world[AT.tumbler] === 1); assert.equal(put.why, 'something was moved');
+    if (flag('shots')) { await page.waitForTimeout(400); await page.screenshot({ path: `${flag('shots')}/hands.png` }); }
+    // Drag the thali a fifth of the table away.
+    const box = (await page.locator('.table').boundingBox())!, r = await until(page, 'a held table', (x) => x.phase === 'thinking'), tx = r.world[AT.thali + 1]!, ty = r.world[AT.thali + 2]!, gx = tx < 0.5 ? tx + 0.2 : tx - 0.2;
+    await page.mouse.move(box.x + tx * box.width, box.y + ty * box.height); await page.mouse.down(); await page.mouse.move(box.x + gx * box.width, box.y + ty * box.height, { steps: 5 }); const still = (await probe(page))!; await page.waitForTimeout(400); assert.equal((await probe(page))!.move, still.move, 'the table waits while something is held'); await page.mouse.up();
+    const moved = await until(page, 'the thali somewhere else', (x) => x.changes === 2); assert.ok(Math.abs(moved.world[AT.thali + 1]! - gx) < 0.13);
+    // The same moment with another method: the same table, and a different driver.
+    await page.locator('.same').getByRole('button', { name: 'Plain regression' }).click(); const back = await until(page, 'regression at the same moment', (x) => x.method === 'regression'); assert.ok(back.move >= moved.move - 8 && back.changes === 2);
+    await page.getByRole('radio', { name: 'Live', exact: true }).check(); const end = await until(page, 'the end', (x) => x.last !== null && x.phase === 'over'), read = readLink(end.link); assert.ok(read.ok); assert.deepEqual(play(read.episode, (m) => (m === 'planner' ? planner : shipped(m))), end.last, 'Node plays the link to the same end');
+    // A fresh page, opened with the link.
+    const fresh = await browser.newPage({ viewport: { width: 390, height: 844 } }); await fresh.goto(address + end.link); await until(fresh, 'the linked episode', (x) => x.lesson === 'A'); await fresh.getByRole('radio', { name: 'Live', exact: true }).check();
+    assert.deepEqual((await until(fresh, 'its end', (x) => x.last !== null)).last, end.last, 'the link plays the same episode in another page');
+    // A broken link opens the room anyway, and says so.
+    const broken = await browser.newPage(); await broken.goto(`${address}#e=${end.link.slice(3, 20)}`); await until(broken, 'a table', () => true); assert.match((await broken.locator('.says').textContent())!, /This link was cut short/);
+    // Moving a thing with the keyboard alone.
+    await broken.getByText('Move things with the keyboard').focus(); await broken.keyboard.press('Enter'); await until(broken, 'a move', (x) => x.move > 1); await broken.getByRole('button', { name: 'Move the thali' }).focus(); await broken.keyboard.press('ArrowUp'); await broken.keyboard.press('ArrowUp'); await broken.keyboard.press('Enter'); await until(broken, 'a change', (x) => x.changes === 1);
+    assert.deepEqual(wrong, []);
+  },
 };
 
 const chosen = flag('visits')?.split(',') ?? Object.keys(VISITS), name = (process.env['BROWSER'] ?? 'chromium') as BrowserName;
 await withRoom(async (browser, address) => {
-  await Promise.all(chosen.map(async (visit) => { const began = Date.now(); await VISITS[visit]!(browser, address); console.log(`${visit}: good, in ${((Date.now() - began) / 1000).toFixed(0)} seconds.`); }));
+  const go = async (visit: string) => { const began = Date.now(); await VISITS[visit]!(browser, address); console.log(`${visit}: good, in ${((Date.now() - began) / 1000).toFixed(0)} seconds.`); };
+  // The bench measures time, so it has the machine to itself.
+  if (chosen.includes('bench')) await go('bench');
+  await Promise.all(chosen.filter((v) => v !== 'bench').map(go));
 }, { name });

@@ -1,11 +1,12 @@
 /** The room: the table, the plans that are weighed, and everything a visitor can change. */
 import { episodeOf, type Actor, type Outcome, type Plan } from '../core/episode.ts';
-import type { Episode } from '../core/link.ts';
+import { MOST_CHANGES, readLink, writeLink, type Episode } from '../core/link.ts';
 import { has, LESSONS, METHODS, SPEC, STEPS, type Lesson, type Method } from '../core/spec.ts';
-import { distances } from '../core/task.ts';
-import { AT, type World } from '../core/world.ts';
+import { distances, takeAway } from '../core/task.ts';
+import { AT, present, type Body, type World } from '../core/world.ts';
 import { button, el } from './dom.ts';
 import { drawFan } from './fan.ts';
+import { inTheWay, lift, putDown, under, withHeld, write, type Held } from './hand.ts';
 import { LOOK } from './look.ts';
 import { PACES, Player, type Pace, type Why } from './player.ts';
 import { tableView } from './table.ts';
@@ -13,6 +14,7 @@ import { actorFor } from './weights.ts';
 
 export const NAMES: Record<Method, string> = { flow: 'Flow matching', diffusion: 'Diffusion', regression: 'Plain regression', planner: 'Planner' };
 const LESSON_NAMES: Record<Lesson, string> = { A: 'Thali', B: 'Thali and tumbler', C: 'Thali and spoon', D: 'Full tray' };
+const BODY_NAMES: Record<Body, string> = { thali: 'thali', spoon: 'spoon', tumbler: 'tumbler' };
 const PACE_NAMES: Record<Pace, string> = { slow: 'Slow', live: 'Live', step: 'Step by step' };
 /** The settings that a page opens with. The layouts are the test's own, which nothing was taught on. */
 const OPENS = { lesson: 'B', layout: 0, method: 'flow', steps: 4, pace: 'slow' } as const;
@@ -27,12 +29,12 @@ function choices<T extends string>(name: string, all: readonly T[], label: (one:
   return { box, show(one, enabled = true) { box.disabled = !enabled; inputs.get(one)!.checked = true; } };
 }
 
-export interface Probe { world: World; phase: string; move: number; method: Method; steps: number; lesson: Lesson; layout: number; candidates: number; drawn: number; ended: number; last: Outcome | null; ms: number }
+export interface Probe { world: World; phase: string; move: number; method: Method; steps: number; lesson: Lesson; layout: number; candidates: number; drawn: number; ended: number; last: Outcome | null; ms: number; why: Why; changes: number; link: string }
 
 export function roomMode(root: HTMLElement): void {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let lesson: Lesson = OPENS.lesson, number: number = OPENS.layout, method: Method = OPENS.method, steps: number = OPENS.steps, pace: Pace = OPENS.pace;
-  let player: Player | null = null, episode: Episode, asked = 0, rested = 0, drawn = 0, ended = 0, last: Outcome | null = null, thought = { ms: 0, why: 'the episode began' as Why };
+  let lesson: Lesson = OPENS.lesson, layout: number = FIRST + OPENS.layout, method: Method = OPENS.method, steps: number = OPENS.steps, pace: Pace = OPENS.pace;
+  let player: Player | null = null, episode: Episode, held: Held | null = null, asked = 0, rested = 0, drawn = 0, ended = 0, last: Outcome | null = null, thought = { ms: 0, why: 'the episode began' as Why };
   const ready = new Map<Method, Actor>();
 
   // The page.
@@ -43,23 +45,38 @@ export function roomMode(root: HTMLElement): void {
   const methods = choices('Method', METHODS, (m) => NAMES[m], (m) => void change(m, dial(m).includes(steps) ? steps : 4));
   const dials = Object.fromEntries((['flow', 'diffusion'] as const).map((m) => [m, choices(`Steps, ${NAMES[m].toLowerCase()}`, dial(m).map(String), (k) => k, (k) => void change(method, Number(k)))])) as Record<'flow' | 'diffusion', ReturnType<typeof choices<string>>>;
   for (const d of Object.values(dials)) d.box.querySelector('legend')!.textContent = 'Steps';
-  const lessons = choices('On the table', LESSONS, (l) => LESSON_NAMES[l], (l) => { lesson = l; begin(); });
+  const lessons = choices('On the table', LESSONS, (l) => LESSON_NAMES[l], (l) => { lesson = l; void begin(); });
   const paces = choices('Thinking pace', PACES, (p) => PACE_NAMES[p], (p) => { pace = p; if (player) { player.pace = p; player.hold = calm.matches ? 0 : LOOK.hold; } refresh(); wake(); });
   const scrub = el('input', { type: 'range', min: '0', max: '1', step: '0.01', value: '1' }), scrubSays = el('output'), go = button('Carry it out', () => { player?.go(); refresh(); wake(); });
   scrub.id = 'scrub'; scrub.addEventListener('input', () => { tellScrub(); draw(); });
   const stepper = el('div', { className: 'stepper' }, el('label', { htmlFor: 'scrub' }, 'From noise to a plan'), scrub, scrubSays, go);
-  const which = el('input', { type: 'number', min: '1', max: String(MANY), inputMode: 'numeric' }); which.id = 'layout'; which.addEventListener('change', () => { number = Math.min(MANY, Math.max(1, Math.round(Number(which.value)) || 1)) - 1; begin(); });
-  const layoutRow = el('div', { className: 'layout' }, el('label', { htmlFor: 'layout' }, `Layout, 1 to ${MANY}`), el('div', { className: 'row' }, which, button('Again', () => begin()), button('Next', () => { number = (number + 1) % MANY; begin(); })));
-  root.append(el('main', { className: 'room' }, el('section', { className: 'stage' }, canvas, says, described), el('section', { className: 'controls', ariaLabel: 'Controls' }, el('h1', {}, 'Robot school'), methods.box, dials.flow.box, dials.diffusion.box, paces.box, stepper, lessons.box, layoutRow)));
+  const which = el('input', { type: 'number', min: '1', max: String(MANY), inputMode: 'numeric' }); which.id = 'layout'; which.addEventListener('change', () => { layout = FIRST + Math.min(MANY, Math.max(1, Math.round(Number(which.value)) || 1)) - 1; void begin(); });
+  const layoutRow = el('div', { className: 'layout' }, el('label', { htmlFor: 'layout' }, `Layout, 1 to ${MANY}`), el('div', { className: 'row' }, which, button('Again', () => void begin()), button('Next', () => next())));
+  // Hands on the table.
+  const tumbler = button('Put a tumbler in the way', () => toggleTumbler()), copied = button('Copy a link to this', () => void copy());
+  const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as const;
+  const handles = (['thali', 'spoon', 'tumbler'] as const).map((body) => {
+    const b = button(`Move the ${BODY_NAMES[body]}`, () => { if (held?.body === body) drop(); else if (player && canTouch()) { player.finish(); held = lift(player.run.world, body); say(`You are holding the ${BODY_NAMES[body]}. Move it with the arrow keys, and press Enter to put it down.`); wake(); } });
+    b.addEventListener('keydown', (e) => { const way = arrows[e.key as keyof typeof arrows]; if (!way) return; e.preventDefault(); if (held?.body !== body) b.click(); if (held) { held.x += way[0] * LOOK.nudge; held.y += way[1] * LOOK.nudge; draw(); } });
+    b.addEventListener('blur', () => { if (held?.body === body) drop(); });
+    return { body, b };
+  });
+  const others = METHODS.map((m) => ({ m, b: button(NAMES[m], () => void sameMoment(m)) })), same = el('div', { className: 'same' }, el('p', {}, 'Same moment, other policy'), el('div', { className: 'row' }, ...others.map(({ b }) => b)));
+
+  root.append(el('main', { className: 'room' }, el('section', { className: 'stage' }, canvas, says, described), el('section', { className: 'controls', ariaLabel: 'Controls' }, el('h1', {}, 'Robot school'), methods.box, dials.flow.box, dials.diffusion.box, paces.box, stepper, el('div', { className: 'row' }, tumbler, copied), same, lessons.box, layoutRow, el('details', { className: 'keys' }, el('summary', {}, 'Move things with the keyboard'), el('div', { className: 'row' }, ...handles.map(({ b }) => b))))));
 
   const view = tableView(canvas);
   /** Puts every control where the room is. */
   function refresh(): void {
-    methods.show(method); lessons.show(lesson); paces.show(pace); which.value = String(number + 1);
+    methods.show(method); lessons.show(lesson); paces.show(pace); which.value = layout >= FIRST && layout < END ? String(layout - FIRST + 1) : '';
     const learned = method === 'diffusion' ? 'diffusion' : 'flow', stepping = method === 'flow' || method === 'diffusion';
     dials.flow.box.hidden = learned !== 'flow'; dials.diffusion.box.hidden = learned !== 'diffusion'; dials[learned].show(String(dial(learned).includes(steps) ? steps : 4), stepping);
     stepper.hidden = pace !== 'step'; scrub.disabled = !stepping; go.disabled = !player || player.phase !== 'thinking';
     if (pace === 'step') tellScrub();
+    const w = player?.run.world, free = !!player && canTouch();
+    tumbler.textContent = w && present(w, 'tumbler') ? 'Take the tumbler away' : 'Put a tumbler in the way'; tumbler.disabled = !free;
+    for (const { body, b } of handles) b.disabled = !free || !w || !present(w, body);
+    for (const { m, b } of others) b.disabled = !player || m === player.run.method;
   }
   function tellScrub(): void { const all = method === 'flow' || method === 'diffusion' ? steps : 0, at = Number(scrub.value) * all; scrubSays.textContent = !all ? 'This method writes its plan in one go.' : at === 0 ? 'Pure noise' : at >= all ? `Finished, after ${all} ${all === 1 ? 'step' : 'steps'}` : `Step ${Math.ceil(at)} of ${all}`; }
   const far = (d: number) => (d < 0.02 ? 'in place' : `${Math.round(100 * d)} hundredths of the table away`);
@@ -86,19 +103,70 @@ export function roomMode(root: HTMLElement): void {
     try { ready.set(m, await actorFor(m)); return true; } catch (e) { say(`${(e as Error).message} Choose it again to try once more.`); return false; }
   }
   const candidates = () => ([...ready.values()].every((a) => !('fast' in a) || a.fast) ? SPEC.policy.candidates : 10);
-  async function begin(): Promise<void> {
-    const mine = ++asked; refresh();
-    if (!await fetchFor(method) || mine !== asked) return;
-    episode = episodeOf({ lesson, layout: FIRST + number, method, steps }); player = null;
-    player = new Player(episode, (m) => ready.get(m)!, pace, calm.matches ? 0 : LOOK.hold, candidates(), told);
-    rested = 0; say(`Layout ${number + 1}. ${NAMES[method]}.`); describe(player.run.world); refresh(); wake();
+  const named = () => (layout >= FIRST && layout < END ? `Layout ${layout - FIRST + 1}` : `Layout ${layout.toLocaleString('en-GB')} of the teaching set`);
+  /** Starts an episode: the one that is given, with everything that was done in it, or a fresh one from the controls. `at` begins at that move. */
+  async function begin(given?: Episode, at = 0, saying = ''): Promise<void> {
+    const mine = ++asked, once = given && { ...given, changes: [...given.changes], switches: [...given.switches] };
+    held = null; refresh();
+    for (const m of new Set(once ? [once.method, ...once.switches.map((s) => s.method)] : [method])) if (!await fetchFor(m) || mine !== asked) return;
+    episode = once ?? episodeOf({ lesson, layout, method, steps }); player = null;
+    ({ lesson, layout } = episode); ({ method, steps } = episode);
+    const made = new Player(episode, (m) => ready.get(m)!, pace, calm.matches ? 0 : LOOK.hold, candidates(), told, at);
+    player = made; ({ method, steps } = made.run); rested = 0; say(saying || `${named()}. ${NAMES[method]}.`); describe(made.run.world); refresh(); wake();
   }
+  /** The next of the test's layouts, with the method that is chosen now. */
+  function next(): void { layout = layout >= FIRST && layout < END - 1 ? layout + 1 : FIRST; void begin(); }
+
+  // What a hand does.
+  const canTouch = () => !!player && player.phase !== 'over' && !player.run.over;
+  /** Writes something down as done at this move, and has the policy think again. */
+  function did(change: Parameters<typeof write>[1], saying: string): void {
+    const now = player!.run.move;
+    if (write(episode, change, now)) { player!.again(true); say(saying); } else say(change ? `This episode holds ${MOST_CHANGES} changes, which is all that a link can carry. Start another to go on.` : 'There is no room for that there.');
+    refresh(); wake();
+  }
+  function drop(): void { const what = held; held = null; if (what && player && canTouch()) did(putDown(player.run.world, player.run.move, what), `You moved the ${BODY_NAMES[what.body]} at move ${player.run.move}. ${NAMES[player.run.method]} plans again.`); }
+  function toggleTumbler(): void {
+    if (!player || !canTouch()) return;
+    player.finish(); const { world, move } = player.run;
+    if (present(world, 'tumbler')) did(takeAway(move), `You took the tumbler away at move ${move}.`);
+    else { const [x, y] = inTheWay(world); did(putDown(world, move, { body: 'tumbler', x, y, cos: 1, sin: 0, dx: 0, dy: 0 }), `You put a tumbler down at move ${move}. ${NAMES[player.run.method]} plans again.`); }
+  }
+  /** Winds back to the last thing that was done by hand, or to the start, and plays on from there with another method. */
+  async function sameMoment(m: Method): Promise<void> {
+    if (!player || !await fetchFor(m)) return;
+    const at = episode.changes.at(-1)?.move ?? 0, k = dial(m).includes(steps) ? steps : 4;
+    await begin({ ...episode, switches: [...episode.switches.filter((s) => s.move < at), { move: at, method: m, steps: k }] }, at, `Back to move ${at}. ${NAMES[m]} takes over from there.`);
+  }
+  async function copy(): Promise<void> {
+    const link = writeLink(episode); history.replaceState(null, '', link);
+    try { await navigator.clipboard.writeText(location.href); say('Copied. The link plays this episode again, with everything you did in it.'); } catch { say('The address of this page is now a link to this episode.'); }
+  }
+  /** Opens what the address asks for, or the page's own first episode when it asks for nothing or for something broken. */
+  function open(): void {
+    if (!location.hash) { void begin(); return; }
+    const read = readLink(location.hash);
+    if (read.ok) void begin(read.episode, 0, 'An episode from a link.'); else void begin(undefined, 0, `${read.says} Here is another episode.`);
+  }
+  addEventListener('hashchange', open);
+  const reachOf = (e: PointerEvent) => (e.pointerType === 'mouse' ? LOOK.reach.mouse : LOOK.reach.finger);
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !player || !canTouch() || held) return;
+    const [x, y] = view.at(e), found = under(player.shown, x, y, reachOf(e)); if (!found) return;
+    e.preventDefault(); player.finish(); held = { ...lift(player.run.world, found.body), x, y, dx: found.dx, dy: found.dy };
+    canvas.setPointerCapture(e.pointerId); wake();
+  });
+  canvas.addEventListener('pointermove', (e) => { const [x, y] = view.at(e); if (held && canvas.hasPointerCapture(e.pointerId)) { held.x = x; held.y = y; draw(); } else if (!held && e.pointerType === 'mouse') canvas.classList.toggle('grab', !!player && canTouch() && !!under(player.shown, x, y, LOOK.reach.mouse)); });
+  canvas.addEventListener('pointerup', (e) => { if (held && canvas.hasPointerCapture(e.pointerId)) drop(); });
+  canvas.addEventListener('pointercancel', () => { held = null; wake(); });
+  // A finger on a thing moves it. A finger anywhere else scrolls the page.
+  canvas.addEventListener('touchstart', (e) => { const t = e.touches[0]; if (t && player && canTouch() && under(player.shown, ...view.at(t), LOOK.reach.finger)) e.preventDefault(); }, { passive: false });
   /** Another method, or another number of steps, from the next move on. */
   async function change(m: Method, k: number): Promise<void> {
     const mine = ++asked;
     if (!await fetchFor(m) || mine !== asked) { refresh(); return; }
     method = m; steps = k;
-    if (player && player.phase !== 'over') { episode.switches.push({ move: player.run.move, method, steps }); if (player.phase === 'thinking') player.again(false); say(`${NAMES[method]} takes over at move ${player.run.move}.`); refresh(); wake(); } else void begin();
+    if (player && player.phase !== 'over') { const now = player.run.move; write(episode, null, now); if (episode.changes.length + episode.switches.length >= MOST_CHANGES) { say('This episode holds as many changes as a link can carry. Start another to go on.'); ({ method, steps } = player.run); refresh(); return; } episode.switches.push({ move: now, method, steps }); if (player.phase === 'thinking') player.again(false); say(`${NAMES[method]} takes over at move ${player.run.move}.`); refresh(); wake(); } else void begin();
   }
 
   // Time. Nothing runs while the page is hidden, or while nothing on it changes.
@@ -106,20 +174,21 @@ export function roomMode(root: HTMLElement): void {
   function frame(now: number): void {
     running = 0; const ms = before ? now - before : 0; before = now;
     if (!player || document.hidden) return;
-    if (player.phase === 'over') { rested += ms; if (pace !== 'step' && rested > (last?.success ? LOOK.after : LOOK.afterMiss)) { number = (number + 1) % MANY; void begin(); return; } } else player.tick(ms);
+    if (player.phase === 'over') { rested += ms; if (pace !== 'step' && rested > (last?.success ? LOOK.after : LOOK.afterMiss)) { next(); return; } } else if (!held) player.tick(ms);
     draw();
+    if (held) return;
     if (!player.waits || (player.phase === 'over' && pace !== 'step')) running = requestAnimationFrame(frame);
   }
   function wake(): void { if (!running) { before = 0; running = requestAnimationFrame(frame); } }
   function draw(): void {
     if (!player) return;
-    const { run, origin, phase } = player, w = player.shown, plan = run.plan;
-    view.draw(w, plan && phase !== 'over' ? (pen) => drawFan(pen, { plan, steps: run.steps, carries: run.episode.carries, formed: pace === 'step' && phase === 'thinking' && player!.waits ? Number(scrub.value) : player!.formed, carried: player!.carried, x: origin[0], y: origin[1] }) : undefined);
+    const { run, origin, phase } = player, w = held ? withHeld(run.world, held) : player.shown, plan = run.plan;
+    view.draw(w, plan && phase !== 'over' && !held ? (pen) => drawFan(pen, { plan, steps: run.steps, carries: run.episode.carries, formed: pace === 'step' && phase === 'thinking' && player!.waits ? Number(scrub.value) : player!.formed, carried: player!.carried, x: origin[0], y: origin[1] }) : undefined);
     drawn++;
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
   new ResizeObserver(() => draw()).observe(canvas);
   calm.addEventListener('change', () => { if (player) player.hold = calm.matches ? 0 : LOOK.hold; });
-  Object.defineProperty(globalThis, 'robotSchool', { configurable: true, get: (): Probe | null => player && { world: player.run.world.slice(), phase: player.phase, move: player.run.move, method: player.run.method, steps: player.run.steps, lesson, layout: episode.layout, candidates: player.run.plan?.fan ? player.run.plan.fan.length / SPEC.policy.outputs / (player.run.steps + 1) : 1, drawn, ended, last, ms: thought.ms } });
-  void begin();
+  Object.defineProperty(globalThis, 'robotSchool', { configurable: true, get: (): Probe | null => player && { world: player.run.world.slice(), phase: player.phase, move: player.run.move, method: player.run.method, steps: player.run.steps, lesson, layout: episode.layout, candidates: player.run.plan?.fan ? player.run.plan.fan.length / SPEC.policy.outputs / (player.run.steps + 1) : 1, drawn, ended, last, ms: thought.ms, why: thought.why, changes: episode.changes.length, link: writeLink(episode) } });
+  open();
 }

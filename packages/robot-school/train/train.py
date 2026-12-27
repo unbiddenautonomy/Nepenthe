@@ -66,22 +66,19 @@ def input_rows(plan, level, seen):
                       torch.zeros(n, INPUTS - SEEN_FROM - SEEN)], 1)
 
 
-def turned(seen, plans, draw, any_way):
-    """The same rows on a table that is turned and perhaps mirrored, a different way for each row. Its things are
-    symmetrical, so what was right before is right after. By quarter turns that is exact. Rows with a spoon are told as
-    the spoon lies, so turning changes only what they say of the table. The others may be turned by any angle, which is
-    exact away from the walls, and that is where nearly every row is."""
-    n, spoon = len(seen), seen[:, [SPEC['seen_spoon']]] > 0
-    quarter = torch.randint(0, 4, (n, 1), generator=draw) * math.pi / 2
-    angle = torch.where(spoon, quarter, torch.rand(n, 1, generator=draw) * 2 * math.pi) if any_way else quarter
-    flip = torch.randint(0, 2, (n, 1), generator=draw) * 2.0 - 1
-    turn = torch.cos(angle), torch.sin(angle)
-    stay = torch.where(spoon, 1.0, turn[0]), torch.where(spoon, 0.0, turn[1])
-    seen, plans = seen.clone(), plans.clone()
-    for rows, at, (c, s) in ((seen, SPEC['seen_pairs'], stay), (seen, SPEC['seen_table_pairs'], turn), (plans, range(0, OUTPUTS, 2), stay)):
-        at, down = list(at), [i + 1 for i in at]
-        x, y = rows[:, at], rows[:, down] * flip
-        rows[:, at], rows[:, down] = c * x - s * y, s * x + c * y
+def turned(seen, plans, draw):
+    """The same rows on a table that is turned by quarters and perhaps mirrored, a different way for each row. Its things
+    are symmetrical, so what was right before is right after. Rows are told as the fingertip faces, so turning changes
+    only what they say of the table."""
+    n = len(seen)
+    angle, flip = torch.randint(0, 4, (n, 1), generator=draw) * math.pi / 2, torch.randint(0, 2, (n, 1), generator=draw) * 2.0 - 1
+    c, s, seen, plans = torch.cos(angle), torch.sin(angle), seen.clone(), plans.clone()
+    for rows, at in ((seen, SPEC['seen_pairs']), (seen, SPEC['seen_table_pairs']), (plans, range(0, OUTPUTS, 2))):
+        rows[:, [i + 1 for i in at]] *= flip
+    at = SPEC['seen_table_pairs']
+    down = [i + 1 for i in at]
+    x, y = seen[:, at], seen[:, down]
+    seen[:, at], seen[:, down] = c * x - s * y, s * x + c * y
     seen[:, SPEC['seen_mirrored']] *= flip
     return seen, plans
 
@@ -101,7 +98,7 @@ def example(method, plan, seen, kept, draw, early=1.0):
     return input_rows(mixed, 100 * t, seen), plan if method == 'flow' else plan - noise
 
 
-def train(seen, plans, method, seed, steps, kinds=None, hidden=SPEC['hidden'], batch=256, rate=1e-3, decay=0.999, turn='any', early=1.0, muon=0.0, say=print):
+def train(seen, plans, method, seed, steps, kinds=None, hidden=SPEC['hidden'], batch=256, rate=1e-3, decay=0.999, turn=True, early=1.0, muon=0.0, say=print):
     torch.manual_seed(seed)
     draw, kept = torch.Generator().manual_seed(seed), kept_signal()
     net, best = Net(hidden), Net(hidden)
@@ -114,7 +111,7 @@ def train(seen, plans, method, seed, steps, kinds=None, hidden=SPEC['hidden'], b
     total = 0.0
     for step in range(steps):
         i = torch.cat([pile[torch.randint(0, len(pile), (batch // len(piles) + (n < batch % len(piles)),), generator=draw)] for n, pile in enumerate(piles)])
-        now, then = turned(seen[i], plans[i], draw, turn == 'any') if turn else (seen[i], plans[i])
+        now, then = turned(seen[i], plans[i], draw) if turn else (seen[i], plans[i])
         x, want = example(method, then, now, kept, draw, early)
         loss = ((net(x) - want) ** 2).mean()
         for o in opts:
@@ -163,7 +160,6 @@ def main():
     ask.add_argument('--seed', type=int, default=0)
     ask.add_argument('--steps', type=int, default=30000)
     ask.add_argument('--hidden', type=int, default=SPEC['hidden'])
-    ask.add_argument('--turn', choices=('any', 'quarter', 'none'), default='any', help='how rows are turned and mirrored')
     ask.add_argument('--early', type=float, default=1.0, help='how much more often the early, noisy times are drawn: 1 is evenly')
     ask.add_argument('--plain-draw', action='store_true', help='draw every row equally often, for comparing')
     ask.add_argument('--batch', type=int, default=256)
@@ -177,7 +173,7 @@ def main():
     torch.set_num_threads(a.threads)
     head, seen, plans, kinds = read_rows(a.rows)
     began = time.time()
-    net = train(seen, plans, a.method, a.seed, a.steps, None if a.plain_draw else kinds, a.hidden, turn='' if a.turn == 'none' else a.turn, early=a.early, batch=a.batch, rate=a.rate, muon=a.muon)
+    net = train(seen, plans, a.method, a.seed, a.steps, None if a.plain_draw else kinds, a.hidden, early=a.early, batch=a.batch, rate=a.rate, muon=a.muon)
     trained = {'rows': head['name'], 'demos': head['demos'], 'seed': a.seed, 'steps': a.steps, 'minutes': round((time.time() - began) / 60, 2), 'machine': a.machine}
     save(a.out, net, a.method, trained)
     if a.full:

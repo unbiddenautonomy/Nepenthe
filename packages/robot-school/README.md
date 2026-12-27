@@ -9,7 +9,7 @@ A small policy pushes a thali and a spoon into place on a tray, and the visitor 
 | `train` | `train.py` trains the one network by any of the three rules, on rows that the room's own code wrote. Python never runs the table |
 | `golden` | Where twelve pushed-about tables end, and twenty episodes of each method, to the bit. A change to the arithmetic fails a check |
 | `public/weights` | The networks that ship, one file for each method |
-| `room` | The page. `player.ts` plays an episode against the clock, and `fan.ts` draws the plans that are weighed. `?record` opens the tool a person teaches with, and `?bench` measures a device |
+| `room` | The page. `player.ts` plays an episode against the clock, and `fan.ts` draws the plans that are weighed, and `hand.ts` is what a visitor's hand does. `?record` opens the tool a person teaches with, and `?bench` measures a device |
 | `scripts` | `check-rules.ts` stops a clock, unseeded random numbers, or a maths function that devices round differently from entering an episode. It also stops a command that tunes from reading the test's layouts |
 | `tests` | Node's test runner. `npm test` |
 
@@ -49,7 +49,8 @@ It needs no GPU. `spec.json` carries every number that Python needs, and a test 
 - **The tray** is one piece, turned by up to 15 degrees, and objects start clear of both outlines and at least 0.08 from a wall, so the fingertip can get behind them.
 - **A demonstration ends** when everything has been in place for five moves, and those five are kept.
 - **The head-on layouts** come from teaching layouts 10,000 to 49,999, which nothing is taught on. The checking range holds too few with room for a tumbler dead ahead.
-- **What the policy sees** is 41 numbers told from the fingertip, and turned to lie along the spoon when there is one. The plan began with 29 places on the table and allowed this change if the learning check needed it. The plan it writes is told the same way.
+- **What the policy sees** is 46 numbers told from the fingertip, and turned to face whatever is nearest to it. Before that turn, it walked straight into a tumbler that stood dead ahead in 40% of a sample of layouts, and after it in 7%. The plan began with 29 places on the table and allowed this change if the learning check needed it. The plan it writes is told the same way.
 - **The time** is 16 numbers and not 32, to make room for those.
 - **Diffusion** uses Diffusion Policy's own schedule, a squared cosine, and not evenly rising noise.
-- **Training rows** stop where everything first lies in place, are turned and mirrored as the table allows, and every kind of row is drawn equally often: pushing each thing, the spoon's last stretch, walking, and walking near the tumbler.
+- **Training rows** stop where everything first lies in place, are turned and mirrored as the table allows, and every kind of row is drawn equally often: pushing each thing, the spoon's last stretch, walking, and having the tumbler in the way.
+- **Corrections.** Half of the demonstrations begin with the policy that was taught so far. The planner takes its hand and shows how to go on, as in DAgger and HG-DAgger. The policy's own moves are never learned from. `npm run teach` does the whole of it.

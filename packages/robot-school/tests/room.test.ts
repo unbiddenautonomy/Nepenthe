@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { episodeOf, play, type Outcome } from '../core/episode.ts';
 import { planner } from '../core/planner.ts';
-import { AT } from '../core/world.ts';
+import { MOST_CHANGES, readLink, writeLink } from '../core/link.ts';
+import { LESSONS } from '../core/spec.ts';
+import { gap, shapesOn, wallGap } from '../core/shapes.ts';
+import { takeAway } from '../core/task.ts';
+import { stream } from '../core/rng.ts';
+import { inTheWay, lift, putDown, under, withHeld, write } from '../room/hand.ts';
+import { AT, fingerprintOf, present, snapshot } from '../core/world.ts';
 import { Player, type Why } from '../room/player.ts';
 
 test('the page plays the episode that Node plays, however uneven its clock, and only shows what has happened', () => {
@@ -19,4 +25,37 @@ test('step by step the table waits at each plan, and a switch of method plans ag
   player.tick(200); assert.ok(!player.waits); player.tick(200); assert.ok(player.waits); player.tick(200); assert.equal(player.run.move, 0);
   episode.switches.push({ move: 0, method: 'planner', steps: 8 }); player.again(false); assert.equal(player.run.steps, 8); assert.deepEqual(whys, ['the episode began', 'the method changed']);
   player.tick(400); player.go(); for (let i = 0; i < 20; i++) player.tick(100); assert.equal(player.run.move, 8); assert.ok(player.waits);
+});
+
+test('a thousand random drags leave nothing overlapping, and every episode plays again from its link', () => {
+  const next = stream(8), hold: ('thali' | 'spoon' | 'tumbler')[] = ['thali', 'spoon', 'tumbler']; let drags = 0;
+  for (let n = 0; drags < 1000; n++) {
+    const episode = episodeOf({ lesson: LESSONS[n % 4]!, layout: 100000 + (n % 400), method: 'planner' }), player = new Player(episode, () => planner, 'live', 0, 1);
+    while (player.phase !== 'over') {
+      const { world, move } = player.run;
+      if (!player.run.over && next() < 0.12 && episode.changes.length < MOST_CHANGES) {
+        const body = hold[Math.floor(next() * 3)]!; player.finish(); drags++;
+        const change = present(world, body) ? (body === 'tumbler' && next() < 0.3 ? takeAway(move) : putDown(world, move, { ...lift(world, body), x: next(), y: next(), dx: 0, dy: 0 })) : body === 'tumbler' ? putDown(world, move, { body, x: inTheWay(world)[0], y: inTheWay(world)[1], cos: 1, sin: 0, dx: 0, dy: 0 }) : null;
+        if (write(episode, change, move)) {
+          player.again(true); const now = shapesOn(player.run.world).map(([, shape]) => shape);
+          now.forEach((a, i) => { assert.ok(wallGap(a) > -0.001); now.slice(i + 1).forEach((b) => assert.ok(gap(a, b) > -0.001, 'nothing overlaps')); }); assert.ok(player.run.world.every(Number.isFinite));
+        }
+      }
+      player.tick(100);
+    }
+    const read = readLink(writeLink(episode)); assert.ok(read.ok); assert.deepEqual(play(read.episode, planner), player.run.outcome());
+  }
+});
+
+test('the same moment: a player that begins at a move has the very table that the first one had there', () => {
+  const episode = episodeOf({ lesson: 'D', layout: 100310, method: 'planner' }), first = new Player(episode, () => planner, 'live', 0, 1);
+  while (first.run.move < 21) first.tick(50); first.finish(); const { world, move } = first.run; assert.ok(write(episode, putDown(world, move, { ...lift(world, 'spoon'), x: 0.8, y: 0.2, dx: 0, dy: 0 }), move)); first.again(true);
+  const then = fingerprintOf(first.run.world), again = new Player({ ...episode, switches: [{ move, method: 'planner', steps: 8 }] }, () => planner, 'live', 0, 30, {}, move);
+  assert.equal(fingerprintOf(again.run.world), then); assert.equal(again.run.move, move); assert.equal(again.run.steps, 8);
+});
+
+test('a hand takes the nearest thing under it, and nothing moves until it lets go', () => {
+  const { world } = new Player(episodeOf({ lesson: 'D', layout: 100310, method: 'planner' }), () => planner, 'live', 0, 1).run, before = snapshot(world), x = world[AT.tumbler + 1]!, y = world[AT.tumbler + 2]!;
+  const held = under(world, x + 0.01, y, 0.004)!; assert.equal(held.body, 'tumbler'); assert.equal(under(world, world[AT.finger]!, world[AT.finger + 1]!, 0.001), null);
+  const shown = withHeld(world, { ...held, x: 0.5, y: 0.5 }); assert.ok(Math.abs(shown[AT.tumbler + 1]! - 0.49) < 1e-9); assert.deepEqual(world, before);
 });

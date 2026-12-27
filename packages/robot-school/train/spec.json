@@ -1,5 +1,5 @@
 {
- "spec": "8b4489df",
+ "spec": "f517c1e9",
  "seen_from": 48,
  "seen_pairs": [
   0,
@@ -16,19 +16,19 @@
   22,
   24,
   26,
-  28
+  28,
+  30
  ],
  "seen_table_pairs": [
-  30,
   32,
-  34
+  34,
+  36
  ],
  "seen_mirrored": [
-  37
+  39
  ],
- "seen_spoon": 39,
  "sees": 2,
- "seen": 41,
+ "seen": 46,
  "plans": 16,
  "carries": 8,
  "candidates": 30,

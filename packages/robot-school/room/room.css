@@ -20,10 +20,11 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--go); outl
 .bench td:not(:first-child) { white-space: nowrap; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .room { display: grid; grid-template-columns: minmax(0, min(calc(100vh - 100px), 62vw)) minmax(300px, 1fr); gap: 32px; padding: 24px; max-width: 1400px; margin: auto; }
-.room h1 { font-size: 26px; line-height: 1.2; margin: 0 0 16px; } .room .table { cursor: default; } .room .says { min-height: 1.5em; margin: 12px 0 0; font-size: 17px; }
+.room h1 { font-size: 26px; line-height: 1.2; margin: 0 0 16px; } .room .table { cursor: default; touch-action: auto; } .room .table.grab { cursor: grab; } .room .says { min-height: 1.5em; margin: 12px 0 0; font-size: 17px; }
 .choices { border: 0; padding: 0; margin: 0 0 18px; min-width: 0; } .choices legend, .layout > label, .stepper > label { color: var(--soft); font-size: 14px; padding: 0; margin-bottom: 6px; display: block; }
 .choices div { display: flex; flex-wrap: wrap; gap: 6px; } .choices label { position: relative; } .choices input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .choices span { display: block; min-height: 44px; min-width: 44px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; text-align: center; } .choices input:checked + span { border-color: var(--ink); background: var(--ink); color: var(--bg); } .choices input:focus-visible + span { outline: 3px solid var(--go); outline-offset: 2px; } .choices:disabled { opacity: 0.45; }
 .stepper { display: grid; gap: 6px; margin-bottom: 18px; } .stepper[hidden], .choices[hidden] { display: none; } .stepper input { width: 100%; min-height: 32px; accent-color: var(--go); } .stepper button { justify-self: start; } .stepper output { font-size: 14px; }
 .layout input { font: inherit; width: 6em; padding: 10px; min-height: 44px; border: 1px solid var(--soft); border-radius: 8px; background: none; color: inherit; }
 @media (max-width: 760px) { .room { grid-template-columns: minmax(0, 1fr); padding: 0 0 24px; gap: 12px; } .room .table { border-radius: 0; } .room .says { padding: 0 16px; } .room .controls { padding: 0 16px; } }
+.room .row { margin-bottom: 18px; } .same p { color: var(--soft); font-size: 14px; margin: 0 0 6px; } .keys summary { min-height: 44px; padding: 10px 0; cursor: pointer; }

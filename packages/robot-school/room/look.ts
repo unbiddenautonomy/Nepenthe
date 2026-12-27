@@ -9,7 +9,9 @@ export const LOOK = {
   line: 0.0035, dash: [0.012, 0.009] as const,
   /** The thinking view: the plans that are weighed and the one that is taken, how faint, and how many moves the others take to fade. */
   fan: { others: '#5b4fc4', taken: '#d9622b', faint: 0.28, thin: 0.0026, thick: 0.007, fades: 5 },
-  /** How long the table is held while a plan forms, in thousandths of a second. And how long at the slower pace, where the visitor steps. */
+  /** How near a hand has to be to take hold of a thing, and how far an arrow key moves one. */
+  reach: { mouse: 0.004, finger: 0.03 }, nudge: 0.03,
+  /** How long the table is held while a plan forms, in thousandths of a second. */
   hold: 250,
   /** Record mode: how near the pointer has to come to take hold of the fingertip, and how far it then moves to begin. */
   take: 0.045, begin: 0.008,

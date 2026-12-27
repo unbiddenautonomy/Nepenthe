@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { play, episodeOf } from '../core/episode.ts';
 import { bench, plainDense } from '../core/kernel.ts';
 import { start } from '../core/layout.ts';
-import { FIRST, fromNet, HAS_SPOON, MIRRORED, observe, PAIRS, SEEN, TABLE_PAIRS, toNet } from '../core/observe.ts';
+import { facing, FIRST, fromNet, MIRRORED, observe, PAIRS, SEEN, TABLE_PAIRS, toNet } from '../core/observe.ts';
 import { levelsFor, Policy, readWeights } from '../core/policy.ts';
 import { gaussians } from '../scripts/made-up.ts';
 import { SPEC, SPEC_HASH } from '../core/spec.ts';
@@ -18,7 +18,7 @@ test('the kernel that ships is the one that is written, and train/spec.json is t
   assert.equal(readFileSync(new URL('../core/kernel-bytes.ts', import.meta.url), 'utf8'), await kernelText());
   assert.equal(readFileSync(new URL('../train/spec.json', import.meta.url), 'utf8'), specJson());
   assert.ok(FIRST + SEEN <= SPEC.policy.inputs);
-  assert.equal(2 * (PAIRS.length + TABLE_PAIRS.length) + 2 + 3, SEEN);
+  assert.equal(2 * (PAIRS.length + TABLE_PAIRS.length) + 2 + 6, SEEN);
 });
 
 test('the fast kernel and its plain twin agree to the bit on 1,000 random layers', () => {
@@ -47,12 +47,14 @@ test('every method plays the same episode with the fast arithmetic and the plain
 test('what the policy sees: everything from the fingertip, and nothing where nothing is', () => {
   const now = start('B', 3), before = now.slice(), row = new Float32Array(SEEN), again = new Float32Array(SEEN); before[AT.finger]! -= 0.05;
   observe(before, now, row);
-  const near = (i: number, want: number) => assert.ok(Math.abs(row[i]! - want) < 1e-6, `number ${i} is ${row[i]}, not ${want}`);
-  near(0, 0.5); near(2, 3 * (now[AT.thali + 1]! - now[AT.finger]!)); near(10, 3 * (now[AT.tumbler + 1]! - now[AT.finger]!)); near(14, 3 * (now[AT.thaliGoal]! - now[AT.thali + 1]!));
-  for (const i of [6, 7, 8, 9, 16, 17, 18, 19, 20, 21, 26, 27, 30, 31, 34, 35, 36, 37]) assert.equal(row[i], 0, 'no spoon'); assert.deepEqual([...row.slice(38)], [1, 0, 1]);
+  // Lengths, because the numbers are told as the fingertip faces.
+  const far = (i: number, want: number) => assert.ok(Math.abs(Math.hypot(row[i]!, row[i + 1]!) - want) < 1e-6, `pair ${i} is ${Math.hypot(row[i]!, row[i + 1]!)} long, not ${want}`), way = (x: number, y: number) => 3 * Math.hypot(now[x]! - now[y]!, now[x + 1]! - now[y + 1]!);
+  far(0, 0.5); far(2, way(AT.thali + 1, AT.finger)); far(10, way(AT.tumbler + 1, AT.finger)); far(14, way(AT.thaliGoal, AT.thali + 1)); far(32, 1);
+  const { nearest } = facing(now), ahead = nearest === 0 ? 2 : 10; assert.ok(row[ahead]! > 0 && Math.abs(row[ahead + 1]!) < 1e-6, 'what is nearest lies straight ahead');
+  for (const i of [6, 7, 8, 9, 16, 17, 18, 19, 20, 21, 22, 23, 28, 29, 36, 37, 38, 39]) assert.equal(row[i], 0, 'no spoon'); assert.deepEqual([...row.slice(40)], [1, 0, 1, nearest === 0 ? 1 : 0, 0, nearest === 2 ? 1 : 0]);
   // The same scene a little further along looks the same, but for where on the table it is.
   for (const w of [before, now]) for (const at of [AT.finger, AT.thali + 1, AT.tumbler + 1, AT.thaliGoal]) w[at]! += 0.0625;
-  observe(before, now, again); for (let i = 0; i < SEEN; i++) if (i !== 32) assert.ok(Math.abs(row[i]! - again[i]!) < 1e-6, `number ${i}`);
+  observe(before, now, again); for (let i = 0; i < SEEN; i++) if (i !== 34) assert.ok(Math.abs(row[i]! - again[i]!) < 1e-6, `number ${i}`);
 });
 
 test('a table that is turned or mirrored is seen as training turns its rows, and a plan comes back from the network as it went in', () => {
@@ -63,7 +65,7 @@ test('a table that is turned or mirrored is seen as training turns its rows, and
     const other = (w: Float64Array) => { const o = w.slice(); for (const at of [AT.finger, AT.thali + 1, AT.spoon + 1, AT.tumbler + 1, AT.thaliGoal, AT.spoonGoal]) turn(o, at, 0.5); for (const at of [AT.spoon + 3, AT.spoonGoal + 2]) turn(o, at, 0); return o; };
     const want = new Float32Array(SEEN), got = new Float32Array(SEEN), wantPlan = new Float32Array(32), gotPlan = new Float32Array(32), turnedPlan = plan.slice(), back = new Float32Array(32); for (let i = 0; i < 32; i += 2) turn(turnedPlan, i, 0.5);
     observe(before, now, want); toNet(now, plan, wantPlan); fromNet(now, wantPlan, back); observe(other(before), other(now), got); toNet(other(now), turnedPlan, gotPlan);
-    const stays = want[HAS_SPOON] === 1; quarter(want, PAIRS, swap && !stays, down); quarter(want, TABLE_PAIRS, swap, down); quarter(wantPlan, Array.from({ length: 16 }, (_, k) => 2 * k), swap && !stays, down); for (const i of MIRRORED) want[i]! *= down;
+    quarter(want, PAIRS, false, down); quarter(want, TABLE_PAIRS, swap, down); quarter(wantPlan, Array.from({ length: 16 }, (_, k) => 2 * k), false, down); for (const i of MIRRORED) want[i]! *= down;
     want.forEach((v, i) => assert.ok(Math.abs(v - got[i]!) < 1e-5, `${lesson} ${swap} ${down}: number ${i}`)); wantPlan.forEach((v, i) => assert.ok(Math.abs(v - gotPlan[i]!) < 1e-5)); back.forEach((v, i) => assert.ok(Math.abs(v - plan[i]!) < 1e-6));
   }
 });

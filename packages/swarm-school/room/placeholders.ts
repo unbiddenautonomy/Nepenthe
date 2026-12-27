@@ -32,6 +32,8 @@ export const TIME = {
   counters: 250,
   /** Milliseconds that the button says a link was copied. */
   copied: 2000,
+  /** Milliseconds between two generations of a recorded lesson. */
+  between: 500,
 } as const;
 /** The racers' names: their size in pixels, and how far over its creature each one stands. */
 export const NAME = { size: 14, mine: 10, house: 28 } as const;
@@ -46,5 +48,5 @@ export const FLOOR_NAMES: Record<FloorKind, string> = { flat: 'Flat', tilt: 'Til
 export const SWARMS = [256, 1024, 4096, 16384] as const;
 /** The seed of the opening run. A typical one: at 256 creatures it walks after 25 generations, the middle of seeds 1 to 20. */
 export const SEED = 7;
-/** How see-through a creature of the crowd is made as the swarm grows, so that a large one is still a cloud. */
-export const fade = (alpha: number, creatures: number): number => Math.max(0.02, alpha * Math.min(1, SWARMS[0] / creatures));
+/** How see-through a creature of the crowd is made as the swarm grows, so that a large one is still a cloud and a small one can be seen. */
+export const fade = (alpha: number, creatures: number): number => Math.max(0.02, alpha * Math.min(2.5, SWARMS[0] / creatures));

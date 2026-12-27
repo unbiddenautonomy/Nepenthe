@@ -13,6 +13,22 @@ import { BUDGET, type Budget } from './budget.ts';
 const { dt, tick, episode } = SPEC.world;
 /** The replay runs a little faster than life: 5 steps at 60 frames a second. It never hurries to catch up. */
 export const WATCH = { speed: 1.2, atOnce: 2 * tick } as const;
+/** Turns the frames that pass into steps at watching speed, in whole brain ticks. A replay, a recording and a race each have one. */
+export class Pace {
+  #last = 0; #owed = 0;
+  /** The steps that are due at `now`, a frame's own time, and no more than `left`. */
+  due(now: number, left: number): number {
+    if (this.#last) this.#owed = Math.min(WATCH.atOnce, this.#owed + ((now - this.#last) * WATCH.speed) / (1000 * dt));
+    this.#last = now;
+    const steps = Math.min(left, tick * Math.floor(this.#owed / tick));
+    this.#owed -= steps;
+    return steps;
+  }
+  /** Time passes without anybody watching. */
+  rest(): void { this.#last = 0; }
+  /** From the start again. */
+  again(): void { this.#owed = 0; }
+}
 /** The most creatures that are replayed and drawn. */
 export const SHOWN = 4096;
 
@@ -83,6 +99,7 @@ interface Proof { generation: number; learner: Float32Array | null; replay: Floa
 type Phase = 'make' | 'run' | 'read' | 'move';
 
 export class Lesson {
+  readonly recorded = false;
   planner = new Planner(1);
   /** Creature-steps that the learner has been sent. */
   work = 0;
@@ -97,7 +114,7 @@ export class Lesson {
   #checkpoints = new Map<number, Float32Array>(); #floors: Laid[]; #under: Ground | null = null;
   /** The learner's scores for each generation that can be rebuilt, so that a rebuilt one is proven too. */
   #scored = new Map<number, Float32Array>(); #proof: Proof | null = null; #shown = 0;
-  #last = 0; #owed = 0; #asked: number | null = null;
+  #pace = new Pace(); #asked: number | null = null;
 
   /** `open` makes both swarms on a new device. It is told how many were lost, and may answer with the twin. */
   constructor(open: (losses: number) => Promise<Pair>, setup: Setup) {
@@ -117,10 +134,10 @@ export class Lesson {
   }
 
   async start(): Promise<void> { await this.#begin(); this.play(); }
-  play(): void { this.playing = true; this.#last = 0; }
+  play(): void { this.playing = true; this.#pace.rest(); }
   pause(): void { this.playing = false; }
   /** The page was hidden or shown again. Learning carries on only if it was playing. */
-  hide(hidden: boolean): void { this.hidden = hidden; this.#last = 0; }
+  hide(hidden: boolean): void { this.hidden = hidden; this.#pace.rest(); }
   get floors(): readonly Laid[] { return this.#floors; }
   /** The floor of generation g. */
   floorOf(g: number): Laid { return this.#floors.findLast((f) => f.from <= g)!; }
@@ -137,23 +154,19 @@ export class Lesson {
   /** Sends one frame's work. `now` is the frame's own time, in milliseconds. */
   frame(now: number): void {
     if (!this.playing || this.hidden || !this.#pair) return;
-    const passed = this.#last ? now - this.#last : 0; this.#last = now;
     this.planner.frame();
-    try { this.#replay(this.#pair, passed); while (this.#learn(this.#pair)); } catch (e) { this.trouble = e as Error; this.playing = false; }
+    try { this.#replay(this.#pair, now); while (this.#learn(this.#pair)); } catch (e) { this.trouble = e as Error; this.playing = false; }
   }
 
-  #replay({ replay }: Pair, passed: number): void {
+  #replay({ replay }: Pair, now: number): void {
     if (this.#asked !== null) {
       const from = this.#asked, brain = this.#checkpoints.get(from)!; this.#asked = null;
       replay.setMiddle(brain); replay.setGround(this.floorOf(from + 1).ground); this.#send('perturb', replay, this.#shown, 1, () => replay.perturb(from + 1)); replay.reset();
       this.#show(from + 1);
     }
-    const showing = this.showing;
-    if (!showing || showing.at >= episode || this.planner.behind) return;
-    this.#owed = Math.min(WATCH.atOnce, this.#owed + (passed * WATCH.speed) / (1000 * dt));
-    const steps = Math.min(episode - showing.at, tick * Math.floor(this.#owed / tick));
-    if (!steps) return;
-    this.#owed -= steps; showing.at += steps; this.#send('show', replay, this.#shown, steps, () => replay.step(steps));
+    const { showing } = this, steps = this.#pace.due(now, showing && !this.planner.behind ? episode - showing.at : 0);
+    if (!showing || !steps) return;
+    showing.at += steps; this.#send('show', replay, this.#shown, steps, () => replay.step(steps));
     const proof = this.#proof;
     if (showing.at === episode && proof) replay.scores().then((scores) => { proof.replay = scores; this.#compare(proof); }, () => {});
   }
@@ -197,7 +210,7 @@ export class Lesson {
     go(); to.spent = null;
   }
   #keep(g: number): void { const life = this.#life; void this.#pair!.learner.middle().then((brain) => { if (life === this.#life) this.#checkpoints.set(g, brain); }, () => {}); }
-  #show(generation: number): void { this.showing = { generation, at: 0 }; this.#proof = { generation, learner: this.#scored.get(generation) ?? null, replay: null }; this.#owed = 0; }
+  #show(generation: number): void { this.showing = { generation, at: 0 }; this.#proof = { generation, learner: this.#scored.get(generation) ?? null, replay: null }; this.#pace.again(); }
   #compare({ generation, learner, replay }: Proof): void {
     if (!learner || !replay) return;
     const a = new Uint32Array(replay.buffer, replay.byteOffset, replay.length), b = new Uint32Array(learner.buffer, learner.byteOffset, replay.length);

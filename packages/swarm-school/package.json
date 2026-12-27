@@ -9,7 +9,7 @@
     "golden": "node scripts/golden.ts",
     "speed": "node ../../tools/swarm/speed.ts",
     "learn": "node ../../tools/swarm/learn.ts",
-    "champion": "node ../../tools/swarm/champion.ts",
+    "zoo": "node ../../tools/swarm/zoo.ts",
     "fuzz": "node ../../tools/swarm/fuzz.ts",
     "floors": "node ../../tools/swarm/floors.ts",
     "parity": "node ../../tools/swarm/parity.ts",

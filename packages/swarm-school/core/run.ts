@@ -33,8 +33,9 @@ export interface Options {
   from?: { generation: number; middle: Float32Array };
   /** Called after each generation. Return false to stop. */
   each?: (g: Generation) => boolean | void;
-  /** Called with each checkpoint's middle brain. */
+  /** Called with each checkpoint's middle brain. `keeps` picks other checkpoints than the usual ones. */
   checkpoint?: (g: number, middle: Float32Array) => void;
+  keeps?: (g: number) => boolean;
 }
 export interface Result {
   generations: Generation[];
@@ -43,7 +44,7 @@ export interface Result {
   middle: Float32Array;
 }
 
-export async function train(engine: Engine, setup: Setup, { generations, untilHalfWalks, slice = SPEC.world.episode, from, each, checkpoint }: Options): Promise<Result> {
+export async function train(engine: Engine, setup: Setup, { generations, untilHalfWalks, slice = SPEC.world.episode, from, each, checkpoint, keeps = keepsCheckpoint }: Options): Promise<Result> {
   const memory = noMemory(), done: Generation[] = [];
   let reached: number | null = null;
   await engine.setup(setup);
@@ -56,7 +57,7 @@ export async function train(engine: Engine, setup: Setup, { generations, untilHa
     const now = sumUp(scores, g, setup.method === 'random' ? memory.best : scores[0]!);
     done.push(now);
     if (reached === null && now.walking >= 0.5) reached = g;
-    if (checkpoint && keepsCheckpoint(g)) checkpoint(g, await engine.middle());
+    if (checkpoint && keeps(g)) checkpoint(g, await engine.middle());
     if (each?.(now) === false || (untilHalfWalks && reached !== null)) break;
   }
   return { generations: done, reached, middle: await engine.middle() };

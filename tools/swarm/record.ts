@@ -7,6 +7,7 @@ import { groundOf, type Floor } from '../../packages/swarm-school/core/ground.ts
 import { fingerprint } from '../../packages/swarm-school/core/rng.ts';
 import { train } from '../../packages/swarm-school/core/run.ts';
 import { specText } from '../../packages/swarm-school/core/spec.ts';
+import { floorName } from '../../packages/swarm-school/zoo/lesson.ts';
 import { CpuEngine } from '../../packages/swarm-school/twin/engine.ts';
 
 /** Everything that decides a run. */
@@ -24,7 +25,6 @@ export interface RunRecord {
 }
 
 export const spec = (): string => fingerprint(specText());
-export const floorName = ({ kind, degrees }: Floor): string => (kind === 'tilt' ? `tilt${degrees}` : kind);
 export const jobName = (j: Job): string => [j.body.id, fingerprint(JSON.stringify([j.body.points, j.body.springs])), floorName(j.floor), j.method, j.brain, j.n, j.generations, j.untilHalfWalks ? 'until' : 'full', j.seed].join('_');
 const short = (n: number) => Number(n.toFixed(4));
 

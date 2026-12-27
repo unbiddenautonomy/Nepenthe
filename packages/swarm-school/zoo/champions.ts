@@ -1,4 +1,5 @@
-/** Trained house creatures. `tools/swarm/champion.ts` writes them, and each is kept as the link that a visitor would share. */
+/** Trained house creatures. `tools/swarm/zoo.ts` writes them, and each is kept as the link that a visitor would share. */
+import type { Body } from '../core/body.ts';
 import { unpackBrain } from '../core/brain.ts';
 import { readLink } from '../core/link.ts';
 import type { Racer } from '../core/race.ts';
@@ -11,9 +12,8 @@ export interface Champion {
 }
 export const champions: Readonly<Record<string, Champion>> = stored;
 
-export function houseRacer(id: string, name: string): Racer {
-  const read = readLink(champions[id]!.link);
-  if (!read.ok || !read.shared.brain) throw new Error(`The stored ${name} cannot be read.`);
-  const { points, springs, brain } = read.shared;
-  return { body: { v: 1, id, name, points, springs }, kind: brain.kind, brain: unpackBrain(brain) };
+export function houseRacer(body: Body): Racer {
+  const read = readLink(champions[body.id]!.link);
+  if (!read.ok || !read.shared.brain) throw new Error(`The stored ${body.name} cannot be read.`);
+  return { body, kind: read.shared.brain.kind, brain: unpackBrain(read.shared.brain) };
 }

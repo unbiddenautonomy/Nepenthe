@@ -1,5 +1,6 @@
 /** Where the learner lives: the visitor's GPU, or the twin in a thread. The rest of the room does not know which. */
 import type { Body } from '../core/body.ts';
+import type { Swarm } from '../core/engine.ts';
 import { frameOf } from '../core/body.ts';
 import { groundOf } from '../core/ground.ts';
 import { brainSize } from '../core/brain.ts';
@@ -31,11 +32,10 @@ export async function openGpu(canvas: HTMLCanvasElement): Promise<Stage | null> 
 }
 type Swarms = Pick<Pair, 'learner' | 'replay' | 'lost'>;
 export const gpuPair = ({ device, pipelines }: Extract<Stage, { kind: 'gpu' }>): Swarms => ({ learner: new GpuEngine(device, pipelines), replay: new GpuEngine(device, pipelines), lost: device.lost });
-export function cpuPair(): Swarms {
-  const thread = new Worker(new URL('../twin/worker.ts', import.meta.url), { type: 'module' }), { learner, replay } = twinPair(thread);
-  learner.dispose = () => thread.terminate();
-  return { learner, replay, lost: new Promise((gone) => thread.addEventListener('error', gone)) };
-}
+const twin = () => { const thread = new Worker(new URL('../twin/worker.ts', import.meta.url), { type: 'module' }), pair = twinPair(thread); pair.learner.dispose = pair.replay.dispose = () => thread.terminate(); return { thread, ...pair }; };
+export function cpuPair(): Swarms { const { thread, learner, replay } = twin(); return { learner, replay, lost: new Promise((gone) => thread.addEventListener('error', gone)) }; }
+/** One swarm on the twin, to play a recorded lesson with. */
+export const player = (): Swarm => twin().replay;
 
 /** Creature-steps a second, from a short run of this body. It takes well under a second. */
 export async function measure({ device, pipelines }: Extract<Stage, { kind: 'gpu' }>, body: Body): Promise<number> {
@@ -47,10 +47,10 @@ export async function measure({ device, pipelines }: Extract<Stage, { kind: 'gpu
   return rate;
 }
 
-/** The swarms this device may be offered, and the one it opens with: the largest that finishes two generations a second in half of every frame. */
-export function swarmsFor(stage: Stage, body: Body, rate: number): { offered: readonly number[]; opening: number } {
+/** The swarms this device may be offered, no larger than the setting file allows, and the one it opens with: the largest that finishes two generations a second in half of every frame. */
+export function swarmsFor(stage: Stage, body: Body, rate: number, most: number): { offered: readonly number[]; opening: number } {
   if (stage.kind === 'cpu') return { offered: [SWARMS[0]], opening: SWARMS[0] };
   const room = roomFor(stage.device, brainSize('network', frameOf(body))) / 2, { episode } = SPEC.world;
-  const offered = SWARMS.filter((n) => n === SWARMS[0] || (n <= room && sliceFor(rate, n) !== null && rate >= n / SPEC.world.dt));
+  const offered = SWARMS.filter((n) => n === SWARMS[0] || (n <= Math.min(room, most) && sliceFor(rate, n) !== null && rate >= n / SPEC.world.dt));
   return { offered, opening: offered.filter((n) => n <= 4096 && (0.48 * rate) / (n * episode) >= 2).at(-1) ?? SWARMS[0] };
 }

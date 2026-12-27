@@ -13,7 +13,7 @@ import { train } from '../../packages/swarm-school/core/run.ts';
 import { CpuEngine } from '../../packages/swarm-school/twin/engine.ts';
 import { candidates } from './candidates.ts';
 import { onEveryCore } from './pool.ts';
-import { floorName } from './record.ts';
+import { floorName } from '../../packages/swarm-school/zoo/lesson.ts';
 
 /** The five floors that the plan's Board scores a flat champion on, and the two steepest that a visitor can set. */
 const OTHERS: readonly Floor[] = [{ kind: 'tilt', degrees: 5 }, { kind: 'tilt', degrees: -5 }, { kind: 'steps' }, { kind: 'gap' }, { kind: 'ice' }, { kind: 'tilt', degrees: 10 }, { kind: 'tilt', degrees: -10 }];

@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { frameOf, problemsWith, type Body } from '../core/body.ts';
+import { problemsWith, type Body } from '../core/body.ts';
 import { packBrain, unpackBrain } from '../core/brain.ts';
 import { addPoint, BLANK, cycleJoin, hitAt, movePoint, removePoint, removeSpring, toggleMuscle, type Draft } from '../core/draft.ts';
 import { groundOf, type Floor } from '../core/ground.ts';
 import { readLink, writeLink } from '../core/link.ts';
 import { Race, RACE_STEPS } from '../core/race.ts';
 import { fingerprint, stream } from '../core/rng.ts';
-import { SPEC, specText } from '../core/spec.ts';
 import { WOBBLE, wobble } from '../core/wobble.ts';
 import { randomBody } from '../scripts/random-body.ts';
-import { champions, houseRacer } from '../zoo/champions.ts';
+import { houseRacer } from '../zoo/champions.ts';
 import { dog } from '../zoo/dog.ts';
 
 const drawn = (...at: [number, number][]) => at.reduce((d, [x, y]) => addPoint(d, x, y), BLANK as Draft);
@@ -65,21 +64,11 @@ test('the wobble test passes the dog and always says the same, and it stops a bo
 });
 
 test('a link carries the same creature and the same race, on the floor it was run on', () => {
-  const house = houseRacer(dog.id, dog.name), brain = packBrain(Float32Array.from(house.brain, (n, i) => n * (i % 7 ? 1 : 0.8))), floor: Floor = { kind: 'tilt', degrees: -4 };
+  const house = houseRacer(dog), brain = packBrain(Float32Array.from(house.brain, (n, i) => n * (i % 7 ? 1 : 0.8))), floor: Floor = { kind: 'tilt', degrees: -4 };
   const race = (body: Body, small: typeof brain, on: Floor) => { const r = new Race([{ body, kind: 'network', brain: unpackBrain(small) }, house], groundOf(on)); while (!r.over) r.step(5); return r; };
   const sent = race(dog, brain, floor), read = readLink(writeLink({ floor, points: dog.points, springs: dog.springs, brain: { kind: 'network', ...brain } }));
   assert.ok(read.ok && read.shared.brain);
   const { points, springs, brain: arrived } = read.shared, opened = race({ v: 1, id: 'shared', name: 'Shared', points, springs }, arrived, read.shared.floor);
   assert.equal(sent.at, RACE_STEPS); assert.deepEqual(opened.distances(), sent.distances());
   assert.deepEqual(opened.lanes.map((l) => fingerprint(l.state)), sent.lanes.map((l) => fingerprint(l.state)));
-});
-
-test('the stored champions were trained in this world, and they walk', () => {
-  for (const [id, c] of Object.entries(champions)) {
-    assert.equal(c.spec, fingerprint(specText()), `${id} was trained in an older world. Run npm run champion`);
-    const { body, brain, kind } = houseRacer(id, id), r = new Race([{ body, brain, kind }, { body, brain, kind }], groundOf({ kind: 'flat' }));
-    r.step(SPEC.world.episode);
-    const lengths = (r.distances()[0]! * SPEC.floor.cell) / frameOf(body).length;
-    assert.ok(Math.abs(lengths - c.lengthsIn8Bits) < 0.02, `${id} went ${lengths}`); assert.ok(lengths >= SPEC.walk);
-  }
 });

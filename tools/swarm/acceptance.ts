@@ -1,8 +1,8 @@
 /**
  * Opens the built room the way a visitor does, once with a software GPU and once with WebGPU switched off.
- * A third visit draws a creature, races it and opens its link.
+ * A third visit draws a creature, races it and opens its link. A fourth finds the learner switched off.
  *   npm run build -w @nepenthe/swarm-school && npm run acceptance -w @nepenthe/swarm-school
- *   --shots <folder> keeps pictures of what it saw, and --visits gpu,cpu,draw picks what to run
+ *   --shots <folder> keeps pictures of what it saw, and --visits gpu,cpu,draw,recorded picks what to run
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,9 +16,9 @@ declare const room: Room;
 /** Counted before the page's own code runs: work given to the GPU, threads started, and messages to them. */
 declare const sent: { gpu: number; threads: number; messages: number };
 
-const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'gpu,cpu,draw' } } });
+const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'gpu,cpu,draw,recorded' } } });
 if (shots) mkdirSync(shots, { recursive: true });
-const home = fileURLToPath(new URL('../../public', import.meta.url)), PATH = '/play/swarm-school/', TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css' };
+const home = fileURLToPath(new URL('../../public', import.meta.url)), PATH = '/play/swarm-school/', TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json' };
 const serve: Serve = (path) => { const file = join(home, path.endsWith('/') ? `${path}index.html` : path); return path.startsWith(PATH) && existsSync(file) ? { type: TYPES[file.split('.').at(-1)!] ?? 'application/octet-stream', body: readFileSync(file) } : path === '/favicon.ico' ? { type: 'image/x-icon', body: '' } : null; };
 
 const watch = () => {
@@ -28,6 +28,8 @@ const watch = () => {
   const { Worker: Thread } = globalThis;
   globalThis.Worker = class extends Thread { constructor(...from: ConstructorParameters<typeof Worker>) { super(...from); counts.threads++; } override postMessage(message: unknown) { counts.messages++; super.postMessage(message); } } as typeof Worker;
 };
+/** Prints each line as it is known, so that a visit that breaks off still leaves the ones before. */
+const says = (who: string) => (ok: boolean, text: string): void => { if (!ok) process.exitCode = 1; console.log(`${ok ? 'pass' : 'FAIL'}  ${who}: ${text}`); };
 /** How much of the field is painted, as a share, and a picture of it. A GPU's canvas can only be read in the same breath as it is drawn. */
 const look = async (page: Page, name: string, flat = true): Promise<number> => {
   const { inked, solid, picture } = await page.evaluate(() => {
@@ -50,8 +52,8 @@ const look = async (page: Page, name: string, flat = true): Promise<number> => {
 const quiet = (page: Page, time: number) => page.evaluate(async (t) => { const before = { ...sent }; await new Promise((go) => setTimeout(go, t)); return sent.gpu === before.gpu && sent.messages === before.messages; }, time);
 
 // A picture is taken well before the end of a replay, because the next one begins with every creature at rest again.
-async function visit(kind: 'gpu' | 'cpu'): Promise<string[]> {
-  const lines: string[] = [], say = (ok: boolean, text: string) => lines.push(`${ok ? 'pass' : 'FAIL'}  ${kind === 'gpu' ? 'Software GPU' : 'No WebGPU'}: ${text}`);
+async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
+  const say = says(kind === 'gpu' ? 'Software GPU' : 'No WebGPU');
   await withBrowser(serve, async (browser, address) => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }), wrong: string[] = [], away: string[] = [];
     page.on('pageerror', (e) => wrong.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
@@ -114,7 +116,7 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<string[]> {
     const swarms = await page.locator('input[name=swarm]').count();
     if (swarms > 1) {
       await page.focus('input[name=swarm]:checked'); await page.keyboard.press('ArrowRight');
-      await page.waitForFunction(() => room.lesson!.generation === 1 && room.lesson!.planner.waiting === 0);
+      await page.waitForFunction(() => { const { lesson } = room; return lesson && !lesson.recorded && lesson.generation === 1 && lesson.planner.waiting === 0; });
       say(true, `the dial offers ${swarms} swarms, and choosing another starts a new one`);
     }
     say(!wrong.length && !away.length, wrong.length || away.length ? `trouble: ${[...wrong, ...away].join(' | ')}` : 'no errors, and nothing was fetched from another site');
@@ -128,17 +130,16 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<string[]> {
         while (performance.now() - from < 8000) { await new Promise((go) => setTimeout(go, 100)); pictures.push({ picture: canvas.toDataURL(), ended: room.lesson!.showing!.at === 1000 }); }
         return { changes: pictures.filter((p, i) => i && p.picture !== pictures[i - 1]!.picture).length, wide: document.documentElement.scrollWidth, walked: room.lesson!.curve.length };
       });
-      say(seen.changes >= 1 && seen.changes <= 6, `with reduced motion the field shows stills: ${seen.changes} pictures in 8 seconds`);
+      say(seen.changes >= 1 && seen.changes <= 3, `with reduced motion the field shows stills: ${seen.changes} pictures in 8 seconds`);
       say(seen.wide <= 390, 'nothing is wider than a phone');
       await look(calm, 'phone');
     }
   }, kind === 'gpu');
-  return lines;
 }
 
 /** Draws a creature with a finger, teaches it, races it, and opens its link somewhere else. Then the same sheet by keyboard alone. */
-async function draws(): Promise<string[]> {
-  const lines: string[] = [], say = (ok: boolean, text: string) => lines.push(`${ok ? 'pass' : 'FAIL'}  Drawing: ${text}`);
+async function draws(): Promise<void> {
+  const say = says('Drawing');
   await withBrowser(serve, async (browser, address) => {
     const open = async (options: Parameters<typeof browser.newPage>[0], hash = '') => {
       const page = await browser.newPage(options); page.on('pageerror', (e) => say(false, e.message));
@@ -188,12 +189,46 @@ async function draws(): Promise<string[]> {
     await press('Enter'); await wide.waitForFunction(() => room.lesson?.curve.length, undefined, { timeout: 30_000 });
     say(/plain spring/.test(joined!) && needs!.startsWith('3 points and 3 springs, 2'), `a triangle is drawn and taught by keyboard: "${joined}" "${needs}"`);
   }, false);
-  return lines;
 }
 
-const began = performance.now(), asked = visits.split(',');
-/** The software GPU takes most of a processor to itself, so the two visits without one share the rest, one after the other. */
-const inTurn = async (...names: string[]) => { const lines: string[] = []; for (const name of names) if (asked.includes(name)) lines.push(...(name === 'draw' ? await draws() : await visit(name as 'gpu' | 'cpu'))); return lines; };
-const lines = (await Promise.all([inTurn('gpu'), inTurn('cpu', 'draw')])).flat();
-console.log([...lines, `${((performance.now() - began) / 1000).toFixed(0)} seconds`].join('\n'));
-process.exitCode = lines.some((l) => l.startsWith('FAIL')) ? 1 : 0;
+/** The room with its learner switched off by the setting file: recorded lessons, no GPU, and a picker in place of the drawing sheet. */
+async function recorded(): Promise<void> {
+  const say = says('Recorded');
+  const off: Serve = (path) => (path === `${PATH}setting.json` ? { type: TYPES['json']!, body: '{ "v": 1, "level": "recorded" }' } : serve(path));
+  await withBrowser(off, async (browser, address) => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); page.on('pageerror', (e) => say(false, e.message));
+    await page.addInitScript(watch); await page.goto(address + PATH); await page.waitForFunction(() => document.querySelector('#play')?.textContent === 'Play');
+    say(!(await page.isVisible('#draw')) && !(await page.isVisible('#watch')) && await page.evaluate(() => room.lesson === null && sent.threads === 0), `nothing runs before Play, and the drawing sheet is gone. It says "${await page.textContent('#notice')}"`);
+    await page.tap('#play'); await page.waitForFunction(() => room.lesson?.showing?.generation === 2, undefined, { timeout: 30_000 });
+    const proven = await page.evaluate(() => room.lesson!.proven?.same);
+    say(proven === true, `the first generation walked as it was recorded, to the bit. It reads "${await page.textContent('#counters')}" and "${await page.textContent('#showing')}"`);
+    await page.fill('#time', '40'); await page.waitForFunction(() => room.lesson!.showing!.generation === 40 && room.lesson!.showing!.at > 500, undefined, { timeout: 20_000 });
+    if (shots) await page.screenshot({ path: join(shots, 'recorded.png'), fullPage: true });
+    await page.waitForFunction(() => !room.lesson!.playing, undefined, { timeout: 30_000 }); const ended = await page.textContent('#play');
+    // Another creature waits at rest, because this lesson was over. Then the race, which a recorded creature runs against the next one.
+    const next = page.locator('#zoo input').nth(1); await next.check(); const waits = await page.evaluate(() => room.lesson === null);
+    await page.tap('#play'); await page.waitForFunction(() => room.lesson?.showing?.at, undefined, { timeout: 20_000 });
+    await page.tap('#race'); await page.waitForFunction(() => room.race?.race.over, undefined, { timeout: 30_000 });
+    say(ended === 'Play' && waits, `the lesson ends by itself, another creature can be picked, and it races: "${await page.textContent('#showing')}"`);
+    say(await page.evaluate(() => sent.gpu === 0), 'no work was given to a GPU, though this browser has one');
+    await page.close();
+  }, true);
+  // The same lessons in a room that does learn: when they are asked for, and when a device turns out to be too slow.
+  await withBrowser(serve, async (browser, address) => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }); page.on('pageerror', (e) => say(false, e.message));
+    await page.goto(address + PATH); await page.waitForFunction(() => document.querySelector('#play')?.textContent === 'Play');
+    await page.check('#zoo input[value=camel]'); await page.click('#watch'); await page.waitForFunction(() => room.lesson?.recorded && !!room.lesson.showing?.at && document.querySelector('#counters')!.textContent!.startsWith('A recorded lesson'), undefined, { timeout: 20_000 });
+    const [during, reads] = [await page.textContent('#watch'), await page.textContent('#counters')]; await page.click('#watch');
+    const back = await page.evaluate(() => room.lesson === null) && (await page.textContent('#counters'))!.startsWith('The camel, untaught.');
+    await page.click('#play'); await page.waitForFunction(() => room.lesson?.playing);
+    await page.evaluate(() => { (room.lesson as { trouble: Error }).trouble = new Error('too slow, says this check'); });
+    await page.waitForFunction(() => room.lesson?.recorded && room.lesson.playing, undefined, { timeout: 20_000 });
+    say(during === 'Let it learn live' && back && !(await page.isVisible('#draw')), `the camel's lesson can be watched and left again ("${reads}"), and on a device that cannot keep up the room says "${await page.textContent('#notice')}"`);
+  }, false);
+}
+
+const began = performance.now(), asked = visits.split(','), all: Record<string, () => Promise<void>> = { gpu: () => visit('gpu'), cpu: () => visit('cpu'), draw: draws, recorded };
+/** The software GPU takes most of a processor to itself, so the visits without one share the rest, one after the other. */
+const inTurn = async (...names: string[]) => { for (const name of names) if (asked.includes(name)) await all[name]!(); };
+await Promise.all([inTurn('gpu'), inTurn('cpu', 'draw', 'recorded')]);
+console.log(`${((performance.now() - began) / 1000).toFixed(0)} seconds`);

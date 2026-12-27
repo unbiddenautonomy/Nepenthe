@@ -5,6 +5,8 @@ Thousands of point-and-spring creatures learn to walk on the visitor's own GPU. 
 | Folder | Holds |
 | --- | --- |
 | `core` | The world, the brains, the noise, the floors and the links, as plain arithmetic. `spec.ts` holds every constant once. `sim.ts` is the reference the shaders are tested against |
+| `twin` | The same world as an engine on the processor. It records every published number, and it is what a visitor without WebGPU gets |
+| `exploits` | Creatures that found a hole in the rules, saved with the rules they broke before the hole was closed |
 | `golden` | Where twelve random creatures end an episode, to the bit. A change to the world's arithmetic fails a check |
 | `zoo` | The house creatures, and the body every speed is measured on |
 | `tests` | Node's test runner. `npm test` |
@@ -14,6 +16,7 @@ Thousands of point-and-spring creatures learn to walk on the visitor's own GPU. 
 npm run build -w @nepenthe/swarm-school   # the rules and the types
 npm test -w @nepenthe/swarm-school
 npm run speed -w @nepenthe/swarm-school             # creature-steps a second for the CPU twin, on one core
+npm run learn -w @nepenthe/swarm-school -- --bodies kite --seeds 4   # train swarms on the twin and print a table
 npm run golden -w @nepenthe/swarm-school            # do the twelve creatures still end where they were recorded?
 npm run golden -w @nepenthe/swarm-school -- --write # record them again, after a change that raised `edition` in spec.ts
 ```

@@ -21,7 +21,7 @@ function one(body: Body, ground: Ground = flat, brain?: Float32Array) {
   return { frame, state, go: (from: number, steps: number) => run(numbers, state, 0, from, steps) };
 }
 const centre = (frame: Frame, state: Float32Array, part: number) => frame.x.reduce((sum, _, p) => sum + state[p * 4 + part]!, 0) / frame.points;
-const quickest = (state: Float32Array) => Math.max(...state.filter((_, i) => i % 4 > 1).map(Math.abs));
+const quickest = (frame: Frame, state: Float32Array) => Math.max(...state.subarray(0, frame.points * 4).filter((_, i) => i % 4 > 1).map(Math.abs));
 
 test('a body with a zero brain stands still for a whole episode', () => {
   const { frame, state, go } = one(table);
@@ -34,10 +34,10 @@ test('a dropped body falls as gravity and drag say, lands and settles', () => {
   const { frame, state, go } = one(table);
   for (let p = 0; p < frame.points; p++) state[p * 4 + 1]! += 0.5;
   let y = centre(frame, state, 1), v = 0;
-  for (let i = 0; i < 50; i++) { v = 0.9417645335842487 * v - 0.004 * 4.8; y += 0.004 * v; }
+  for (let i = 0; i < 50; i++) { v = SPEC.world.drag * v - 0.004 * 4.8; y += 0.004 * v; }
   go(0, 50); near(centre(frame, state, 1), y, 1e-5, 'height after 50 steps'); near(centre(frame, state, 3), v, 1e-5, 'speed after 50 steps');
   go(50, 2950);
-  assert.ok(quickest(state) < 1e-3, `still moving at ${quickest(state)}`);
+  assert.ok(quickest(frame, state) < 1e-3, `still moving at ${quickest(frame, state)}`);
   frame.y.forEach((rested, p) => near(state[p * 4 + 1]!, rested, 0.002, `height of point ${p}`));
 });
 
@@ -46,8 +46,9 @@ test('springs push both ways alike, so a body in the air cannot steer itself', (
   for (let p = 0; p < frame.points; p++) state[p * 4 + 1]! += 5;
   const before = centre(frame, state, 0);
   go(0, SPEC.world.episode);
+  assert.ok(Math.min(...frame.y.map((_, p) => state[p * 4 + 1]!)) > 0.5, 'it is still in the air');
   near(centre(frame, state, 0), before, 1e-5, 'sideways drift');
-  assert.ok(state.some((n, i) => i % 4 === 2 && Math.abs(n) > 1e-3), 'its points do move');
+  assert.ok(state.subarray(0, frame.points * 4).some((n, i) => i % 4 === 2 && Math.abs(n) > 1e-3), 'its points do move');
 });
 
 test('a pressed foot holds on a slope, and slides on ice', () => {
@@ -79,7 +80,7 @@ test('no body and no brain can make a number that is not finite', () => {
   for (let seed = 0; seed < 60; seed++) {
     const body = randomBody(seed), frame = frameOf(body), wild = Float32Array.from({ length: brainSize('network', frame) }, (_, j) => noise(seed, 1, 1, j) * 100), { state, go } = one(body, groundOf({ kind: (['flat', 'steps', 'gap'] as const)[seed % 3]! }), wild);
     go(0, SPEC.world.episode);
-    assert.ok(state.every(Number.isFinite) && quickest(state) <= STEP.topSpeed, body.id);
+    assert.ok(state.every(Number.isFinite) && quickest(frame, state) <= STEP.topSpeed, body.id);
   }
 });
 

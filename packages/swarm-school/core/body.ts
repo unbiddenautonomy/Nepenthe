@@ -56,7 +56,9 @@ export interface Frame {
   /** Body length, and the centre's x at rest. A creature that never moved scores exactly zero. */
   length: number; startX: number;
   x: Float32Array; y: Float32Array;
-  a: Uint8Array; b: Uint8Array; rest: Float32Array;
+  a: Uint8Array; b: Uint8Array;
+  /** Each spring's length at rest, and how much longer a muscle gets when it is pulled all the way. */
+  rest: Float32Array; reach: Float32Array;
   /** Which muscle each spring is, or -1. Muscles are numbered in spring order. */
   muscle: Int8Array;
 }
@@ -70,13 +72,14 @@ export function frameOf(body: Body): Frame {
   let muscles = 0, sum = 0;
   const muscle = Int8Array.from(body.springs, (s) => (s[2] ? muscles++ : -1));
   for (const px of x) sum = f32(sum + px);
+  const rest = Float32Array.from(body.springs, ([a, b]) => {
+    const dx = (body.points[a]![0] - body.points[b]![0]) * cell, dy = (body.points[a]![1] - body.points[b]![1]) * cell;
+    return Math.sqrt(dx * dx + dy * dy);
+  });
   return {
     body, points, springs, muscles, inputs: METRONOME + INPUTS_A_POINT * points,
     length: f32(spanOf(body.points) * cell), startX: f32(sum / points), x, y, muscle,
     a: Uint8Array.from(body.springs, (s) => s[0]), b: Uint8Array.from(body.springs, (s) => s[1]),
-    rest: Float32Array.from(body.springs, ([a, b]) => {
-      const dx = (body.points[a]![0] - body.points[b]![0]) * cell, dy = (body.points[a]![1] - body.points[b]![1]) * cell;
-      return Math.sqrt(dx * dx + dy * dy);
-    }),
+    rest, reach: Float32Array.from(rest, (long) => long * f32(SPEC.world.stroke)),
   };
 }

@@ -7,6 +7,7 @@
     "build": "node scripts/check-rules.ts && tsc -p .",
     "golden": "node scripts/golden.ts",
     "speed": "node ../../tools/swarm/speed.ts",
+    "learn": "node ../../tools/swarm/learn.ts",
     "test": "node --test \"tests/*.test.ts\""
   }
 }

@@ -1,0 +1,61 @@
+/** One training run, against either engine. The recorder, the tests, the tools and the page all call this. */
+import type { Engine, Setup } from './engine.ts';
+import { noMemory, weighPairs } from './learners.ts';
+import { SPEC } from './spec.ts';
+
+/** What one generation came to. Generations count from 1. */
+export interface Generation {
+  generation: number;
+  /** The champion's score: the middle brain's, or for blind guessing the best brain so far. */
+  champion: number;
+  median: number; best: number;
+  /** The share of the swarm that walked. */
+  walking: number;
+}
+
+export function sumUp(scores: Float32Array, generation: number, champion: number): Generation {
+  const sorted = scores.slice().sort(), half = sorted.length / 2;
+  let walked = 0;
+  for (const s of scores) if (s >= SPEC.walk) walked++;
+  return { generation, champion, median: (sorted[half - 1]! + sorted[half]!) / 2, best: sorted[sorted.length - 1]!, walking: walked / scores.length };
+}
+
+/** A checkpoint g is the middle brain after g generations. With the seed it is enough to rebuild generation g + 1. */
+export const keepsCheckpoint = (g: number): boolean => g % 8 === 0 || g === 1 || g === 2 || g === 4;
+
+export interface Options {
+  generations: number;
+  /** Stop at the first generation where half the swarm walks. */
+  untilHalfWalks?: boolean;
+  /** Steps to a call. The twin has no need of it, and a GPU must never be given a whole episode at once. */
+  slice?: number;
+  /** Called after each generation. Return false to stop. */
+  each?: (g: Generation) => boolean | void;
+  /** Called with each checkpoint's middle brain. */
+  checkpoint?: (g: number, middle: Float32Array) => void;
+}
+export interface Result {
+  generations: Generation[];
+  /** The first generation where half the swarm walked, or null. */
+  reached: number | null;
+  middle: Float32Array;
+}
+
+export async function train(engine: Engine, setup: Setup, { generations, untilHalfWalks, slice = SPEC.world.episode, each, checkpoint }: Options): Promise<Result> {
+  const memory = noMemory(), done: Generation[] = [];
+  let reached: number | null = null;
+  await engine.setup(setup);
+  checkpoint?.(0, await engine.middle());
+  for (let g = 1; g <= generations; g++) {
+    engine.perturb(g); engine.reset();
+    for (let left = SPEC.world.episode; left > 0; left -= slice) engine.step(Math.min(slice, left));
+    const scores = await engine.scores(), weights = weighPairs(setup.method, scores, memory);
+    engine.update(weights);
+    const now = sumUp(scores, g, setup.method === 'random' ? memory.best : scores[0]!);
+    done.push(now);
+    if (reached === null && now.walking >= 0.5) reached = g;
+    if (checkpoint && keepsCheckpoint(g)) checkpoint(g, await engine.middle());
+    if (each?.(now) === false || (untilHalfWalks && reached !== null)) break;
+  }
+  return { generations: done, reached, middle: await engine.middle() };
+}

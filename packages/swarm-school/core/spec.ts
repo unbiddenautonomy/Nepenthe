@@ -10,10 +10,15 @@ export const SPEC = {
     /** Seconds in a step, steps between two brain ticks, and steps in an episode. */
     dt: 0.004, tick: 5, episode: 1000,
     gravity: 4.8,
-    /** What is left of a point's velocity after a step: exp(-15 x 0.004). */
-    drag: 0.9417645335842487,
+    /** What is left of a point's velocity after a step: exp(-5 x 0.004). */
+    drag: 0.9801986733067553,
     /** One stiffness for every spring, and how far a muscle's target length moves either way. */
     stiffness: 30000, stroke: 0.15,
+    /**
+     * The share of the way to its signal that a muscle covers in a step, so it takes about 0.04 seconds to answer.
+     * With muscles that answer at once, evolution finds a buzz of 25 beats a second and not a gait. See exploits/.
+     */
+    answer: 0.1,
     /** Added to every spring's length so that nothing is divided by zero. */
     softening: 1e-4,
     topSpeed: 8,
@@ -40,9 +45,9 @@ export const SPEC = {
 
   learner: {
     /** The evolution strategy: the spread of its noise, then the step that Adam takes. */
-    es: { spread: 0.1, rate: 0.05, beta1: 0.9, beta2: 0.999, tiny: 1e-8 },
+    es: { spread: 0.2, rate: 0.15, beta1: 0.9, beta2: 0.999, tiny: 1e-8 },
     /** Simple random search, V1-t: the spread, the step, and the share of the pairs it keeps. */
-    ars: { spread: 0.1, rate: 0.02, keep: 0.25 },
+    ars: { spread: 0.3, rate: 0.4, keep: 0.25 },
     /** Blind guessing: how widely it guesses. */
     random: { spread: 0.5 },
   },

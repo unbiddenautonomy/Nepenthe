@@ -62,7 +62,7 @@ for (const [game, seed, you] of [['chess', 41, 0], ['checkers', 42, 1], ['backga
     await on(`?check&view=flat#${link}`, quick, async (q) => { assert.deepEqual(await q.evaluate(() => check.here().moves()), moves); assert.ok(await q.evaluate(() => check.here().cursor()) < moves.length, 'a shared game starts from its beginning'); });
   }));
 test('the stronger bots answer as they do in Node', async () => {
-  await Promise.all(([['chess', 51, 0, 2], ['checkers', 52, 1, 3], ['backgammon', 53, 1, 2]] as const).map(([game, seed, you, level]) => on(`?check&view=flat#${start(game, seed, level, you)}`, quick, (p) => playOn(p, { game, seed, level, you, most: 12 }))));
+  await Promise.all(([['chess', 51, 0, 2], ['checkers', 52, 1, 3], ['backgammon', 53, 1, 4]] as const).map(([game, seed, you, level]) => on(`?check&view=flat#${start(game, seed, level, you)}`, quick, (p) => playOn(p, { game, seed, level, you, most: 12 }))));
 });
 
 test('pieces can be tapped and dragged on both boards', async () => {

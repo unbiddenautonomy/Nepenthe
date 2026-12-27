@@ -62,7 +62,7 @@ npm test -w packages/board-core -w packages/board-games  # rules, move counts, 1
 npm run check -w packages/board-games            # plays the built page in a browser; BROWSER=firefox or webkit
 node packages/board-core/scripts/levels.ts       # plays each level against the one below it, about an hour
 node tools/train-backgammon/train.ts             # trains the first three backgammon players again
-# tools/train-backgammon/master.cpp trains the fourth and strongest; its first lines say how
+# master.cpp and seer.cpp in the same folder train the two strongest; their first lines say how
 ```
 
 `?game=` picks the table, `?theme=` the material, `?stone=` the precious stone, and `?lift=1` replays a stored game with no bot. A shared link holds the game after the `#`. Raise `RULES` in `packages/board-core/src/link.ts` when a rule, a move order or a random stream changes, so that an old link says so.

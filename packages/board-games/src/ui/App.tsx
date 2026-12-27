@@ -1,5 +1,5 @@
 import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
-import { LEVELS, LinkError, PRACTICE, fromLink, type GameId, type Saved, type Side } from '@nepenthe/board-core';
+import { AHEAD, LEVELS, LinkError, PRACTICE, fromLink, type GameId, type Saved, type Side } from '@nepenthe/board-core';
 import { DEFAULT_THEME, picture, sheet, theme as findTheme, THEMES, wearing } from '../../themes/index.ts';
 import { keep, kept, keptGame } from '../remember.ts';
 import { createSession, type Arrow, type Happening, type Session } from '../session.ts';
@@ -13,6 +13,8 @@ import { Choice, expected, Moves, SearchView, Status } from './Panel.tsx';
 import { PracticeView } from './Practice.tsx';
 
 const GAMES: { id: GameId; name: string }[] = [{ id: 'chess', name: 'Chess' }, { id: 'checkers', name: 'Checkers' }, { id: 'backgammon', name: 'Backgammon' }];
+/** Five numbers in one row leave no room for zeros. */
+const short = (n: number) => (n < 1e4 ? `${n}` : n < 1e6 ? `${n / 1e3}K` : `${n / 1e6}M`);
 const media = (q: string) => { const m = matchMedia(q), [on, set] = createSignal(m.matches), hear = () => set(m.matches); m.addEventListener('change', hear); onCleanup(() => m.removeEventListener('change', hear)); return on; };
 
 export function App() {
@@ -193,7 +195,7 @@ export function App() {
       <aside>
         <Show when={s().you() !== 'both'}>
           <Choice name={`level-${s().id}`} class="levels" label={s().id === 'backgammon' ? 'Games it has practised' : 'How far it looks'} value={s().level()} pick={(v) => s().setLevel(v)}
-            options={s().id === 'backgammon' ? PRACTICE.map((n, i) => ({ value: i, label: n.toLocaleString('en-US') })) : LEVELS[s().id as 'chess' | 'checkers'].map((l, i) => ({ value: i, label: l.name, about: `Up to ${l.positions.toLocaleString('en-US')} positions` }))} />
+            options={s().id === 'backgammon' ? PRACTICE.map((n, i) => ({ value: i, label: short(n), about: `${n.toLocaleString('en-US')} games${['', ', and looks one roll ahead', ', and looks two rolls ahead'][AHEAD[i]!]}` })) : LEVELS[s().id as 'chess' | 'checkers'].map((l, i) => ({ value: i, label: l.name, about: `Up to ${l.positions.toLocaleString('en-US')} positions` }))} />
         </Show>
         <Show when={s().id === 'backgammon'} fallback={<Show when={s().you() !== 'both'}><SearchView s={s()} showing={showLine()} show={setShowLine} /></Show>}><PracticeView s={s()} show={setThreeLine} /></Show>
         <Moves s={s()} />

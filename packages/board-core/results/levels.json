@@ -4,19 +4,19 @@
       "level": "Easy",
       "against": "Beginner",
       "games": 200,
-      "wins": 192,
+      "wins": 198,
       "draws": 1,
-      "losses": 7,
-      "score": 96.3
+      "losses": 1,
+      "score": 99.3
     },
     {
       "level": "Casual",
       "against": "Easy",
       "games": 200,
-      "wins": 195,
-      "draws": 1,
-      "losses": 4,
-      "score": 97.8
+      "wins": 153,
+      "draws": 7,
+      "losses": 40,
+      "score": 78.3
     },
     {
       "level": "Club",

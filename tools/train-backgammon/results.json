@@ -65,18 +65,36 @@
     "ahead": {
       "gamesPerPairing": 1600,
       "2000000 v 300000": 0.6194
+    }
+  },
+  "seer": {
+    "games": 5000000,
+    "units": 128,
+    "seed": 1,
+    "wins": {
+      "5000000 v 2000000": 0.5465
     },
-    "gnuBackgammon": {
-      "what": "Single games against GNU Backgammon 1.07 without look-ahead, and its own grade of each move, looking two rolls ahead, in thousandths of a point lost",
-      "gamesPerPairing": 800,
-      "300000": {
-        "won": 0.3975,
-        "lost per move": 13.3
-      },
-      "2000000": {
-        "won": 0.4588,
-        "lost per move": 6.7
-      }
+    "ahead": {
+      "gamesPerPairing": 4000,
+      "5000000 v 2000000": 0.549
+    }
+  },
+  "gnuBackgammon": {
+    "what": "Single games against GNU Backgammon 1.07 without look-ahead, and its own grade of each move, looking two rolls ahead, in thousandths of a point lost",
+    "300000": {
+      "games": 800,
+      "won": 0.3975,
+      "lost per move": 13.3
+    },
+    "2000000": {
+      "games": 800,
+      "won": 0.4588,
+      "lost per move": 6.7
+    },
+    "5000000": {
+      "games": 3000,
+      "won": 0.5,
+      "lost per move": 1.5
     }
   }
 }

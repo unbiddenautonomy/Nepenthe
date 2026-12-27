@@ -4,8 +4,9 @@ import novice from '../../board-core/nets/practice-100.bin?url';
 import trained from '../../board-core/nets/practice-10000.bin?url';
 import veteran from '../../board-core/nets/practice-300000.bin?url';
 import master from '../../board-core/nets/practice-2000000.bin?url';
+import seer from '../../board-core/nets/practice-5000000.bin?url';
 
-const files = [novice, trained, veteran, master], loaded: Promise<Net>[] = [];
+const files = [novice, trained, veteran, master, seer], loaded: Promise<Net>[] = [];
 const net = (stop: number) => (loaded[stop] ??= fetch(files[stop]!).then(async (r) => { if (!r.ok) throw new Error('A saved player did not load.'); return unpack(new Uint8Array(await r.arrayBuffer())); }));
 const tell = (t: Told) => postMessage(t);
 

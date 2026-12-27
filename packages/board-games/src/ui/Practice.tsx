@@ -26,8 +26,8 @@ export function PracticeView(p: { s: Session; show: (a: Arrow[]) => void }) {
     <section class="mind" aria-label="What the bot thinks">
       <Fortune s={s} />
       <div class="ask" classList={{ nudge: nudge() }}>
-        <button type="button" class="strong wide" disabled={!yourTurn() || asking()} onClick={ask}>Ask all four</button>
-        <p class="cap">{all() ? 'The best play here, to each of them.' : yourTurn() ? 'What would the bot play here after 100, 10,000, 300,000 and 2,000,000 games of practice?' : 'Roll first. Then ask what each stage of its practice would play.'}</p>
+        <button type="button" class="strong wide" disabled={!yourTurn() || asking()} onClick={ask}>Ask all five</button>
+        <p class="cap">{all() ? 'The best play here, to each of them.' : yourTurn() ? 'What would the bot play here after 100 games of practice, and after 5,000,000?' : 'Roll first. Then ask what each stage of its practice would play.'}</p>
         <Show when={stages().length}>
           <ol class="stages">
             <For each={stages()}>{(t) => (
@@ -47,7 +47,7 @@ export function PracticeView(p: { s: Session; show: (a: Arrow[]) => void }) {
         </details>
       )}</Show>
       <Dice s={s} />
-      <Show when={wins}>{(w) => <p class="cap">It knew only the legal moves, then played itself. At first that made it worse: after 1,000 games it beat its own 100-game self just {pct(w()['1000 v 100']!)} of the time. After 10,000 it won {pct(w()['10000 v 100']!)}. The 300,000-game player beats that one {pct(w()['300000 v 10000']!)} of the time. The last one has a larger network and also weighs every roll you could answer with. It beats the 300,000-game player {pct(results.master.ahead['2000000 v 300000'])} of the time, which is a lot between good players, because the dice decide so many games.</p>}</Show>
+      <Show when={wins}>{(w) => <p class="cap">It knew only the legal moves, then played itself. At first that made it worse: after 1,000 games it beat its own 100-game self just {pct(w()['1000 v 100']!)} of the time. After 10,000 it won {pct(w()['10000 v 100']!)}. The 300,000-game player beats that one {pct(w()['300000 v 10000']!)} of the time. The 2,000,000-game one has a larger network and weighs every roll you could answer with. It beats the one before it {pct(results.master.ahead['2000000 v 300000'])} of the time, which is a lot between good players, because the dice decide so many games. The last one is also told which rolls hit, how strong each block is and how easily a checker gets away, and it looks two rolls ahead. It beats the 2,000,000-game one {pct(results.seer.ahead['5000000 v 2000000'])} of the time.</p>}</Show>
     </section>
   );
 }

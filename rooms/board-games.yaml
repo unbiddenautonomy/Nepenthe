@@ -24,16 +24,16 @@ controls: [game, theme, level, dice]
 back:
   runs_on: Static files. The bots run in your browser
   monthly_cost_usd: 0
-  tests: 57
+  tests: 62
   notes: >-
     Chess and checkers bots stop after a set number of positions, never after a set time, so a slow phone gets the same move as a fast laptop.
-    The backgammon player learned from two million games against itself, and weighs every roll you could answer with. GNU Backgammon, a strong free program, grades its moves Expert and beat it in 54 of 100 games.
+    The strongest backgammon player learned from five million games against itself, is told which rolls hit and how strong each block is, and looks two rolls ahead. It draws level with GNU Backgammon, a strong free program, over 3,000 games.
     The strongest level has not been timed on a real phone yet.
   flow:
     nodes:
       - { id: rules, label: Rules, note: legal moves only }
       - { id: search, label: Look-ahead, note: counts positions }
-      - { id: net, label: Trained player, note: "2,000,000 games" }
+      - { id: net, label: Trained player, note: "5,000,000 games" }
       - { id: inside, label: Look inside, note: shows its working }
       - { id: board, label: Board, note: flat or 3D }
     links: [[rules, search], [rules, net], [search, inside], [net, inside], [rules, board]]

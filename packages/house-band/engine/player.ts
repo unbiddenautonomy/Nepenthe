@@ -3,8 +3,9 @@
  * picks up again after a phone call.
  */
 import type { Card } from '../core/link.ts';
+import type { Player as Hand } from '../core/style.ts';
 import { makeKit, type Kit } from '../synth/drums.ts';
-import type { FromThread, KitMade, KitWanted, ToThread } from './messages.ts';
+import type { Asked, FromThread, KitMade, KitWanted, ToThread } from './messages.ts';
 
 /** `held` means the device took the sound away, for a call or another app. `unable` means this browser has no sound thread. */
 export type PlayerState = 'silent' | 'starting' | 'playing' | 'paused' | 'held' | 'unable';
@@ -17,12 +18,14 @@ export interface Listener {
 export interface Files { thread: string; kit: string }
 
 /** What a browser that does not report its delay is taken to have, in seconds. */
-const USUAL_DELAY = 0.02, HUSH = 400, LIKELY_RATES = [48000, 44100];
+const USUAL_DELAY = 0.02, HUSH = 400, RING = 3000, LIKELY_RATES = [48000, 44100];
 export class Player {
   state: PlayerState = 'silent';
   private readonly files: Files; private readonly listener: Listener;
   private context: AudioContext | null = null; private node: AudioWorkletNode | null = null; private setting: Promise<void> | null = null;
-  private wants: { number: number; bar: number; card: Card | null } | null = null; private on = false; private timer = 0;
+  private wants: Asked | null = null; private silent: readonly Hand[] = []; private on = false; private timer = 0;
+  /** Whether the sound thread has still to hear of the last track asked for. */
+  private owed = false;
   private helper: Worker | null = null; private readonly kits = new Map<number, Promise<Kit>>();
 
   constructor(files: Files, listener: Listener = {}) {
@@ -35,18 +38,25 @@ export class Player {
   /** Gets everything ready that needs no sound. Call it when the page has nothing better to do. */
   prepare(): void { for (const rate of LIKELY_RATES) void this.kit(rate); }
 
-  /** Plays a track from a bar. The first call has to come from a tap, as every browser asks. */
-  async play(number: number, bar = 0, card: Card | null = null): Promise<void> {
+  /** Plays a track from a sixteenth note. The first call has to come from a tap, as every browser asks. */
+  async play(asked: Asked): Promise<void> {
     if (!Player.able()) { this.be('unable'); return; }
-    this.wants = { number, bar, card }; this.on = true;
-    if (this.node) { this.send({ kind: 'play', style: 'h', ...this.wants }); await this.wake(); return; }
-    this.be('starting');
-    try { await (this.setting ??= this.set()); } catch { this.setting = null; this.on = false; this.be('unable'); }
+    this.wants = asked; this.on = this.owed = true;
+    if (!this.node) { this.be('starting'); if (!(await this.open())) return; }
+    // Before the sound was ready the visitor may have asked for something else. The last thing they asked for is what they get.
+    if (this.on && this.owed) await this.start(); else if (!this.on) this.rest();
   }
   /** Hands the band the visitor's card. It fits itself around the new one from the next bar line. */
-  punch(card: Card | null): void { if (this.wants) this.wants.card = card; this.send({ kind: 'card', card }); }
-  /** Sounds a lane at once. Only while the band plays: before the first tap on Play there is no sound to add to. */
-  tap(lane: number, length: number): void { if (this.state === 'playing') this.send({ kind: 'tap', lane, length }); }
+  punch(card: Card | null): void { if (this.wants) this.wants = { ...this.wants, card }; this.send({ kind: 'card', card }); }
+  /** Sounds a lane at once, whether or not the band is playing. Call it from the tap itself. */
+  async tap(number: number, lane: number, length: number): Promise<void> {
+    if (!Player.able()) return;
+    // The device wakes for this one note, and rests again when it has rung.
+    if (!this.on) { clearTimeout(this.timer); this.timer = setTimeout(() => this.rest(), RING) as unknown as number; void this.context?.resume().catch(() => {}); }
+    if (this.node || (await this.open())) this.send({ kind: 'tap', number, lane, length });
+  }
+  /** Leaves these players out until told otherwise. */
+  silence(players: readonly Hand[]): void { this.silent = players; this.send({ kind: 'silence', players }); }
   /** Fades out and rests. The place in the track is kept. */
   pause(): void {
     if (!this.on) return;
@@ -55,10 +65,11 @@ export class Player {
     // The device rests once the fade is over. If the sound thread has already been stopped, nobody answers.
     clearTimeout(this.timer); this.timer = setTimeout(() => this.rest(), HUSH) as unknown as number;
   }
+  /** Goes on from where it was paused. */
   async go(): Promise<void> {
-    if (this.on || !this.context || !this.wants) return;
-    this.on = true; this.send({ kind: 'go' });
-    await this.wake();
+    if (this.on || !this.node || !this.wants) return;
+    this.on = true;
+    if (this.owed) await this.start(); else { this.send({ kind: 'go' }); await this.wake(); }
   }
   /** Stops for good and gives the device its sound back. */
   close(): void { this.on = false; clearTimeout(this.timer); void this.context?.close(); this.helper?.terminate(); this.context = this.node = this.helper = this.setting = null; this.be('silent'); }
@@ -76,6 +87,7 @@ export class Player {
   private be(state: PlayerState): void { if (state !== this.state) { this.state = state; this.listener.state?.(state); } }
   private send(message: ToThread, move: Transferable[] = []): void { this.node?.port.postMessage(message, move); }
   private rest(): void { clearTimeout(this.timer); if (!this.on) void this.context?.suspend().catch(() => {}); }
+  private async start(): Promise<void> { this.owed = false; this.send({ kind: 'play', style: 'h', ...this.wants! }); await this.wake(); }
   private async wake(): Promise<void> {
     clearTimeout(this.timer);
     await this.context!.resume().catch(() => {});
@@ -83,13 +95,16 @@ export class Player {
   }
   private follow(): void { if (this.on && this.node) this.be(this.context?.state === 'running' ? 'playing' : 'held'); }
 
+  private async open(): Promise<boolean> {
+    try { await (this.setting ??= this.set()); return true; } catch { this.setting = null; this.on = false; this.be('unable'); return false; }
+  }
   private async set(): Promise<void> {
     // An iPhone with its ringer off keeps a web page silent unless the page says it is playing music.
     const session = (navigator as { audioSession?: { type: string } }).audioSession;
     if (session) try { session.type = 'playback'; } catch { /* An older iPhone. It stays silent with the ringer off. */ }
     const context = this.context = new AudioContext({ latencyHint: 'playback' });
     // Started here, inside the tap. Everything after the first await is outside it.
-    const running = context.resume().catch(() => {});
+    void context.resume().catch(() => {});
     context.onstatechange = () => this.follow();
     const [kit] = await Promise.all([this.kit(context.sampleRate), context.audioWorklet.addModule(this.files.thread)]);
     const node = new AudioWorkletNode(context, 'house-band', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
@@ -100,11 +115,7 @@ export class Player {
     node.connect(context.destination);
     this.node = node;
     this.send({ kind: 'kit', kit });
-    // The visitor may have asked for another track, or changed their mind, while this was getting ready.
-    this.send({ kind: 'play', style: 'h', ...this.wants! });
-    if (!this.on) this.send({ kind: 'hush' });
-    await running;
-    this.follow(); this.rest();
+    if (this.silent.length) this.send({ kind: 'silence', players: this.silent });
   }
   private kit(rate: number): Promise<Kit> {
     let kit = this.kits.get(rate);

@@ -1,5 +1,5 @@
 /**
- * Builds the plain page and the band's sound thread into dist/, and stops when a part is over its size.
+ * Builds the room and the band's sound thread into dist/, and stops when a part is over its size.
  *   node scripts/page.ts [--serve]
  * esbuild comes with the site's own tools.
  */
@@ -12,17 +12,18 @@ import { build } from 'esbuild';
 
 const HERE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const DIST = join(HERE, 'dist');
-const PARTS = { page: 'bare/page.ts', 'band-thread': 'engine/thread.ts', 'band-kit': 'engine/kit-maker.ts' };
+const PARTS = { page: 'room/main.ts', 'band-thread': 'engine/thread.ts', 'band-kit': 'engine/kit-maker.ts' };
 /** Compressed sizes in thousands of bytes, from the plan. */
 const BUDGETS: [what: string, code: string, most: number][] = [
   ['The composer, the links and house', "export * from './core/composer.ts'; export * from './core/link.ts'; export * from './styles/house.ts';", 12],
+  ['The page', "import './room/main.ts';", 40],
   ['The instruments and the sound thread', "import './engine/thread.ts';", 25],
 ];
 
 export async function buildPage(entries: Record<string, string> = PARTS): Promise<void> {
   mkdirSync(DIST, { recursive: true });
   await build({ absWorkingDir: HERE, entryPoints: entries, outdir: DIST, bundle: true, format: 'esm', target: 'es2022', logLevel: 'warning' });
-  copyFileSync(join(HERE, 'bare/index.html'), join(DIST, 'index.html'));
+  for (const file of ['index.html', 'look.css', 'room.css']) copyFileSync(join(HERE, 'room', file), join(DIST, file));
 }
 async function sizes(): Promise<boolean> {
   let fits = true;
@@ -33,7 +34,7 @@ async function sizes(): Promise<boolean> {
   }
   return fits;
 }
-const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript' };
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 /** Serves dist/ to this machine only, on any free port. */
 export const serve = (port = 0): Promise<{ url: string; close: () => void }> => new Promise((done) => {
   const server = createServer((ask, answer) => {

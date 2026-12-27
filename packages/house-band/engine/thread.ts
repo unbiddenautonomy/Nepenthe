@@ -2,29 +2,34 @@
  * The band on the browser's sound thread. It asks the composer for each bar as that bar begins, and never waits for
  * the page, so a stutter in the page cannot be heard.
  */
+import type { Player } from '../core/style.ts';
 import { trackOf } from '../core/track.ts';
 import { house } from '../styles/house.ts';
 import { Band } from '../synth/band.ts';
 import { clockOf } from '../synth/clock.ts';
 import { makeKit, type Kit } from '../synth/drums.ts';
-import type { FromThread, ToThread } from './messages.ts';
+import type { Asked, FromThread, ToThread } from './messages.ts';
 import { Easing, Gaps, Steps } from './watch.ts';
 
 declare const sampleRate: number, currentFrame: number;
 declare class AudioWorkletProcessor { readonly port: MessagePort }
 declare function registerProcessor(name: string, processor: new () => AudioWorkletProcessor): void;
 
-type Asked = Extract<ToThread, { kind: 'play' }>;
 /** Seconds to fade out and in, when the visitor pauses or changes track. */
 const FADE = 0.15;
+/** Seconds a punched note is given to ring while the band rests. */
+const RING = 2.5;
 class BandThread extends AudioWorkletProcessor {
-  private kit: Kit | null = null; private band: Band | null = null; private steps: Steps | null = null; private asked: Asked | null = null; private playing: Asked | null = null; private resting = false;
+  private kit: Kit | null = null; private band: Band | null = null; private steps: Steps | null = null; private asked: Asked | null = null; private playing: Asked | null = null; private resting = false; private silent: readonly Player[] = [];
+  /** A band with nothing to play, which sounds the visitor's taps while the real one rests. */
+  private bell: Band | null = null; private ringing = 0;
   private level = 1; private to = 1; private frames = 0; private spent = 0; private readonly gaps = new Gaps(); private readonly easing = new Easing();
   constructor() {
     super();
     this.port.onmessage = ({ data }: MessageEvent<ToThread>) => {
       if (data.kind === 'kit') { this.kit = data.kit; return; }
-      if (data.kind === 'tap') { this.band?.tap(data.lane, data.length); return; }
+      if (data.kind === 'tap') { this.tap(data.number, data.lane, data.length); return; }
+      if (data.kind === 'silence') { this.silent = data.players; this.band?.silence(data.players); return; }
       if (data.kind === 'card') { if (this.asked) this.asked = { ...this.asked, card: data.card }; if (this.band) this.band.card = data.card; return; }
       this.resting = data.kind === 'hush';
       const quiet = !this.band || this.level === 0;
@@ -35,19 +40,29 @@ class BandThread extends AudioWorkletProcessor {
     };
   }
   private say(message: FromThread): void { this.port.postMessage(message); }
+  private tap(number: number, lane: number, length: number): void {
+    if (this.band && this.level > 0 && !this.resting) { this.band.tap(lane, length); return; }
+    if (this.bell?.track.number !== number) this.bell = new Band(trackOf(number, house), sampleRate, { bars: 0, kit: (this.kit ??= makeKit(sampleRate)) });
+    this.bell!.tap(lane, length); this.ringing = RING * sampleRate;
+  }
   /** Puts the band on the track asked for last. It runs while nothing sounds, so the moment it takes cannot be heard. */
   private begin(): void {
     const next = this.asked!, track = trackOf(next.number, house);
     this.asked = null; this.playing = next;
-    this.band = new Band(track, sampleRate, { from: next.bar, card: next.card, kit: (this.kit ??= makeKit(sampleRate)) });
-    this.band.ease(this.easing.level);
-    this.steps = new Steps(clockOf(track.tempo, track.swing, sampleRate));
+    this.band = new Band(track, sampleRate, { from: next.bar, step: next.step, card: next.card, kit: (this.kit ??= makeKit(sampleRate)) });
+    this.band.ease(this.easing.level); this.band.silence(this.silent);
+    this.steps = new Steps(clockOf(track.tempo, track.swing, sampleRate), next.step);
     this.level = this.to = 1; this.gaps.settle();
   }
 
   process(_: Float32Array[][], [out]: Float32Array[][]): boolean {
     const left = out?.[0], right = out?.[1], { band, playing } = this;
-    if (!left || !right || !band || !playing || (this.level === 0 && this.to === 0)) return true;
+    if (!left || !right) return true;
+    if (!band || !playing || (this.level === 0 && this.to === 0)) {
+      if (this.ringing > 0) { this.bell!.render(left, right); this.ringing -= left.length; }
+      return true;
+    }
+    this.ringing = 0;
     const began = Date.now(), from = band.played;
     band.render(left, right);
     this.steps!.before(band.played, (bar, step, at) => this.say({ kind: 'step', number: playing.number, bar: playing.bar + bar, step, at: (currentFrame + at - from) / sampleRate }));

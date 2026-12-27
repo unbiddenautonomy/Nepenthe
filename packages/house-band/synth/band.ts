@@ -49,14 +49,14 @@ export class Band {
   now: Bar;
   /** The visitor's card. A new one is heard from the next bar line. */
   card: Card | null;
-  private readonly clock: Clock; private readonly start: number; private readonly ends: number; private readonly silent: Set<Player>;
+  private readonly clock: Clock; private readonly start: number; private readonly ends: number; private silent: ReadonlySet<Player>;
   private readonly drums: Record<'kick' | 'clap' | 'hats' | 'hands', Drums>; private readonly rise: Rise; private readonly bass: Bass; private readonly chords: Chords; private readonly tune: Tune; private guests: Guests | null = null; private readonly rate: number;
   private readonly strips: Record<Player, Strip>; private readonly roomIn = new Float32Array(BLOCK); private readonly echoIn = new Float32Array(BLOCK); private readonly wet: Stereo = { left: new Float32Array(BLOCK), right: new Float32Array(BLOCK) };
   private readonly dips = new Float32Array(BLOCK); private readonly room: Room; private readonly echo: Echo; private readonly finish: Finish; private readonly dip: Dip; private readonly level: number;
   private sample = 0; private events: Event[] = []; private barAt = 0; private barEnds = 0; private space = 0; private lift = 1;
 
-  /** Starts at any bar, and plays on for good or for a number of bars. `only` leaves one player, or a few, sounding. */
-  constructor(track: Track, rate: number, { from = 0, bars = Infinity, only, card = null, kit = makeKit(rate) }: { from?: number; bars?: number; only?: readonly Player[]; card?: Card | null; kit?: Kit } = {}) {
+  /** Starts at any sixteenth note, and plays on for good or for a number of bars. `only` leaves one player, or a few, sounding. */
+  constructor(track: Track, rate: number, { from = 0, step = 0, bars = Infinity, only, card = null, kit = makeKit(rate) }: { from?: number; step?: number; bars?: number; only?: readonly Player[]; card?: Card | null; kit?: Kit } = {}) {
     const { flavour, tone } = track;
     this.card = card; this.rate = rate;
     this.track = track; this.start = from; this.ends = bars; this.clock = clockOf(track.tempo, track.swing, rate);
@@ -68,10 +68,13 @@ export class Band {
     this.room = new Room(rate, 0.25 + 0.6 * tone.room); this.echo = new Echo(rate, this.clock.step(4) - this.clock.step(0) - Math.round((this.clock.step(4) - this.clock.step(0)) / 4), 0.34 + 0.2 * tone.echo);
     this.finish = new Finish(rate, TOP); this.dip = new Dip(rate, flavour.duck.depth, flavour.duck.back); this.level = gain(LEVELS[flavour.name] ?? 0);
     this.now = this.open(0);
+    if (step) { this.sample = this.clock.step(step); this.events = this.events.filter((e) => e.at >= this.sample); }
     this.space = this.now.space; this.lift = gain(QUIETEST * (1 - this.now.energy));
   }
 
-  /** How many samples have been played since the band started. */
+  /** Leaves these players out from their next note on. The others still dip under a silent kick. */
+  silence(players: readonly Player[]): void { this.silent = new Set(players); }
+  /** How many samples have gone by since the bar the band started in. */
   get played(): number { return this.sample; }
   /** For a device that cannot keep up. 1 thins the chords, and 2 also shortens the room. The notes stay the same. */
   ease(by: number): void {

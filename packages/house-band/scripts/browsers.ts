@@ -2,7 +2,7 @@
  * Plays the band in real browsers and holds it against what was recorded.
  *   node scripts/browsers.ts [chromium] [firefox] [webkit]
  * In each: the notes and the whole sound files of the twenty golden tracks, the sound thread against the band on its
- * own, and the plain page used the way a visitor would.
+ * own, and the room used the way a visitor would.
  */
 import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -32,7 +32,7 @@ async function golden(name: Name, browser: Browser, url: string): Promise<void> 
   const notesWrong = wrong((h) => notes[trackName('h', h.number)] !== h.notes), filesWrong = wrong((h) => FILES.get(trackName('h', h.number)) !== h.file);
   check(name, 'the same notes in all twenty golden tracks', heard.length === GOLDEN.length && !notesWrong, notesWrong);
   check(name, 'the same sound files, byte for byte', heard.length === GOLDEN.length && !filesWrong, filesWrong);
-  const thread = await page.evaluate(([number, card]) => (window as unknown as { thread(n: number, bar: number, seconds: number, card: Card): Promise<string> }).thread(number, 44, 12, card), [GOLDEN[3]!, randomCard(3)] as const);
+  const thread = await page.evaluate(([number, card]) => (window as unknown as { thread(n: number, bar: number, step: number, seconds: number, card: Card): Promise<string> }).thread(number, 44, 7, 12, card), [GOLDEN[3]!, randomCard(3)] as const);
   check(name, 'the sound thread plays the same sound with a card punched, and reports every sixteenth note on time', thread === 'the same', thread === 'the same' ? '' : thread);
   await page.close();
 }
@@ -50,7 +50,7 @@ async function visit(name: Name, browser: Browser, url: string): Promise<void> {
     w.steps = 0; document.addEventListener('click', () => { w.tapped = performance.now(); w.first = 0; }, true);
     band.listener.step = (s) => { w.steps++; own(s); if (!w.first) { const look = () => { if (band.heard() >= s.at) w.first ||= performance.now(); else setTimeout(look, 2); }; look(); } };
   });
-  const state = () => page.evaluate(() => { const w = window as unknown as { band: Player; tapped: number; first: number; steps: number }; return { state: w.band.state, wait: Math.round(w.first - w.tapped), steps: w.steps, name: document.getElementById('name')!.textContent, work: document.getElementById('work')!.textContent, where: document.getElementById('where')!.textContent }; });
+  const state = () => page.evaluate(() => { const w = window as unknown as { band: Player; tapped: number; first: number; steps: number }; return { state: w.band.state, wait: Math.round(w.first - w.tapped), steps: w.steps, name: document.getElementById('name')!.textContent, work: document.getElementById('work')!.textContent, where: document.querySelector('#parts [aria-current=true]')?.textContent ?? '', yours: document.querySelectorAll('#sheet [aria-pressed=true]').length, hash: location.hash }; });
   await page.click('#play'); await page.waitForTimeout(3000);
   const first = await state();
   if (name !== 'chromium' && first.state !== 'playing') { console.log(`${name}: skipped the live page, since this machine gives it no speakers (${first.state})`); await page.close(); return; }
@@ -62,9 +62,17 @@ async function visit(name: Name, browser: Browser, url: string): Promise<void> {
   await page.click('#play'); await page.waitForTimeout(1000);
   const on = await state();
   check(name, 'goes on from the same place', on.state === 'playing' && on.steps > still.steps && on.steps < still.steps + 12, on.where);
-  await page.click('#parts button:nth-child(4)'); await page.waitForTimeout(6000);
+  await page.click('#parts button:nth-child(4)'); await page.waitForTimeout(3000);
   const full = await state();
-  check(name, 'jumps to a part', full.where!.includes('Full') && full.state === 'playing', full.where);
+  check(name, 'jumps to a part', full.where === 'Full' && full.state === 'playing', full.where);
+  for (const cell of ['Bar 1, beat 1, C high', 'Bar 1, beat 2 and a half, G', 'Bar 2, beat 3, B♭']) await page.click(`[aria-label="${cell}"]`);
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('Space');
+  await page.waitForTimeout(2500);
+  const carded = await state();
+  check(name, 'punches holes by mouse and by keyboard, and the link holds them', carded.yours === 4 && /^#h1-9f96-c2[0-9a-z]{12}$/.test(carded.hash) && carded.state === 'playing', carded.hash);
+  await page.click('#undo'); await page.click('#clear');
+  const cleared = await state();
+  check(name, 'undoes and clears', cleared.yours === 0 && cleared.hash === '#h1-9f96', cleared.hash);
   await page.click('#next'); await page.waitForTimeout(1500);
   const next = await state();
   check(name, 'New track gives another track', next.name !== first.name && next.state === 'playing', next.name);
@@ -80,7 +88,7 @@ async function visit(name: Name, browser: Browser, url: string): Promise<void> {
 }
 
 const names = (process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(ENGINES)) as Name[];
-await buildPage({ page: 'bare/page.ts', 'band-thread': 'engine/thread.ts', 'band-kit': 'engine/kit-maker.ts', golden: 'tests/browser/golden.ts' });
+await buildPage({ page: 'room/main.ts', 'band-thread': 'engine/thread.ts', 'band-kit': 'engine/kit-maker.ts', golden: 'tests/browser/golden.ts' });
 const { url, close } = await serve();
 for (const name of names) {
   const browser = await ENGINES[name].launch(name === 'chromium' && process.env['CHROMIUM'] ? { executablePath: process.env['CHROMIUM'] } : {});

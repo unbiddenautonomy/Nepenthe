@@ -1,0 +1,29 @@
+/* Every colour, size and timing of the room, for the canvas as well as the page. These stand in until the room is dressed in the site's own look. */
+:root {
+  color-scheme: light dark;
+  --base: light-dark(#cfd8e4, #060b15);
+  --panel: light-dark(#f4f7fa, #121b2b);
+  --card: light-dark(#fff, #1a2740);
+  --ink: light-dark(#0e1a2b, #eef3fb);
+  --soft: light-dark(#44536a, #b9c6da);
+  --line: light-dark(#d5dde8, #2a3852);
+  --accent: light-dark(#1766c4, #5cb0ff);
+  --on-accent: light-dark(#fff, #04101f);
+  --hole: light-dark(#7e93ae, #6f86aa);
+  --yours: light-dark(#d2481b, #ff9466);
+  --on-yours: light-dark(#fff, #2a0d02);
+  --between: light-dark(#e9eef4, #142036);
+
+  --font: Inter, system-ui, sans-serif;
+  --round: 16px;
+  --round-small: 8px;
+  --gap: 8px;
+  --touch: 48px;
+  --margin-wide: 92px;
+  --margin-narrow: 52px;
+  --roll-tall: 620px;
+  --bars-wide: 7;
+  --bars-narrow: 4;
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }

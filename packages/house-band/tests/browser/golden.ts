@@ -20,20 +20,21 @@ function whole(number: number): Heard {
 }
 
 /** On the page: a few bars through the real sound thread, against the same bars from the band alone, and every report of a step against the clock. */
-async function thread(number: number, bar: number, seconds: number, card: Card | null): Promise<string> {
+async function thread(number: number, bar: number, step: number, seconds: number, card: Card | null): Promise<string> {
   const context = new OfflineAudioContext(2, RATE * seconds, RATE), track = trackOf(number, house), steps: Extract<FromThread, { kind: 'step' }>[] = [];
   await context.audioWorklet.addModule('band-thread.js');
   const node = new AudioWorkletNode(context, 'house-band', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
   const last = new Promise<void>((done) => { node.port.onmessage = ({ data }: MessageEvent<FromThread>) => { if (data.kind === 'step') steps.push(data); if (steps.length === wanted.length) done(); }; });
   const wanted: { bar: number; step: number; at: number }[] = [];
-  new Steps(clockOf(track.tempo, track.swing, RATE)).before(RATE * seconds, (b, step, at) => wanted.push({ bar: bar + b, step, at: at / RATE }));
+  const clock = clockOf(track.tempo, track.swing, RATE), late = clock.step(step);
+  new Steps(clock, step).before(late + RATE * seconds, (b, s, at) => wanted.push({ bar: bar + b, step: s, at: (at - late) / RATE }));
   node.connect(context.destination);
-  node.port.postMessage({ kind: 'play', style: 'h', number, bar, card } satisfies ToThread);
+  node.port.postMessage({ kind: 'play', style: 'h', number, bar, step, card } satisfies ToThread);
   // The message has to reach the sound thread before it is asked for sound.
   await new Promise((r) => setTimeout(r, 1500));
   const heard = await context.startRendering(), left = new Float32Array(RATE * seconds), right = new Float32Array(RATE * seconds);
   await Promise.race([last, new Promise((r) => setTimeout(r, 3000))]);
-  new Band(track, RATE, { from: bar, card }).render(left, right);
+  new Band(track, RATE, { from: bar, step, card }).render(left, right);
   for (const [side, own] of [left, right].entries()) { const got = heard.getChannelData(side), i = own.findIndex((x, n) => x !== got[n]); if (i >= 0) return `the sound differs from sample ${i}: ${got[i]} for ${own[i]}`; }
   const wrong = wanted.findIndex((w, i) => steps[i]?.bar !== w.bar || steps[i]?.step !== w.step || Math.abs(steps[i]!.at - w.at) > 1 / RATE);
   return wrong >= 0 ? `step ${wrong} was reported as ${JSON.stringify(steps[wrong])} and should be ${JSON.stringify(wanted[wrong])}` : 'the same';

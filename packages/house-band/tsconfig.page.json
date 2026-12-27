@@ -1,3 +1,3 @@
 { "extends": "./tsconfig.json",
   "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"] },
-  "include": ["engine", "bare", "tests/browser", "scripts/browsers.ts"], "exclude": [] }
+  "include": ["engine", "room", "tests/browser", "scripts/browsers.ts"], "exclude": [] }

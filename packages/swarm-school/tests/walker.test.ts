@@ -8,10 +8,9 @@ import { SPEC } from '../core/spec.ts';
 import { FREE, worldOf, type Limits } from '../core/world.ts';
 import { RISE, Walker } from '../core/walker.ts';
 import { CpuEngine } from '../twin/engine.ts';
-import { houseRacer } from '../zoo/champions.ts';
-import { dog } from '../zoo/dog.ts';
+import { champion, dog } from './bounder.ts';
 
-const { episode } = SPEC.world, frame = frameOf(dog), flat = groundOf({ kind: 'flat' }), champion = houseRacer(dog).brain, still = new Float32Array(champion.length);
+const { episode } = SPEC.world, frame = frameOf(dog), flat = groundOf({ kind: 'flat' }), still = new Float32Array(champion.length);
 const walker = (ground = flat, limits: Limits = FREE, brain = champion) => { const w = new Walker(frame, 'network', 1); w.live(worldOf(ground, limits)); w.learn(brain); return w; };
 
 test('a track is the floor again and again, and each stretch begins as high as the one before it ended', () => {
@@ -44,6 +43,8 @@ test('one that fell lies there for a moment, and one that got lost is set on its
   fallen.live(worldOf(flat, { ...FREE, weight: 12 })); fallen.state[over] = 1; fallen.step(RISE.after); assert.equal(fallen.rose, 0); fallen.step(5); assert.equal(fallen.rose, 1); assert.equal(fallen.state[over], 0); assert.ok(Math.abs(fallen.lengths - lengths) < 1.5);
   const lost = walker(flat, FREE, still); lost.step(2 * episode); assert.equal(lost.rose, 0, 'a brain that never moved is not lost');
   lost.due = 8; lost.step(episode); assert.equal(lost.rose, 1);
+  // One that has spent its first store is slower than in its test, and is let be.
+  const tired = walker(flat, { ...FREE, energy: 1.5 }); tired.step(episode); tired.due = tired.lengths; tired.step(5 * episode); assert.ok(tired.lengths > tired.due && tired.rose <= 1, `${tired.lengths} body lengths, set on its feet ${tired.rose} times`);
   // Not into the pit again, and not onto the ice.
   for (const kind of ['gap', 'ice'] as const) { const stuck = walker(groundOf({ kind }), FREE, still); stuck.due = 8; for (let p = 0; p < frame.points; p++) stuck.state[4 * p]! += 0.65; stuck.step(episode + 5); assert.equal(stuck.rose, 1); for (const p of [0, 1, 2, 3]) assert.ok(floorHeight(stuck.track.ground, stuck.state[4 * p]!) === 0 && !(kind === 'ice' && stuck.state[4 * p]! < SPEC.floor.iceTo && stuck.state[4 * p]! > SPEC.floor.iceFrom)); }
 });

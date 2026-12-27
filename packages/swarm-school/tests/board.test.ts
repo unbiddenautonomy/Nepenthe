@@ -16,7 +16,7 @@ import { racersOf, type Exploit } from '../exploits/types.ts';
 import { TWIN_BUDGET } from '../gpu/budget.ts';
 import { tryRun } from '../room/trial.ts';
 import { CpuEngine } from '../twin/engine.ts';
-import { house } from '../zoo/house.ts';
+import { drawn } from '../zoo/house.ts';
 
 const theirs = JSON.parse(readFileSync(new URL('./fixtures/rliable.json', import.meta.url), 'utf8')) as { scores: number[][]; all: { mean: number; low: number; high: number }; one: { mean: number; low: number; high: number }; marks: number[]; profile: number[] };
 
@@ -65,13 +65,13 @@ test('the page\'s numbers come from the records that are stored beside it, all o
   assert.equal(results.spec, fingerprint(specText()), 'the world has changed. Record the Board again');
   assert.equal(records.length, GROUPS.length * SEEDS.length); assert.ok(records.every((r) => r.spec === results.spec)); assert.equal(new Set(records.map((r) => `${r.group} ${r.seed}`)).size, records.length);
   assert.equal(results.from, fingerprint(records.map((r) => r.hash).join(' ')), 'run npm run board-results');
-  for (const { id } of house) assert.deepEqual(results.learning[id]!.reached, SEEDS.map((s) => records.find((r) => r.group === `${id}_es_network_${BOARD.n}` && r.seed === s)!.reached));
+  for (const { id } of drawn) assert.deepEqual(results.learning[id]!.reached, SEEDS.map((s) => records.find((r) => r.group === `${id}_es_network_${BOARD.n}` && r.seed === s)!.reached));
 });
 
 test('every row has twenty runs on every line, for every creature, and says so in whole sentences', () => {
   assert.equal(rows.length, 7);
   const sound = (text: string) => { assert.doesNotMatch(text, /undefined|NaN|Infinity|null/, text); assert.match(text, /\.$/, text); };
-  for (const row of rows) for (const { id } of house) {
+  for (const row of rows) for (const { id } of drawn) {
     sound(row.says); sound(row.note);
     for (const line of row.strips(id).lines) assert.equal(line.values.length, SEEDS.length, `${row.id}: ${line.name}`);
     for (const choice of row.choices(id)) {
@@ -88,7 +88,7 @@ test('every row has twenty runs on every line, for every creature, and says so i
 test('a run made on the page is the run that the recorder makes, to the bit', async () => {
   let now = 0; const page = globalThis as { requestAnimationFrame?: unknown }; page.requestAnimationFrame = (go: (now: number) => void) => setImmediate(() => go((now += 16)));
   class Quick extends CpuEngine { override step(steps: number): void { super.step(steps); this.spent?.(0.01); } override perturb(g: number): void { super.perturb(g); this.spent?.(0.01); } override update(w: Float32Array): void { super.update(w); this.spent?.(0.01); } }
-  const open = async () => ({ learner: new Quick(), replay: new Quick(), lost: new Promise<void>(() => {}), stepsASecond: 1e8, budget: TWIN_BUDGET }), body = house.find((b) => b.id === 'tent')!, flat = groundOf({ kind: 'flat' }), short = (n: number) => Number(n.toFixed(3));
+  const open = async () => ({ learner: new Quick(), replay: new Quick(), lost: new Promise<void>(() => {}), stepsASecond: 1e8, budget: TWIN_BUDGET }), body = drawn.find((b) => b.id === 'tent')!, flat = groundOf({ kind: 'flat' }), short = (n: number) => Number(n.toFixed(3));
   const seen: number[] = [], one = (over: Partial<Choice> = {}): Choice => ({ name: '', body: 'tent', method: 'es', brain: 'network', n: 32, generations: 6, untilHalfWalks: false, ...over }), stop = new AbortController();
   for (const choice of [one({ floor: { kind: 'steps' } }), one({ method: 'random' }), one({ method: 'ars', brain: 'one-layer' })]) {
     const setup = { body, ground: flat, method: choice.method, brain: choice.brain, n: choice.n, seed: 1001 }, theirs = await train(new CpuEngine(), setup, { generations: choice.generations }), ours = await tryRun({ open, body, choice, seed: 1001, stop: stop.signal, each: ({ done }) => seen.push(done) });

@@ -18,7 +18,7 @@ export interface Asks {
 /** What the panel shows. In a recorded lesson nothing can be changed, so only the choice of a lesson is left. */
 export interface Shown extends Lives { body: Body; frame: Frame; recorded: boolean; kinds: readonly Kind[]; kind: Kind | null }
 
-const BARS = [['food', 'Food'], ['weight', 'Size'], ['fragility', 'Fragility']] as const;
+const BARS = [['energy', 'Energy'], ['weight', 'Size'], ['fragility', 'Fragility'], ['air', 'Air'], ['joints', 'Joints'], ['grip', 'Grip']] as const;
 type Bar = (typeof BARS)[number][0];
 /** A tap goes round: whole, weak, slack, and whole again. */
 const ROUND = [STRENGTH.whole, STRENGTH.weak, STRENGTH.slack] as const, NAMES = ['whole', 'weak', 'slack'] as const;
@@ -56,6 +56,7 @@ export class WorldPanel {
     this.#key = key; $('world-now').textContent = inShort(body.id, now); $('alive').hidden = recorded;
     $('settings-legend').textContent = recorded ? 'Each of these is a recorded lesson' : 'Each of these starts a new lesson';
     const own = SETTLED[body.id]; $('measured').textContent = kind === 'lame' ? `From generation ${LAME.from} the muscles of one hind foot hang slack, and the swarm has to learn to walk without them.` : own ? `Living like an animal, ${own.walked} of ${own.of} swarms of this creature learned to walk${own.suits ? '' : ', so it is a hard life for it'}.` : '';
+    if (!kind && !recorded) void import('../core/wobble.ts').then(({ wobble }) => { if (key === this.#key && !wobble(body, limits).ok) $('measured').textContent = 'In this world its body shakes itself apart. Thicker air helps, and so do fewer springs at one point.'; });
     this.#settings.querySelectorAll('label').forEach((l) => l.remove());
     this.#settings.append(...kinds.map((k) => html('label', {}, html('input', { type: 'radio', name: 'setting', value: k, checked: k === kind }), SETTING_NAMES[k])));
     for (const [bar] of BARS) { const at = (STOPS[bar] as readonly unknown[]).indexOf(limits[bar]); this.#bars.get(bar)!.input.value = String(at); this.#read(bar, at); }

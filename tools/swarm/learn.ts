@@ -37,7 +37,8 @@ else {
   const limits = o.limits?.split(' ').map((one) => {
     const [, from = '1', list] = /^(?:(\d+):)?(.*)$/.exec(one)!, set = Object.fromEntries(list!.split(',').map((part) => part.split('='))) as Record<string, string | undefined>;
     for (const name of Object.keys(set)) if (!(name in FREE)) throw new Error(`There is no limit called ${name}.`);
-    now = { food: set['food'] ? (set['food'] === 'endless' ? null : Number(set['food'])) : now.food, weight: Number(set['weight'] ?? now.weight), fragility: Number(set['fragility'] ?? now.fragility) as Limits['fragility'], shoves: 'shoves' in set ? set['shoves'] !== 'off' : now.shoves };
+    const number = (name: Exclude<keyof Limits, 'shoves' | 'energy'>) => Number(set[name] ?? now[name]);
+    now = { energy: set['energy'] ? (set['energy'] === 'endless' ? null : Number(set['energy'])) : now.energy, weight: number('weight'), fragility: number('fragility') as Limits['fragility'], air: number('air'), joints: number('joints'), grip: number('grip'), shoves: 'shoves' in set ? set['shoves'] !== 'off' : now.shoves };
     return { from: Number(from), ...now };
   });
   const jobs: Job[] = Array.from({ length: Number(o.seeds) }, (_, i) => bodies.map((body) => ({ body, floor: { kind: o.floor as FloorKind }, brain: o.brain as BrainKind, method: o.method as Method, n: Number(o.n), seed: i + 1, generations: Number(o.generations), untilHalfWalks: !o.full, checkpoints: false, ...(limits ? { limits } : {}) }))).flat();

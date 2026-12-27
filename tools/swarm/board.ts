@@ -4,7 +4,7 @@
  *   npm run board -w @nepenthe/swarm-school
  *
  * It can be stopped at any time and started again, and split across machines.
- * --plan bars      the runs behind the bars, in place of the Board's
+ * --plan bars      the runs behind the bars, in place of the Board's. `--plan weights` is the first part of them, which settles the weights
  * --only text      only the groups whose name has this in it
  * --seeds n        only the first n seeds of each group
  * --part 3/18      one share of the work out of so many, all of about the same length
@@ -21,7 +21,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { isMainThread, parentPort } from 'node:worker_threads';
-import { BAR_GROUPS, BAR_SEEDS, barGroup, BARS, settle, walked, type BarRecord } from '../../packages/swarm-school/board/bars.ts';
+import { BAR_GROUPS, BAR_SEEDS, barGroup, BARS, settle, walked, WEIGHT_GROUPS, type BarRecord } from '../../packages/swarm-school/board/bars.ts';
 import { BOARD, GROUPS, SEEDS, type BoardRecord, type Group } from '../../packages/swarm-school/board/plan.ts';
 import { frameOf } from '../../packages/swarm-school/core/body.ts';
 import { packBrain, unpackBrain } from '../../packages/swarm-school/core/brain.ts';
@@ -40,7 +40,7 @@ import { onEveryCore } from './pool.ts';
 import { spec } from './record.ts';
 
 const at = (path: string) => fileURLToPath(new URL(`../../packages/swarm-school/board/${path}`, import.meta.url));
-const PLANS: Readonly<Record<string, { home: string; groups: readonly Group[]; seeds: readonly number[] }>> = { board: { home: at('records'), groups: GROUPS, seeds: SEEDS }, bars: { home: at('bars'), groups: BAR_GROUPS, seeds: BAR_SEEDS } };
+const PLANS: Readonly<Record<string, { home: string; groups: readonly Group[]; seeds: readonly number[] }>> = { board: { home: at('records'), groups: GROUPS, seeds: SEEDS }, weights: { home: at('bars'), groups: WEIGHT_GROUPS, seeds: BAR_SEEDS }, bars: { home: at('bars'), groups: BAR_GROUPS, seeds: BAR_SEEDS } };
 const flat = groundOf({ kind: 'flat' });
 interface Job { group: Group; seed: number }
 type Kept = BoardRecord | BarRecord;

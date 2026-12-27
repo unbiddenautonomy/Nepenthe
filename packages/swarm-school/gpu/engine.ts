@@ -2,12 +2,12 @@
 import { brainSize, metronome } from '../core/brain.ts';
 import { frameOf, type Frame } from '../core/body.ts';
 import { worldIn, type Setup, type Swarm } from '../core/engine.ts';
-import type { Ground } from '../core/ground.ts';
+import { slideOf, type Ground } from '../core/ground.ts';
 import { f32 } from '../core/maths.ts';
 import { spreadOf, UPDATE, warmUp } from '../core/learners.ts';
 import { stride } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
-import { endsOf, isFree, SHOVE, shovesOf, type World } from '../core/world.ts';
+import { endsOf, isFree, rubOf, SHOVE, shovesOf, STORE, type World } from '../core/world.ts';
 import { startOf } from '../twin/engine.ts';
 import { GpuClock, type Timing } from './clock.ts';
 import { METHOD, NO_BEST, NO_MUSCLE } from './constants.ts';
@@ -92,7 +92,7 @@ export class GpuEngine implements Swarm {
   }
 
   reset(): void {
-    if (this.#waiting) { this.#write('ground', groundData(this.#world.ground)); this.#write('body', this.#bodyData()); this.#waiting = false; }
+    if (this.#waiting) { this.#write('ground', groundData(this.#world.ground, this.#world.limits.grip)); this.#write('body', this.#bodyData()); this.#waiting = false; }
     if (!isFree(this.#world.limits)) this.#write('limits', this.#limitsData());
     this.at = 0;
     this.#dispatch('reset', Math.ceil(this.#setup.n / this.workgroup));
@@ -162,21 +162,21 @@ export class GpuEngine implements Swarm {
     if (spent) void timing!.took().then(spent, () => {});
   }
   #bodyData(): ArrayBuffer {
-    const { mostPoints, mostSprings } = SPEC.body, f = this.#frame, strength = this.#world.pull, beat = metronome(this.#setup?.brain ?? 'network'), data = new DataView(new ArrayBuffer(16 * (mostPoints + 2 * mostSprings) + beat.byteLength));
+    const { mostPoints, mostSprings } = SPEC.body, f = this.#frame, { pull: strength, limits } = this.#world, rub = rubOf(f, limits.joints), beat = metronome(this.#setup?.brain ?? 'network'), data = new DataView(new ArrayBuffer(16 * (mostPoints + 2 * mostSprings) + beat.byteLength));
     f.x.forEach((x, p) => { data.setFloat32(16 * p, x, true); data.setFloat32(16 * p + 4, f.y[p]!, true); });
     f.rest.forEach((long, s) => {
       const ends = 16 * (mostPoints + s), pull = 16 * (mostPoints + mostSprings + s), m = f.muscle[s]!;
       [f.a[s]!, f.b[s]!, m < 0 ? NO_MUSCLE : m].forEach((n, i) => data.setUint32(ends + 4 * i, n, true));
-      data.setFloat32(pull, long, true); data.setFloat32(pull + 4, strength && m >= 0 ? f32(f.reach[s]! * strength[m]!) : f.reach[s]!, true);
+      data.setFloat32(pull, long, true); data.setFloat32(pull + 4, strength && m >= 0 ? f32(f.reach[s]! * strength[m]!) : f.reach[s]!, true); data.setFloat32(pull + 8, rub[s]!, true);
     });
     beat.forEach((n, i) => data.setFloat32(16 * (mostPoints + 2 * mostSprings) + 4 * i, n, true));
     return data.buffer;
   }
   /** Follows runnerFor(). A shader need not know infinity, so a limit that is off is the largest number there is. */
   #limitsData(): ArrayBuffer {
-    const { limits } = this.#world, { tank, hard, foot } = endsOf(this.#frame, limits), most = f32(3.4e38), data = new DataView(new ArrayBuffer(64));
-    [f32(SPEC.world.dt * limits.weight), Math.min(tank, most), Math.min(hard, most), Math.max(...this.#frame.y)].forEach((n, i) => data.setFloat32(4 * i, n, true));
-    data.setUint32(16, foot.reduce((bits, is, p) => bits | (is << p), 0), true);
+    const { limits } = this.#world, { store, back, hard, foot } = endsOf(this.#frame, limits), data = new DataView(new ArrayBuffer(64));
+    [f32(SPEC.world.dt * limits.weight), Math.min(hard, f32(3.4e38)), Math.max(...this.#frame.y), f32(limits.air), ...(limits.energy === null ? [0, 0, 0] : [store, back, f32(store * STORE.weak)])].forEach((n, i) => data.setFloat32(4 * i, n, true));
+    data.setUint32(28, foot.reduce((bits, is, p) => bits | (is << p), 0), true);
     const shoves = limits.shoves ? shovesOf(this.#setup.seed, this.#generation) : null;
     for (let i = 0; i < SHOVE.count; i++) { data.setUint32(32 + 4 * i, shoves ? shoves.at[i]! : NEVER, true); data.setFloat32(48 + 4 * i, shoves ? shoves.push[i]! : 0, true); }
     return data.buffer;
@@ -186,9 +186,9 @@ export class GpuEngine implements Swarm {
 const NEVER = 0xffffffff;
 
 /** Each cell's height, rise and normal, then what is left of a pressed point's sideways speed. */
-function groundData(g: Ground): ArrayBuffer {
+function groundData(g: Ground, grip: number): ArrayBuffer {
   const cells = g.height.length, data = new Float32Array(5 * cells);
   for (let i = 0; i < cells; i++) data.set([g.height[i]!, g.rise[i]!, g.normalX[i]!, g.normalY[i]!], 4 * i);
-  data.set(g.slide, 4 * cells);
+  data.set(slideOf(g, grip), 4 * cells);
   return data.buffer;
 }

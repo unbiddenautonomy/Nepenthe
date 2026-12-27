@@ -11,10 +11,10 @@ Thousands of point-and-spring creatures learn to walk on the visitor's own GPU. 
 | `board` | `plan.ts` lists every run the Board needs, `records` holds one line for each, `stats.ts` turns runs into numbers, `results.json` is what the page shows, and `rows.ts` says it in sentences. `bars.ts` lists the runs behind the bars, and `bars` holds them. `ledger.json` is what the room has cost |
 | `exploits` | Creatures that found a hole in the rules, saved with the rules they broke before the hole was closed |
 | `golden` | Where twelve random creatures end an episode, to the bit. A change to the world's arithmetic fails a check |
-| `zoo` | The six house creatures, their trained champions and their recorded lessons, as built and living like an animal. `settled.json` holds the weight that suits each one. The dog is the body every speed is measured on |
+| `zoo` | The six house creatures, their trained champions and their recorded lessons. The dog, the camel and the kangaroo have bones, joints and a muscle on each side of a leg, and the stool, the tent and the worm are muscle all through. `settled.json` holds the weight that suits each one. `drawn` in `house.ts` keeps the first six drawings, which the Board's runs were made with, and the first dog is still the body every speed is measured on |
 | `public` | `setting.json`, which is served beside the page |
 | `tests` | Node's test runner. `npm test` |
-| `scripts` | `check-rules.ts` stops a clock, unseeded random numbers, or a maths function that devices round differently from entering a run. `check-budgets.ts` stops a page over 70 KB, and a zoo or a Board over its own mark |
+| `scripts` | `check-rules.ts` stops a clock, unseeded random numbers, or a maths function that devices round differently from entering a run. `check-budgets.ts` stops a page over 70 KB, and a zoo, a Board or a drawing sheet over its own mark |
 
 ```sh
 npm run dev -w @nepenthe/swarm-school     # the room, at /play/swarm-school/
@@ -22,7 +22,7 @@ npm run build -w @nepenthe/swarm-school   # the rules, the types, the page and i
 npm test -w @nepenthe/swarm-school
 npm run speed -w @nepenthe/swarm-school             # creature-steps a second for the CPU twin, on one core
 npm run learn -w @nepenthe/swarm-school -- --bodies kite --seeds 4   # train swarms on the twin and print a table
-npm run floors -w @nepenthe/swarm-school -- --bodies dog  # how a swarm that walks on the flat copes with every other floor
+npm run floors -w @nepenthe/swarm-school -- --bodies hound  # how a swarm that walks on the flat copes with every other floor
 npm run zoo -w @nepenthe/swarm-school -- --kinds animal,lame  # only the lessons with limits
 npm run zoo -w @nepenthe/swarm-school              # train the six house creatures again, and store their champions and lessons
 npm run board -w @nepenthe/swarm-school            # record the runs of the Board that have no record yet, on every core. Stop it and start it as you like
@@ -45,9 +45,13 @@ A visitor draws a body on a grid of 16 by 16 squares. `core/draft.ts` keeps each
 
 `core/gait.ts` measures how a creature moves, by walking its brain once on the twin: its speed for its size, its energy per distance, the jolts to its head, and when each foot is on the ground. A foot is a point that touches the floor when the body stands at rest, so the numbers work for a drawn creature too. They describe a walk and never score it.
 
-A creature's world can be changed while its swarm learns: how much food it has, how heavy it is, whether a fall ends its run, whether it is shoved, and which of its muscles are weak or slack. The next generation lives in the new world, and the graphs mark the place. As built, none of this costs a creature anything, and every number of the first version comes out to the same bit. Food is a store of energy: 8 means that a creature that spends 1 for its weight and distance gets 8 body lengths far.
+A creature's world can be changed while its swarm learns: how fast its energy comes back, how heavy it is, whether a fall ends its run, whether it is shoved, how thick the air is, how much its joints rub, how much grip the floor has, and which of its muscles are weak or slack. The next generation lives in the new world, and the graphs mark the place. As built, none of this costs a creature anything, and every number of the first version comes out to the same bit.
 
-Living like an animal is one of the two settings: food for 8 body lengths, a fall that ends the run, and a weight that suits the creature. The weight was settled by 40 runs for each creature, ten at each of four weights. It is the heaviest at which 8 of 10 swarms learn to walk, or, where no weight does that, the one at which most do. `tests/bars.test.ts` works it out again from the records. The hopper and the worm have no weight at which 8 of 10 walk, and the room says so. Another 360 runs show what the other stops of food and fragility do. A hard landing stays as the last stop of fragility because four of the six creatures still learn to walk with it in at least half of their runs.
+A creature has a store of energy that is enough for 2 body lengths, if it spends 1 for its weight and distance. Its muscles draw on it, and it fills up again all the time: at 1.5 a second, one that spends 1 can walk 1.5 body lengths a second for good. With less than a quarter left its muscles grow weak, and with nothing left they are slack until some has come back. No run ends of it. The air as built takes half of any speed in 0.14 seconds, and what the joints rub is shared out among the springs at a point, because a point with many springs would be shaken apart otherwise.
+
+A creature with bones starts in the setting of an animal, because the air as built takes the speed of a leg that swings. Its lessons are recorded in that setting only. A creature that is muscle all through starts in the room as built, and has a lesson of each.
+
+Living like an animal is one of the two settings: energy that comes back at 1.5 a second, a fall that ends the run, thin air, joints that rub, and a weight that suits the creature. The weight was settled by 40 runs for each creature, ten at each of four weights. It is the heaviest at which 8 of 10 swarms learn to walk, or, where no weight does that, the one at which most do. `tests/bars.test.ts` works it out again from the records. The hopper and the worm have no weight at which 8 of 10 walk, and the room says so. Another 360 runs show what the other stops of food and fragility do. A hard landing stays as the last stop of fragility because four of the six creatures still learn to walk with it in at least half of their runs.
 
 A race runs on the twin on every device, with both brains in 8 bits. A link holds the same 8-bit brain, the floor and the limits, so it runs the same race to the bit wherever it is opened.
 

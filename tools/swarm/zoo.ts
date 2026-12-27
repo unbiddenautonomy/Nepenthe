@@ -23,7 +23,7 @@ import { SPEC } from '../../packages/swarm-school/core/spec.ts';
 import { worldAt } from '../../packages/swarm-school/core/world.ts';
 import { CpuEngine } from '../../packages/swarm-school/twin/engine.ts';
 import type { Champion } from '../../packages/swarm-school/zoo/champions.ts';
-import { ANIMAL, EVERY_FLOOR, floorName, KINDS, laid, LAME, LESSON, lessonId, proofOf, setupOf, worldsOf, type Kind, type StoredLesson } from '../../packages/swarm-school/zoo/lesson.ts';
+import { ANIMAL, EVERY_FLOOR, floorName, KINDS, laid, LAME, LESSON, lessonId, recordedOf, proofOf, setupOf, worldsOf, type Kind, type StoredLesson } from '../../packages/swarm-school/zoo/lesson.ts';
 import { candidates } from './candidates.ts';
 import { onEveryCore } from './pool.ts';
 import { spec } from './record.ts';
@@ -59,7 +59,8 @@ else {
   mkdirSync(join(o.to, 'lessons'), { recursive: true });
   await onEveryCore<Job, Kept>(new URL(import.meta.url), KINDS.filter((kind) => o.kinds.split(',').includes(kind)).flatMap((kind) => bodies.filter((b) => kind !== 'lame' || b.id === LAME.id).map((body) => ({ body, kind, recorded }))), ({ lesson, champion }, { body, kind }) => {
     const name = lessonId(body.id, kind); if (kind !== 'lame') champions[name] = champion;
-    const text = JSON.stringify(lesson); writeFileSync(join(o.to, 'lessons', `${name}.json`), `${text}\n`);
+    // One with bones has a champion of the room as built, for a race there, and no lesson of it.
+    const text = JSON.stringify(lesson); if (recordedOf(body.id).includes(kind)) writeFileSync(join(o.to, 'lessons', `${name}.json`), `${text}\n`);
     console.log(`${name.padEnd(14)} half the swarm walked at generation ${lesson.reached}. The champion goes ${champion.lengths} body lengths, and ${champion.lengthsIn8Bits} in 8 bits. The lesson has ${(text.length / 1000).toFixed(0)} KB.`);
     writeFileSync(file, `{\n${Object.entries(champions).sort().map(([id, c]) => `  ${JSON.stringify(id)}: ${JSON.stringify(c)}`).join(',\n')}\n}\n`);
   });

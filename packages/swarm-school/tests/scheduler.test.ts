@@ -4,6 +4,7 @@ import type { Body } from '../core/body.ts';
 import type { Setup, Swarm, Work } from '../core/engine.ts';
 import { groundOf } from '../core/ground.ts';
 import { SPEC } from '../core/spec.ts';
+import { FREE } from '../core/world.ts';
 import { BUDGET } from '../gpu/budget.ts';
 import { Lesson, Planner, type Pair } from '../gpu/scheduler.ts';
 import { CpuEngine } from '../twin/engine.ts';
@@ -171,7 +172,7 @@ test('a past generation is rebuilt from its checkpoint, in the world it lived in
   lesson.show(9); await until(() => lesson.proven?.generation === 9);
   assert.deepEqual(lesson.proven, { generation: 9, same: true });
   // Then one from after limits came, a muscle went slack and shoves began. The floor stays as it was.
-  lesson.setWorld({ limits: { food: 4, fragility: 1, weight: 12, shoves: true } }); lesson.setWorld({ pull: Float32Array.of(1, 0, 0.5) });
+  lesson.setWorld({ limits: { ...FREE, energy: 1, fragility: 1, weight: 12, shoves: true, joints: 0.1 } }); lesson.setWorld({ pull: Float32Array.of(1, 0, 0.5) });
   const { from, ground } = lesson.worlds.at(-1)!; assert.equal(lesson.worlds.length, 3); assert.equal(ground.floor.kind, 'steps');
   const later = 8 * Math.ceil(from / 8) + 1; await until(() => lesson.generation > later);
   lesson.show(later); await until(() => lesson.proven?.generation === later);

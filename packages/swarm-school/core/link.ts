@@ -8,8 +8,8 @@ import type { Floor, FloorKind } from './ground.ts';
 import { SPEC } from './spec.ts';
 import { FREE, isFree, STOPS, STRENGTH, type Limits } from './world.ts';
 
-/** A creature in a free world, with all of its muscles whole, needs only the first version. The second says what it lives under. */
-export const LINK_VERSION = 1, LIMITED_VERSION = 2;
+/** A creature in a free world, with all of its muscles whole, needs only the first version. The third says what it lives under, and the second said less of it. */
+export const LINK_VERSION = 1, LIMITED_VERSION = 3;
 export type LinkBrain = { kind: 'network' | 'one-layer' } & SmallBrain;
 export interface Shared { floor: Floor; points: Body['points']; springs: Body['springs']; brain: LinkBrain | null; limits: Limits; /** One strength for each muscle, or null when all are whole. */ pull: Float32Array | null }
 
@@ -41,14 +41,26 @@ function floorFrom(n: number): Floor | null {
 }
 
 /**
- * The second version's two bytes. The first holds the stop of the food bar in three bits, that of fragility in two, and
- * one for shoves. The second holds the stop of the size bar in three bits, and in two the number of dimensions.
+ * What a creature lives under takes three bytes, and each of these a few bits of them, from the lowest up: the stop of
+ * each bar, one bit for shoves, and the number of dimensions.
  */
-const FLAT = 2;
-function worldBytes({ food, weight, fragility, shoves }: Limits): [number, number] {
-  const at = [STOPS.food.indexOf(food as 8), STOPS.weight.indexOf(weight as 48)] as const;
-  if (at.includes(-1)) throw new Error('A link holds only what the bars can say.');
-  return [at[0] | (fragility << 3) | (Number(shoves) << 5), at[1] | (FLAT << 3)];
+const WORLD = [['energy', 3], ['weight', 3], ['fragility', 2], ['air', 3], ['joints', 2], ['grip', 2], ['shoves', 1], ['flat', 2]] as const, WORLD_BYTES = 3, FLAT = 2;
+function worldBytes(limits: Limits): number[] {
+  let held = 0, bit = 0;
+  for (const [name, bits] of WORLD) {
+    const at = name === 'flat' ? FLAT : name === 'shoves' ? Number(limits.shoves) : (STOPS[name] as readonly unknown[]).indexOf(limits[name]);
+    if (at < 0) throw new Error('A link holds only what the bars can say.');
+    held |= at << bit; bit += bits;
+  }
+  return Array.from({ length: WORLD_BYTES }, (_, i) => (held >> (8 * i)) & 255);
+}
+function worldFrom(bytes: Uint8Array): Limits | Refusal {
+  let held = bytes.reduce((sum, byte, i) => sum | (byte << (8 * i)), 0); const limits: Record<string, unknown> = {};
+  for (const [name, bits] of WORLD) {
+    const at = held & ((1 << bits) - 1); held >>= bits;
+    if (name === 'flat') { if (at !== FLAT) return 'dimensions'; } else if (name === 'shoves') limits[name] = at === 1; else if (at < STOPS[name].length) limits[name] = STOPS[name][at]; else return 'world';
+  }
+  return held ? 'world' : (limits as unknown as Limits);
 }
 /** In two bits: a plain spring, then a muscle that is whole, weak or slack. */
 const STRENGTHS = [STRENGTH.whole, STRENGTH.weak, STRENGTH.slack] as const;
@@ -102,11 +114,9 @@ export function readLink(hash: string): Read {
   let at = 1, limits = FREE;
   const { fewestPoints, mostPoints, mostSprings } = SPEC.body, left = () => bytes.length - at;
   if (limited) {
-    if (left() < 2) return no('short');
-    const [a, b] = [bytes[at++]!, bytes[at++]!], food = STOPS.food[a & 7], fragility = STOPS.fragility[(a >> 3) & 3], weight = STOPS.weight[b & 7];
-    if (((b >> 3) & 3) !== FLAT) return no('dimensions');
-    if (food === undefined || fragility === undefined || weight === undefined || a >> 6 || b >> 5) return no('world');
-    limits = { food, fragility, weight, shoves: ((a >> 5) & 1) === 1 };
+    if (left() < WORLD_BYTES) return no('short');
+    const read = worldFrom(bytes.subarray(at, at += WORLD_BYTES)); if (typeof read === 'string') return no(read);
+    limits = read;
   }
   if (left() < 2) return no('short');
   const floor = floorFrom(bytes[at++]!);

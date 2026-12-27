@@ -31,7 +31,7 @@ export interface Gait {
   /** How many steps the run lasted. A limit may have ended it, and then everything above is counted up to that step. */
   steps: number;
   /** What ended it, if anything did. */
-  ended: 'food' | 'fall' | 'landing' | null;
+  ended: 'fall' | 'landing' | null;
 }
 
 /** The points that touch the floor when the body stands at rest, from hind to fore. */
@@ -54,7 +54,7 @@ export function gauge(frame: Frame, { ground, limits, pull }: World, steps: numb
   const was = new Float32Array(stateSize(frame, 1)), row = Int8Array.from({ length: P }, (_, p) => feet.indexOf(p));
   rest(frame, was, 0);
   const middleX = frame.x.reduce((sum, x) => sum + x, 0) / P, middleY = frame.y.reduce((sum, y) => sum + y, 0) / P;
-  const gravity = limits.weight, { tank, hard } = endsOf(frame, limits); let ended: Gait['ended'] = null;
+  const gravity = limits.weight, { hard } = endsOf(frame, limits); let ended: Gait['ended'] = null;
   let work = 0, shaken = 0, air = 0, dragged = 0, leaned = 0, at = 0;
   return {
     add(state) {
@@ -76,7 +76,7 @@ export function gauge(frame: Frame, { ground, limits, pull }: World, steps: numb
       if (other) dragged++;
       const jolt = (state[head * PLACE + 3]! - was[head * PLACE + 3]!) / dt;
       // A landing that was too hard is a foot that came down faster than that, and was stopped.
-      if (state[OVER]) ended = state[OVER - MARK.over + MARK.work]! > tank ? 'food' : feet.some((p) => { const down = was[p * PLACE + 3]!; return down < 0 && down * down > hard && state[p * PLACE + 3]! > down / 2; }) ? 'landing' : 'fall';
+      if (state[OVER]) ended = feet.some((p) => { const down = was[p * PLACE + 3]!; return down < 0 && down * down > hard && state[p * PLACE + 3]! > down / 2; }) ? 'landing' : 'fall';
       shaken += jolt * jolt; was.set(state.subarray(0, was.length)); at++;
     },
     read() {
@@ -90,8 +90,8 @@ export function gauge(frame: Frame, { ground, limits, pull }: World, steps: numb
 
 /** In how many of some walks a creature falls, when it is shoved four times in each at moments that it cannot know. */
 export function fallsWhenShoved(frame: Frame, { ground, limits, pull }: World, kind: BrainKind, brain: Float32Array, walks: readonly number[]): number {
-  // It cannot starve here, because what is asked is whether it falls. The key is one that no lesson uses.
-  const state = new Float32Array(stateSize(frame, 1)), over = marksAt(frame) + MARK.over, safe: Limits = { ...limits, food: null, fragility: 1 };
+  // It does not tire here, because what is asked is whether it falls. The key is one that no lesson uses.
+  const state = new Float32Array(stateSize(frame, 1)), over = marksAt(frame) + MARK.over, safe: Limits = { ...limits, energy: null, fragility: 1 };
   return walks.filter((walk) => { rest(frame, state, 0); runnerFor(frame, ground, kind, {}, { ...STEP, limits: safe, pull, shoves: shovesOf(SHOVED, walk) })(brain, state, 0, 0, episode); return state[over] === 1; }).length;
 }
 const SHOVED = 0x5b0e;

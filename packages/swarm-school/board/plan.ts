@@ -4,7 +4,7 @@ import type { BrainKind } from '../core/brain.ts';
 import type { Method } from '../core/engine.ts';
 import type { Floor } from '../core/ground.ts';
 import type { Limits } from '../core/world.ts';
-import { house } from '../zoo/house.ts';
+import { drawn } from '../zoo/house.ts';
 
 export const BOARD = {
   /** Twenty seeds that no setting was ever chosen on. */
@@ -33,9 +33,9 @@ const group = (body: Body, method: Method, brain: BrainKind, over: Partial<Group
   return { id: [body.id, method, brain, g.n].join('_'), ...g };
 };
 export const GROUPS: readonly Group[] = [
-  ...house.map((b) => group(b, 'es', 'network', { floors: true })),
-  ...house.flatMap((b) => [group(b, 'ars', 'one-layer'), group(b, 'random', 'network'), group(b, 'es', 'one-layer'), group(b, 'es', 'no-metronome')]),
-  ...house.filter((b) => (BOARD.sizedOn as readonly string[]).includes(b.id)).flatMap((b) => BOARD.sizes.map((size) => group(b, 'es', 'network', { ...size, untilHalfWalks: true }))),
+  ...drawn.map((b) => group(b, 'es', 'network', { floors: true })),
+  ...drawn.flatMap((b) => [group(b, 'ars', 'one-layer'), group(b, 'random', 'network'), group(b, 'es', 'one-layer'), group(b, 'es', 'no-metronome')]),
+  ...drawn.filter((b) => (BOARD.sizedOn as readonly string[]).includes(b.id)).flatMap((b) => BOARD.sizes.map((size) => group(b, 'es', 'network', { ...size, untilHalfWalks: true }))),
 ];
 export const SEEDS: readonly number[] = Array.from({ length: BOARD.seeds }, (_, i) => BOARD.firstSeed + i);
 

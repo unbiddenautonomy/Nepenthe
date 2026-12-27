@@ -16,7 +16,7 @@ const figures = (n: number) => (n >= 10 ? n.toFixed(0) : n >= 1 ? n.toFixed(1) :
 /** What the sentence is made from. The gaits of the house creatures' champions are stored with no more than this. */
 type Told = Pick<Gait, 'distance' | 'air' | 'dragged' | 'steps' | 'ended'>;
 /** What costs nothing in this world. */
-function free({ food, fragility, weight }: Limits): string { const all = [...(food === null ? ['energy'] : []), ...(fragility ? [] : ['falls']), ...(weight === FREE.weight ? ['weight'] : [])]; return all.length ? `, because ${list(all)} cost${all.length > 1 || all[0] === 'falls' ? '' : 's'} it nothing` : ''; }
+function free({ energy, fragility, weight }: Limits): string { const all = [...(energy === null ? ['energy'] : []), ...(fragility ? [] : ['falls']), ...(weight === FREE.weight ? ['weight'] : [])]; return all.length ? `, because ${list(all)} cost${all.length > 1 || all[0] === 'falls' ? '' : 's'} it nothing` : ''; }
 /** Why it moves as it does, in one sentence. The first rule that fits speaks, and none of them knows a creature's name. */
 const RULES: readonly [(g: Told) => boolean, (g: Told, limits: Limits) => string][] = [
   [(g) => g.distance <= -GAIT.least, () => 'It moves backwards.'],
@@ -27,7 +27,7 @@ const RULES: readonly [(g: Told) => boolean, (g: Told, limits: Limits) => string
   [() => true, (g) => `It keeps a foot on the ground ${percent(1 - g.air)} of the time.`],
 ];
 /** And what ended its run, if anything did. */
-const ENDS = { food: 'Its food was gone', fall: 'It fell', landing: 'It landed too hard' } as const;
+const ENDS = { fall: 'It fell', landing: 'It landed too hard' } as const;
 export const sentenceOf = (gait: Told, limits: Limits = FREE): string => `${RULES.find(([fits]) => fits(gait))![1](gait, limits)}${gait.ended ? ` ${ENDS[gait.ended]} after ${(gait.steps * SPEC.world.dt).toFixed(1)} seconds.` : ''}`;
 
 /** What a lesson offers to be measured. */

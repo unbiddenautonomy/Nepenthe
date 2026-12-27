@@ -10,6 +10,7 @@ import { noise } from '../core/rng.ts';
 import { MARK, marksAt, stride } from '../core/sim.ts';
 import { sumUp, train } from '../core/run.ts';
 import { SPEC } from '../core/spec.ts';
+import { STOPS } from '../core/world.ts';
 import { CpuEngine } from '../twin/engine.ts';
 import { GpuEngine, type Pipelines } from './engine.ts';
 
@@ -68,7 +69,7 @@ export async function parity(device: GPUDevice, pipelines: Pipelines, bodies: re
   // The same under limits: two creatures at two weights, shoved four times a walk, and one of the two with a weak foot. Some of them have fallen by then and some have not.
   const limited = bodies.slice(0, 2).flatMap((body, i) => [12, 48].map((weight): Setup => {
     const frame = frameOf(body), pull = i ? Float32Array.from({ length: frame.muscles }, (_, m) => { const s = frame.muscle.indexOf(m); return frame.a[s] === 0 || frame.b[s] === 0 ? 0.35 : 1; }) : null;
-    return { ...setup(body, 'es', 'network'), limits: { food: 8, fragility: weight === 12 ? 2 : 1, weight, shoves: true }, pull };
+    return { ...setup(body, 'es', 'network'), limits: { energy: 1, fragility: weight === 12 ? 2 : 1, weight, shoves: true, air: STOPS.air[weight === 12 ? 2 : 3], joints: STOPS.joints[1], grip: weight === 12 ? 1 : 0.3 }, pull };
   }));
   let apartOne = 0, apartFifty = 0, spent = 0, wrongEnds = 0, ended = 0, whole = 0; const equal: number[] = [];
   for (const s of limited) {

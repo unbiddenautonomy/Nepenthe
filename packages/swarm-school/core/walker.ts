@@ -9,9 +9,9 @@ import { GAIT, feetOf } from './gait.ts';
 import { floorHeight, trackOf, type Track } from './ground.ts';
 import { MARK, marksAt, PLACE, rest, runnerFor, shove, stateSize, STEP, type Runner } from './sim.ts';
 import { SPEC } from './spec.ts';
-import { shovesOf, type World } from './world.ts';
+import { shovesOf, STORE, type World } from './world.ts';
 
-const { episode, tick } = SPEC.world, { cell, start, gapCells: DEEP } = SPEC.floor;
+const { dt, episode, tick } = SPEC.world, { cell, start, gapCells: DEEP } = SPEC.floor;
 /** The steps that it lies where it fell. Then the share of the way its brain makes in a test that it has to keep up, or it is set on its feet. */
 export const RISE = { after: 200, share: 0.5 } as const;
 
@@ -54,7 +54,7 @@ export class Walker {
   live(world: World): void {
     const { ground, limits, pull } = world, floor = this.world?.ground !== ground; this.world = world;
     if (floor) { if (this.track) this.#move(this.x - this.frame.startX, floorHeight(this.track.ground, this.x)); this.track = trackOf(ground); }
-    this.#run = runnerFor(this.frame, this.track.ground, this.#kind, { after: (step) => this.#feel(step) }, { ...STEP, limits: { ...limits, food: null, shoves: false }, pull });
+    this.#run = runnerFor(this.frame, this.track.ground, this.#kind, { after: (step) => this.#feel(step) }, { ...STEP, limits: { ...limits, shoves: false }, pull });
   }
   /** Another brain, in mid-stride. */
   learn(brain: Float32Array): void { if (this.at - this.#since >= episode / 2) this.#check(); this.brain = brain; this.#again(); }
@@ -76,7 +76,9 @@ export class Walker {
 
   #feel(step: number): void { this.#feet.forEach((p, row) => { this.falls[row]![step % episode] = Number(this.state[p * PLACE + 1]! - floorHeight(this.track.ground, this.state[p * PLACE]!) < GAIT.near); }); }
   /** A brain that got further in its test than this has lost its feet, or its way. */
-  #check(): void { const share = (this.at - this.#since) / episode; if (this.due > 0 && this.lengths - this.#from < RISE.share * share * this.due) this.#stand(); else this.#again(); }
+  #check(): void { const share = (this.at - this.#since) / episode; if (this.due > 0 && this.lengths - this.#from < RISE.share * this.#rested * share * this.due) this.#stand(); else this.#again(); }
+  /** In its test a creature starts with a full store of energy. This is the share of all that energy that it has when it walks on for good. */
+  get #rested(): number { const { energy } = this.world!.limits, back = (energy ?? 0) * episode * dt; return energy === null ? 1 : back / (back + STORE.lasts); }
   #again(): void { this.#since = this.at; this.#from = this.lengths; this.#fell = 0; }
   /** On its feet and at rest where it is, or just past the pit or the ice that it stood on. */
   #stand(): void {

@@ -17,6 +17,18 @@ function under(floor: Ground | Track, i: number): { ground: Ground; at: number; 
   return { ground: floor.ground, at: i - turn * long, up: turn * floor.climb };
 }
 
+/** How wide a bone and a muscle are, in a body with a skeleton and in one without. */
+const BONY = { bone: 1, muscle: 0.6 }, LIMP = { bone: 0.5, muscle: 1 }, SKIN = 0.14;
+/** The triangles between a body's bones, each as three places in its state. A body without a skeleton has none. */
+const known = new WeakMap<Frame, (readonly [number, number, number])[]>();
+function fleshOf(frame: Frame): (readonly [number, number, number])[] {
+  const kept = known.get(frame); if (kept) return kept;
+  const { points: P } = frame, joined = new Set<number>(), found: [number, number, number][] = [];
+  for (let s = 0; s < frame.springs; s++) if (frame.muscle[s]! < 0) joined.add(frame.a[s]! * P + frame.b[s]!).add(frame.b[s]! * P + frame.a[s]!);
+  for (let a = 0; a < P; a++) for (let b = a + 1; b < P; b++) if (joined.has(a * P + b)) for (let c = b + 1; c < P; c++) if (joined.has(a * P + c) && joined.has(b * P + c)) found.push([a * PLACE, b * PLACE, c * PLACE]);
+  known.set(frame, found); return found;
+}
+
 /** Clears the canvas and lays the floor. Returns the pen, and where a place in the world lies on the canvas. */
 function lay(canvas: HTMLCanvasElement, floor: Ground | Track, view: View, ink: Pick<Ink, 'floor' | 'edge' | 'ice' | 'line' | 'pale'>) {
   const pen = canvas.getContext('2d')!, { width, height } = canvas, one = width / view.wide, x = (at: number) => width / 2 + (at - view.x) * one, y = (at: number) => height / 2 - (at - view.y) * one;
@@ -41,13 +53,17 @@ function lay(canvas: HTMLCanvasElement, floor: Ground | Track, view: View, ink: 
   /** One creature in full. A muscle swells as it shortens. */
   const star = (frame: Frame, state: Float32Array, { muscle, bone, thick }: { muscle: Colour; bone: Colour; thick: number }) => {
     const slack = PLACE * frame.points, [strong, plain] = [css(muscle), css(bone)];
-    fade(frame, state, 0);
-    for (let s = 0; s < frame.springs; s++) {
-      const a = PLACE * frame.a[s]!, b = PLACE * frame.b[s]!, m = frame.muscle[s]!;
-      pen.strokeStyle = m < 0 ? plain : strong; pen.lineWidth = thick * (m < 0 ? 0.5 : 1 - 0.45 * state[slack + m]!);
+    fade(frame, state, 0); pen.fillStyle = plain;
+    const flesh = fleshOf(frame), whole = pen.globalAlpha; pen.globalAlpha = whole * SKIN; pen.beginPath();
+    for (const [a, b, c] of flesh) { pen.moveTo(x(state[a]!), y(state[a + 1]!)); pen.lineTo(x(state[b]!), y(state[b + 1]!)); pen.lineTo(x(state[c]!), y(state[c + 1]!)); pen.closePath(); }
+    pen.fill(); pen.globalAlpha = whole;
+    // Muscles lie under the bones of a body that has them.
+    for (let s = frame.springs - 1; s >= 0; s--) {
+      const a = PLACE * frame.a[s]!, b = PLACE * frame.b[s]!, m = frame.muscle[s]!, wide = flesh.length ? BONY : LIMP;
+      pen.strokeStyle = m < 0 ? plain : strong; pen.lineWidth = thick * (m < 0 ? wide.bone : wide.muscle * (1 - 0.45 * state[slack + m]!));
       pen.beginPath(); pen.moveTo(x(state[a]!), y(state[a + 1]!)); pen.lineTo(x(state[b]!), y(state[b + 1]!)); pen.stroke();
     }
-    pen.fillStyle = plain; pen.beginPath();
+    pen.beginPath();
     for (let p = 0, o = 0; p < frame.points; p++, o += PLACE) { pen.moveTo(x(state[o]!), y(state[o + 1]!)); pen.arc(x(state[o]!), y(state[o + 1]!), thick * 0.8, 0, 7); }
     pen.fill(); pen.globalAlpha = 1;
   };

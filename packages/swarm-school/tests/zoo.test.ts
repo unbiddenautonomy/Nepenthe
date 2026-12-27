@@ -14,10 +14,10 @@ import { Recording } from '../room/recording.ts';
 import { readSetting } from '../room/setting.ts';
 import { CpuEngine } from '../twin/engine.ts';
 import { champions, houseRacer } from '../zoo/champions.ts';
-import { house, likeAnAnimal } from '../zoo/house.ts';
+import { hasBones, house, likeAnAnimal } from '../zoo/house.ts';
 import { championGait } from '../../../tools/swarm/gaits.ts';
 import gaits from '../zoo/gaits.json' with { type: 'json' };
-import { ANIMAL, LAME, LESSON, lessonId, worldsOf, type StoredLesson } from '../zoo/lesson.ts';
+import { ANIMAL, homeOf, LAME, LESSON, lessonId, recordedOf, worldsOf, type StoredLesson } from '../zoo/lesson.ts';
 
 const flat = groundOf({ kind: 'flat' }), { episode } = SPEC.world, stored = (id: string): StoredLesson => JSON.parse(readFileSync(new URL(`../zoo/lessons/${id}.json`, import.meta.url), 'utf8'));
 /** The twin, answering at once. */
@@ -33,15 +33,17 @@ test('there are six house creatures, each with a sound body, a champion and a le
   const spec = fingerprint(specText());
   assert.equal(house.length, 6); assert.equal(new Set(house.map((b) => b.id)).size, 6);
   const names = house.flatMap(({ id }) => [id, lessonId(id, 'animal')]).sort();
-  assert.deepEqual(Object.keys(champions).sort(), names); assert.deepEqual(Object.keys(LESSONS).sort(), [...names, lessonId(LAME.id, 'lame')].sort());
+  assert.deepEqual(Object.keys(champions).sort(), names); assert.deepEqual(Object.keys(LESSONS).sort(), house.flatMap(({ id }) => recordedOf(id).map((kind) => lessonId(id, kind))).sort());
   for (const body of house) {
-    const { id } = body, lesson = stored(id), champion = champions[id]!;
-    assert.deepEqual(problemsWith(body), []); assert.ok(wobble(body).ok, id);
-    assert.equal(champion.spec, spec, `${id} was trained in an older world. Run npm run zoo`); assert.equal(lesson.spec, spec, id);
-    assert.equal(lesson.champion.length, LESSON.generations); assert.equal(lesson.middles.length, LESSON.shows.length); assert.ok(lesson.reached && lesson.reached <= 30, id);
+    const { id } = body, champion = champions[id]!, bones = hasBones(id);
+    assert.deepEqual(problemsWith(body), []); assert.ok(wobble(body).ok && wobble(body, likeAnAnimal(id)).ok, id);
+    assert.equal(champion.spec, spec, `${id} was trained in an older world. Run npm run zoo`); assert.ok(recordedOf(id).includes(homeOf(id)));
+    // One with bones is met in the setting of an animal, and has no lesson of the room as built.
+    assert.equal(homeOf(id), bones ? 'animal' : 'free'); assert.equal(recordedOf(id).includes('free'), !bones);
+    if (!bones) { const lesson = stored(id); assert.equal(lesson.spec, spec, id); assert.equal(lesson.champion.length, LESSON.generations); assert.equal(lesson.middles.length, LESSON.shows.length); assert.ok(lesson.reached && lesson.reached <= 30, id); }
     const racer = houseRacer(body), race = new Race([racer, racer], flat); race.step(episode);
     const lengths = (race.distances()[0]! * SPEC.floor.cell) / frameOf(body).length;
-    assert.ok(Math.abs(lengths - champion.lengthsIn8Bits) < 0.02 && lengths >= SPEC.walk, `${id} went ${lengths}`);
+    assert.ok(Math.abs(lengths - champion.lengthsIn8Bits) < 0.02 && lengths >= (bones ? 3 : SPEC.walk), `${id} went ${lengths}`);
   }
 });
 
@@ -54,34 +56,35 @@ test('a creature that lives like an animal has a lesson and a champion from its 
   }
   // One hind foot of the dog hangs loose, and no other muscle.
   const [whole, lame] = worldsOf(house[0]!, 'lame'), frame = frameOf(house[0]!); assert.equal(whole!.pull, undefined); assert.equal(lame!.from, 41);
-  assert.deepEqual(lame!.pull!.flatMap((s, m) => (s ? [] : [frame.muscle.indexOf(m)])), [...frame.a.keys()].filter((s) => frame.a[s] === 0 || frame.b[s] === 0));
+  const foot = 9; assert.ok(frame.y[foot] === 0 && Math.min(...frame.x.filter((_, p) => frame.y[p] === 0)) === frame.x[foot]);
+  assert.deepEqual(lame!.pull!.flatMap((s, m) => (s ? [] : [frame.muscle.indexOf(m)])), [...frame.a.keys()].filter((s) => frame.muscle[s]! >= 0 && (frame.a[s] === foot || frame.b[s] === foot)));
   // What the room says before anything has run is what the champions do.
-  for (const [name, champion] of Object.entries(champions)) assert.deepEqual(gaits[name as 'dog'], championGait(champion.link), `${name}: run npm run zoo`);
+  for (const [name, champion] of Object.entries(champions)) assert.deepEqual(gaits[name as 'stool'], championGait(champion.link), `${name}: run npm run zoo`);
 });
 
 test('a lesson with a change in it is played back in both of its worlds, to the bit', async () => {
-  const lesson = new Recording(new Quick(), stored('dog_lame'), house[0]!, groundOf({ kind: 'steps' })); await lesson.start();
+  const lesson = new Recording(new Quick(), stored('hound_lame'), house[0]!, groundOf({ kind: 'steps' })); await lesson.start();
   for (const g of [40, 41, 80]) { lesson.show(g); assert.equal(lesson.showing!.generation, g); assert.equal(lesson.worldAt(g).pull === null, g < LAME.from); lesson.proven = null; await watch(lesson, () => lesson.proven !== null); assert.deepEqual(lesson.proven, { generation: g, same: true }); }
   lesson.dispose();
 });
 
-test('every house creature passed the learning check, in this world', () => {
+test('every house creature that is met in the room as built passed the learning check there', () => {
   const check = JSON.parse(readFileSync(new URL('../../../tools/swarm/results/learning-check.json', import.meta.url), 'utf8')) as { spec: string; bodies: { body: string; qualifies: boolean }[] };
-  assert.equal(check.spec, fingerprint(specText())); for (const { id } of house) assert.equal(check.bodies.find((b) => b.body === id)?.qualifies, true, id);
+  assert.equal(check.spec, fingerprint(specText())); for (const { id } of house) if (homeOf(id) === 'free') assert.equal(check.bodies.find((b) => b.body === id)?.qualifies, true, id);
 });
 
 test('a recorded lesson walks as it was recorded, to the bit, on every kind of floor', async () => {
   for (const [i, body] of house.entries()) {
-    const floor = ([{ kind: 'flat' }, { kind: 'steps' }, { kind: 'gap' }, { kind: 'ice' }, { kind: 'tilt', degrees: -7 }, { kind: 'tilt', degrees: 10 }] as const)[i]!, lesson = new Recording(new Quick(), stored(body.id), body, groundOf(floor));
-    await lesson.start(); lesson.show(20); assert.equal(lesson.showing!.generation, 19);
+    const floor = ([{ kind: 'flat' }, { kind: 'steps' }, { kind: 'gap' }, { kind: 'ice' }, { kind: 'tilt', degrees: -7 }, { kind: 'tilt', degrees: 10 }] as const)[i]!, lesson = new Recording(new Quick(), stored(lessonId(body.id, homeOf(body.id))), body, groundOf(floor)), shown = homeOf(body.id) === 'free' ? 19 : 20;
+    await lesson.start(); lesson.show(20); assert.equal(lesson.showing!.generation, shown);
     await watch(lesson, () => lesson.proven !== null);
-    assert.deepEqual(lesson.proven, { generation: 19, same: true }, `${body.id} on ${floor.kind}`);
+    assert.deepEqual(lesson.proven, { generation: shown, same: true }, `${body.id} on ${floor.kind}`);
     lesson.dispose();
   }
 });
 
 test('the player goes through a lesson, and then its last generation walks again and again', async () => {
-  const body = house[0]!, lesson = new Recording(new Quick(), stored(body.id), body, flat), seen: Showing[] = [];
+  const body = house.find((b) => b.id === 'stool')!, lesson = new Recording(new Quick(), stored(body.id), body, flat), seen: Showing[] = [];
   await lesson.start(); lesson.show(36); assert.equal(lesson.over, false);
   await watch(lesson, () => { if (seen.at(-1) !== lesson.showing) seen.push(lesson.showing!); return seen.length === 4; });
   assert.deepEqual(seen.map((s) => s.generation), [37, 40, 40, 40]); assert.ok(lesson.over && lesson.playing);

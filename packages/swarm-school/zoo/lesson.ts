@@ -6,7 +6,7 @@ import { SPEC } from '../core/spec.ts';
 import type { Body } from '../core/body.ts';
 import type { Setup } from '../core/engine.ts';
 import { FREE, STRENGTH, type Laid, type Limits } from '../core/world.ts';
-import { likeAnAnimal } from './house.ts';
+import { hasBones, likeAnAnimal } from './house.ts';
 
 export const LESSON = {
   /** The swarm that was trained, and the first creatures of it that are played back. */
@@ -20,7 +20,11 @@ export const KINDS: readonly Kind[] = ['free', 'animal', 'lame'];
 /** To live like an animal is harder, so that lesson is as long as the runs behind the bars. */
 export const ANIMAL = { generations: 60, shows: [1, 2, 3, 5, 7, 10, 13, 16, 20, 24, 28, 32, 36, 40, 45, 50, 55, 60] } as const;
 /** The one creature that goes lame, in a lesson of twice the length: from this generation on one hind foot pushes no more. */
-export const LAME = { id: 'dog', from: LESSON.generations + 1, generations: 2 * LESSON.generations, shows: [...LESSON.shows, 41, 42, 43, 45, 47, 49, 53, 57, 61, 65, 69, 73, 77, 80] } as const;
+export const LAME = { id: 'hound', from: LESSON.generations + 1, generations: 2 * LESSON.generations, shows: [...LESSON.shows, 41, 42, 43, 45, 47, 49, 53, 57, 61, 65, 69, 73, 77, 80] } as const;
+/** The setting that a creature is met in. */
+export const homeOf = (id: string): Kind => (hasBones(id) ? 'animal' : 'free');
+/** The lessons that are recorded for a house creature. One with bones has none of the room as built. */
+export const recordedOf = (id: string): Kind[] => KINDS.filter((kind) => (kind === 'lame' ? id === LAME.id : kind === 'animal' || !hasBones(id)));
 /** The name of its file, and of its champion. */
 export const lessonId = (id: string, kind: Kind): string => (kind === 'free' ? id : `${id}_${kind}`);
 /** A world without its floor, as a lesson keeps it. */

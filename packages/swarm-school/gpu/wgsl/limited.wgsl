@@ -1,10 +1,14 @@
-// The same steps for a creature whose run can end: when its food is spent, when it falls, or when it lands too hard.
-// It may weigh more, and be shoved. This is a program of its own so that a free creature does not pay for any of it.
+// The same steps for a creature whose run can end: when it falls, or when it lands too hard. It may weigh more, be
+// shoved, grow weak when its energy is spent, and live in another air and with other joints. This is a program of its own
+// so that a free creature does not pay for any of it.
 struct Limits {
   fall: f32,       // what gravity adds to a downward speed in one step
-  tank: f32,       // the work after which the food is gone
   hard: f32,       // the square of the speed at which a landing is too hard
   top: f32,        // the highest point at rest
+  air: f32,        // what the air leaves of a speed after a step
+  store: f32,      // the work that a full store of energy pays for
+  back: f32,       // what comes back in a step
+  weak: f32,       // what is left when the muscles begin to grow weak, or 0 if energy has no end
   feet: u32,       // one bit for each point that may touch the floor
   at: vec4u,       // the step of each shove, which everybody gets
   push: vec4f,     // and its speed
@@ -22,6 +26,7 @@ var<private> before: array<f32, MOST_SPRINGS>;    // how far each muscle had got
   for (var m = 0u; m < shape.muscles; m++) { pulled[m] = state[slack + (m >> 2u)][m & 3u]; }
   var marks = state[last];
   var work = marks.x;
+  var gone = marks.w;
   var over = marks.z > 0f;
 
   for (var i = 0u; i < call.steps; i++) {
@@ -36,9 +41,14 @@ var<private> before: array<f32, MOST_SPRINGS>;    // how far each muscle had got
         }
         think(creature * shape.size, step);
       }
+      if (limits.weak > 0f && limits.store - gone < limits.weak) {
+        let left = max((limits.store - gone) / limits.weak, 0f);
+        for (var m = 0u; m < shape.muscles; m++) { signal[m] = signal[m] * left; }
+      }
     }
     for (var m = 0u; m < shape.muscles; m++) { before[m] = pulled[m]; pulled[m] = pulled[m] + ANSWER * (signal[m] - pulled[m]); }
     for (var p = 0u; p < shape.points; p++) { change[p] = vec2f(0f); }
+    if (limits.weak > 0f) { gone = max(gone - limits.back, 0f); }
     for (var s = 0u; s < shape.springs; s++) {
       let ends = body.ends[s];
       let apart = place[ends.x] - place[ends.y];
@@ -49,15 +59,16 @@ var<private> before: array<f32, MOST_SPRINGS>;    // how far each muscle had got
         target_length = target_length + body.pull[s].y * pulled[ends.z];
         // The muscle's target moved while its spring had this length. What that gave is added up, and what it took back is not refunded.
         let given = (STIFFNESS * (was - target_length)) * (long - (was + target_length) * 0.5f);
-        if (given > 0f && !over) { work = work + given; }
+        if (given > 0f && !over) { work = work + given; if (limits.weak > 0f) { gone = gone + given; } }
       }
-      let push = (PUSH * (long - target_length)) / long * apart;
+      let part = speed[ends.x] - speed[ends.y];
+      let push = (PUSH * (long - target_length) + (body.pull[s].z * (part.x * apart.x + part.y * apart.y)) / long) / long * apart;
       change[ends.x] = change[ends.x] - push;
       change[ends.y] = change[ends.y] + push;
     }
     var broken = false;
     for (var p = 0u; p < shape.points; p++) {
-      var v = DRAG * speed[p] + change[p];
+      var v = limits.air * speed[p] + change[p];
       v.y = v.y - limits.fall;
       v = clamp(v, vec2f(-TOP_SPEED), vec2f(TOP_SPEED));
       // Contact is tested where the point would land, so that a pressed foot is held still and does not creep.
@@ -82,7 +93,7 @@ var<private> before: array<f32, MOST_SPRINGS>;    // how far each muscle had got
       place[p] = next;
       speed[p] = v;
     }
-    if (!over && (broken || work > limits.tank)) {
+    if (!over && broken) {
       over = true;
       marks.y = score();
       for (var m = 0u; m < shape.muscles; m++) { signal[m] = 0f; }
@@ -91,7 +102,7 @@ var<private> before: array<f32, MOST_SPRINGS>;    // how far each muscle had got
 
   for (var p = 0u; p < shape.points; p++) { state[home + p] = vec4f(place[p], speed[p]); }
   for (var m = 0u; m < shape.muscles; m = m + 4u) { state[slack + (m >> 2u)] = vec4f(pulled[m], pulled[m + 1u], pulled[m + 2u], pulled[m + 3u]); }
-  state[last] = vec4f(work, marks.y, f32(over), 0f);
+  state[last] = vec4f(work, marks.y, f32(over), gone);
   scores[creature] = select(score(), marks.y, over);
 }
 

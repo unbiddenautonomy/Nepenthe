@@ -45,6 +45,9 @@ export function groundOf(floor: Floor): Ground {
   return groundFrom(floor, Float32Array.from({ length: cells }, (_, i) => heightAt(floor, i)), Float32Array.from({ length: cells }, (_, i) => (icy(i) ? iceGrip : grip)));
 }
 
+/** What is left of a pressed point's sideways speed in each cell, where only some of the floor's grip is left. */
+export const slideOf = ({ slide, grip }: Ground, left: number): Float32Array => (left === 1 ? slide : Float32Array.from(grip, (g) => 1 - g * left));
+
 /** Every cell sliding alike. The Board does not use it: it is for tests and for the exploit gallery. */
 export const allIce = (): Ground => groundFrom({ kind: 'ice' }, new Float32Array(cells), new Float32Array(cells).fill(iceGrip));
 

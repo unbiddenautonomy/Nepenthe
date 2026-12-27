@@ -4,10 +4,10 @@
  */
 import { BEAT, brainSize, metronome, type BrainKind } from './brain.ts';
 import type { Frame } from './body.ts';
-import type { Ground } from './ground.ts';
+import { slideOf, type Ground } from './ground.ts';
 import { f32, tanh } from './maths.ts';
 import { INPUTS_A_POINT, METRONOME, SPEC } from './spec.ts';
-import { endsOf, FREE, isFree, type Limits, type Shoves } from './world.ts';
+import { endsOf, FREE, isFree, rubOf, STORE, type Limits, type Shoves } from './world.ts';
 
 const { dt, tick: TICK, gravity, drag, stiffness, answer, softening, topSpeed } = SPEC.world, { hidden: HIDDEN, feel } = SPEC.brain, { cell, cells, start } = SPEC.floor;
 /** The numbers a step uses, in 32 bits. The shaders' constants are written from this same list. */
@@ -22,12 +22,13 @@ export interface Rules { drag: number; answer: number; limits?: Limits; pull?: F
 /**
  * A creature's state. First four numbers for each point: x, y, and the two parts of its velocity. Then how far each
  * muscle is pulled, from -1 to 1, filled up to a whole number of fours because the GPU reads fours. Last come four
- * marks: the work its muscles have done, where a limit ended its run, 1 if one did, and a spare. Every creature has
- * them, so that limits can be switched on while a swarm learns.
+ * marks: the work its muscles have done, where a limit ended its run, 1 if one did, and how much of its store of
+ * energy is gone, which can be a little more than all of it. Every creature has them, so that limits can be switched on
+ * while a swarm learns.
  */
 export const PLACE = 4;
 export const marksAt = (frame: Frame): number => PLACE * (frame.points + Math.ceil(frame.muscles / PLACE));
-export const MARK = { work: 0, score: 1, over: 2 } as const;
+export const MARK = { work: 0, score: 1, over: 2, gone: 3 } as const;
 export const stride = (frame: Frame): number => marksAt(frame) + PLACE;
 export const stateSize = (frame: Frame, creatures: number): number => creatures * stride(frame);
 
@@ -58,14 +59,14 @@ export function score(frame: Frame, state: Float32Array, creature: number): numb
 export type Runner = (brains: Float32Array, state: Float32Array, creature: number, from: number, steps: number) => void;
 export interface Watch { /** Called after every step, for tests and traces. */ after?: (step: number, signals: Float32Array) => void; /** Sets the muscles' signals at each tick in place of the brain, for the wobble test. */ drive?: (step: number, signals: Float32Array) => void }
 
-export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: Watch = {}, { drag: DRAG, answer: ANSWER, limits = FREE, pull: strength = null, shoves = null }: Rules = STEP): Runner {
+export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: Watch = {}, { drag, answer: ANSWER, limits = FREE, pull: strength = null, shoves = null }: Rules = STEP): Runner {
   const { points: P, springs: S, muscles: M, inputs: I, a: A, b: B, rest: REST, muscle: MUSCLE, length: LENGTH, startX: START_X } = frame, D = brainSize(kind, frame), beat = metronome(kind);
-  const { height, rise, normalX, normalY, slide } = ground, { after, drive } = watch, deep = kind !== 'one-layer';
+  const { height, rise, normalX, normalY } = ground, { after, drive } = watch, deep = kind !== 'one-layer';
   const x = new Float32Array(P), y = new Float32Array(P), vx = new Float32Array(P), vy = new Float32Array(P), dx = new Float32Array(P), dy = new Float32Array(P);
   const input = new Float32Array(I), middle = new Float32Array(HIDDEN), signals = new Float32Array(M), pull = new Float32Array(M), target = Float32Array.from(REST);
   const strung = Uint8Array.from(MUSCLE.keys()).filter((s) => MUSCLE[s]! >= 0), STRIDE = stride(frame), MARKS = marksAt(frame);
   // Every line that only a limited run needs stands behind LIMITED, so that a free run goes through the sums it always did.
-  const LIMITED = !isFree(limits), FALL = f32(dt * limits.weight), { tank: TANK, hard: HARD, foot: FOOT } = endsOf(frame, limits), TOP_Y = Math.max(...frame.y), REACH = strength ? frame.reach.map((r, s) => (MUSCLE[s]! < 0 ? r : f32(r * strength[MUSCLE[s]!]!))) : frame.reach, was = Float32Array.from(REST);
+  const LIMITED = !isFree(limits), FALL = f32(dt * limits.weight), { store: STORED, back: BACK, hard: HARD, foot: FOOT } = endsOf(frame, limits), HUNGRY = limits.energy !== null, WEAK = f32(STORED * STORE.weak), DRAG = limits.air === FREE.air ? drag : f32(limits.air), RUB = rubOf(frame, limits.joints), slide = slideOf(ground, limits.grip), TOP_Y = Math.max(...frame.y), REACH = strength ? frame.reach.map((r, s) => (MUSCLE[s]! < 0 ? r : f32(r * strength[MUSCLE[s]!]!))) : frame.reach, was = Float32Array.from(REST);
 
   /** rows x columns of weights at `at`, then one bias a row. Four rows go side by side, which changes the speed and not the sums. */
   const layer = (w: Float32Array, at: number, rows: number, columns: number, from: Float32Array, to: Float32Array) => {
@@ -105,26 +106,32 @@ export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: 
     const at = creature * D, home = creature * STRIDE, slack = home + P * PLACE;
     for (let p = 0, o = home; p < P; p++, o += PLACE) { x[p] = state[o]!; y[p] = state[o + 1]!; vx[p] = state[o + 2]!; vy[p] = state[o + 3]!; }
     for (let m = 0; m < M; m++) pull[m] = state[slack + m]!;
-    const marks = home + MARKS; let work = state[marks + MARK.work]!, over = state[marks + MARK.over]! > 0;
+    const marks = home + MARKS; let work = state[marks + MARK.work]!, over = state[marks + MARK.over]! > 0, gone = state[marks + MARK.gone]!;
     for (let step = from; step < from + steps; step++) {
       if (LIMITED && shoves && !over) for (let i = 0; i < shoves.at.length; i++) if (shoves.at[i] === step) for (let p = 0; p < P; p++) vx[p] = f32(vx[p]! + f32(shoves.push[i]! * f32(0.5 + f32(y[p]! / TOP_Y))));
       // A creature whose run is over lets go of every muscle, and drops where it is.
-      if (step % TICK === 0) { if (over) signals.fill(0); else if (drive) drive(step, signals); else think(brains, at, step); }
+      if (step % TICK === 0) {
+        if (over) signals.fill(0); else if (drive) drive(step, signals); else think(brains, at, step);
+        if (HUNGRY && f32(STORED - gone) < WEAK) { const left = Math.max(f32(f32(STORED - gone) / WEAK), 0); for (let m = 0; m < M; m++) signals[m] = f32(signals[m]! * left); }
+      }
       for (let m = 0; m < M; m++) {
         const s = strung[m]!, now = f32(pull[m]! + f32(ANSWER * f32(signals[m]! - pull[m]!)));
         if (LIMITED) was[s] = f32(REST[s]! + f32(REACH[s]! * pull[m]!));
         pull[m] = now; target[s] = f32(REST[s]! + f32(REACH[s]! * now));
       }
       for (let p = 0; p < P; p++) { dx[p] = 0; dy[p] = 0; }
+      if (HUNGRY) { gone = f32(gone - BACK); if (gone < 0) gone = 0; }
       for (let s = 0; s < S; s++) {
         const a = A[s]!, b = B[s]!, ex = f32(x[a]! - x[b]!), ey = f32(y[a]! - y[b]!);
         const long = f32(f32(Math.sqrt(f32(f32(ex * ex) + f32(ey * ey)))) + SOFT);
         if (LIMITED) {
           // The muscle's target moved while its spring had this length. What that gave is added up, and what it took back is not refunded.
           const given = f32(f32(STIFF * f32(was[s]! - target[s]!)) * f32(long - f32(f32(was[s]! + target[s]!) * 0.5)));
-          if (given > 0 && !over) work = f32(work + given);
+          if (given > 0 && !over) { work = f32(work + given); if (HUNGRY) gone = f32(gone + given); }
         }
-        const force = f32(f32(PUSH * f32(long - target[s]!)) / long), ix = f32(force * ex), iy = f32(force * ey);
+        let hold = f32(PUSH * f32(long - target[s]!));
+        if (LIMITED) hold = f32(hold + f32(f32(RUB[s]! * f32(f32(f32(vx[a]! - vx[b]!) * ex) + f32(f32(vy[a]! - vy[b]!) * ey))) / long));
+        const force = f32(hold / long), ix = f32(force * ex), iy = f32(force * ey);
         dx[a] = dx[a]! - ix; dy[a] = dy[a]! - iy; dx[b] = dx[b]! + ix; dy[b] = dy[b]! + iy;
       }
       let broken = false;
@@ -150,7 +157,7 @@ export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: 
         }
         x[p] = nx; y[p] = ny; vx[p] = u; vy[p] = v;
       }
-      if (LIMITED && !over && (broken || work > TANK)) {
+      if (LIMITED && !over && broken) {
         let sum = 0;
         for (let p = 0; p < P; p++) sum = f32(sum + x[p]!);
         over = true; state[marks + MARK.score] = f32(f32(f32(sum / P) - START_X) / LENGTH); signals.fill(0);
@@ -158,12 +165,12 @@ export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: 
       if (after) {
         for (let p = 0, o = home; p < P; p++, o += PLACE) { state[o] = x[p]!; state[o + 1] = y[p]!; state[o + 2] = vx[p]!; state[o + 3] = vy[p]!; }
         for (let m = 0; m < M; m++) state[slack + m] = pull[m]!;
-        state[marks + MARK.work] = work; state[marks + MARK.over] = over ? 1 : 0;
+        state[marks + MARK.work] = work; state[marks + MARK.over] = over ? 1 : 0; state[marks + MARK.gone] = gone;
         after(step, signals);
       }
     }
     for (let p = 0, o = home; p < P; p++, o += PLACE) { state[o] = x[p]!; state[o + 1] = y[p]!; state[o + 2] = vx[p]!; state[o + 3] = vy[p]!; }
     for (let m = 0; m < M; m++) state[slack + m] = pull[m]!;
-    state[marks + MARK.work] = work; state[marks + MARK.over] = over ? 1 : 0;
+    state[marks + MARK.work] = work; state[marks + MARK.over] = over ? 1 : 0; state[marks + MARK.gone] = gone;
   };
 }

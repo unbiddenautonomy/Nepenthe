@@ -116,8 +116,10 @@ test('a thousand random bodies, each with an 8-bit brain, survive a link and bac
 
 test('a link carries every world that the bars can make, and each muscle as it is', () => {
   let at = 0;
-  for (const food of STOPS.food) for (const weight of STOPS.weight) for (const fragility of STOPS.fragility) for (const shoves of [false, true]) {
-    const body = randomBody(at++), limits = { food, weight, fragility, shoves }, { muscles } = frameOf(body), pull = at % 3 ? Float32Array.from({ length: muscles }, (_, m) => [STRENGTH.whole, STRENGTH.weak, STRENGTH.slack][(m + at) % 3]!) : null;
+  // Every stop of each bar, together with many of the others.
+  const pick = <T,>(stops: readonly T[], by: number): T => stops[Math.floor(at / by) % stops.length]!;
+  for (; at < 7 * 5 * 3 * 5 * 3 * 4 * 2; at += 11) {
+    const body = randomBody(at), limits = { weight: pick(STOPS.weight, 1), energy: pick(STOPS.energy, 7), fragility: pick(STOPS.fragility, 35), air: pick(STOPS.air, 105), joints: pick(STOPS.joints, 525), grip: pick(STOPS.grip, 1575), shoves: pick([false, true], 6300) }, { muscles } = frameOf(body), pull = at % 3 ? Float32Array.from({ length: muscles }, (_, m) => [STRENGTH.whole, STRENGTH.weak, STRENGTH.slack][(m + at) % 3]!) : null;
     const shared = { floor: { kind: 'ice' }, points: body.points, springs: body.springs, brain: null, limits, pull } as const, read = readLink(writeLink(shared));
     assert.ok(read.ok, read.ok ? '' : read.says); assert.deepEqual(read.shared, { ...shared, pull: pull?.some((n) => n !== 1) ? pull : null });
   }
@@ -130,17 +132,17 @@ test('each kind of broken link is refused by name', () => {
   const text = (b: readonly number[]) => `#s=${Buffer.from(b).toString('base64url')}`, put = (from: readonly number[], at: number, n: number) => from.map((old, i) => (i === at ? n : old));
   // In a square: 1 version, 1 floor, 1 count, 4 points from byte 3, 1 count at byte 7, 6 springs from byte 8, 1 byte of muscles at 14, the brain at 15, its scale from 16.
   const broken: [string, Refusal][] = [
-    ['#s=', 'empty'], ['#s=AQ!!', 'letters'], [text(put(bytes, 0, 3)), 'version'], [text(bytes.slice(0, 40)), 'short'], [text(bytes.slice(0, 9)), 'short'], [text([1]), 'short'], ...[1, 2, 3, 4].map((cut): [string, Refusal] => [writeLink(good).slice(0, -cut), 'short']), [text(put(bytes, 1, 4)), 'floor'], [text(put(bytes, 1, 43)), 'floor'],
+    ['#s=', 'empty'], ['#s=AQ!!', 'letters'], [text(put(bytes, 0, 9)), 'version'], [text(bytes.slice(0, 40)), 'short'], [text(bytes.slice(0, 9)), 'short'], [text([1]), 'short'], ...[1, 2, 3, 4].map((cut): [string, Refusal] => [writeLink(good).slice(0, -cut), 'short']), [text(put(bytes, 1, 4)), 'floor'], [text(put(bytes, 1, 43)), 'floor'],
     [text([...bytes, 0]), 'long'], [text([...bare, 7]), 'long'], [text(put(bytes, 15, 3)), 'brain'], [text(bytes.map((n, i) => (i === 18 ? 0xc0 : i === 19 ? 0x7f : n))), 'scale'], [text(put(bytes, 26, 128)), 'value'],
     [text(put(bytes, 14, 0b11000000)), 'spare-bits'], [text(put(bytes, 2, 2)), 'points'], [text(put(bytes, 2, 200)), 'points'], [text(put(bytes, 7, 41)), 'springs'],
     [text(put(bare, 6, bare[3]!)), 'shared-cell'], [text(put(bare, 8, 0x14)), 'loose-spring'], [text(put(bare, 9, 0x10)), 'twin-spring'], [text(put(bare, 14, 0)), 'no-muscle'],
   ];
   for (const [link, why] of broken) { const read = readLink(link); assert.ok(!read.ok, why); assert.equal(read.why, why); assert.equal(read.says, REFUSALS[why]); }
-  // The second version: 1 version, 2 bytes of the world, and then as above. Food at 8 is stop 3, a fall is 1, and the weight of 48 is stop 6 in 2 dimensions.
-  const limited = [...Buffer.from(writeLink({ ...good, limits: { food: 8, fragility: 1, weight: 48, shoves: false } }).slice(3), 'base64url')];
-  assert.deepEqual(limited.slice(0, 4), [2, 0b001011, 0b10110, 0]); assert.equal(limited.length, bytes.length + 3);
-  for (const [at, n, why] of [[1, 0b001101, 'world'], [1, 0b011011, 'world'], [1, 0b1001011, 'world'], [2, 0b10111, 'world'], [2, 0b110110, 'world'], [2, 0b11110, 'dimensions'], [17, 0b10000, 'spare-bits']] as const) broken.push([text(put(limited, at, n)), why]);
-  for (const [link, why] of broken.slice(-7)) { const read = readLink(link); assert.ok(!read.ok && read.why === why, `${why}, and not ${read.ok ? 'read' : read.why}`); }
+  // The third version: 1 version, 3 bytes of the world, and then as above. Energy at 1 is stop 3, the weight of 48 is stop 6, a fall is 1, thin air is stop 2, joints are at stop 1 and grip at stop 3, no shoves, in 2 dimensions.
+  const limited = [...Buffer.from(writeLink({ ...good, limits: { energy: 1, fragility: 1, weight: 48, shoves: false, air: STOPS.air[2], joints: STOPS.joints[1], grip: STOPS.grip[3] } }).slice(3), 'base64url')];
+  assert.deepEqual(limited.slice(0, 5), [3, 0b01110011, 0b01101010, 0b10, 0]); assert.equal(limited.length, bytes.length + 4);
+  for (const [at, n, why] of [[0, 2, 'version'], [1, 0b01110101, 'world'], [1, 0b01111011, 'world'], [1, 0b11110011, 'world'], [2, 0b01101101, 'world'], [3, 0b110, 'world'], [3, 0b11, 'dimensions'], [18, 0b10000, 'spare-bits']] as const) broken.push([text(put(limited, at, n)), why]);
+  for (const [link, why] of broken.slice(-8)) { const read = readLink(link); assert.ok(!read.ok && read.why === why, `${why}, and not ${read.ok ? 'read' : read.why}`); }
   assert.ok(new Set(broken.map(([, why]) => why)).size >= 12);
   // Whatever arrives, the reader answers.
   const next = stream(5);

@@ -89,7 +89,7 @@ def add_history(t: Table, folder) -> None:
         """Where each row belongs, for the rows that are inside the table."""
         at = (frame[column] - pd.Timestamp(t.first)).dt.days.to_numpy()
         inside = (at >= 0) & (at < end)
-        return frame[inside], frame.id[inside].map(PLACE).to_numpy(), at[inside]
+        return frame[inside], frame.id[inside].map(PLACE).to_numpy(dtype=int), at[inside]
 
     f, n, r = spots(pd.read_parquet(folder / "forecasts.parquet"), "run", runs)
     step, model, value = f.step.to_numpy(), f.model.to_numpy(), f.v.to_numpy(dtype=float)

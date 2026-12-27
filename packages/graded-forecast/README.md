@@ -6,15 +6,21 @@ A room where a visitor bets on tomorrow's weather in an Indian city against ECMW
 | --- | --- |
 | `daily.py` | The one command. Asks what the archive lacks over the last ten days, does it, and stops |
 | `sources.py` | ECMWF's files on Google's storage first, then on Amazon's. Reads one field at a time by its bytes |
-| `grib.py` | One message to thirty values, in °C, millimetres or a share, at the grid point nearest each city |
+| `grib.py` | One message to thirty values at the grid point nearest each city, or to the points of a map |
 | `airports.py` | NOAA's station files and live airport reports, as temperatures and rain |
 | `archive.py` | The files on the branch `forecast-archive`. A run is written once and never edited |
 | `table.py` | The whole archive as arrays: what was forecast, and what then happened |
 | `correct.py` | Our corrections of temperature and rain, and the band around them |
 | `monthly.py` | Fits the corrections once a month, and replayed them once over the history |
 | `grade.py` | The league: averages, intervals, ranks, each city's own test, and how honest the chances of rain are |
+| `pack.py` | The small files that the page reads, with this month's trees and what went into them |
+| `wide.py` | The whole forecast for the map and the cities, every field fifteen days ahead. Only looked at, and not kept in the archive |
 | `watch.py` | The age of each source, the runs missed, and forecasters whose week was strange |
 | `backfill.py` | The history since 1 March 2024, once |
+
+`core` is the page's side of the same sums, in plain TypeScript without a browser. It reads the packed files, scores any row of the Board again, refits the 30-day fix with any memory, runs the month's trees, and works out SHAP values, which say how far each input moved a forecast. A test packs a small world and holds the two languages to the same numbers, and the SHAP values to LightGBM's own.
+
+**How the files reach the page.** Once a week the job puts them on the branch `forecast-site`, as one commit that replaces the last, and `npm run data` copies them into the site. The site's Worker also answers at `/api/forecast/file/` from a store that the job will fill after every run. The page asks the store first. While it is empty or missing, everything comes from the copy.
 
 `places.json` holds the thirty cities. Every list in every file follows its order.
 
@@ -24,6 +30,7 @@ pip install -r job/requirements.txt
 python -m pytest -q job/tests
 python -m job.daily --archive ARCHIVE --site SITE            # ARCHIVE is a checkout of forecast-archive. Nothing is pushed
 python -m job.monthly --archive ARCHIVE                      # this month's fits, if they are not there yet
+python -m job.wide --day 2026-12-27 --site SITE              # the whole forecast. It reads about 810 MB
 python -m job.backfill --to 2026-12-27 --cache CACHE --into ARCHIVE
 ```
 

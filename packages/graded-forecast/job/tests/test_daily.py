@@ -336,3 +336,36 @@ def test_each_file_is_committed_and_sent_as_it_is_saved(archive, tmp_path):
     job(pushing, Made("2026-12-21T13:47"))
     said = git("log", "--format=%s", "forecast-archive", at=tmp_path / "far.git").splitlines()
     assert said == ["2026-12-20, early grade", "Run of 2026-12-21", "The history"]
+
+
+def test_the_pages_files_go_to_a_branch_of_one_commit_once_a_week(archive, tmp_path):
+    git = lambda *words, at=archive.root: subprocess.run(["git", "-C", str(at), *words], check=True, capture_output=True, text=True).stdout
+    far, site, log = tmp_path / "far.git", tmp_path / "site", daily.Log()
+    subprocess.run(["git", "init", "-q", "--bare", str(far)], check=True)
+    git("init", "-q", "-b", "forecast-archive")
+    git("config", "user.name", "job"), git("config", "user.email", "job@example.invalid")
+    git("remote", "add", "origin", str(far))
+    git("add", "-A"), git("commit", "-qm", "The history"), git("push", "-q", "origin", "HEAD")
+    archive.save_run(date(2026, 12, 28), {"v": 1})
+    before, asked = git("rev-parse", "forecast-archive", at=far), []
+
+    def keep(clock: str, text: str, whole=True) -> list[str]:
+        """What is on the branch after a look at that time."""
+        def make(day, folder):
+            asked.append(day)
+            (folder / "map").mkdir(parents=True, exist_ok=True)
+            (folder / "map" / "ai.bin").write_text(text)
+            return whole
+        daily.keep_snapshot(archive, site, "forecast-site", at(clock), log, make)
+        there = git("branch", "--list", "forecast-site", at=far)
+        return git("show", "forecast-site:map/ai.bin", at=far).split() + git("rev-list", "--count", "forecast-site", at=far).split() if there else []
+
+    assert keep("2026-12-28T05:00", "early", whole=False) == []          # the run was not all out, so it waits
+    assert keep("2026-12-28T09:50", "first") == ["first", "1"]
+    assert keep("2027-01-02T09:50", "second") == ["first", "1"] and len(asked) == 2
+    log.say("faults", "Something broke")
+    assert keep("2027-01-04T01:20", "broken") == ["first", "1"] and len(asked) == 2
+    log.faults.clear()
+    assert keep("2027-01-04T09:20", "third") == ["third", "1"] and asked[-1] == date(2026, 12, 28)
+    assert git("rev-parse", "forecast-archive", at=far) == before and (archive.root / "runs").exists() and not (archive.root / "map").exists()
+    assert git("status", "--porcelain").split() == ["??", "runs/"]

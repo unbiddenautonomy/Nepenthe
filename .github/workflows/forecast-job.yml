@@ -29,8 +29,8 @@ jobs:
         run: |
           git -C "$GITHUB_WORKSPACE/archive" config user.name "github-actions[bot]"
           git -C "$GITHUB_WORKSPACE/archive" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          python -m job.daily --archive "$GITHUB_WORKSPACE/archive" --site "$RUNNER_TEMP/site" --days "$DAYS" --push
-        env: { DAYS: "${{ inputs.days || '10' }}" }
+          python -m job.daily --archive "$GITHUB_WORKSPACE/archive" --site "$RUNNER_TEMP/site" --days "$DAYS" --push $SNAPSHOT
+        env: { DAYS: "${{ inputs.days || '10' }}", SNAPSHOT: "${{ github.ref == 'refs/heads/main' && '--snapshot forecast-site' || '' }}" }
       - name: Fit our corrections, in the first run of a month
         if: always()
         working-directory: packages/graded-forecast

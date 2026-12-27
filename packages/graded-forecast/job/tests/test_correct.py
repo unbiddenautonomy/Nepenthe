@@ -214,7 +214,10 @@ def test_broken_corrections_do_not_stop_the_forecasts(archive):
     log = daily.run(archive, archive.root.parent / "site", Made("2026-12-21T09:17"))
     saved = archive.read("runs", date(2026, 12, 21))
     assert saved["models"] is None and saved["am"]["physics"][0][0] is not None and "ours" not in saved["am"]
-    assert len(log.faults) == 1 and log.faults[0].startswith("Correcting the run of 2026-12-21 broke")
+    assert [fault.split(".")[0] for fault in log.faults] == ["Correcting the run of 2026-12-21 broke", "Packing our models broke"]
+    # The page still gets the new forecasts and every grade.
+    packed = json.loads((archive.root.parent / "site" / "today.json").read_text())
+    assert packed["run"] == "2026-12-21" and packed["pm"]["ai"][0][0] is not None
 
 
 def test_a_run_uses_the_fits_of_a_month_that_had_begun(archive):

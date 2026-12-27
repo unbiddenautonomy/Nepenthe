@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pyarrow.parquet as parquet
 
-from . import airports, correct, grib, monthly, sources, table, watch
+from . import airports, correct, grib, monthly, pack, sources, table, watch, wide
 from .airports import Outcome
 from .archive import Archive
 from .places import PLACES
@@ -375,12 +375,21 @@ def run(archive: Archive, site: Path, world: World, look_back: int = 10) -> Log:
     settled = part(log, "Reading the station files", lambda: read_stations(world, open_days, log), Settled())
     part(log, "Grading the days", lambda: save_days(world, archive, settled, live, live_since, open_days, log))
 
+    part(log, "Packing the page's files", lambda: pack.pack(archive, site, world.now()))
+    part(log, "Packing our models", lambda: pack.pack_models(archive, site))
     status = watch.status(archive, world.now(), log.notes, log.faults)
     for fault in status["faults"][len(log.faults):]:
         log.say("faults", fault)
-    site.mkdir(parents=True, exist_ok=True)
-    (site / "status.json").write_text(json.dumps(status, ensure_ascii=False, indent=1) + "\n")
+    pack.write(site / "status.json", status)
     return log
+
+
+def keep_snapshot(archive: Archive, site: Path, branch: str, now: datetime, log: Log, make: Callable[[date, Path], bool] = wide.make) -> None:
+    """Once a week, for the site's build. The whole forecast goes with it, so it waits for a run that is all out, and for a day
+    on which nothing broke."""
+    if not log.faults and archive.snapshot_due(branch, now) and make(archive.all("runs")[-1], site):
+        archive.snapshot(site, branch, now)
+        log.say("done", f"Put the page's files on {branch}")
 
 
 def main() -> int:
@@ -389,9 +398,13 @@ def main() -> int:
     ask.add_argument("--site", type=Path, required=True, help="where the small files that the page reads go")
     ask.add_argument("--days", type=int, default=10, help="how many days back to look for what is missing")
     ask.add_argument("--push", action="store_true", help="commit each file as it is saved, and send it at once")
+    ask.add_argument("--snapshot", metavar="BRANCH", help="once a week, also put the page's files on this branch, for the site's build")
     asked = ask.parse_args()
     world = World()
-    log = run(Archive(asked.archive, asked.push), asked.site, world, asked.days)
+    archive = Archive(asked.archive, asked.push)
+    log = run(archive, asked.site, world, asked.days)
+    if asked.snapshot:
+        part(log, "Keeping a snapshot of the page's files", lambda: keep_snapshot(archive, asked.site, asked.snapshot, world.now(), log))
     for host in (*world.hosts, world.noaa):
         print(f"{host.name}: {host.reads} reads, {host.bytes / 1e6:.1f} MB, {host.refusals} refusals")
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):

@@ -1,0 +1,11 @@
+{
+  "name": "@nepenthe/graded-forecast",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "check": "tsc -p .",
+    "data": "node scripts/data.ts ../../public/play/graded-forecast/data",
+    "test": "node --test \"tests/*.test.ts\""
+  }
+}

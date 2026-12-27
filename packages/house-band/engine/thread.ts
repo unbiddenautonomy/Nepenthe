@@ -24,6 +24,8 @@ class BandThread extends AudioWorkletProcessor {
     super();
     this.port.onmessage = ({ data }: MessageEvent<ToThread>) => {
       if (data.kind === 'kit') { this.kit = data.kit; return; }
+      if (data.kind === 'tap') { this.band?.tap(data.lane, data.length); return; }
+      if (data.kind === 'card') { if (this.asked) this.asked = { ...this.asked, card: data.card }; if (this.band) this.band.card = data.card; return; }
       this.resting = data.kind === 'hush';
       const quiet = !this.band || this.level === 0;
       if (data.kind === 'play') this.asked = data;
@@ -37,7 +39,7 @@ class BandThread extends AudioWorkletProcessor {
   private begin(): void {
     const next = this.asked!, track = trackOf(next.number, house);
     this.asked = null; this.playing = next;
-    this.band = new Band(track, sampleRate, { from: next.bar, kit: (this.kit ??= makeKit(sampleRate)) });
+    this.band = new Band(track, sampleRate, { from: next.bar, card: next.card, kit: (this.kit ??= makeKit(sampleRate)) });
     this.band.ease(this.easing.level);
     this.steps = new Steps(clockOf(track.tempo, track.swing, sampleRate));
     this.level = this.to = 1; this.gaps.settle();

@@ -4,15 +4,17 @@
  */
 import { compose, type Bar, type Note } from '../core/composer.ts';
 import { gain } from '../core/maths.ts';
+import type { Card } from '../core/link.ts';
 import { PLAYERS, type Flavour, type Player } from '../core/style.ts';
 import type { Track } from '../core/track.ts';
+import { laneKey } from '../core/tune.ts';
 import { Bass } from './bass.ts';
 import { Chords } from './chords.ts';
 import { clockOf, type Clock } from './clock.ts';
 import { Drums, makeKit, Rise, type Kit } from './drums.ts';
 import { Filter, type Stereo } from './parts.ts';
 import { Dip, Echo, Finish, Room } from './space.ts';
-import { makeTune, type Tune } from './tune.ts';
+import { Guests, makeTune, type Tune } from './tune.ts';
 
 /** One player's place on the desk: its level in decibels, how much of it reaches the room and the echo, how much of the dip it takes, and where its low end is cut. */
 interface Channel { level: number; room: number; echo: number; dips: number; cut: number }
@@ -33,7 +35,7 @@ const TUNES: Record<Flavour['tune'], Channel> = {
 };
 /** What brings a whole side to the same loudness in every flavour, in decibels. Set from what tools/band/measure.ts reports. */
 const LEVELS: Record<string, number> = { Warm: -1, Wide: -1.4, Rolling: -0.6 };
-const TOP = 0.67, QUIETEST = -3, HIT: Partial<Record<Note['sound'], [level: number, pan: number]>> = {
+const TAPPED = 0.85, TOP = 0.67, QUIETEST = -3, HIT: Partial<Record<Note['sound'], [level: number, pan: number]>> = {
   kick: [1, 0], clap: [1, 0], rim: [0.55, 0.18], closed: [0.75, 0.22], open: [0.8, -0.08], shaker: [0.8, -0.3], crash: [0.7, 0], low: [1, -0.25], high: [0.95, 0.3], slap: [0.9, 0.12], touch: [0.8, -0.05],
 };
 
@@ -45,15 +47,18 @@ export class Band {
   readonly track: Track;
   /** The bar being played, for anyone who wants to draw it. */
   now: Bar;
+  /** The visitor's card. A new one is heard from the next bar line. */
+  card: Card | null;
   private readonly clock: Clock; private readonly start: number; private readonly ends: number; private readonly silent: Set<Player>;
-  private readonly drums: Record<'kick' | 'clap' | 'hats' | 'hands', Drums>; private readonly rise: Rise; private readonly bass: Bass; private readonly chords: Chords; private readonly tune: Tune;
+  private readonly drums: Record<'kick' | 'clap' | 'hats' | 'hands', Drums>; private readonly rise: Rise; private readonly bass: Bass; private readonly chords: Chords; private readonly tune: Tune; private guests: Guests | null = null; private readonly rate: number;
   private readonly strips: Record<Player, Strip>; private readonly roomIn = new Float32Array(BLOCK); private readonly echoIn = new Float32Array(BLOCK); private readonly wet: Stereo = { left: new Float32Array(BLOCK), right: new Float32Array(BLOCK) };
   private readonly dips = new Float32Array(BLOCK); private readonly room: Room; private readonly echo: Echo; private readonly finish: Finish; private readonly dip: Dip; private readonly level: number;
   private sample = 0; private events: Event[] = []; private barAt = 0; private barEnds = 0; private space = 0; private lift = 1;
 
   /** Starts at any bar, and plays on for good or for a number of bars. `only` leaves one player, or a few, sounding. */
-  constructor(track: Track, rate: number, { from = 0, bars = Infinity, only, kit = makeKit(rate) }: { from?: number; bars?: number; only?: readonly Player[]; kit?: Kit } = {}) {
+  constructor(track: Track, rate: number, { from = 0, bars = Infinity, only, card = null, kit = makeKit(rate) }: { from?: number; bars?: number; only?: readonly Player[]; card?: Card | null; kit?: Kit } = {}) {
     const { flavour, tone } = track;
+    this.card = card; this.rate = rate;
     this.track = track; this.start = from; this.ends = bars; this.clock = clockOf(track.tempo, track.swing, rate);
     this.silent = new Set(only ? PLAYERS.filter((p) => !only.includes(p)) : []);
     this.drums = { kick: new Drums(kit, rate), clap: new Drums(kit, rate), hats: new Drums(kit, rate), hands: new Drums(kit, rate) };
@@ -74,6 +79,10 @@ export class Band {
     if (by >= 2) this.room.short = true;
   }
 
+  /** Sounds one lane at once, so that the visitor hears a hole as they punch it. */
+  tap(lane: number, length: number): void { this.guest(laneKey(this.track, lane), TAPPED, this.clock.step(length)); }
+  private guest(key: number, loud: number, samples: number): void { (this.guests ??= new Guests(this.track.flavour.tune, this.rate, this.track.tone.bright)).start(key, loud, samples); }
+
   /** Fills both sides with the next stretch of sound. */
   render(left: Float32Array, right: Float32Array): void {
     for (let done = 0; done < left.length;) {
@@ -85,7 +94,7 @@ export class Band {
   }
 
   private open(bar: number): Bar {
-    const written = compose(this.track, this.start + bar), b = bar < this.ends ? written : { ...written, notes: [] }, at = new Map<number, Note[]>();
+    const written = compose(this.track, this.start + bar, this.card), b = bar < this.ends ? written : { ...written, notes: [] }, at = new Map<number, Note[]>();
     this.barAt = this.clock.bar(bar); this.barEnds = this.clock.bar(bar + 1);
     for (const n of b.notes) { const s = this.barAt + this.clock.step(n.step), list = at.get(s); if (list) list.push(n); else at.set(s, [n]); }
     this.events = [...at].map(([s, notes]) => ({ at: s, notes }));
@@ -101,6 +110,7 @@ export class Band {
       if (n.sound === 'rise') this.rise.start(length(n), loud);
       else if (hit) this.drums[n.player as 'kick'].hit(n.sound, loud * (0.4 + 0.6 * loud) * hit[0], hit[1]);
       else if (n.sound === 'bass') this.bass.start(n.key, loud, Math.round(length(n) * (this.track.flavour.bass === 'gliding' ? 1 : 0.86)));
+      else if (n.why === 'yours') this.guest(n.key, loud, Math.round(length(n) * 0.94));
       else if (n.sound === 'tune') this.tune.start(n.key, loud, Math.round(length(n) * 0.94), n.why === 'answer');
       else (n.sound === 'pad' ? pad : stab).push(n.key);
     }
@@ -124,6 +134,7 @@ export class Band {
       this.bass.render(strips.bass.out, from, until);
       this.chords.render(strips.chords.out, from, until, shut + (open - shut) * way);
       this.tune.render(strips.tune.out, from, until);
+      this.guests?.render(strips.tune.out, from, until);
       for (let i = from; i < until; i++) dips[i] = this.dip.next();
       from = until;
     }
@@ -149,7 +160,7 @@ export class Band {
 }
 
 /** Renders a number of bars at once, and one more with no new notes for the echo to die away in. */
-export function renderBars(track: Track, rate: number, from: number, bars: number, options: { only?: readonly Player[]; kit?: Kit } = {}): Stereo {
+export function renderBars(track: Track, rate: number, from: number, bars: number, options: { only?: readonly Player[]; card?: Card | null; kit?: Kit } = {}): Stereo {
   const n = clockOf(track.tempo, track.swing, rate).bar(bars + 1), out = { left: new Float32Array(n), right: new Float32Array(n) };
   new Band(track, rate, { from, bars, ...options }).render(out.left, out.right);
   return out;

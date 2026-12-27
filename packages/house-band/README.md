@@ -4,7 +4,7 @@ Endless house music, worked out in the visitor's browser. A catalogue number suc
 
 | Folder | Holds |
 | --- | --- |
-| `core` | The composer: a number and a bar go in, notes come out, each with the reason it is there. Also the links |
+| `core` | The composer: a number, a bar and the visitor's card go in, notes come out, each with the reason it is there. Also how the band fits around the card, and the links |
 | `styles` | House, as data: tempo, chords, rhythms, who plays when, and three flavours |
 | `synth` | Seven instruments, the room, the echo, the mix and the file writer |
 | `engine` | The band on the browser's sound thread, and the page's side of it: the first tap, pausing, phone calls, slow devices |
@@ -17,6 +17,7 @@ The first three folders hold plain arithmetic with nothing from a browser in it.
 npm run build                                  # the rules and the types; run these from this folder
 npm test                                       # 1,000 tracks of ten minutes, tuning, timing, loudness
 npm run sound                                  # twenty whole sides: the same bytes, the right loudness, about a minute
+node scripts/fit.ts                            # how well the band fits around 1,000 random cards
 npm run browsers -- chromium                   # the same tracks and the plain page in a real browser; also firefox and webkit
 node scripts/page.ts --serve                   # the plain page, on this machine
 npm run golden -- --write                      # record the twenty tracks' notes again, after a change to the composer

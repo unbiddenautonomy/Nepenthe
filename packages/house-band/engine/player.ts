@@ -2,6 +2,7 @@
  * The page's side of the band. It makes the sound inside the visitor's first tap, passes on what they ask for, and
  * picks up again after a phone call.
  */
+import type { Card } from '../core/link.ts';
 import { makeKit, type Kit } from '../synth/drums.ts';
 import type { FromThread, KitMade, KitWanted, ToThread } from './messages.ts';
 
@@ -21,7 +22,7 @@ export class Player {
   state: PlayerState = 'silent';
   private readonly files: Files; private readonly listener: Listener;
   private context: AudioContext | null = null; private node: AudioWorkletNode | null = null; private setting: Promise<void> | null = null;
-  private wants: { number: number; bar: number } | null = null; private on = false; private timer = 0;
+  private wants: { number: number; bar: number; card: Card | null } | null = null; private on = false; private timer = 0;
   private helper: Worker | null = null; private readonly kits = new Map<number, Promise<Kit>>();
 
   constructor(files: Files, listener: Listener = {}) {
@@ -35,13 +36,17 @@ export class Player {
   prepare(): void { for (const rate of LIKELY_RATES) void this.kit(rate); }
 
   /** Plays a track from a bar. The first call has to come from a tap, as every browser asks. */
-  async play(number: number, bar = 0): Promise<void> {
+  async play(number: number, bar = 0, card: Card | null = null): Promise<void> {
     if (!Player.able()) { this.be('unable'); return; }
-    this.wants = { number, bar }; this.on = true;
+    this.wants = { number, bar, card }; this.on = true;
     if (this.node) { this.send({ kind: 'play', style: 'h', ...this.wants }); await this.wake(); return; }
     this.be('starting');
     try { await (this.setting ??= this.set()); } catch { this.setting = null; this.on = false; this.be('unable'); }
   }
+  /** Hands the band the visitor's card. It fits itself around the new one from the next bar line. */
+  punch(card: Card | null): void { if (this.wants) this.wants.card = card; this.send({ kind: 'card', card }); }
+  /** Sounds a lane at once. Only while the band plays: before the first tap on Play there is no sound to add to. */
+  tap(lane: number, length: number): void { if (this.state === 'playing') this.send({ kind: 'tap', lane, length }); }
   /** Fades out and rests. The place in the track is kept. */
   pause(): void {
     if (!this.on) return;

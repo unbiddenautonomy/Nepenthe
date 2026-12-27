@@ -7,9 +7,10 @@
 import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { chromium, firefox, webkit, type Browser } from 'playwright-core';
-import { trackName } from '../core/link.ts';
+import { trackName, type Card } from '../core/link.ts';
 import type { Player } from '../engine/player.ts';
 import type { Heard } from '../tests/browser/golden.ts';
+import { randomCard } from './fit.ts';
 import { GOLDEN, recorded } from './golden.ts';
 import { buildPage, serve } from './page.ts';
 
@@ -31,8 +32,8 @@ async function golden(name: Name, browser: Browser, url: string): Promise<void> 
   const notesWrong = wrong((h) => notes[trackName('h', h.number)] !== h.notes), filesWrong = wrong((h) => FILES.get(trackName('h', h.number)) !== h.file);
   check(name, 'the same notes in all twenty golden tracks', heard.length === GOLDEN.length && !notesWrong, notesWrong);
   check(name, 'the same sound files, byte for byte', heard.length === GOLDEN.length && !filesWrong, filesWrong);
-  const thread = await page.evaluate(([number]) => (window as unknown as { thread(n: number, bar: number, seconds: number): Promise<string> }).thread(number!, 44, 12), [GOLDEN[3]!]);
-  check(name, 'the sound thread plays the same sound, and reports every sixteenth note on time', thread === 'the same', thread === 'the same' ? '' : thread);
+  const thread = await page.evaluate(([number, card]) => (window as unknown as { thread(n: number, bar: number, seconds: number, card: Card): Promise<string> }).thread(number, 44, 12, card), [GOLDEN[3]!, randomCard(3)] as const);
+  check(name, 'the sound thread plays the same sound with a card punched, and reports every sixteenth note on time', thread === 'the same', thread === 'the same' ? '' : thread);
   await page.close();
 }
 

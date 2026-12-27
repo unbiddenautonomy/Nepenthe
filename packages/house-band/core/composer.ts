@@ -1,18 +1,19 @@
 /**
- * The composer. A track and a bar number go in, and that bar's notes come out. It keeps no memory and reads no
+ * The composer. A track, a bar number and the visitor's card go in, and that bar's notes come out. It keeps no memory and reads no
  * clock, so bar 300 can be asked for before bar 2, and the same question always gets the same answer.
  */
 import { chance, hash, pick } from './dice.ts';
-import { above, belongs, chordAt, isMajorFifth, modulo, noteName, OCTAVE, SEVEN, voicings, type Chord } from './harmony.ts';
-import { STEPS } from './link.ts';
+import { harmonyOf, holesIn } from './fit.ts';
+import { above, belongs, modulo, noteName, OCTAVE, SEVEN, type Chord } from './harmony.ts';
+import { STEPS, type Card, type Hole } from './link.ts';
 import type { Loop, Part, Player, Range, SectionName } from './style.ts';
 import { across, placeOf, type Place, type Track } from './track.ts';
-import { FIVE, hits, phrase } from './tune.ts';
+import { FIVE, hits, laneKey, phrase } from './tune.ts';
 
 export type Sound = 'kick' | 'clap' | 'rim' | 'closed' | 'open' | 'shaker' | 'crash' | 'rise' | 'low' | 'high' | 'slap' | 'touch' | 'bass' | 'stab' | 'pad' | 'tune';
 /** Why a note is there. `explain` turns it into the sentence a visitor reads. */
 export type Reason = 'beat' | 'backbeat' | 'offbeat' | 'spread' | 'motion' | 'pickup' | 'arrival' | 'lift' | 'hands' | 'root' | 'octave' | 'fifth' | 'seventh' | 'step'
-  | 'stab' | 'held' | 'call' | 'answer' | 'turn' | 'rise' | 'roll';
+  | 'stab' | 'held' | 'call' | 'answer' | 'turn' | 'rise' | 'roll' | 'yours' | 'reply';
 export interface Note {
   player: Player;
   sound: Sound;
@@ -32,6 +33,8 @@ export interface Bar {
   energy: number;
   chord: Chord;
   next: Chord;
+  /** Whether the chord is there for the visitor's notes, and not the one the track plays on its own. */
+  fitted: boolean;
   /** How far the chords' filter stands open as the bar starts and as it ends. */
   filter: Range;
   space: number;
@@ -50,6 +53,8 @@ function loops({ number, key }: Track, side: number): { home: Loop; away: Loop }
 /** The bar in hand, and one way to add a note to it. */
 interface Desk {
   track: Track; bar: number; place: Place; chord: Chord; next: Chord; stack: readonly number[];
+  /** The visitor's own notes in this bar, and the card they come from. */
+  holes: readonly Hole[]; card: Card | null;
   plays: (part: Part) => boolean;
   /** Chance and loudness that belong to this bar alone. */
   luck: (...what: (number | string)[]) => number;
@@ -104,53 +109,72 @@ function hands({ track: { number, style }, bar, place: { side, last }, plays, lu
 
 const bassKey = ({ key, flavour }: Track, semitones: number): number => flavour.floor + modulo(key.root + semitones - flavour.floor, OCTAVE);
 /** The note beside the next chord's root, on the side the bass comes from. Home is reached from a semitone below where the fifth chord is major. */
-function stepInto(track: Track, from: number, next: Chord): number {
+function stepInto(track: Track, from: number, next: Chord, holes: readonly Hole[]): number {
   const { key } = track, goal = bassKey(track, next.root), beside = (n: number) => goal + above(key, next.degree + n) - above(key, next.degree);
-  return goal > from ? (key.major && next.degree === 0 ? goal - 1 : beside(-1)) : beside(1);
+  const lifted = key.major && next.degree === 0 && !holes.some((h) => h.lane % SEVEN === SEVEN - 1);
+  return goal > from ? (lifted ? goal - 1 : beside(-1)) : beside(1);
 }
-function bass({ track, bar, place: { side }, chord, next, plays, luck, add }: Desk): void {
+/** The steps of the longest stretch between two of the visitor's notes, from its middle outwards. */
+function widest(taken: ReadonlySet<number>): number[] {
+  const starts = [...taken].sort((a, b) => a - b);
+  let from = 0, size = 0;
+  starts.forEach((s, i) => { const gap = (starts[i + 1] ?? starts[0]! + STEPS) - s; if (gap > size) { from = s; size = gap; } });
+  return Array.from({ length: Math.max(0, size - 1) }, (_, i) => i + 1).sort((a, b) => Math.abs(a - size / 2) - Math.abs(b - size / 2) || a - b).map((n) => (from + n) % STEPS);
+}
+function bass({ track, bar, place: { side }, chord, next, holes, plays, luck, add }: Desk): void {
   if (!plays('bass')) return;
   const { number, style, flavour } = track, root = bassKey(track, chord.root), fifth = chord.keys[1]! - chord.root, seventh = chord.keys[2]! - chord.root;
   const written = hits(pick(flavour.bass === 'rolling' ? style.rolls : style.bass, number, style.name, 'bass', side));
   const steps = flavour.bass === 'rolling' ? written
     : flavour.bass === 'gliding' ? written.filter((s, i) => i === 0 || s - written[0]! >= 6).slice(0, 3)
       : written.filter((s, i) => !(bar % 2) || i === 0 || luck('bass rest', s) < 0.88);
+  // The bass gives up the steps the visitor takes, and answers once where they leave the most room.
+  const taken = new Set(holes.map((h) => h.step)), reply = widest(taken).find((s) => s % BEAT && !taken.has(s) && !steps.includes(s));
+  if (reply !== undefined) add('bass', 'bass', reply, 1, 0.8 + 0.1 * luck('reply'), 'reply', root + (luck('reply note') < 0.6 ? OCTAVE : fifth));
   steps.forEach((s, i) => {
+    if (taken.has(s)) return;
     const end = i === steps.length - 1, until = (steps[i + 1] ?? STEPS) - s, dice = chance(number, style.name, 'bass note', side, bar % 2, i);
     const [up, why]: [number, Reason] = flavour.bass === 'rolling' ? (s % BEAT === 3 && dice < 0.16 ? [OCTAVE, 'octave'] : [0, 'root'])
       : i === 0 || dice < 0.55 ? [0, 'root'] : dice < 0.76 ? [OCTAVE, 'octave'] : dice < 0.92 ? [fifth, 'fifth'] : [seventh, 'seventh'];
     const stepping = end && s >= 12 && next.degree !== chord.degree;
     const length = flavour.bass === 'gliding' ? until : flavour.bass === 'rolling' ? 1 : Math.min(until, chance(number, style.name, 'bass length', side, i) < 0.35 ? 3 : 2);
     const loud = flavour.bass === 'rolling' ? [0, 0.78, 0.7, 0.88][s % BEAT]! + 0.05 * luck('bass', s) : 0.82 + 0.13 * luck('bass', s);
-    add('bass', 'bass', s, length, loud, stepping ? 'step' : why, stepping ? stepInto(track, root, next) : root + up);
+    add('bass', 'bass', s, length, loud, stepping ? 'step' : why, stepping ? stepInto(track, root, next, holes) : root + up);
   });
 }
 
-function chords({ track: { number, style, flavour }, bar, place: { side, section, last }, stack, plays, luck, add }: Desk): void {
+function chords({ track: { number, style, flavour }, bar, place: { side, section, last }, stack, holes, plays, luck, add }: Desk): void {
   if (plays('pad')) for (const key of stack) add('chords', 'pad', 0, STEPS, section.pad, 'held', key);
   if (!plays('stabs')) return;
   const first = hash(number, style.name, 'stabs', side) % style.chords.length, turn = hash(number, style.name, 'other stabs', side) % style.chords.length;
   const steps = hits(style.chords[bar % 2 ? (first + turn) % style.chords.length : first]!).filter((s, i) => !(section.builds && last && s >= EMPTY_FROM) && (i === 0 || luck('stab', s) < 0.92));
   steps.forEach((s, i) => {
-    const length = Math.min(flavour.rings, (steps[i + 1] ?? STEPS) - s), loud = 0.72 + 0.2 * luck('stab loud', s);
+    const length = Math.min(flavour.rings, (steps[i + 1] ?? STEPS) - s), under = holes.some((h) => h.step <= s && s < h.step + h.length), loud = (0.72 + 0.2 * luck('stab loud', s)) * (under ? 0.7 : 1);
     for (const key of stack) add('chords', 'stab', s, length, loud, 'stab', key);
   });
 }
 
-const TUNE_FLOOR = 55, LONG = 3;
-/** A lane's key on the piano. The lanes are the track's seven-note scale over two octaves. */
-export const laneKey = ({ key }: Track, lane: number): number => TUNE_FLOOR + modulo(key.root - TUNE_FLOOR, OCTAVE) + above(key, lane);
+const LONG = 3;
 /** The seventh step rises a semitone over a major fifth chord, where the plain one would clash with its third. */
-const raised = ({ key }: Track, lane: number, chord: Chord): number => (isMajorFifth(key, chord.degree) && lane % SEVEN === SEVEN - 1 ? 1 : 0);
-function tune({ track, bar, place: { side, at }, chord, plays, luck, add }: Desk): void {
-  if (!plays('tune')) return;
-  const pass = Math.ceil(at / 2), key = (rung: number) => laneKey(track, FIVE[rung]!) + raised(track, FIVE[rung]!, chord);
+const raised = (lane: number, chord: Chord): number => (chord.raised && lane % SEVEN === SEVEN - 1 ? 1 : 0);
+/** Which half of its phrase the band plays, the call or the answer. It keeps quiet under the visitor, answers in the first bar they leave empty, and goes on from there. */
+function half(card: Card | null, bar: number): { bar: number; reply: boolean } | null {
+  if (!card?.holes.length) return { bar: bar % 2, reply: false };
+  for (let back = 0; back < card.bars; back++) if (holesIn(card, bar - back + card.bars).length) return back ? { bar: back % 2, reply: back === 1 } : null;
+  return null;
+}
+function tune({ track, bar, place: { side, at }, chord, holes, card, plays, luck, add }: Desk): void {
+  // The visitor's notes sound in every section, exactly where they were punched.
+  for (const { step, lane, length } of holes) add('tune', 'tune', step, length, step % BEAT ? 0.92 : 1, 'yours', laneKey(track, lane));
+  const part = half(card, bar);
+  if (!plays('tune') || !part) return;
+  const pass = Math.ceil(at / 2), key = (rung: number) => laneKey(track, FIVE[rung]!) + raised(FIVE[rung]!, chord);
   for (const n of phrase(track, side, pass)) {
-    if (Math.floor(n.step / STEPS) !== bar % 2) continue;
+    if (Math.floor(n.step / STEPS) !== part.bar) continue;
     let rung = n.rung;
     // A note that lasts, or that opens a bar, is pulled onto the chord.
     if (n.length >= LONG || n.step % STEPS === 0) rung += [0, 1, -1, 2, -2].find((d) => FIVE[rung + d] !== undefined && belongs(track.key, chord, key(rung + d))) ?? 0;
-    const step = n.step % STEPS, why = n.part === 'answer' ? 'answer' : pass === 3 ? 'turn' : pass === 4 ? 'rise' : 'call', loud = 0.72 + 0.2 * luck('tune', step);
+    const step = n.step % STEPS, why = part.reply ? 'reply' : n.part === 'answer' ? 'answer' : pass === 3 ? 'turn' : pass === 4 ? 'rise' : 'call', loud = 0.72 + 0.2 * luck('tune', step);
     const rolls = track.flavour.tune === 'plucked string' && n.length >= 4 && chance(track.number, 'tune roll', side, pass, n.step) < 0.45;
     add('tune', 'tune', step, rolls ? 2 : n.length, loud, why, key(rung));
     // A plucked string cannot hold a note, so a long one is sometimes kept alive by picking it again.
@@ -159,33 +183,35 @@ function tune({ track, bar, place: { side, at }, chord, plays, luck, add }: Desk
 }
 
 const ORDER: readonly Player[] = ['kick', 'clap', 'hats', 'hands', 'bass', 'chords', 'tune'];
-export function compose(track: Track, bar: number): Bar {
-  const { number, style, key, flavour } = track, place = placeOf(track, bar), { side, section, at } = place;
+export function compose(track: Track, bar: number, card: Card | null = null): Bar {
+  const { number, style, flavour } = track, place = placeOf(track, bar), { side, section, at } = place;
   const loopOf = (p: Place) => { const l = loops(track, p.side); return p.section.away ? l.away : l.home; };
-  const loop = loopOf(place), after = placeOf(track, bar + 1), spot = bar % LOOP;
-  const chord = chordAt(key, loop[spot]!), next = chordAt(key, loopOf(after)[(spot + 1) % LOOP]!);
+  const loop = loopOf(place), after = placeOf(track, bar + 1), { chords: own, stacks } = harmonyOf(track, loop, card), coming = harmonyOf(track, loopOf(after), card).chords, spot = bar % own.length;
+  const chord = own[spot]!, next = coming[(bar + 1) % coming.length]!;
   const notes: Note[] = [];
   const desk: Desk = {
-    track, bar, place, chord, next, stack: voicings(key, loop)[spot]!,
+    track, bar, place, chord, next, stack: stacks[spot]!, holes: holesIn(card, bar), card,
     plays: (part) => at >= (section.enters[part] ?? Infinity) && (part !== 'hands' || flavour.hands),
     luck: (...what) => chance(number, style.name, 'bar', bar, ...what),
     add: (player, sound, step, length, loud, why, pitch = 0) => notes.push({ player, sound, step, length, key: pitch, loud: Math.max(1, Math.min(127, Math.round(loud * 127))), why }),
   };
   drums(desk); hands(desk); bass(desk); chords(desk); tune(desk);
   notes.sort((a, b) => a.step - b.step || ORDER.indexOf(a.player) - ORDER.indexOf(b.player) || a.key - b.key);
-  return { bar, side, section: place.name, energy: across(section.energy, at)[0], chord, next, filter: across(section.filter, at), space: section.space, notes };
+  return { bar, side, section: place.name, energy: across(section.energy, at)[0], chord, next, fitted: chord.degree !== loop[bar % LOOP], filter: across(section.filter, at), space: section.space, notes };
 }
 
 const NAMES: Record<Player, string> = { kick: 'Kick', clap: 'Clap', hats: 'Hats', hands: 'Hands', bass: 'Bass', chords: 'Chords', tune: 'Tune' };
 /** The sentence a visitor reads when they tap a hole. */
-export function explain({ key }: Track, { chord, next }: Bar, { player, sound, why }: Note): string {
+export function explain({ key }: Track, { chord, next, fitted }: Bar, { player, sound, why, key: pitch }: Note): string {
+  const role = ['root', 'third', 'fifth', 'seventh', 'ninth'][[chord.root, ...chord.keys].findIndex((k) => modulo(pitch - key.root - k, OCTAVE) === 0)];
+  if (why === 'yours') return role ? `Yours. The ${role} of ${chord.spoken}.` : `Yours. A passing note over ${chord.spoken}.`;
   const words: Record<Reason, string> = {
     beat: 'On the beat, as every house kick is.', backbeat: 'On beats two and four.', offbeat: 'Open, halfway between two kicks.',
     spread: `${sound === 'rim' ? 'A rim click' : 'A closed hat'}, one of a number spread as evenly as they go over the bar.`, motion: 'A shaker, to keep the sixteenths moving.',
     pickup: 'A pickup into the next section.', arrival: 'A crash to mark a new section.', lift: 'Rising towards the drop.', hands: `Hand drums, ${{ low: 'the low drum', high: 'the high drum', slap: 'a slap' }[sound as string] ?? 'a light touch'}.`,
     root: `Root of ${chord.spoken}, placed between the kicks.`, octave: `Root of ${chord.spoken}, an octave up.`, fifth: `Fifth of ${chord.spoken}.`, seventh: `Seventh of ${chord.spoken}.`,
     step: `A step into the next chord, ${next.spoken}.`, stab: `${chord.spoken}, played short.`, held: `${chord.spoken}, held.`,
-    call: 'The call that opens the tune.', answer: 'The answer to the call.', turn: 'The tune changes on its third time round.', rise: 'The tune climbs on its fourth time round.', roll: 'The same note picked again to keep it ringing.',
+    call: 'The call that opens the tune.', answer: 'The answer to the call.', turn: 'The tune changes on its third time round.', rise: 'The tune climbs on its fourth time round.', roll: 'The same note picked again to keep it ringing.', reply: 'An answer to you, in the space you left.', yours: '',
   };
-  return `${NAMES[player]}. ${words[why]}${key.major && chord.degree === 4 && player === 'chords' ? ` Its major third, ${noteName(key, 6, 1)}, pulls back home.` : ''}`;
+  return `${NAMES[player]}. ${words[why]}${fitted && player === 'chords' ? ' Chosen to fit your notes.' : ''}${chord.raised && player === 'chords' ? ` Its major third, ${noteName(key, 6, 1)}, pulls back home.` : ''}`;
 }

@@ -1,9 +1,13 @@
 /** The band's own tune: a call, then a shorter answer, over two bars. */
 import { between, chance, pick } from './dice.ts';
+import { above, modulo, OCTAVE } from './harmony.ts';
 import { STEPS } from './link.ts';
 import type { Rhythm } from './style.ts';
 import type { Track } from './track.ts';
 
+const TUNE_FLOOR = 55;
+/** A lane's key on the piano. The lanes are the track's seven-note scale over two octaves. */
+export const laneKey = ({ key }: Track, lane: number): number => TUNE_FLOOR + modulo(key.root - TUNE_FLOOR, OCTAVE) + above(key, lane);
 /** The five-note scale as steps of the seven-note one, over the two octaves the visitor's card covers. */
 export const FIVE = [0, 2, 3, 4, 6, 7, 9, 10, 11, 13] as const;
 export const hits = (r: Rhythm): number[] => [...r].flatMap((c, i) => (c === '.' ? [] : [i]));

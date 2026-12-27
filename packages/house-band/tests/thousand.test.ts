@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { availableParallelism } from 'node:os';
 import { test } from 'node:test';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { compose, laneKey, type Bar } from '../core/composer.ts';
+import { compose, type Bar } from '../core/composer.ts';
 import { hash } from '../core/dice.ts';
 import { notesHash } from '../core/hash-notes.ts';
-import { belongs, isMajorFifth } from '../core/harmony.ts';
+import { belongs } from '../core/harmony.ts';
 import { LANES, TRACKS } from '../core/link.ts';
 import { trackOf, type Track } from '../core/track.ts';
+import { laneKey } from '../core/tune.ts';
 import { house } from '../styles/house.ts';
 
 const COUNT = 1000, BARS = 320, STRETCH = 16;
@@ -30,7 +31,7 @@ function checkBar(t: Track, b: Bar, lanes: ReadonlySet<number>): boolean {
     if (n.player === 'chords' && !(belongs(t.key, b.chord, n.key) && n.key >= 53 && n.key <= 76)) assert.fail(`${where(t, b)}: ${n.key} in ${b.chord.name}`);
     if (n.sound === 'stab') stacks.set(n.step, [...(stacks.get(n.step) ?? []), n.key]);
     if (n.player === 'tune' && !lanes.has(n.key)) {
-      if (!(isMajorFifth(t.key, b.chord.degree) && lanes.has(n.key - 1))) assert.fail(`${where(t, b)}: ${n.key} is on no lane`);
+      if (!(b.chord.raised && lanes.has(n.key - 1))) assert.fail(`${where(t, b)}: ${n.key} is on no lane`);
       raised = true;
     }
   }

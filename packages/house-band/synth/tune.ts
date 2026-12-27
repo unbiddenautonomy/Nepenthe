@@ -157,5 +157,19 @@ class Plucked implements Tune {
   }
 }
 
+const GUESTS = 4;
+/** The visitor's notes, which may sound together. The voice and the square sing one note at a time, so there are four of each. */
+export class Guests {
+  private readonly voices: { tune: Tune; until: number }[]; private now = 0; private last = 0;
+  constructor(patch: Flavour['tune'], rate: number, bright: number) { this.voices = Array.from({ length: patch === 'plucked string' ? 1 : GUESTS }, () => ({ tune: makeTune(patch, rate, bright), until: 0 })); }
+  start(key: number, loud: number, samples: number): void {
+    // The one that sang last goes on where it is free, and slides into the new note. Otherwise the one that is free soonest.
+    const best = this.voices[this.last]!.until <= this.now ? this.last : this.voices.reduce((a, v, i) => (v.until < this.voices[a]!.until ? i : a), 0);
+    this.last = best; this.voices[best]!.until = this.now + samples;
+    this.voices[best]!.tune.start(key, loud, samples, false);
+  }
+  render(out: Stereo, from: number, to: number): void { for (const v of this.voices) v.tune.render(out, from, to); this.now += to - from; }
+}
+
 export const makeTune = (patch: Flavour['tune'], rate: number, bright: number): Tune =>
   patch === 'voice' ? new Voice(rate) : patch === 'soft square' ? new Square(rate, bright) : new Plucked(rate, bright);

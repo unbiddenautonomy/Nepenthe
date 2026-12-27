@@ -30,7 +30,7 @@ export async function openGpu(canvas: HTMLCanvasElement): Promise<Stage | null> 
     return { kind: 'gpu', device, pipelines, field };
   } catch { return null; }
 }
-type Swarms = Pick<Pair, 'learner' | 'replay' | 'lost'>;
+export type Swarms = Pick<Pair, 'learner' | 'replay' | 'lost'>;
 export const gpuPair = ({ device, pipelines }: Extract<Stage, { kind: 'gpu' }>): Swarms => ({ learner: new GpuEngine(device, pipelines), replay: new GpuEngine(device, pipelines), lost: device.lost });
 const twin = () => { const thread = new Worker(new URL('../twin/worker.ts', import.meta.url), { type: 'module' }), pair = twinPair(thread); pair.learner.dispose = pair.replay.dispose = () => thread.terminate(); return { thread, ...pair }; };
 export function cpuPair(): Swarms { const { thread, learner, replay } = twin(); return { learner, replay, lost: new Promise((gone) => thread.addEventListener('error', gone)) }; }
@@ -45,6 +45,16 @@ export async function measure({ device, pipelines }: Extract<Stage, { kind: 'gpu
   if (next && roomFor(device, brainSize('network', frameOf(body))) >= 1024) rate = await at(1024, next, 200);
   engine.dispose();
   return rate;
+}
+
+/** The same for the twin: 64 creatures for one episode, on one core. */
+export async function twinSpeed(body: Body): Promise<number> {
+  const { thread, replay } = twin(), n = 64, { episode } = SPEC.world;
+  await replay.setup({ body, ground: groundOf({ kind: 'flat' }), brain: 'network', method: 'es', n, seed: 1 }); replay.perturb(1); replay.reset(); replay.step(episode);
+  // The first episode warms the thread up, and the second one is timed.
+  await replay.scores(); replay.reset();
+  const ms = await new Promise<number>((done) => { replay.spent = done; replay.step(episode); replay.spent = null; });
+  thread.terminate(); return (1000 * n * episode) / ms;
 }
 
 /** The swarms this device may be offered, no larger than the setting file allows, and the one it opens with: the largest that finishes two generations a second in half of every frame. */

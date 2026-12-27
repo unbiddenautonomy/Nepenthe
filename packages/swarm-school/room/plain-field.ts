@@ -43,10 +43,10 @@ export function drawPlainly(canvas: HTMLCanvasElement, frame: Frame, ground: Gro
   draw(frame, state, 0, ink.champion, ink.thickChampion);
 }
 
-/** Two creatures with their names over them. The first is the visitor's, and it is drawn last and thicker. */
+/** One or two creatures with their names over them. The first is the visitor's, and it is drawn last and thicker. */
 export function drawRacers(canvas: HTMLCanvasElement, ground: Ground, lanes: readonly Lane[], names: readonly string[], view: View, { ink, text }: Theme, sharp: number): void {
   const { pen, x, y, draw } = lay(canvas, ground, view, ink);
-  for (const i of [1, 0]) {
+  for (let i = lanes.length - 1; i >= 0; i--) {
     const { frame, state } = lanes[i]!, high = Math.max(...frame.x.map((_, p) => state[p * PLACE + 1]!)), middle = frame.x.reduce((sum, _, p) => sum + state[p * PLACE]!, 0) / frame.points;
     draw(frame, state, 0, i ? ink.rival : ink.champion, (i ? ink.thickRival : ink.thickChampion) * sharp);
     pen.fillStyle = text; pen.font = `${NAME.size * sharp}px system-ui, sans-serif`; pen.textAlign = 'center';

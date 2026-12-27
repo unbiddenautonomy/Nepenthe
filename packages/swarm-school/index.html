@@ -40,6 +40,7 @@
 <fieldset id="floors"><legend>Floor</legend></fieldset>
 <p id="slope" hidden><label for="tilt">Tilt</label> <span id="tilt-now"></span><input id="tilt" type="range" step="1" value="5"></p>
 <fieldset id="dial" hidden><legend>Creatures in the swarm</legend></fieldset>
+<button id="board-open" type="button" class="quiet" aria-expanded="false" aria-controls="board">The Board</button>
 <button id="again" type="button" hidden>Try the GPU again</button>
 </div>
 <div id="shared" hidden><label for="link">A link to this creature</label><input id="link" type="text" readonly><label id="light"><input id="short" type="checkbox"> Shorter, without its brain. It learns again where it is opened</label></div>
@@ -54,6 +55,10 @@
 <svg id="curve" role="img" aria-labelledby="curve-title curve-text" preserveAspectRatio="none"></svg>
 <p id="curve-text" class="unseen"></p>
 <p id="past" hidden><label for="time">Replay generation</label> <span id="past-now"></span><input id="time" type="range" min="1" value="1"></p>
+</section>
+<section id="board" aria-labelledby="board-title" hidden>
+<h2 id="board-title" tabindex="-1">The Board</h2>
+<div id="board-rows"></div>
 </section>
 <p id="spoken" class="unseen" role="status"></p>
 </main>

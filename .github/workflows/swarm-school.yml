@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 8
     strategy:
       fail-fast: false
-      matrix: { visits: ["gpu", "cpu,draw", "recorded"] }
+      matrix: { visits: ["gpu", "cpu,draw", "recorded,board", "board-gpu"] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -49,3 +49,4 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm run board -w @nepenthe/swarm-school -- --check 3
+      - run: npm run board-results -w @nepenthe/swarm-school -- --check

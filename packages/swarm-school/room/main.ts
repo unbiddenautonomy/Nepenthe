@@ -18,11 +18,12 @@ import { LESSONS } from './lessons.ts';
 import { fade, FLOOR_NAMES, SEED, SIZE, SWARMS, THEMES, TIME } from './placeholders.ts';
 import { atRest, drawPlainly } from './plain-field.ts';
 import { RaceView } from './race-view.ts';
+import type { OpenBoard } from './board.ts';
 import { Recording } from './recording.ts';
 import { fetchSetting, readSetting } from './setting.ts';
-import { cpuPair, gpuPair, measure, note, openGpu, player, swarmsFor, type Stage } from './stage.ts';
+import { cpuPair, gpuPair, measure, note, openGpu, player, swarmsFor, twinSpeed, type Stage, type Swarms } from './stage.ts';
 
-export interface Room { readonly lesson: Lesson | Recording | null; readonly stage: Stage; readonly race: RaceView | null }
+export interface Room { readonly lesson: Lesson | Recording | null; readonly stage: Stage; readonly race: RaceView | null; readonly board: OpenBoard | null }
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T, button = (id: string) => $<HTMLButtonElement>(id);
 const play = button('play'), again = button('again'), racing = button('race'), back = button('back'), share = button('share'), watch = button('watch'), short = $<HTMLInputElement>('short'), dial = $<HTMLFieldSetElement>('dial'), floors = $<HTMLFieldSetElement>('floors'), zoo = $<HTMLFieldSetElement>('zoo');
 const field = $('field'), mark = $('mark'), plain = $<HTMLCanvasElement>('plain'), time = $<HTMLInputElement>('time'), tilt = $<HTMLInputElement>('tilt');
@@ -138,40 +139,56 @@ function show(): void {
   back.hidden = !race; $('key').hidden = race !== null; share.disabled = !race && !lesson?.curve.length && !guest; if (race) mark.hidden = true;
   watch.hidden = !live || !LESSONS[body.id] || race !== null; watch.textContent = asked ? 'Let it learn live' : 'Watch its recorded lesson';
   button('draw').hidden = !live; if (!live || lesson?.recorded) dial.hidden = true;
-  note.write(onGpu && lesson!.playing && !document.hidden);
+  note.write(((onGpu && lesson!.playing) || (stage.kind === 'gpu' && !!board?.running)) && !document.hidden);
 }
 
-/** Another device after a loss: the GPU once more, and after a second loss the twin. */
-async function open(losses: number): Promise<Pair> {
-  if (losses === 1 && stage.kind === 'gpu') stage = (await openGpu(canvas)) ?? { kind: 'cpu', why: 'The GPU was lost' };
-  else if (losses > 1 && stage.kind === 'gpu') stage = { kind: 'cpu', why: 'The GPU was lost twice' };
-  if (stage.kind === 'gpu') return { ...gpuPair(stage), stepsASecond: rate, budget: BUDGET };
-  if (losses) tell(`${stage.why}, so a smaller swarm carries on on the processor.`);
-  swarm = SWARMS[0]; queueMicrotask(show);
-  return { ...cpuPair(), n: swarm, stepsASecond: 3e5, budget: TWIN_BUDGET };
+let opening: Promise<Stage> | null = null;
+/** Another device after a loss: the GPU once more, and after a second loss the twin. The room and the Board may lose the same one, and whoever notices first opens the next. */
+function opener(): (losses: number) => Promise<Pair> {
+  let mine = stage;
+  return async (losses) => {
+    if (losses && mine === stage && stage.kind === 'gpu') stage = await (opening ??= (async (): Promise<Stage> => (losses > 1 ? { kind: 'cpu', why: 'The GPU was lost twice' } : ((await openGpu(canvas)) ?? { kind: 'cpu', why: 'The GPU was lost' })))().finally(() => { opening = null; }));
+    mine = stage; const at: Swarms = stage.kind === 'gpu' ? gpuPair(stage) : cpuPair();
+    return { ...at, ...(stage.kind === 'gpu' ? { stepsASecond: rate, budget: BUDGET } : { stepsASecond: 3e5, budget: TWIN_BUDGET }) };
+  };
+}
+/** The room's own swarm is made smaller where the twin has to carry it. */
+function open(): (losses: number) => Promise<Pair> {
+  const next = opener();
+  return async (losses) => {
+    const pair = await next(losses);
+    if (stage.kind === 'gpu') return pair;
+    if (losses) tell(`${stage.why}, so a smaller swarm carries on on the processor.`);
+    swarm = SWARMS[0]; queueMicrotask(show);
+    return { ...pair, n: swarm };
+  };
 }
 function forget(): void { lesson?.dispose(); lesson = null; turn++; curveDrawn = -1; told = 0; wrote = 0; shownBefore = 0; passed = { at: 0, work: 0 }; looking = drawing = false; }
 async function teach(n: number): Promise<void> {
-  forget(); swarm = n;
+  board?.stop(); forget(); swarm = n;
   const setup: Setup = { body, ground, brain: 'network', method: 'es', n, seed: SEED };
-  lesson = new Lesson(open, setup);
+  lesson = new Lesson(open(), setup);
   await lesson.start(); rest();
 }
 /** This creature's recorded lesson, from its first generation. */
 async function recall(): Promise<void> {
-  forget(); const mine = turn, stored = await LESSONS[body.id]!();
+  board?.stop(); forget(); const mine = turn, stored = await LESSONS[body.id]!();
   if (mine !== turn) return;
   lesson = new Recording(player(), stored, body, ground);
   await lesson.start(); say('spoken', `A recorded lesson: ${the(body)} learns to walk.`); rest();
 }
 /** From here on nothing learns. A creature without a recorded lesson makes way for the one picked last. */
 function giveUp(why: string): void { setting = { ...setting, level: 'recorded' }; tell(why); if (!LESSONS[body.id]) put(picked, null); }
+/** The short measurement, once a visit. */
+async function gauge(): Promise<void> { if (stage.kind === 'gpu' && !measured) { note.write(true); rate = await measure(stage, body); measured = true; note.write(false); } }
+const swarms = (of: Body) => swarmsFor(stage, of, rate, setting.largest[Math.min(screen.width, screen.height) < SIZE.wideFrom ? 'phone' : 'laptop']);
 /** A fresh swarm of the size that suits this device. The first one waits for the short measurement. */
 async function begin(): Promise<void> {
   play.disabled = true;
   if (asked || setting.level === 'recorded') { await recall(); return; }
-  if (stage.kind === 'gpu' && !measured) { play.textContent = 'Measuring'; note.write(true); rate = await measure(stage, body); measured = true; }
-  const { offered, opening } = swarmsFor(stage, body, rate, setting.largest[Math.min(screen.width, screen.height) < SIZE.wideFrom ? 'phone' : 'laptop']), n = offered.includes(swarm) ? swarm : opening;
+  if (stage.kind === 'gpu' && !measured) play.textContent = 'Measuring';
+  await gauge();
+  const { offered, opening: usual } = swarms(body), n = offered.includes(swarm) ? swarm : usual;
   dial.hidden = offered.length < 2; dial.querySelectorAll('label').forEach((l) => l.remove());
   for (const size of offered) { const label = document.createElement('label'), input = document.createElement('input'); Object.assign(input, { type: 'radio', name: 'swarm', value: String(size), checked: size === n }); label.append(input, count(size)); dial.append(label); }
   await teach(n);
@@ -208,13 +225,30 @@ async function copyLink(): Promise<void> {
   try { await navigator.clipboard.writeText(link); say('spoken', 'The link is copied.'); share.textContent = 'Copied'; setTimeout(() => { share.textContent = 'Copy link'; }, TIME.copied); } catch { box.focus(); box.select(); say('spoken', 'The link is in the box, ready to copy.'); }
 }
 
+/** The Board, once somebody has opened it. While one of its runs goes, the room's own lesson rests. */
+let board: OpenBoard | null = null;
+async function openBoard(): Promise<void> {
+  const at = $('board'), shut = !at.hidden, opens = button('board-open');
+  at.hidden = shut; opens.setAttribute('aria-expanded', String(!shut));
+  if (shut) { board?.stop(); return; }
+  board ??= (await import('./board.ts')).openBoard($('board-rows'), {
+    creature: LESSONS[body.id] ? body.id : picked.id, live: setting.runs === 'live', theme: () => theme, still, open: (losses) => { boards ??= opener(); return boards(losses); },
+    begins: () => { boards = null; lesson?.pause(); rest(); }, ends: show,
+    offered: async (of) => { await gauge(); return stage.kind === 'gpu' ? swarms(of).offered : SWARMS.slice(0, 2); },
+    speeds: async (of) => ({ gpu: stage.kind === 'gpu' ? await measure(stage, of) : null, twin: await twinSpeed(of) }),
+  });
+  $('board-title').scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' }); $('board-title').focus({ preventScroll: true });
+}
+let boards: ReturnType<typeof opener> | null = null;
+button('board-open').addEventListener('click', () => void openBoard());
+
 const editor = new Editor({ sheet: $<HTMLDialogElement>('editor'), grid: $<SVGSVGElement>('grid'), says: $('draft-says'), needs: $('draft-needs'), undo: button('undo'), remove: button('remove'), clear: button('clear'), teach: button('teach'), close: button('editor-close') }, (drawn) => { put(drawn, null); void begin(); });
 button('draw').addEventListener('click', () => { editor.open(narrow.matches); rest(); });
 $('editor').addEventListener('close', () => { button('draw').focus(); rest(); });
 
 play.addEventListener('click', () => {
   if (!lesson) { void begin(); return; }
-  if (lesson.playing) lesson.pause(); else lesson.play();
+  if (lesson.playing) lesson.pause(); else { board?.stop(); lesson.play(); }
   rest(); say('spoken', lesson.playing ? 'Learning' : 'Paused');
 });
 racing.addEventListener('click', () => void startRace());
@@ -256,7 +290,7 @@ addEventListener('hashchange', () => location.reload());
 dark.addEventListener('change', () => { paint(); fit(); });
 
 /** For the acceptance run, which looks at the lesson and not only at the words about it. */
-(globalThis as unknown as { room: Room }).room = { get lesson() { return lesson; }, get stage() { return stage; }, get race() { return race?.view ?? null; } };
+(globalThis as unknown as { room: Room }).room = { get lesson() { return lesson; }, get stage() { return stage; }, get race() { return race?.view ?? null; }, get board() { return board; } };
 paint();
 new ResizeObserver(fit).observe(field);
 setting = await fetchSetting();

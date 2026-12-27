@@ -97,6 +97,12 @@ export interface Laid { from: number; ground: Ground }
 /** One generation's scores from both swarms. They should be the same bits. */
 interface Proof { generation: number; learner: Float32Array | null; replay: Float32Array | null }
 type Phase = 'make' | 'run' | 'read' | 'move';
+export interface LessonOptions {
+  /** Nobody watches a replay, so the learner gets the whole of the frame's budget. */
+  unwatched?: boolean;
+  /** Goes on from another run: its curve so far, and its middle brain. */
+  from?: { curve: readonly Generation[]; middle: Float32Array };
+}
 
 export class Lesson {
   readonly recorded = false;
@@ -114,11 +120,12 @@ export class Lesson {
   #checkpoints = new Map<number, Float32Array>(); #floors: Laid[]; #under: Ground | null = null;
   /** The learner's scores for each generation that can be rebuilt, so that a rebuilt one is proven too. */
   #scored = new Map<number, Float32Array>(); #proof: Proof | null = null; #shown = 0;
-  #pace = new Pace(); #asked: number | null = null;
+  #pace = new Pace(); #asked: number | null = null; #unwatched: boolean;
 
   /** `open` makes both swarms on a new device. It is told how many were lost, and may answer with the twin. */
-  constructor(open: (losses: number) => Promise<Pair>, setup: Setup) {
-    this.#open = open; this.#setup = setup; this.#floors = [{ from: 1, ground: setup.ground }];
+  constructor(open: (losses: number) => Promise<Pair>, setup: Setup, { unwatched = false, from }: LessonOptions = {}) {
+    this.#open = open; this.#setup = setup; this.#floors = [{ from: 1, ground: setup.ground }]; this.#unwatched = unwatched;
+    if (from) { this.curve = [...from.curve]; this.#checkpoints.set(from.curve.length, from.middle); }
   }
 
   get generation(): number { return this.#generation; }
@@ -155,7 +162,7 @@ export class Lesson {
   frame(now: number): void {
     if (!this.playing || this.hidden || !this.#pair) return;
     this.planner.frame();
-    try { this.#replay(this.#pair, now); while (this.#learn(this.#pair)); } catch (e) { this.trouble = e as Error; this.playing = false; }
+    try { if (!this.#unwatched) this.#replay(this.#pair, now); while (this.#learn(this.#pair)); } catch (e) { this.trouble = e as Error; this.playing = false; }
   }
 
   #replay({ replay }: Pair, now: number): void {
@@ -223,7 +230,7 @@ export class Lesson {
     if (life !== this.#life) { pair.learner.dispose(); pair.replay.dispose(); return; }
     const from = Math.max(0, ...this.#checkpoints.keys()), { ground } = this.floorOf(from + 1);
     if (pair.n) this.#setup = { ...this.#setup, n: pair.n };
-    this.planner = new Planner(pair.stepsASecond, pair.budget); this.#shown = this.planner.shown(this.#setup.n);
+    this.planner = new Planner(pair.stepsASecond, pair.budget); this.#shown = this.#unwatched ? 4 : this.planner.shown(this.#setup.n);
     await pair.learner.setup({ ...this.#setup, ground }); await pair.replay.setup({ ...this.#setup, ground, n: this.#shown });
     if (life !== this.#life) { pair.learner.dispose(); pair.replay.dispose(); return; }
     if (from) pair.learner.setMiddle(this.#checkpoints.get(from)!); else this.#checkpoints.set(0, await pair.learner.middle());

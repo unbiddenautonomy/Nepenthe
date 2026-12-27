@@ -10,6 +10,7 @@
     "speed": "node ../../tools/swarm/speed.ts",
     "learn": "node ../../tools/swarm/learn.ts",
     "board": "node ../../tools/swarm/board.ts",
+    "board-results": "node ../../tools/swarm/board-results.ts",
     "zoo": "node ../../tools/swarm/zoo.ts",
     "fuzz": "node ../../tools/swarm/fuzz.ts",
     "floors": "node ../../tools/swarm/floors.ts",

@@ -1,9 +1,22 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { BOARD, GROUPS, SEEDS } from '../board/plan.ts';
+import { BOARD, GROUPS, SEEDS, type BoardRecord } from '../board/plan.ts';
+import type { Middle, Results } from '../board/results.ts';
+import { num, ranking, rowsOf, said, type Choice, type Ran } from '../board/rows.ts';
 import { estimate, interquartileMean, profile, TIMES } from '../board/stats.ts';
-import { SPEC } from '../core/spec.ts';
+import { frameOf, problemsWith } from '../core/body.ts';
+import { groundOf } from '../core/ground.ts';
+import { Race } from '../core/race.ts';
+import { fingerprint } from '../core/rng.ts';
+import { train } from '../core/run.ts';
+import { SPEC, specText } from '../core/spec.ts';
+import { wobble } from '../core/wobble.ts';
+import { racersOf, type Exploit } from '../exploits/types.ts';
+import { TWIN_BUDGET } from '../gpu/budget.ts';
+import { tryRun } from '../room/trial.ts';
+import { CpuEngine } from '../twin/engine.ts';
+import { house } from '../zoo/house.ts';
 
 const theirs = JSON.parse(readFileSync(new URL('./fixtures/rliable.json', import.meta.url), 'utf8')) as { scores: number[][]; all: { mean: number; low: number; high: number }; one: { mean: number; low: number; high: number }; marks: number[]; profile: number[] };
 
@@ -33,4 +46,63 @@ test('the plan holds twenty fresh seeds for every line, and no line twice', () =
   // The rivals and the other brains spend exactly what the evolution strategy spends.
   assert.equal(new Set(GROUPS.filter((g) => !g.untilHalfWalks).map((g) => g.n * g.generations)).size, 1);
   assert.ok(BOARD.floors.every((f) => f.kind !== 'tilt' || Math.abs(f.degrees) <= SPEC.floor.steepest));
+});
+
+const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as T;
+const results = read<Results>('../board/results.json'), rows = rowsOf(results), m = (mean: number | null, low = mean, high = mean): Middle => ({ mean, low, high });
+
+test('a verdict follows from the intervals alone', () => {
+  assert.equal(ranking([{ name: 'the cat', middle: m(3, 2.5, 3.5) }, { name: 'the dog', middle: m(5, 4, 6) }, { name: 'the hen', middle: m(1, 0.5, 1.5) }]), 'The dog went 5.0 body lengths, the cat 3.0 and the hen 1.0. No two of the intervals overlap.');
+  assert.equal(ranking([{ name: 'the cat', middle: m(4.5, 3.9, 5) }, { name: 'the dog', middle: m(5, 4, 6) }, { name: 'the hen', middle: m(1, 0.5, 1.5) }]), 'The dog went 5.0 body lengths, the cat 4.5 and the hen 1.0. The dog and the cat are too close to call, because the intervals overlap.');
+  assert.equal(said(m(49.04, 40, null), 0), '49 (40 to never)'); assert.equal(said(m(null)), 'never'); assert.equal(num(-0.04), '0.0'); assert.equal(num(-1.25, 2), '−1.25');
+});
+
+test('the page\'s numbers come from the records that are stored beside it, all of this world', () => {
+  const folder = new URL('../board/records/', import.meta.url), records = readdirSync(folder).filter((f) => f.endsWith('.jsonl')).flatMap((f) => readFileSync(new URL(f, folder), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as BoardRecord));
+  assert.equal(results.spec, fingerprint(specText()), 'the world has changed. Record the Board again');
+  assert.equal(records.length, GROUPS.length * SEEDS.length); assert.ok(records.every((r) => r.spec === results.spec)); assert.equal(new Set(records.map((r) => `${r.group} ${r.seed}`)).size, records.length);
+  assert.equal(results.from, fingerprint(records.map((r) => r.hash).join(' ')), 'run npm run board-results');
+  for (const { id } of house) assert.deepEqual(results.learning[id]!.reached, SEEDS.map((s) => records.find((r) => r.group === `${id}_es_network_${BOARD.n}` && r.seed === s)!.reached));
+});
+
+test('every row has twenty runs on every line, for every creature, and says so in whole sentences', () => {
+  assert.equal(rows.length, 7);
+  const sound = (text: string) => { assert.doesNotMatch(text, /undefined|NaN|Infinity|null/, text); assert.match(text, /\.$/, text); };
+  for (const row of rows) for (const { id } of house) {
+    sound(row.says); sound(row.note);
+    for (const line of row.strips(id).lines) assert.equal(line.values.length, SEEDS.length, `${row.id}: ${line.name}`);
+    for (const choice of row.choices(id)) {
+      for (const { band, name } of row.curve?.(id, choice).lines ?? []) { assert.ok(band.mean.length > 30, name); band.mean.forEach((v, i) => assert.ok(band.low[i]! <= v && v <= band.high[i]!, `${row.id}: ${name}`)); }
+      const line = GROUPS.find((g) => g.id === [choice.body, choice.method, choice.brain, choice.n].join('_')); assert.ok(line, 'a run here is a line of the plan'); assert.equal(choice.generations, line.generations); assert.equal(choice.untilHalfWalks || !line.untilHalfWalks, true);
+      for (const reached of [7, null]) {
+        const ran: Ran = { engine: 'gpu', seed: 1001, seconds: 12, untilWalked: 5, champion: [1, 2], median: [0, 1], reached, last: 3, eight: 2.9, after: [1, 4] }, mine = row.mine(ran, choice); sound(mine.says);
+        assert.ok(mine.dots.length && mine.dots.every((d) => d.line >= 0 && d.line < row.strips(id).lines.length));
+      }
+    }
+  }
+});
+
+test('a run made on the page is the run that the recorder makes, to the bit', async () => {
+  let now = 0; const page = globalThis as { requestAnimationFrame?: unknown }; page.requestAnimationFrame = (go: (now: number) => void) => setImmediate(() => go((now += 16)));
+  class Quick extends CpuEngine { override step(steps: number): void { super.step(steps); this.spent?.(0.01); } override perturb(g: number): void { super.perturb(g); this.spent?.(0.01); } override update(w: Float32Array): void { super.update(w); this.spent?.(0.01); } }
+  const open = async () => ({ learner: new Quick(), replay: new Quick(), lost: new Promise<void>(() => {}), stepsASecond: 1e8, budget: TWIN_BUDGET }), body = house.find((b) => b.id === 'tent')!, flat = groundOf({ kind: 'flat' }), short = (n: number) => Number(n.toFixed(3));
+  const seen: number[] = [], one = (over: Partial<Choice> = {}): Choice => ({ name: '', body: 'tent', method: 'es', brain: 'network', n: 32, generations: 6, untilHalfWalks: false, ...over }), stop = new AbortController();
+  for (const choice of [one({ floor: { kind: 'steps' } }), one({ method: 'random' }), one({ method: 'ars', brain: 'one-layer' })]) {
+    const setup = { body, ground: flat, method: choice.method, brain: choice.brain, n: choice.n, seed: 1001 }, theirs = await train(new CpuEngine(), setup, { generations: choice.generations }), ours = await tryRun({ open, body, choice, seed: 1001, stop: stop.signal, each: ({ done }) => seen.push(done) });
+    assert.deepEqual(ours.champion, theirs.generations.map((g) => short(g.champion))); assert.deepEqual(ours.median, theirs.generations.map((g) => short(g.median)));
+    if (!choice.floor) { assert.equal(ours.after.length, 0); continue; }
+    const on = await train(new CpuEngine(), { ...setup, ground: groundOf(choice.floor) }, { generations: choice.generations + BOARD.relearn, from: { generation: choice.generations, middle: theirs.middle } });
+    assert.deepEqual(ours.after.slice(0, -1), on.generations.map((g) => short(g.champion))); assert.equal(ours.after.length, BOARD.relearn + 1);
+  }
+  assert.equal(Math.max(...seen), 6 + BOARD.relearn);
+  stop.abort(new Error('stopped by the visitor')); await assert.rejects(tryRun({ open, body, choice: one(), seed: 1001, stop: stop.signal, each: () => {} }), /stopped by the visitor/); delete page.requestAnimationFrame;
+});
+
+test('every exploit still cheats under its own rules, and the room has mended or refuses it', () => {
+  for (const id of ['buzz', 'hover', 'speck']) {
+    const exploit = read<Exploit>(`../exploits/${id}.json`), { body, allowed, then, now } = exploit, race = new Race(racersOf(exploit), groundOf({ kind: 'flat' }), SPEC.world.episode); race.step(SPEC.world.episode);
+    const lengths = race.distances().map((d) => Number(((d * SPEC.floor.cell) / frameOf(body, allowed).length).toFixed(2)));
+    assert.deepEqual(lengths, now === null ? [then] : [then, now], id); assert.ok(then > SPEC.walk, id);
+    assert.ok(now === null ? problemsWith(body).length > 0 || !wobble(body).ok : now < SPEC.walk, id);
+  }
 });

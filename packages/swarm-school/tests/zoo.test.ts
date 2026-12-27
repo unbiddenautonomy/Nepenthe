@@ -70,7 +70,8 @@ test('the player goes through a lesson once, stops, and starts again', async () 
 
 test('a setting file that is missing, damaged or from another version changes nothing', () => {
   const usual = readSetting(JSON.parse(readFileSync(new URL('../public/setting.json', import.meta.url), 'utf8')));
-  assert.deepEqual(usual, { level: 'live', largest: { phone: 1024, laptop: 16384 } });
+  assert.deepEqual(usual, { level: 'live', runs: 'live', largest: { phone: 1024, laptop: 16384 } });
   for (const bad of [null, undefined, 'recorded', {}, { v: 2, level: 'recorded' }, { v: 1, level: 'off', largest_swarm: { phone: -4, laptop: 'many' } }, { v: 1, largest_swarm: null }]) assert.deepEqual(readSetting(bad), usual);
-  assert.deepEqual(readSetting({ v: 1, level: 'recorded', largest_swarm: { phone: 256 } }), { level: 'recorded', largest: { phone: 256, laptop: 16384 } });
+  assert.deepEqual(readSetting({ v: 1, level: 'recorded', largest_swarm: { phone: 256 } }), { level: 'recorded', runs: 'recorded', largest: { phone: 256, laptop: 16384 } });
+  assert.deepEqual(readSetting({ v: 1, board_runs: 'recorded' }), { ...usual, runs: 'recorded' });
 });

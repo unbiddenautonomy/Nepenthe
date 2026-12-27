@@ -23,6 +23,7 @@ import { Policy, readWeights, type WeightsHead } from '../../packages/robot-scho
 import { fingerprint } from '../../packages/robot-school/core/rng.ts';
 import { checkingLayouts, SPEC, SPEC_HASH, type Method } from '../../packages/robot-school/core/spec.ts';
 import { shove } from '../../packages/robot-school/core/task.ts';
+import { inTheWay, putDown } from '../../packages/robot-school/room/hand.ts';
 import { LESSON, RUNS, SHIPPED, TRAINING, type Question, type Run } from './board-plan.ts';
 import { flag, shared } from './pool.ts';
 
@@ -34,7 +35,7 @@ const at = (path: string) => fileURLToPath(new URL(path, import.meta.url)), ROOM
 export const recordFile = (name: string) => join(ROOM, 'board', 'records', `${name}.json`);
 export const readRecord = (name: string): Record_ | null => (existsSync(recordFile(name)) ? (JSON.parse(readFileSync(recordFile(name), 'utf8')) as Record_) : null);
 export const weightsFile = (name: string) => ((SHIPPED as readonly string[]).includes(name) ? join(ROOM, 'public', 'weights', `${name.split('-')[0]!}.rsw`) : join(KEPT, 'weights', `${name}.rsw`));
-const same = (a: Question, b: Question) => a.set === b.set && a.lesson === b.lesson && a.steps === b.steps && a.carries === b.carries && a.shove === b.shove;
+const same = (a: Question, b: Question) => a.set === b.set && a.lesson === b.lesson && a.steps === b.steps && a.carries === b.carries && a.shove === b.shove && (a.drop ?? 0) === (b.drop ?? 0);
 export const scoreOf = (record: Record_ | null, q: Question): Score | undefined => record?.scores.find((s) => same(s, q));
 
 /** The layouts of a question. The five planners differ in the stream their habits come from. */
@@ -43,11 +44,12 @@ export function episodeFor(run: Pick<Run, 'method' | 'seed'>, q: Question, i: nu
   return episodeOf({ lesson: q.lesson, layout, method: run.method, steps: q.steps, carries: q.carries, seed: run.method === 'planner' ? (layout + 1000003 * run.seed) >>> 0 : layout });
 }
 export const manyOf = (q: Question): number => (q.set === 'test' ? SPEC.sets.test[1] - SPEC.sets.test[0] : checkingLayouts(q.lesson).length);
-/** Plays an episode. With a shove, the thing being pushed is knocked aside before a set move, and the episode keeps that as something a hand did. */
-export function playShoved(episode: Episode, actor: Actor, far: number): Outcome {
+/** Plays an episode. With a shove, the thing being pushed is knocked aside before a set move, and with a drop a tumbler is put in the way as the room's button does it. The episode keeps either as something a hand did. */
+export function playAsked(episode: Episode, actor: Actor, { shove: far, drop }: Pick<Question, 'shove' | 'drop'>): Outcome {
   const run = new Playing(episode, () => actor);
   while (!run.over) {
     if (far && run.move === SPEC.shove.move && !episode.changes.length) { const change = shove(run.world, episode.layout, far); if (change) episode.changes.push(change); }
+    if (drop && run.move === drop && !episode.changes.length) { const [x, y] = inTheWay(run.world), change = putDown(run.world, drop, { body: 'tumbler', x, y, cos: 1, sin: 0, dx: 0, dy: 0 }); if (change) episode.changes.push(change); }
     run.next();
   }
   return run.outcome();
@@ -56,7 +58,7 @@ export function playShoved(episode: Episode, actor: Actor, far: number): Outcome
 interface Job { file: string | null; run: Pick<Run, 'method' | 'seed'>; question: Question; part: number }
 const PARTS = availableParallelism(), actors = new Map<string, Actor>();
 const actorOf = (file: string | null): Actor => { if (!file) return planner; let a = actors.get(file); if (!a) actors.set(file, a = new Policy(readWeights(readFileSync(file)), 1)); return a; };
-const playPart = ({ file, run, question, part }: Job): Outcome[] => { const actor = actorOf(file), out: Outcome[] = []; for (let i = part; i < manyOf(question); i += PARTS) out.push(playShoved(episodeFor(run, question, i), actor, question.shove)); return out; };
+const playPart = ({ file, run, question, part }: Job): Outcome[] => { const actor = actorOf(file), out: Outcome[] = []; for (let i = part; i < manyOf(question); i += PARTS) out.push(playAsked(episodeFor(run, question, i), actor, question)); return out; };
 
 function scored(question: Question, ends: readonly Outcome[], prints: boolean): Score {
   const n = ends.length, moves = new Uint8Array(2 * n), view = new DataView(moves.buffer), each = new Uint8Array(4 * n), bits = new DataView(each.buffer), share = (is: (o: Outcome) => number) => Number((ends.reduce((sum, o) => sum + is(o), 0) / n).toFixed(5));
@@ -70,7 +72,7 @@ async function answer(run: Run, questions: readonly Question[], done: (s: Score)
   const jobs = questions.flatMap((question) => Array.from({ length: PARTS }, (_, part): Job => ({ file, run: { method: run.method, seed: run.seed }, question, part })));
   await shared(fileURLToPath(import.meta.url), jobs, playPart, PARTS, (ends, { question, part }) => {
     const mine = parts.get(question)!; mine[part] = ends;
-    if (mine.filter(Boolean).length === PARTS) done(scored(question, Array.from({ length: manyOf(question) }, (_, i) => mine[i % PARTS]![Math.floor(i / PARTS)]!), question.set === 'test' && run.seed === 0 && !question.shove));
+    if (mine.filter(Boolean).length === PARTS) done(scored(question, Array.from({ length: manyOf(question) }, (_, i) => mine[i % PARTS]![Math.floor(i / PARTS)]!), question.set === 'test' && run.seed === 0 && !question.shove && !question.drop));
   });
 }
 

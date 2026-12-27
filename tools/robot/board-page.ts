@@ -17,7 +17,7 @@ import type { Bar, BoardFile, CardFile, Kept, LedgerFile, Row } from '../../pack
 import { headOn, headOnEpisode } from '../../packages/robot-school/scripts/head-on.ts';
 import { shipped } from '../../packages/robot-school/scripts/golden.ts';
 import { episodeFor, readRecord, scoreOf, weightsFile, type Score } from './board.ts';
-import { COMMITS, COUNTS, RUNS, SEEDS, SHIPPED, TRAINING, type Question, type Run } from './board-plan.ts';
+import { COMMITS, COUNTS, DROP, RUNS, SEEDS, SHIPPED, TRAINING, type Question, type Run } from './board-plan.ts';
 
 const room = (path: string) => fileURLToPath(new URL(`../../packages/robot-school/${path}`, import.meta.url));
 const ask = (some: Partial<Question> = {}): Question => ({ set: 'test', lesson: 'D', ...OPENING, shove: 0, ...some });
@@ -77,7 +77,7 @@ const dates = [...records.values()].flatMap((r) => (r ? [r.recorded] : [])).sort
 const board: BoardFile = {
   v: 1, spec: SPEC_HASH, recorded: dates.at(-1)!, layouts: SPEC.sets.test[1] - SPEC.sets.test[0], seeds: SEEDS,
   success: wins, bar: each((l) => short(wins[l].find((r) => r.method === 'planner')!.mean + 0.1)), ahead,
-  shoved: SPEC.shove.far.map((far) => ({ far, rows: METHODS.map((m) => row(m, ask({ shove: far }))) })), steps,
+  shoved: SPEC.shove.far.map((far) => ({ far, rows: METHODS.map((m) => row(m, ask({ shove: far }))) })), dropped: { move: DROP, rows: METHODS.map((m) => row(m, ask({ lesson: 'C', drop: DROP }))) }, steps,
   teaching: COUNTS.map((demos) => ({ demos, bar: success(answers(seedsOf(`taught-${demos}`, 3), ask())) })),
   commits: COMMITS.map((carries) => ({ carries, bar: success(answers(seedsOf('flow'), ask({ carries }))) })),
   naming: [

@@ -17,6 +17,8 @@ export interface BoardFile {
   /** Flow matching less each of the others, on the full tray and with the same layouts drawn for both. */
   ahead: { lesson: Lesson; than: Method; by: Interval }[];
   shoved: { far: number; rows: Row[] }[];
+  /** A tumbler comes down in the way, on a table without one. */
+  dropped: { move: number; rows: Row[] };
   steps: { method: 'flow' | 'diffusion'; steps: number; bar: Bar }[];
   teaching: { demos: number; bar: Bar }[];
   commits: { carries: number; bar: Bar }[];

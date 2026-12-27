@@ -1,5 +1,6 @@
 /**
- * The planner's demonstrations, spread evenly over the four lessons, on teaching layouts 0 to 9,999. Only the ones that
+ * The planner's demonstrations, spread evenly over the four lessons, on teaching layouts 0 to 9,999, or from 80,000 up when
+ * `--from` says so. The head-on layouts, a person's, and the ones that recipes are compared on lie in between. Only the ones that
  * succeed are kept. The planner is a function of the table and its stream alone, so the same command writes the same file.
  *
  *   npm run demos -w @nepenthe/robot-school                       # the 300 that are committed, demos/planner.jsonl
@@ -8,13 +9,15 @@
  *
  * With a learner, the policy that was taught so far has a go first, and the planner takes its hand again and again.
  * `--lessons D` keeps to one lesson, or to some. With `--drops`, a tumbler is put down in the way at some move of every
- * demonstration on a table without one, as a visitor may do.
+ * demonstration on a table without one, as a visitor may do. With `--walls`, the planner also takes over a little before
+ * the learner drives something against a wall, where nothing can get behind it any more.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isMainThread } from 'node:worker_threads';
 import { OPENING } from '../../packages/robot-school/core/episode.ts';
 import { inTheWay, putDown } from '../../packages/robot-school/room/hand.ts';
+import { shapeOf, wallGap } from '../../packages/robot-school/core/shapes.ts';
 import { asWritten, type Demo } from '../../packages/robot-school/core/demo.ts';
 import { start } from '../../packages/robot-school/core/layout.ts';
 import { nextMove } from '../../packages/robot-school/core/planner.ts';
@@ -23,10 +26,11 @@ import { pcg, stream as random } from '../../packages/robot-school/core/rng.ts';
 import { has, LESSONS, mayTune, SPEC, TABLE_HASH, type Lesson } from '../../packages/robot-school/core/spec.ts';
 import { move } from '../../packages/robot-school/core/step.ts';
 import { apply, count, pushed, succeeded, type Change } from '../../packages/robot-school/core/task.ts';
-import { AT, snapshot, type World } from '../../packages/robot-school/core/world.ts';
+import { AT, present, snapshot, type World } from '../../packages/robot-school/core/world.ts';
 import { flag, shared } from './pool.ts';
 
-const FROM = Number(flag('from') ?? 0), TO = 10000;
+const FROM = Number(flag('from') ?? 0), TO = FROM < 10000 ? 10000 : SPEC.sets.teaching[1];
+if (FROM >= 10000 && FROM < 80000) throw new Error('Layouts 10,000 to 79,999 are kept for other things.');
 /** The jogs: how many moves apart on average, how many moves each lasts, and how far it carries the target at most. */
 const JOG = { apart: Number(flag('jog') ?? 30), least: 2, most: 4, far: 0.1 } as const;
 /**
@@ -53,6 +57,7 @@ export function shown(lesson: Lesson, layout: number, stream: number): Demo | nu
 const GO = { least: 4, most: 60 }, SHOWS = { least: 24, most: 60 }, LAST_GO = 150, CARRIES = Number(flag('carries') ?? OPENING.carries);
 /** When a tumbler comes down, in moves. */
 const DROPS = process.argv.includes('--drops') ? { least: 2, most: 80 } : null;
+const WALLS = process.argv.includes('--walls'), stuck = (w: World): boolean => (['thali', 'spoon'] as const).some((b) => present(w, b) && wallGap(shapeOf(w, b)) < 0.004);
 /** Where it comes down: where the room's own button puts it, or on the way of the thing that is being pushed, a little to one side. */
 function dropOn(w: World, next: () => number): [number, number] {
   if (next() < 0.5) return inTheWay(w);
@@ -78,11 +83,11 @@ export function corrected(lesson: Lesson, layout: number, stream: number, learne
   for (let planners = next() < 0.5; !over(); planners = false) {
     if (!planners && moves.length < LAST_GO) {
       const from = moves.length, until = from + between(GO);
-      while (!over() && moves.length < until) {
+      while (!over() && moves.length < until && !(WALLS && stuck(world))) {
         const { moves: plan } = learner.plan(was[Math.max(0, moves.length - 1)]!, world, { seed: stream, move: moves.length, steps: 4, candidates: 1 });
-        for (let k = 0; k < CARRIES && !over() && moves.length < until; k++) { take(plan[2 * k]!, plan[2 * k + 1]!); if (moves.length === dropAt) break; }
+        for (let k = 0; k < CARRIES && !over() && moves.length < until && !(WALLS && stuck(world)); k++) { take(plan[2 * k]!, plan[2 * k + 1]!); if (moves.length === dropAt) break; }
       }
-      if (world[AT.tipped] === 1) { const back = Math.max(from, drop ? dropAt : 0, moves.length - between({ least: 3, most: 12 })); moves.length = back; was.length = back + 1; world = snapshot(was[back]!); }
+      if (world[AT.tipped] === 1 || (WALLS && stuck(world))) { const back = Math.max(from, drop ? dropAt : 0, moves.length - between(world[AT.tipped] === 1 ? { least: 3, most: 12 } : { least: 8, most: 30 })); moves.length = back; was.length = back + 1; world = snapshot(was[back]!); }
       if (moves.length > from) jogs.push([from, moves.length - from]);
     }
     for (let left = moves.length < LAST_GO ? between(SHOWS) : Infinity; left > 0 && !over(); left--) take(...nextMove(world, stream));

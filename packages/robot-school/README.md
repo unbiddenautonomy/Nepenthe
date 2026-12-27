@@ -75,5 +75,5 @@ After new weights: `npm run golden -- --write`, `npm run board-page`, `npm run f
 - **The policy plans again every four moves,** where Diffusion Policy carries out eight. Four was chosen on the checking layouts, and the Board shows 1, 2, 4, 8 and 16.
 - **Diffusion names the finished plan,** as flow matching does here. Asked for the noise, as in the paper, it does not set one full tray at this size and with this training. The Board shows both.
 - **Training is longer,** 60,000 steps of 512 rows. It mattered more than twice the demonstrations did.
-- **The first moves of a plan count for more in training,** halving with every four moves, because only the first four are carried out. On the checking layouts this took the full tray from 56% to 70% with everything else the same.
+- **The first moves of a plan count for more in training,** halving with every four moves, because only the first of them are carried out.
 - **A tumbler comes down in some lessons,** because that is what a visitor is asked to do.

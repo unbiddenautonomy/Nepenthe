@@ -4,7 +4,7 @@ const dir = process.argv[2]; let t = readFileSync(`${dir}/core/limited.ts`, 'utf
 const r = (a, b) => { const n = t.split(a).length - 1; if (n !== 1) throw new Error(`${n} times: ${a}`); t = t.replace(a, () => b); };
 r('/** The two rules that the exploit', `/** What stands on the course, from left to right, and the underside of the bars, cell by cell: infinite where there is none. */
 export interface Thing { front: number; back: number; bar: boolean; size: number }
-export const course = { things: [] as Thing[], open: new Uint8Array(cells), roof: new Float32Array(cells).fill(99), roofRise: new Float32Array(cells), roofX: new Float32Array(cells), roofY: new Float32Array(cells).fill(1), sees: true, ramp: false, knocked: new Uint8Array(cells), /** Things that let a body through, and how far it went into them, summed over the way it moved. */ soft: false, top: new Float32Array(cells), under: new Float32Array(cells).fill(99), dent: 0, watch: null as null | ((x: Float32Array, y: Float32Array, step: number) => void) };
+export const course = { things: [] as Thing[], open: new Uint8Array(cells), roof: new Float32Array(cells).fill(99), roofRise: new Float32Array(cells), roofX: new Float32Array(cells), roofY: new Float32Array(cells).fill(1), sees: true, ramp: false, down: 0, /** Steps in a row that a creature may lie down before the run ends. */ grace: 0, knocked: new Uint8Array(cells), /** Things that let a body through, and how far it went into them, summed over the way it moved. */ soft: false, top: new Float32Array(cells), under: new Float32Array(cells).fill(99), dent: 0, watch: null as null | ((x: Float32Array, y: Float32Array, step: number) => void) };
 /** The two rules that the exploit`);
 r('if (deep) { layer(brains, at, HIDDEN', `// Sight: how far off the next thing is, how high it stands up, and how far it hangs down. The last two are zero until it is within three lengths.
     const e = I - 3; input[e] = input[e + 1] = input[e + 2] = 0;
@@ -22,5 +22,6 @@ r('x[p] = nx; y[p] = ny; vx[p] = u; vy[p] = v;\n', `// The bars: the ground's ru
 `);
 r('if (!any) limit.air++;', 'if (course.soft) for (let p = 0; p < P; p++) { const k = Math.max(0, Math.min(LAST, Math.floor((x[p]! - START) * PER))), into = Math.max(0, course.top[k]! - y[p]!) + Math.max(0, y[p]! - course.under[k]!); if (into > 0) course.dent += into * Math.abs(vx[p]!) * DT; }\n      if (!any) limit.air++;');
 r('if (!limit.foot[p]) hit = true;', 'if (!limit.foot[p]) { if (course.open[c]) course.knocked[c] = 1; else hit = true; }');
+r('if (limit.on && (hit || limit.work > limit.tank))', 'course.down = hit ? course.down + 1 : 0; if (limit.on && (course.down > course.grace || limit.work > limit.tank))');
 r('if (after) {', 'if (course.watch) course.watch(x, y, step);\n      if (after) {');
 writeFileSync(`${dir}/core/course.ts`, t);

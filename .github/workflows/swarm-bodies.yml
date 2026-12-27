@@ -1,0 +1,52 @@
+# Runs the plan thread's trials for Swarm school: bodies that evolve, the 3D dog, hurdles and low bars. Not part of the site.
+# It starts when research/swarm-bodies/request.json changes on a branch, and runs the jobs that the file lists. It reads the
+# room's engine at one fixed commit and pushes nothing. The results come back as files to download, and as text in the log
+# of the last job: the lines after "RECORDS", in base64, are a .tar.xz.
+name: swarm-bodies
+on:
+  push:
+    branches-ignore: [main]
+    paths: ["research/swarm-bodies/request.json"]
+concurrency: { group: "swarm-bodies-${{ github.ref }}-${{ github.sha }}" }
+permissions: { contents: read }
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs: { jobs: "${{ steps.read.outputs.jobs }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        run: echo "jobs=$(jq -c .jobs research/swarm-bodies/request.json)" >> "$GITHUB_OUTPUT"
+  run:
+    needs: ask
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      # An account runs twenty jobs at once, and the other threads' checks need some of them.
+      max-parallel: 12
+      matrix: { job: "${{ fromJSON(needs.ask.outputs.jobs) }}" }
+    name: ${{ matrix.job.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: 10a27e31dc965a682bd6975663ef5c9ee56556dc, path: ss }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node research/swarm-bodies/limits.mjs "$GITHUB_WORKSPACE/ss/packages/swarm-school" && mkdir -p "$RUNNER_TEMP/out"
+      - run: ${{ matrix.job.run }}
+        working-directory: research/swarm-bodies
+        env: { SS: "${{ github.workspace }}/ss/packages/swarm-school", TO: "${{ runner.temp }}/out", NODE_NO_WARNINGS: "1" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "part-${{ matrix.job.name }}", path: "${{ runner.temp }}/out", if-no-files-found: ignore, retention-days: 30 }
+  join:
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "part-*", path: "${{ runner.temp }}/parts" }
+      - run: tar -C "$RUNNER_TEMP/parts" --sort=name -cJf - . | base64 -w 4000 | sed 's/^/RECORDS /'

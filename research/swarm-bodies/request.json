@@ -1,0 +1,15 @@
+{
+  "jobs": [
+    { "name": "full-1", "run": "node evolve.ts --recipe full --seed 1 --minutes 80 --to $TO" },
+    { "name": "full-2", "run": "node evolve.ts --recipe full --seed 2 --minutes 80 --to $TO" },
+    { "name": "full-3", "run": "node evolve.ts --recipe full --seed 3 --minutes 80 --to $TO" },
+    { "name": "drawn-1", "run": "node evolve.ts --recipe drawn --seed 1 --minutes 80 --to $TO" },
+    { "name": "drawn-2", "run": "node evolve.ts --recipe drawn --seed 2 --minutes 80 --to $TO" },
+    { "name": "medium-1", "run": "node evolve.ts --recipe medium --seed 1 --minutes 80 --to $TO" },
+    { "name": "later-1", "run": "node evolve.ts --recipe later --seed 1 --minutes 80 --to $TO" },
+    { "name": "later-2", "run": "node evolve.ts --recipe later --seed 2 --minutes 80 --to $TO" },
+    { "name": "built-1", "run": "node evolve.ts --recipe built --seed 1 --minutes 80 --to $TO" },
+    { "name": "solid-dog", "run": "sh several.sh solid.ts --body dog3 --n 1024 --gens 150 -- 1 2 3 4 && sh several.sh solid.ts --body dog3 --n 1024 --gens 150 --g 12 --food 8.2 --falls --later -- 1 2 3 4 5 6 7 8" },
+    { "name": "solid-lizard", "run": "sh several.sh solid.ts --body lizard3 --n 1024 --gens 150 -- 1 2 3 4 && sh several.sh solid.ts --body lizard3 --n 1024 --gens 150 --g 12 --food 8.2 --falls --later -- 1 2 3 4 5 6 7 8" }
+  ]
+}

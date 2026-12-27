@@ -63,8 +63,9 @@ export interface Frame {
   muscle: Int8Array;
 }
 
-export function frameOf(body: Body): Frame {
-  const problems = problemsWith(body);
+/** `allowed` lets a body break a rule, for the exploit gallery and for nothing else. */
+export function frameOf(body: Body, allowed: readonly Problem[] = []): Frame {
+  const problems = problemsWith(body).filter((p) => !allowed.includes(p));
   if (problems.length) throw new Error(`${body.name}: ${problems.map((p) => PROBLEMS[p]).join(' ')}`);
   const cell = SPEC.floor.cell, points = body.points.length, springs = body.springs.length;
   const middle = body.points.reduce((n, p) => n + p[0], 0) / points, lowest = Math.min(...body.points.map((p) => p[1]));

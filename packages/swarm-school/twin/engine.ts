@@ -1,6 +1,6 @@
 /** The CPU twin as an engine. It is what the shaders are compared with, and what records the Board. */
 import { firstBrain } from '../core/brain.ts';
-import { frameOf, type Frame } from '../core/body.ts';
+import { frameOf, type Frame, type Problem } from '../core/body.ts';
 import type { Setup, Swarm } from '../core/engine.ts';
 import type { Ground } from '../core/ground.ts';
 import { freshAdam, moveMiddle, perturbPair, type Adam } from '../core/learners.ts';
@@ -16,14 +16,14 @@ export class CpuEngine implements Swarm {
   spent: ((milliseconds: number) => void) | null = null;
   /** Open for tests and for the replay, which copies them. */
   brains = new Float32Array(0); state = new Float32Array(0); at = 0;
-  #setup!: Setup; #frame!: Frame; #middle!: Float32Array; #adam!: Adam; #run!: Runner; #ground!: Ground; #rules: Rules;
+  #setup!: Setup; #frame!: Frame; #middle!: Float32Array; #adam!: Adam; #run!: Runner; #ground!: Ground; #rules: Rules; #allowed: readonly Problem[];
 
   /** Other rules than the room's are for recording and replaying exploits, and for nothing else. */
-  constructor(rules: Rules = STEP) { this.#rules = rules; }
+  constructor(rules: Rules = STEP, allowed: readonly Problem[] = []) { this.#rules = rules; this.#allowed = allowed; }
 
   async setup(s: Setup): Promise<void> {
     if (s.n % 2 || s.n < 4) throw new Error('A swarm is an even number of creatures, and at least four.');
-    this.#setup = s; this.#frame = frameOf(s.body); this.#ground = s.ground;
+    this.#setup = s; this.#frame = frameOf(s.body, this.#allowed); this.#ground = s.ground;
     this.#middle = startOf(s, this.#frame); this.#adam = freshAdam(this.#middle.length);
     this.brains = new Float32Array(s.n * this.#middle.length); this.state = new Float32Array(stateSize(this.#frame, s.n));
     this.reset();

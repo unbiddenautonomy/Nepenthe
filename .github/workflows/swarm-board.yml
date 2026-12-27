@@ -1,0 +1,42 @@
+# Records Swarm school's Board. It only calls `npm run board`, which runs the same way on a laptop.
+# It starts by hand, or when `board/request.json` changes on a branch. Runs that are already recorded are skipped.
+# It never pushes: the new records come back as one file to download, called board-records.
+name: swarm-board
+on:
+  workflow_dispatch:
+    inputs:
+      minutes: { description: "Stop cleanly before this many minutes", default: "300" }
+  push:
+    branches-ignore: [main]
+    paths: ["packages/swarm-school/board/request.json"]
+concurrency: { group: "swarm-board-${{ github.ref }}", cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run board -w @nepenthe/swarm-school -- --part ${{ matrix.part }}/18 --minutes ${{ inputs.minutes || '300' }} --to "$RUNNER_TEMP/records"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "part-${{ matrix.part }}", path: "${{ runner.temp }}/records", if-no-files-found: ignore, retention-days: 7 }
+  join:
+    needs: record
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "part-*", path: "${{ runner.temp }}/parts" }
+      - run: npm run board -w @nepenthe/swarm-school -- --join "$RUNNER_TEMP/parts" --to "$RUNNER_TEMP/records"
+      - uses: actions/upload-artifact@v4
+        with: { name: board-records, path: "${{ runner.temp }}/records", retention-days: 30 }

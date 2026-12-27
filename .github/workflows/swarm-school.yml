@@ -25,3 +25,13 @@ jobs:
         run: npm run acceptance -w @nepenthe/swarm-school
       - name: How fast the CPU twin is on this machine
         run: npm run speed -w @nepenthe/swarm-school
+
+  # Records made anywhere are checked here: a few cheap ones are made again, others each day.
+  records:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run board -w @nepenthe/swarm-school -- --check 3

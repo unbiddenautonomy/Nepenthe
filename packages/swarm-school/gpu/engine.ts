@@ -1,11 +1,12 @@
 /** The swarm on the visitor's GPU, behind the same interface as the twin. */
 import { brainSize, metronome } from '../core/brain.ts';
 import { frameOf, type Frame } from '../core/body.ts';
-import type { Setup, Swarm } from '../core/engine.ts';
+import { worldIn, type Setup, type Swarm } from '../core/engine.ts';
 import type { Ground } from '../core/ground.ts';
 import { spreadOf, UPDATE, warmUp } from '../core/learners.ts';
 import { stride } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
+import { type World } from '../core/world.ts';
 import { startOf } from '../twin/engine.ts';
 import { GpuClock, type Timing } from './clock.ts';
 import { METHOD, NO_BEST, NO_MUSCLE } from './constants.ts';
@@ -42,7 +43,7 @@ export class GpuEngine implements Swarm {
   readonly workgroup: number;
   readonly clock: GpuClock;
   at = 0;
-  #pipelines: Pipelines; #setup!: Setup; #frame!: Frame; #size = 0; #ground!: Ground; #waiting = false; #fades = { fade1: 1, fade2: 1 };
+  #pipelines: Pipelines; #setup!: Setup; #frame!: Frame; #size = 0; #world!: World; #waiting = false; #fades = { fade1: 1, fade2: 1 };
   #buffers: Record<string, GPUBuffer> = {}; #binds!: Record<Program, GPUBindGroup>;
 
   constructor(device: GPUDevice, pipelines: Pipelines, workgroup = 64) { this.device = device; this.#pipelines = pipelines; this.workgroup = workgroup; this.clock = new GpuClock(device); }
@@ -70,16 +71,16 @@ export class GpuEngine implements Swarm {
       perturb: bind('perturb', ['shape', 'noise', 'middle', 'brains']), reset: bind('reset', ['shape', 'body', 'state']),
       simulate: bind('simulate', ['shape', 'body', 'call', 'ground', 'brains', 'state', 'scores']), update: bind('update', ['shape', 'change', 'brains', 'weights', 'middle', 'memory']),
     };
-    this.setMiddle(startOf(s, frame)); this.setGround(s.ground); this.reset();
+    this.setMiddle(startOf(s, frame)); this.setWorld(worldIn(s)); this.reset();
   }
 
-  setGround(g: Ground): void { this.#ground = g; this.#waiting = true; }
+  setWorld(w: World): void { this.#world = w; this.#waiting = true; }
 
   take(from: GpuEngine): void {
     const encoder = this.device.createCommandEncoder(), to = this.#buffers['brains']!;
     encoder.copyBufferToBuffer(from.#buffers['brains']!, 0, to, 0, to.size);
     this.device.queue.submit([encoder.finish()]);
-    this.setGround(from.#ground);
+    this.setWorld(from.#world);
   }
 
   perturb(generation: number): void {
@@ -90,7 +91,7 @@ export class GpuEngine implements Swarm {
   }
 
   reset(): void {
-    if (this.#waiting) { this.#write('ground', groundData(this.#ground)); this.#waiting = false; }
+    if (this.#waiting) { this.#write('ground', groundData(this.#world.ground)); this.#waiting = false; }
     this.at = 0;
     this.#dispatch('reset', Math.ceil(this.#setup.n / this.workgroup));
   }

@@ -2,6 +2,7 @@
 import type { Engine, Setup } from './engine.ts';
 import { noMemory, weighPairs } from './learners.ts';
 import { SPEC } from './spec.ts';
+import { worldAt, type Laid } from './world.ts';
 
 /** What one generation came to. Generations count from 1. */
 export interface Generation {
@@ -31,6 +32,8 @@ export interface Options {
   slice?: number;
   /** Goes on from another run's middle brain. The first generation is the one after `generation`, so its noise is new. */
   from?: { generation: number; middle: Float32Array };
+  /** Changes in the middle of the run. The setup's world holds until the first of them. */
+  changes?: readonly Laid[];
   /** Called after each generation. Return false to stop. */
   each?: (g: Generation) => boolean | void;
   /** Called with each checkpoint's middle brain. `keeps` picks other checkpoints than the usual ones. */
@@ -44,12 +47,14 @@ export interface Result {
   middle: Float32Array;
 }
 
-export async function train(engine: Engine, setup: Setup, { generations, untilHalfWalks, slice = SPEC.world.episode, from, each, checkpoint, keeps = keepsCheckpoint }: Options): Promise<Result> {
+export async function train(engine: Engine, setup: Setup, { generations, untilHalfWalks, slice = SPEC.world.episode, from, changes = [], each, checkpoint, keeps = keepsCheckpoint }: Options): Promise<Result> {
   const memory = noMemory(), done: Generation[] = [];
   let reached: number | null = null;
   await engine.setup(setup);
   if (from) engine.setMiddle(from.middle); else checkpoint?.(0, await engine.middle());
   for (let g = (from?.generation ?? 0) + 1; g <= generations; g++) {
+    const world = worldAt(changes, g);
+    if (world && (world.from === g || g === (from?.generation ?? 0) + 1)) engine.setWorld(world);
     engine.perturb(g); engine.reset();
     for (let left = SPEC.world.episode; left > 0; left -= slice) engine.step(Math.min(slice, left));
     const scores = await engine.scores(), weights = weighPairs(setup.method, scores, memory);

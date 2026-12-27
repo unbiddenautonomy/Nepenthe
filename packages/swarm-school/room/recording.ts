@@ -5,10 +5,10 @@
 import type { Body } from '../core/body.ts';
 import { floatsFromText } from '../core/bytes.ts';
 import type { Swarm } from '../core/engine.ts';
-import type { Ground } from '../core/ground.ts';
 import type { Generation } from '../core/run.ts';
 import { SPEC } from '../core/spec.ts';
-import { Pace, type Laid, type Showing } from '../gpu/scheduler.ts';
+import { type Laid, type World } from '../core/world.ts';
+import { Pace, type Showing } from '../gpu/scheduler.ts';
 import { floorName, LESSON, proofOf, setupOf, type StoredLesson } from '../zoo/lesson.ts';
 import { TIME } from './look.ts';
 
@@ -22,27 +22,27 @@ export class Recording {
   readonly brains: ReadonlyMap<number, Float32Array>;
   showing: Showing | null = null; playing = false; hidden = false; held = false; trouble: Error | null = null;
   proven: { generation: number; same: boolean } | null = null;
-  #body: Body; #swarm: Swarm | null; #ground: Ground; #middles: Float32Array[]; #pace = new Pace(); #at = 0; #rested = 0; #busy = false;
+  #body: Body; #swarm: Swarm | null; #world: Laid; #middles: Float32Array[]; #pace = new Pace(); #at = 0; #rested = 0; #busy = false;
 
-  constructor(swarm: Swarm, stored: StoredLesson, body: Body, ground: Ground) {
-    this.#swarm = swarm; this.stored = stored; this.#body = body; this.#ground = ground; this.#middles = stored.middles.map(floatsFromText); this.brains = new Map(shows.map((g, i) => [g, this.#middles[i]!]));
+  constructor(swarm: Swarm, stored: StoredLesson, body: Body, world: World) {
+    this.#swarm = swarm; this.stored = stored; this.#body = body; this.#world = { ...world, from: 1 }; this.#middles = stored.middles.map(floatsFromText); this.brains = new Map(shows.map((g, i) => [g, this.#middles[i]!]));
     this.curve = stored.champion.map((champion, i) => ({ generation: i + 1, champion, median: stored.median[i]!, best: stored.best[i]!, walking: stored.walking[i]! }));
   }
   /** The last generation of the run. */
   get generation(): number { return this.curve.length; }
   get replay(): Swarm | null { return this.#swarm; }
-  /** It learned on the flat, and every generation is shown on the floor that lies there now. */
-  get floors(): readonly Laid[] { return [{ from: 1, ground: this.#ground }]; }
-  floorOf(): Laid { return { from: 1, ground: this.#ground }; }
+  /** It learned on the flat, and every generation is shown in the world that is there now. */
+  get worlds(): readonly Laid[] { return [this.#world]; }
+  worldAt(): Laid { return this.#world; }
   /** The run's champion at its end, as nearly as the lesson holds it. */
   champion(): Promise<{ generation: number; brain: Float32Array }> { return Promise.resolve({ generation: shows.at(-1)! - 1, brain: this.#middles.at(-1)! }); }
 
-  async start(): Promise<void> { await this.#swarm?.setup({ ...setupOf(this.#body, this.stored.seed), ground: this.#ground }); this.#begin(0); this.play(); }
+  async start(): Promise<void> { await this.#swarm?.setup({ ...setupOf(this.#body, this.stored.seed), ...this.#world }); this.#begin(0); this.play(); }
   /** From the first generation again, once the last one has been shown. */
   play(): void { if (this.#at === shows.length - 1 && this.showing?.at === episode) this.#begin(0); this.playing = true; this.#pace.rest(); }
   pause(): void { this.playing = false; }
   hide(hidden: boolean): void { this.hidden = hidden; this.#pace.rest(); }
-  setGround(ground: Ground): void { this.#ground = ground; if (this.showing) this.#begin(this.#at); }
+  setWorld(change: Partial<World>): void { this.#world = { ...this.#world, ...change }; if (this.showing) this.#begin(this.#at); }
   /** The recorded generation nearest to g. */
   show(g: number): void { this.#begin(shows.reduce((best, s, i) => (Math.abs(s - g) < Math.abs(shows[best]! - g) ? i : best), 0)); }
   dispose(): void { this.playing = false; this.#swarm?.dispose(); this.#swarm = null; }
@@ -66,11 +66,11 @@ export class Recording {
     const swarm = this.#swarm, generation = shows[at]!;
     if (!swarm) return;
     this.#at = at; this.#rested = 0; this.showing = { generation, at: 0 }; this.#pace.again();
-    swarm.setGround(this.#ground); swarm.setMiddle(this.#middles[at]!); swarm.perturb(generation); swarm.reset();
+    swarm.setWorld(this.#world); swarm.setMiddle(this.#middles[at]!); swarm.perturb(generation); swarm.reset();
   }
   /** The creatures scored what the recording says they did, to the bit, or they did not. */
   #prove(swarm: Swarm, generation: number): void {
-    const { showing } = this, was = this.stored.proofs[floorName(this.#ground.floor)]?.[this.#at];
+    const { showing } = this, was = this.stored.proofs[floorName(this.#world.ground.floor)]?.[this.#at];
     void swarm.scores().then((scores) => { if (this.showing === showing) this.proven = { generation, same: proofOf(scores) === was }; }, () => {});
   }
 }

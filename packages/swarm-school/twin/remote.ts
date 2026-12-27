@@ -1,9 +1,9 @@
 /** The page's end of the twin's thread. It looks like any other swarm to the scheduler. */
 import type { Setup, Swarm } from '../core/engine.ts';
-import type { Ground } from '../core/ground.ts';
+import type { World } from '../core/world.ts';
 
 type Go =
-  | { go: 'setup'; setup: Setup } | { go: 'ground'; ground: Ground } | { go: 'perturb'; generation: number } | { go: 'step'; steps: number }
+  | { go: 'setup'; setup: Setup } | { go: 'world'; world: World } | { go: 'perturb'; generation: number } | { go: 'step'; steps: number }
   | { go: 'update'; weights: Float32Array } | { go: 'put'; brain: Float32Array } | { go: 'reset' | 'take' | 'scores' | 'middle' | 'state' };
 export type Asked = Go & { swarm: 0 | 1; id: number; timed: boolean };
 export interface Told { id: number; numbers?: Float32Array; ms?: number }
@@ -18,7 +18,7 @@ class RemoteSwarm implements Swarm {
   constructor(ask: (go: Go, answer?: (told: Told) => void, timed?: boolean) => void) { this.#ask = ask; }
 
   setup(setup: Setup): Promise<void> { return new Promise((done) => this.#ask({ go: 'setup', setup }, () => done())); }
-  setGround(ground: Ground): void { this.#ask({ go: 'ground', ground }); }
+  setWorld(world: World): void { this.#ask({ go: 'world', world }); }
   perturb(generation: number): void { this.#work({ go: 'perturb', generation }); }
   reset(): void { this.#ask({ go: 'reset' }); }
   step(steps: number): void { this.#work({ go: 'step', steps }); }

@@ -12,6 +12,7 @@ import { Recording } from '../room/recording.ts';
 import { readSetting } from '../room/setting.ts';
 import { CpuEngine } from '../twin/engine.ts';
 import { champions, houseRacer } from '../zoo/champions.ts';
+import { worldOf } from '../core/world.ts';
 import { house } from '../zoo/house.ts';
 import { LESSON, type StoredLesson } from '../zoo/lesson.ts';
 
@@ -47,7 +48,7 @@ test('every house creature passed the learning check, in this world', () => {
 
 test('a recorded lesson walks as it was recorded, to the bit, on every kind of floor', async () => {
   for (const [i, body] of house.entries()) {
-    const floor = ([{ kind: 'flat' }, { kind: 'steps' }, { kind: 'gap' }, { kind: 'ice' }, { kind: 'tilt', degrees: -7 }, { kind: 'tilt', degrees: 10 }] as const)[i]!, lesson = new Recording(new Quick(), stored(body.id), body, groundOf(floor));
+    const floor = ([{ kind: 'flat' }, { kind: 'steps' }, { kind: 'gap' }, { kind: 'ice' }, { kind: 'tilt', degrees: -7 }, { kind: 'tilt', degrees: 10 }] as const)[i]!, lesson = new Recording(new Quick(), stored(body.id), body, worldOf(groundOf(floor)));
     await lesson.start(); lesson.show(20); assert.equal(lesson.showing!.generation, 19);
     await watch(lesson, () => lesson.proven !== null);
     assert.deepEqual(lesson.proven, { generation: 19, same: true }, `${body.id} on ${floor.kind}`);
@@ -56,7 +57,7 @@ test('a recorded lesson walks as it was recorded, to the bit, on every kind of f
 });
 
 test('the player goes through a lesson once, stops, and starts again', async () => {
-  const body = house[0]!, lesson = new Recording(new Quick(), stored(body.id), body, flat), seen: number[] = [];
+  const body = house[0]!, lesson = new Recording(new Quick(), stored(body.id), body, worldOf(flat)), seen: number[] = [];
   await lesson.start(); lesson.show(36);
   await watch(lesson, () => { const g = lesson.showing!.generation; if (seen.at(-1) !== g) seen.push(g); return !lesson.playing; });
   assert.deepEqual(seen, [37, 40]); assert.equal(lesson.showing!.at, episode);
@@ -65,7 +66,7 @@ test('the player goes through a lesson once, stops, and starts again', async () 
   await watch(lesson, () => lesson.showing!.at > 100); const { at } = lesson.showing!;
   lesson.hide(true); for (let f = 0; f < 60; f++) lesson.frame((now += 16)); lesson.hide(false); lesson.pause(); for (let f = 0; f < 60; f++) lesson.frame((now += 16));
   assert.equal(lesson.showing!.at, at);
-  lesson.setGround(groundOf({ kind: 'ice' })); assert.deepEqual(lesson.showing, { generation: 1, at: 0 });
+  lesson.setWorld({ ground: groundOf({ kind: 'ice' }) }); assert.deepEqual(lesson.showing, { generation: 1, at: 0 });
 });
 
 test('a setting file that is missing, damaged or from another version changes nothing', () => {

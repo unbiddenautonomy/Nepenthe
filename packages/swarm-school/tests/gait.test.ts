@@ -5,11 +5,12 @@ import { brainSize } from '../core/brain.ts';
 import { feetOf, gaitOf, gauge, pushOf } from '../core/gait.ts';
 import { groundOf } from '../core/ground.ts';
 import { rest, stateSize } from '../core/sim.ts';
+import { worldOf } from '../core/world.ts';
 import { sentenceOf } from '../room/gait.ts';
 import { houseRacer } from '../zoo/champions.ts';
 import { house } from '../zoo/house.ts';
 
-const flat = groundOf({ kind: 'flat' }), near = (got: number, want: number, what: string, within = 1e-4) => assert.ok(Math.abs(got - want) <= within * Math.max(1, Math.abs(want)), `${what}: got ${got}, wanted ${want}`);
+const flat = worldOf(groundOf({ kind: 'flat' })), near = (got: number, want: number, what: string, within = 1e-4) => assert.ok(Math.abs(got - want) <= within * Math.max(1, Math.abs(want)), `${what}: got ${got}, wanted ${want}`);
 /** A triangle of 3, 4 and 5: 0.2 long, 0.15 high, with its centre 0.05 up. Only the upright side and the long one are muscles. */
 const wedge: Body = { v: 1, id: 'wedge', name: 'Wedge', points: [[0, 0], [8, 0], [0, 6]], springs: [[0, 1, 0], [0, 2, 1], [1, 2, 1]] };
 
@@ -26,22 +27,23 @@ test('the numbers match a walk of four steps that was worked out by hand', () =>
   step(0.01, 0, 0, 0, -1);
   // Down again, with the head as it is.
   step(0.01, -0.01, 0, 0, -1);
-  const { distance, froude, cost, jolt, air, dragged, falls } = walk.read();
+  const { distance, froude, cost, jolt, air, dragged, tilt, falls } = walk.read();
   near(distance, 0.04 / 0.2, 'distance');
   // 0.04 in 0.016 seconds is a speed of 2.5.
   near(froude, 6.25 / (4.8 * 0.05), 'speed for its size');
   near(cost!, (7.59375 + 21.09375) / (3 * 4.8 * 0.04), 'energy per distance');
   near(jolt, Math.sqrt((25 * 25 + 25 * 25) / 4), 'jolts');
+  near(tilt, 0, 'tilt');
   assert.equal(air, 0.5); assert.equal(dragged, 0); assert.deepEqual(falls.map((f) => [...f]), [[1, 0, 0, 1], [1, 0, 0, 1]]);
   // The hindmost feet are the only two. The left one has the upright muscle, 0.15 high, and the right one the long one, which is as high: 30000 x 0.15 x 0.3 / 14.4.
-  near(pushOf(frame), 93.75, 'push for its weight');
+  near(pushOf(frame, flat), 93.75, 'push for its weight');
 });
 
 test('a body at rest has every foot down all the time, no speed and no jolt', () => {
   for (const body of house) {
-    const frame = frameOf(body), { distance, froude, cost, jolt, air, dragged, falls } = gaitOf(frame, flat, 'network', new Float32Array(brainSize('network', frame)));
+    const frame = frameOf(body), { distance, froude, cost, jolt, air, dragged, tilt, falls } = gaitOf(frame, flat, 'network', new Float32Array(brainSize('network', frame)));
     assert.equal(falls.length, body.points.filter(([, y]) => y === 0).length); assert.ok(falls.every((f) => f.length === 1000 && f.every((on) => on === 1)), body.id);
-    assert.equal(air, 0); assert.equal(dragged, 0); assert.equal(cost, null); near(distance, 0, body.id, 1e-3); near(froude, 0, body.id, 1e-6);
+    assert.equal(air, 0); assert.equal(dragged, 0); assert.equal(cost, null); near(distance, 0, body.id, 1e-3); near(tilt, 0, body.id, 0.1); near(froude, 0, body.id, 1e-6);
     // Its springs settle under its weight in the first few steps, which comes to a fraction of a gravity over the whole time.
     near(jolt, 0, body.id, 0.5);
   }
@@ -50,7 +52,7 @@ test('a body at rest has every foot down all the time, no speed and no jolt', ()
 test('feet are the points that touch the floor at rest, from hind to fore, and the dog pushes with 34 times its weight', () => {
   const dog = frameOf(house[0]!), feet = feetOf(dog);
   assert.ok(feet.length === 4 && feet.every((p, i) => dog.y[p] === 0 && (!i || dog.x[p]! > dog.x[feet[i - 1]!]!)));
-  near(pushOf(dog), 34.1, 'push', 0.01);
+  near(pushOf(dog, flat), 34.1, 'push', 0.01);
 });
 
 test('the sentence comes from the numbers', () => {

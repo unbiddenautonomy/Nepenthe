@@ -18,6 +18,7 @@ import { groundOf } from '../../packages/swarm-school/core/ground.ts';
 import { writeLink } from '../../packages/swarm-school/core/link.ts';
 import { train } from '../../packages/swarm-school/core/run.ts';
 import { SPEC } from '../../packages/swarm-school/core/spec.ts';
+import { worldOf } from '../../packages/swarm-school/core/world.ts';
 import { CpuEngine } from '../../packages/swarm-school/twin/engine.ts';
 import type { Champion } from '../../packages/swarm-school/zoo/champions.ts';
 import { EVERY_FLOOR, floorName, LESSON, proofOf, setupOf, type StoredLesson } from '../../packages/swarm-school/zoo/lesson.ts';
@@ -36,10 +37,10 @@ async function teach({ body, recorded }: Job): Promise<Kept> {
   await engine.setup(setupOf(body, seed));
   const play = async (middle: Float32Array, g: number) => { engine.setMiddle(middle); engine.perturb(g); engine.reset(); engine.step(SPEC.world.episode); return engine.scores(); };
   for (const floor of EVERY_FLOOR) {
-    engine.setGround(groundOf(floor)); proofs[floorName(floor)] = [];
+    engine.setWorld(worldOf(groundOf(floor))); proofs[floorName(floor)] = [];
     for (const [i, g] of shows.entries()) proofs[floorName(floor)]!.push(proofOf(await play(middles[i]!, g)));
   }
-  engine.setGround(groundOf({ kind: 'flat' }));
+  engine.setWorld(worldOf(groundOf({ kind: 'flat' })));
   // Creature 0 of a swarm is its middle brain, unchanged.
   const small = packBrain(run.middle), walks = async (brain: Float32Array) => Number((await play(brain, 1))[0]!.toFixed(2)), list = (k: 'champion' | 'median' | 'best' | 'walking') => run.generations.map((g) => short(g[k]));
   return {

@@ -7,6 +7,7 @@ import { readLink, writeLink, type LinkBrain } from '../core/link.ts';
 import type { Racer } from '../core/race.ts';
 import { PLACE, stride } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
+import { worldOf } from '../core/world.ts';
 import type { View } from '../gpu/field.ts';
 import { GpuEngine } from '../gpu/engine.ts';
 import { BUDGET, TWIN_BUDGET } from '../gpu/budget.ts';
@@ -68,7 +69,7 @@ const gait = new GaitPanel({ title: $('gait-title'), says: $('gait-says'), facts
 let solo: { creature: number; generation: number; next: number } | null = null;
 
 /** The floor on the screen. */
-const underfoot = (): Ground => (lesson?.showing ? lesson.floorOf(lesson.showing.generation).ground : ground);
+const underfoot = (): Ground => (lesson?.showing ? lesson.worldAt(lesson.showing.generation).ground : ground);
 const across = () => (field.clientWidth < SIZE.wideFrom ? SIZE.narrow : SIZE.wide) * frame.length, sharp = () => Math.min(2, devicePixelRatio);
 const view = (): View => { const wide = across(); return { x: camera, y: floorHeight(underfoot(), camera) + (0.5 - SIZE.floorAt) * wide * (field.clientHeight / field.clientWidth), wide }; };
 const inkFor = (creatures: number) => { const { crowd: [r, g, b, a], thick, thickStar, line } = ink; return { ...ink, crowd: [r, g, b, fade(a, creatures) * (solo ? SIZE.alone : 1)] as const, thick: thick * sharp(), thickStar: thickStar * sharp(), line: line * sharp() }; };
@@ -133,15 +134,18 @@ function write(now: number): void {
   if (showing && recorded) say('showing', `Showing generation ${showing.generation} of ${generation} · recorded on ${new Date(`${lesson.stored.recorded}T12:00`).toLocaleDateString('en-GB', { dateStyle: 'long' })}, and ${lesson.shown} of its creatures are worked out again on this device`);
   else if (showing) say('showing', `Showing generation ${count(showing.generation)} · the learner is at ${count(generation)}${lesson.shown < swarm ? ` · ${count(lesson.shown)} of ${count(swarm)} are drawn` : ''}`);
   if (gait.measure(lesson) || drawn !== curveDrawn) {
-    curveDrawn = drawn; drawCurve($('curve'), $('curve-text'), curve, lesson.floors, showing?.generation ?? 0); gait.draw(lesson, curve.length);
+    curveDrawn = drawn; drawCurve($('curve'), $('curve-text'), curve, lesson.worlds, showing?.generation ?? 0); gait.draw(lesson, curve.length);
     $('past').hidden = racing.disabled = share.disabled = !curve.length; follow.disabled = !showing;
     time.max = String(Math.max(1, curve.length)); if (document.activeElement !== time && showing) time.value = String(showing.generation); say('past-now', time.value);
   }
   if (last && walking >= 0.5) {
-    const { from, ground: { floor } } = lesson.floorOf(last.generation);
-    if (told !== from) { told = from; say('spoken', `Generation ${last.generation}. Half the swarm walks${lesson.floors.length > 1 ? ` on this floor: ${floorWords(floor)}` : ''}.`); }
+    const { from, ground: { floor } } = lesson.worldAt(last.generation);
+    if (told !== from) { told = from; say('spoken', `Generation ${last.generation}. Half the swarm walks${lesson.worlds.length > 1 ? ` on this floor: ${floorWords(floor)}` : ''}.`); }
   }
 }
+
+/** Draws the graphs again, also in a lesson that stands still, where no frame would. */
+function redraw(): void { curveDrawn = ''; wrote = 0; write(performance.now()); }
 
 /** Two loops of frames would run the lesson twice as fast, so there is only ever one. */
 let frames = 0;
@@ -208,7 +212,7 @@ async function teach(n: number): Promise<void> {
 async function recall(): Promise<void> {
   board?.stop(); forget(); const mine = turn, stored = await LESSONS[body.id]!();
   if (mine !== turn) return;
-  lesson = new Recording(player(), stored, body, ground);
+  lesson = new Recording(player(), stored, body, worldOf(ground));
   await lesson.start(); say('spoken', `A recorded lesson: ${the(body)} learns to walk.`); rest();
 }
 /** From here on nothing learns. A creature without a recorded lesson makes way for the one picked last. */
@@ -234,7 +238,7 @@ function put(next: Body, brain: LinkBrain | null, on: Floor = ground.floor): voi
   forget(); race = null; asked = false;
   body = next; if (LESSONS[body.id]) picked = body;
   zoo.querySelectorAll('input').forEach((i) => { i.checked = i.value === body.id; });
-  frame = frameOf(body); gait.begin(frame); guest = brain; camera = middle = frame.startX;
+  frame = frameOf(body); gait.begin(frame, worldOf(ground)); guest = brain; camera = middle = frame.startX;
   if (floorWords(on) !== floorWords(ground.floor)) { ground = groundOf(on); floors.querySelector<HTMLInputElement>(`input[value=${on.kind}]`)!.checked = true; tilt.value = String(on.degrees ?? tilt.value); $('slope').hidden = on.kind !== 'tilt'; if (on.kind === 'tilt') readTilt(); }
   $('shared').hidden = true; $('bar').replaceChildren(); $('curve').replaceChildren(); $('past').hidden = true;
   show(); fit();
@@ -326,7 +330,7 @@ function resize(n: number): void { const playing = lesson?.playing; dial.querySe
 dial.addEventListener('change', (e) => resize(Number((e.target as HTMLInputElement).value)));
 // On a narrow screen there is room for one graph at a time.
 for (const graph of document.querySelectorAll<HTMLElement>('#graphs figure')) {
-  const input = html('input', { type: 'radio', name: 'graph', checked: graph.dataset['graph'] === 'distance' }), pick = () => { document.querySelectorAll('#graphs figure').forEach((g) => g.classList.toggle('on', g === graph)); curveDrawn = ''; };
+  const input = html('input', { type: 'radio', name: 'graph', checked: graph.dataset['graph'] === 'distance' }), pick = () => { document.querySelectorAll('#graphs figure').forEach((g) => g.classList.toggle('on', g === graph)); redraw(); };
   input.addEventListener('change', pick); if (input.checked) pick(); $('which').append(html('label', {}, input, GRAPH_NAMES[graph.dataset['graph']!]!));
 }
 for (const kind of FLOORS) {
@@ -354,8 +358,8 @@ function lay(): void {
   const kind = floors.querySelector<HTMLInputElement>('input:checked')!.value as Floor['kind'], floor = kind === 'tilt' ? readTilt() : { kind };
   $('slope').hidden = kind !== 'tilt';
   if (floorWords(floor) === floorWords(ground.floor)) return;
-  ground = groundOf(floor); lesson?.setGround(ground); curveDrawn = '';
-  if (lesson) say('spoken', `${floorWords(floor)}, from generation ${lesson.floors.at(-1)!.from}.`); else fit();
+  ground = groundOf(floor); lesson?.setWorld({ ground }); curveDrawn = '';
+  if (lesson) say('spoken', `${floorWords(floor)}, from generation ${lesson.worlds.at(-1)!.from}.`); else fit();
 }
 floors.addEventListener('change', lay); tilt.addEventListener('input', readTilt); tilt.addEventListener('change', lay);
 time.addEventListener('input', () => { say('past-now', time.value); });
@@ -385,7 +389,7 @@ const signals = joined((message) => {
 });
 narrow.addEventListener('change', () => { ink = readInk(narrow.matches); fit(); });
 new ResizeObserver(fit).observe(field);
-gait.begin(frame);
+gait.begin(frame, worldOf(ground));
 setting = await fetchSetting();
 const died = note.read(), gpu = died || setting.level === 'recorded' ? null : await openGpu(canvas);
 stage = gpu ?? { kind: 'cpu', why: died ? 'This page closed without warning while the GPU was at work' : 'This browser offers no WebGPU' };

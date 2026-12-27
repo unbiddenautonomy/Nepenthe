@@ -1,9 +1,8 @@
 /** The Gait: how the champion moves, in numbers that work for any body, and how they changed while the swarm learned. */
 import type { Frame } from '../core/body.ts';
 import { feetOf, GAIT, gaitOf, pushOf, type Gait } from '../core/gait.ts';
-import type { Ground } from '../core/ground.ts';
 import { SPEC } from '../core/spec.ts';
-import type { Laid } from '../gpu/scheduler.ts';
+import type { Laid, World } from '../core/world.ts';
 import { drawGraph, roomFor } from './charts.ts';
 import { html, svg } from './make.ts';
 
@@ -24,9 +23,9 @@ const RULES: readonly [(g: Gait) => boolean, (g: Gait) => string][] = [
 export const sentenceOf = (gait: Gait): string => RULES.find(([fits]) => fits(gait))![1](gait);
 
 /** What a lesson offers to be measured. */
-interface Lesson { readonly brains: ReadonlyMap<number, Float32Array>; readonly floors: readonly Laid[]; floorOf(g: number): Laid; readonly showing: { generation: number; at: number } | null }
+interface Lesson { readonly brains: ReadonlyMap<number, Float32Array>; readonly worlds: readonly Laid[]; worldAt(g: number): Laid; readonly showing: { generation: number; at: number } | null }
 /** Measured on the twin, which takes a few milliseconds for a walk. */
-interface Walked { brain: Float32Array; ground: Ground; gait: Gait }
+interface Walked { brain: Float32Array; world: World; gait: Gait }
 
 /** The three graphs beside the distance: a value of the gait, its name with the value in it, and where the dashed line stands. */
 const GRAPHS = [
@@ -50,14 +49,14 @@ export class GaitPanel {
     this.#graphs = GRAPHS.map(({ id, name }) => { const value = html('b'), graph = svg('svg', { id: `${id}-graph`, role: 'img', 'aria-labelledby': `${id}-name`, preserveAspectRatio: 'none' }); graphs.append(html('figure', { 'data-graph': id }, html('figcaption', { id: `${id}-name` }, `${name} `, value), graph)); return { svg: graph, value }; });
   }
   /** Another creature stands on the field. */
-  begin(frame: Frame): void { this.#frame = frame; this.#walks.clear(); this.#shown = this.at = null; this.#facts.forEach((f, i) => { f.textContent = i === 3 ? `${figures(pushOf(frame))}×` : '–'; }); this.#rows(feetOf(frame).map(() => new Uint8Array(episode))); this.#title.textContent = 'The Gait'; this.#says.textContent = 'Measured as soon as it walks.'; for (const g of this.#graphs) { g.svg.replaceChildren(); g.value.textContent = ''; } }
+  begin(frame: Frame, world: World): void { this.#frame = frame; this.#walks.clear(); this.#shown = this.at = null; this.#facts.forEach((f, i) => { f.textContent = i === 3 ? `${figures(pushOf(frame, world))}×` : '–'; }); this.#rows(feetOf(frame).map(() => new Uint8Array(episode))); this.#title.textContent = 'The Gait'; this.#says.textContent = 'Measured as soon as it walks.'; for (const g of this.#graphs) { g.svg.replaceChildren(); g.value.textContent = ''; } }
 
   /** The gait of the generation on screen, or of the last one before it that is known. */
   at: { generation: number; gait: Gait } | null = null;
   /** Measures what is new, the generation on screen first and no more than a few at a time, and says whether anything changed. */
   measure(lesson: Lesson): boolean {
-    const now = lesson.showing?.generation ?? 0, due = [...lesson.brains.keys()].filter((g) => { const walk = this.#walks.get(g); return walk?.brain !== lesson.brains.get(g) || walk?.ground !== lesson.floorOf(g).ground; }).sort((a, b) => Number(b === now) - Number(a === now) || a - b).slice(0, 3);
-    for (const g of due) { const { ground } = lesson.floorOf(g), brain = lesson.brains.get(g)!; this.#walks.set(g, { brain, ground, gait: gaitOf(this.#frame!, ground, 'network', brain) }); }
+    const now = lesson.showing?.generation ?? 0, due = [...lesson.brains.keys()].filter((g) => { const walk = this.#walks.get(g); return walk?.brain !== lesson.brains.get(g) || walk?.world !== lesson.worldAt(g); }).sort((a, b) => Number(b === now) - Number(a === now) || a - b).slice(0, 3);
+    for (const g of due) { const world = lesson.worldAt(g), brain = lesson.brains.get(g)!; this.#walks.set(g, { brain, world, gait: gaitOf(this.#frame!, world, 'network', brain) }); }
     for (const g of this.#walks.keys()) if (!lesson.brains.has(g)) this.#walks.delete(g);
     return due.length > 0;
   }
@@ -75,7 +74,7 @@ export class GaitPanel {
       // A creature that has only just begun to move spends many times what it will spend later, and such a value may leave the graph at the top.
       const top = 1.6 * (sizes[Math.floor(0.7 * (sizes.length - 1))] ?? 1) || 1, line = mark(top);
       value.textContent = now === null ? '–' : `${says(now)}${unit}`;
-      drawGraph(svg, { lines: [{ at: points }], top: of === GRAPHS[1].of ? 1 : top, line: of === GRAPHS[1].of ? 0.5 : line, name: [of === GRAPHS[1].of ? '50%' : `${line}${unit}`], last: roomFor(generations), shown, floors: lesson.floors });
+      drawGraph(svg, { lines: [{ at: points }], top: of === GRAPHS[1].of ? 1 : top, line: of === GRAPHS[1].of ? 0.5 : line, name: [of === GRAPHS[1].of ? '50%' : `${line}${unit}`], last: roomFor(generations), shown, worlds: lesson.worlds });
     });
   }
   /** A line through the footfalls, where the champion on the field is now. */

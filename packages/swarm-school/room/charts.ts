@@ -2,7 +2,7 @@
 import type { Floor } from '../core/ground.ts';
 import { SPEC } from '../core/spec.ts';
 import type { Generation } from '../core/run.ts';
-import type { Laid } from '../gpu/scheduler.ts';
+import type { Laid } from '../core/world.ts';
 import { FLOOR_NAMES, SIZE } from './look.ts';
 
 const NS = 'http://www.w3.org/2000/svg', { from, to, step } = SIZE.bar, BARS = Math.round((to - from) / step);
@@ -50,9 +50,9 @@ export interface Graph {
   top: number; line: number; name: readonly string[];
   /** The last generation there is room for, and the one on screen, or 0. */
   last: number; shown: number;
-  floors: readonly Laid[];
+  worlds: readonly Laid[];
 }
-export function drawGraph(svg: SVGSVGElement, { lines, top, line, name, last, shown, floors }: Graph): void {
+export function drawGraph(svg: SVGSVGElement, { lines, top, line, name, last, shown, worlds }: Graph): void {
   const { clientWidth: width, clientHeight: height } = svg, floor = height - 2;
   if (!width) return;
   // Room at the left for what the dashed line means, and at the top for the names of the floors.
@@ -62,7 +62,7 @@ export function drawGraph(svg: SVGSVGElement, { lines, top, line, name, last, sh
   make('line', svg, { x1: left - 4, x2: width, y1: y(line), y2: y(line), stroke: 'var(--soft)', 'stroke-dasharray': '4 3' });
   name.forEach((words, i) => { make('text', svg, { x: left - 8, y: y(line) + 4 + 12 * i, 'text-anchor': 'end' }).textContent = words; });
   // Where the floor changed. Two changes close together share the room, so only the last one's name is written.
-  const changes = floors.filter((f) => f.from > 1 && f.from <= last);
+  const changes = worlds.filter((f) => f.from > 1 && f.from <= last);
   changes.forEach(({ from, ground }, i) => {
     const next = changes[i + 1], end = x(from) > width - 60;
     make('line', svg, { x1: x(from), x2: x(from), y1: 0, y2: floor, stroke: 'var(--soft)', 'stroke-width': 1 });
@@ -74,9 +74,9 @@ export function drawGraph(svg: SVGSVGElement, { lines, top, line, name, last, sh
 /** How many generations a graph has room for. */
 export const roomFor = (generations: number): number => Math.max(10, generations);
 
-export function drawCurve(svg: SVGSVGElement, text: HTMLElement, curve: readonly Generation[], floors: readonly Laid[], shown: number): void {
+export function drawCurve(svg: SVGSVGElement, text: HTMLElement, curve: readonly Generation[], worlds: readonly Laid[], shown: number): void {
   const line = (of: 'median' | 'champion') => curve.map((g) => [g.generation, g[of]] as const);
-  drawGraph(svg, { lines: [{ at: line('median'), soft: true }, { at: line('champion') }], top: Math.max(SPEC.walk * 1.2, ...curve.map((g) => g.champion)), line: SPEC.walk, name: [String(SPEC.walk), 'walk'], last: roomFor(curve.length), shown, floors });
+  drawGraph(svg, { lines: [{ at: line('median'), soft: true }, { at: line('champion') }], top: Math.max(SPEC.walk * 1.2, ...curve.map((g) => g.champion)), line: SPEC.walk, name: [String(SPEC.walk), 'walk'], last: roomFor(curve.length), shown, worlds });
   const now = curve.at(-1);
   text.textContent = now ? `After ${now.generation} generations the champion moves ${now.champion.toFixed(1)} body lengths and the middle of the swarm ${now.median.toFixed(1)}.` : 'No generation has finished.';
 }

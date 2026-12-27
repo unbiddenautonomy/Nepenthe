@@ -1,5 +1,5 @@
-import type { Account, Ack, Broker, MarginQuote } from './broker.ts';
-import type { Candle, Clock, Controls, Feed, Update } from './feed.ts';
+import type { Account, Ack, Broker, Done, MarginQuote, Note } from './broker.ts';
+import type { Candle, Clock, Controls, Feed, TradedAt, Update } from './feed.ts';
 import type { Channel, FromMarket, Question, ToMarket } from './messages.ts';
 
 export interface Desk { feed: Feed; broker: Broker; /** Only a market with a clock to turn has them. */ controls?: Controls }
@@ -37,6 +37,7 @@ export function connect(channel: Channel<ToMarket, FromMarket>): Promise<Desk> {
               return () => { if (watching.delete(watch)) channel.post({ kind: 'unwatch', watch }); };
             },
             candles: (id, interval, from, to) => ask<Candle[]>({ kind: 'candles', id, interval, from, to }),
+            traded: (id) => ask<TradedAt>({ kind: 'traded', id }),
           },
           broker: {
             paper: true, squareOff: m.squareOff,
@@ -44,6 +45,9 @@ export function connect(channel: Channel<ToMarket, FromMarket>): Promise<Desk> {
             change: (id, change) => ask<Ack>({ kind: 'change', id, change }),
             cancel: (id) => ask<Ack>({ kind: 'cancel', id }),
             margin: (orders) => ask<MarginQuote>({ kind: 'margin', orders }),
+            protect: (instrument, product, exits) => ask<Done>({ kind: 'protect', instrument, product, exits }),
+            convert: (instrument, from, qty) => ask<Done>({ kind: 'convert', instrument, from, qty }),
+            note: () => ask<Note>({ kind: 'note' }),
             account: () => account,
             onAccount: (on) => hear(accounts, on),
           },

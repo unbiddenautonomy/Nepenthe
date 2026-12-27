@@ -6,6 +6,16 @@ export type Side = 'buy' | 'sell';
 export type Product = 'intraday' | 'delivery';
 export type OrderType = 'market' | 'limit' | 'stop' | 'stop limit';
 
+/**
+ * Where a position is to be left: with a loss at the stop, or with a profit at the target. Each stands for all of the position
+ * and follows its size, and when one has traded the other goes.
+ */
+export interface Exits {
+  stop?: Paise; target?: Paise;
+  /** The stop follows the best price since this far behind, and never goes back. */
+  trail?: Paise;
+}
+
 export interface OrderRequest {
   instrument: string; side: Side; product: Product; type: OrderType; qty: number;
   /** For a limit and a stop limit. */
@@ -16,6 +26,8 @@ export interface OrderRequest {
   validity: 'day' | 'now';
   /** The most the book shows of it at a time. */
   shows?: number;
+  /** Set on the position as soon as this begins to fill. An order that only closes has no use for them. */
+  exits?: Exits;
 }
 /** What is left out stays as it was. */
 export interface OrderChange { qty?: number; price?: Paise; trigger?: Paise }
@@ -27,10 +39,12 @@ export interface OrderChange { qty?: number; price?: Paise; trigger?: Paise }
 export type OrderState = 'sent' | 'open' | 'part filled' | 'waiting' | 'held' | 'filled' | 'cancelled' | 'refused';
 
 /** The rule that stopped an order, or ended one early. */
-export type Rule = 'instrument' | 'size' | 'lot' | 'tick' | 'price' | 'band' | 'shown' | 'margin' | 'shares' | 'session' | 'auction' | 'own order' | 'unfilled' | 'gone';
+export type Rule = 'instrument' | 'size' | 'lot' | 'tick' | 'price' | 'band' | 'shown' | 'margin' | 'shares' | 'session' | 'auction' | 'own order' | 'unfilled' | 'gone' | 'exit' | 'position';
 export interface Refusal { rule: Rule; /** The rule and the numbers it was judged by, in a sentence. */ says: string }
 /** An order the desk's own checks stop never gets a number. */
 export type Ack = { ok: true; id: number } | { ok: false; refusal: Refusal };
+/** The answer to something that makes no order of its own. */
+export type Done = { ok: true } | { ok: false; refusal: Refusal };
 
 export interface Order {
   id: number; time: Time; request: OrderRequest; state: OrderState;
@@ -43,6 +57,10 @@ export interface Order {
   why?: Refusal;
   /** The broker's own order, which closes an intraday position before the end of the day. */
   squareOff?: true;
+  /** The broker's own order too: the stop or the target of a position. */
+  exit?: 'stop' | 'target';
+  /** The middle of the market when it was sent, to judge its price by. */
+  seen?: Paise;
 }
 export interface Fill { order: number; time: Time; instrument: string; side: Side; product: Product; px: Paise; qty: number }
 
@@ -58,6 +76,7 @@ export interface Position {
   charges: Paise;
   /** Money it holds back. */
   margin: Paise;
+  exits?: Exits;
 }
 
 /** The lines of a contract note. Each is rounded to the paisa, and the total adds up the lines. */
@@ -79,6 +98,11 @@ export interface Funds {
 /** What a set of orders would need before it is sent. */
 export interface MarginQuote { needs: Paise; free: Paise; /** For filling every order once at the price it was judged by. */ charges: Charges; refusal?: Refusal }
 
+/** One order of a contract note. The brokerage of all of them adds up to the day's. */
+export interface NoteLine { order: number; time: Time; instrument: string; side: Side; product: Product; qty: number; average: number; value: Paise; brokerage: Paise }
+/** The day's trades with every charge on them. `net` is what the day put into the account, or took out of it when it is below 0. */
+export interface Note { lines: NoteLine[]; bought: Paise; sold: Paise; charges: Charges; net: Paise }
+
 /** The account as it stands at one moment, all parts of it together. */
 export interface Account { orders: Order[]; fills: Fill[]; positions: Position[]; funds: Funds }
 
@@ -90,6 +114,11 @@ export interface Broker {
   change(id: number, change: OrderChange): Promise<Ack>;
   cancel(id: number): Promise<Ack>;
   margin(orders: OrderRequest[]): Promise<MarginQuote>;
+  /** Sets the stop and the target of a position, in place of those it had. */
+  protect(instrument: string, product: Product, exits: Exits): Promise<Done>;
+  /** Moves shares that are held from one product to the other. */
+  convert(instrument: string, from: Product, qty: number): Promise<Done>;
+  note(): Promise<Note>;
   account(): Account;
   /** Hears of every change of the account. Gives a way to stop. */
   onAccount(on: (account: Account) => void): () => void;

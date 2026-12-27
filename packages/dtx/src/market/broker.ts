@@ -1,16 +1,20 @@
 import { DISCLOSED_LEAST, HOURS, type Market, type PlacedOrder } from '@nepenthe/market-core';
-import type { Account, Ack, Fill, MarginQuote, Order, OrderChange, OrderRequest, OrderState, Position, Product, Refusal, Rule } from '../contract/broker.ts';
+import type { Account, Ack, Done, Exits, Fill, MarginQuote, Note, Order, OrderChange, OrderRequest, OrderState, Position, Product, Refusal, Rule, Side } from '../contract/broker.ts';
 import type { Instrument, Paise, Time } from '../contract/feed.ts';
-import { chargesOn } from './charges.ts';
+import { chargesOn, type Moved } from './charges.ts';
 import { Holding, marginOf, type Working } from './holding.ts';
 import { timeOf, type DayTime } from './time.ts';
 import { count, rupees } from './words.ts';
 
 /** One order of the visitor's, and the orders the exchange sees for it: several, when it is larger than the exchange takes at once. */
-interface Kept { id: number; tick: number; request: OrderRequest; parts: number[]; filled: number; value: Paise; squareOff: boolean }
+interface Kept { id: number; tick: number; request: OrderRequest; parts: number[]; filled: number; value: Paise; seen: Paise; squareOff: boolean; exit?: Leg; /** Its exits have been set on the position. */ begun?: true }
+type Leg = 'stop' | 'target';
+/** What stands over a position: where it is to be left, the best price since, and the orders that wait there. `way` is 1 for a position that was bought. */
+interface Guard { way: 1 | -1; exits: Exits; best: Paise; legs: Partial<Record<Leg, Kept>> }
 
 const KINDS = { market: 'market', limit: 'limit', stop: 'stop', 'stop limit': 'stop-limit' } as const;
-const no = (rule: Rule, says: string): Refusal => ({ rule, says }), stopped = (refusal: Refusal): Ack => ({ ok: false, refusal });
+const no = (rule: Rule, says: string): Refusal => ({ rule, says }), stopped = (refusal: Refusal): { ok: false; refusal: Refusal } => ({ ok: false, refusal }), wayOf = (side: Side): 1 | -1 => (side === 'buy' ? 1 : -1);
+const LEGS = ['stop', 'target'] as const;
 /** Rules an order can break so badly that nothing about it can be worked out. */
 const UNPRICED = new Set<Rule>(['instrument', 'size', 'price']);
 const LIVE = new Set<PlacedOrder['state']>(['resting', 'waiting', 'held']);
@@ -45,6 +49,8 @@ export class SimBroker {
   private readonly partOf = new Map<number, Kept>();
   private readonly fills: Fill[] = [];
   private readonly holdings = new Map<string, { instrument: string; product: Product; holding: Holding }>();
+  private readonly guards = new Map<string, Guard>();
+  private readonly moved: (Moved & { instrument: string })[] = [];
   /** The first tick whose fills have not been taken into the account. */
   private seen = 0;
   private latest: ReadonlyMap<number, PlacedOrder> = new Map();
@@ -60,7 +66,9 @@ export class SimBroker {
 
   place(request: OrderRequest): Ack {
     const refusal = this.refuses([request]);
-    return refusal ? stopped(refusal) : { ok: true, id: this.send(request, false) };
+    if (refusal) return stopped(refusal);
+    this.standAside(request);
+    return { ok: true, id: this.send(request).id };
   }
 
   change(id: number, change: OrderChange): Ack {
@@ -68,6 +76,7 @@ export class SimBroker {
     if (!order || !live.length) return stopped(no('gone', order ? 'That order has already ended.' : `There is no order ${id}.`));
     const { request } = order, next: OrderRequest = { ...request, ...change }, left = next.qty - order.filled;
     if ((change.price !== undefined && request.price === undefined) || (change.trigger !== undefined && request.trigger === undefined)) return stopped(no('price', `A ${request.type} order has no such price to change.`));
+    if (order.exit && next.qty !== request.qty) return stopped(no('exit', 'A stop or a target stands for all of its position, and follows its size.'));
     if (next.qty !== request.qty && order.parts.length > 1) return stopped(no('size', 'An order that was cut into parts for the exchange keeps its size. Cancel it and send another.'));
     if (!Number.isInteger(next.qty) || left <= 0) return stopped(no('size', `${count(order.filled)} have already traded, so the order cannot be made that small.`));
     // A stop limit whose trigger has been reached is a limit order like any other.
@@ -77,11 +86,19 @@ export class SimBroker {
       type: 'change', orderId, ...(next.qty === request.qty ? {} : { qty: left }), ...(change.price === undefined ? {} : { px: change.price }), ...(change.trigger === undefined ? {} : { stopPx: change.trigger }),
     });
     order.request = next;
+    const guard = order.exit && this.guardOf(order);
+    if (guard && order.exit) {
+      const to = (order.exit === 'stop' ? next.trigger : next.price)!;
+      guard.exits = { ...guard.exits, [order.exit]: to };
+      // A stop that follows the price goes on from where it was put.
+      if (order.exit === 'stop' && guard.exits.trail) guard.best = to + guard.way * guard.exits.trail;
+    }
     return { ok: true, id };
   }
 
   cancel(id: number): Ack {
-    const order = this.orders.find((o) => o.id === id), live = order ? this.live(order) : [];
+    const order = this.orders.find((o) => o.id === id), live = order ? this.live(order) : [], guard = order?.exit && this.guardOf(order);
+    if (guard && order?.exit) this.drop(guard, order.exit);
     if (!live.length) return stopped(no('gone', order ? 'That order has already ended.' : `There is no order ${id}.`));
     for (const orderId of live) this.market.submit({ type: 'cancel', orderId });
     return { ok: true, id };
@@ -93,6 +110,45 @@ export class SimBroker {
     return { needs: this.used(possible) - used, free, charges, ...(refusal ? { refusal } : {}) };
   }
 
+  protect(instrument: string, product: Product, exits: Exits): Done {
+    const key = `${instrument} ${product}`, qty = this.holdings.get(key)?.holding.qty ?? 0;
+    if (!qty) return stopped(no('position', 'Nothing is held there to protect.'));
+    if (this.market.view.phase !== 'trading') return stopped(no('session', 'The exchange is not taking stops now.'));
+    const way = qty > 0 ? 1 : -1, { last } = this.market.view.quote(instrument), refusal = this.badExits(instrument, way, last, exits);
+    if (refusal) return stopped(refusal);
+    this.guard(key, way, { ...exits }, last);
+    this.tend();
+    return { ok: true };
+  }
+
+  convert(instrument: string, from: Product, qty: number): Done {
+    const to: Product = from === 'intraday' ? 'delivery' : 'intraday', key = `${instrument} ${from}`, held = this.holdings.get(key)?.holding, { lot = 1 } = this.instruments.get(instrument) ?? {};
+    if (!held || held.qty <= 0) return stopped(no('position', held && held.qty < 0 ? 'Shares sold short cannot be delivered. Buy them back first.' : 'Nothing is held there to convert.'));
+    if (!Number.isInteger(qty) || qty < 1 || qty > held.qty || qty % lot) return stopped(no('size', `You hold ${count(held.qty)}.`));
+    const there = this.held(instrument, to);
+    if (there.qty < 0) return stopped(no('position', 'You are short of the same shares there. Close that first.'));
+    if (to === 'intraday' && this.market.view.tick >= HOURS.squareOff.shares) return stopped(no('session', 'Intraday has ended for today.'));
+    // It is tried first on copies, so that nothing moves when there is not enough money for it.
+    const was = this.funds(), before = [held.qty, held.cost, there.qty, there.cost] as const, cost = held.take(qty);
+    there.add(qty, cost);
+    const more = this.used() - was.used;
+    if (more > 0 && more > was.free) { [held.qty, held.cost, there.qty, there.cost] = before; return stopped(no('margin', `Delivery is paid in full. This needs ${rupees(more)} more, and ${rupees(Math.max(0, was.free))} is free.`)); }
+    this.moved.push({ instrument, from, to, value: cost });
+    // What stood over the shares goes with the last of them.
+    const guard = this.guards.get(key);
+    if (guard && held.qty === 0) { this.release(key, guard); if (!this.guards.has(`${instrument} ${to}`)) this.guard(`${instrument} ${to}`, 1, guard.exits, guard.best); }
+    return { ok: true };
+  }
+
+  note(): Note {
+    const done = this.orders.filter((o) => o.filled > 0), charges = this.charges(), sum = (side: Side) => done.filter((o) => o.request.side === side).reduce((a, o) => a + o.value, 0), bought = sum('buy'), sold = sum('sell');
+    const lines = done.map((o) => ({ order: o.id, time: this.at(o.tick), instrument: o.request.instrument, side: o.request.side, product: o.request.product, qty: o.filled, average: o.value / o.filled, value: o.value, brokerage: chargesOn([{ product: o.request.product, side: o.request.side, value: o.value }]).brokerage }));
+    // Each was rounded by itself, so the last one takes what is left over.
+    const paid = lines.findLast((l) => l.brokerage > 0);
+    if (paid) paid.brokerage += charges.brokerage - lines.reduce((a, l) => a + l.brokerage, 0);
+    return { lines, bought, sold, charges, net: sold - bought - charges.total };
+  }
+
   /** Takes in what the market has done. It is asked after every step, and how long the steps are changes nothing. */
   follow(): void {
     const { view } = this.market;
@@ -101,7 +157,10 @@ export class SimBroker {
       order.filled += qty;
       order.value += px * qty;
       this.fills.push({ order: order.id, time: this.at(tick), instrument: ticker, side, product, px, qty });
-      this.held(ticker, product).fill(side, px, qty);
+      const holding = this.held(ticker, product), way = wayOf(side), { exits } = order.request;
+      holding.fill(side, px, qty);
+      // An order that opens or adds to a position sets its exits as it begins to fill.
+      if (exits && !order.begun && holding.qty * way > 0) { order.begun = true; const key = `${ticker} ${product}`, had = this.guards.get(key); this.guard(key, way, { ...(had?.way === way ? had.exits : {}), ...exits }, px); }
     }
     this.seen = view.tick;
   }
@@ -109,27 +168,30 @@ export class SimBroker {
   /** The next tick on which the broker acts by itself, once this one is done. */
   acts(): number {
     const { tick } = this.market.view, from = HOURS.squareOff.shares;
+    // While something stands over a position, or is about to, every tick is looked at.
+    if (this.guards.size || this.orders.some((o) => o.request.exits && !o.begun && this.live(o).length)) return tick + 1;
     return tick < from ? from : this.intraday().some((h) => h.holding.qty !== 0) || this.orders.some((o) => o.request.product === 'intraday' && this.live(o).length) ? tick + 1 : Infinity;
   }
 
   /** From the hour the broker sets, working intraday orders are cancelled and positions are closed at whatever the market gives. */
   act(): void {
     const { tick, taking } = this.market.view;
+    this.tend();
     if (tick < HOURS.squareOff.shares || taking !== 'all') return;
     for (const o of this.orders) if (o.request.product === 'intraday' && !o.squareOff && this.live(o).length) this.cancel(o.id);
     for (const { instrument, holding: { qty } } of this.intraday()) {
       if (qty === 0 || this.orders.some((o) => o.squareOff && o.request.instrument === instrument && this.live(o).length)) continue;
-      this.send({ instrument, side: qty > 0 ? 'sell' : 'buy', product: 'intraday', type: 'market', qty: Math.abs(qty), validity: 'day' }, true);
+      this.send({ instrument, side: qty > 0 ? 'sell' : 'buy', product: 'intraday', type: 'market', qty: Math.abs(qty), validity: 'day' }, { squareOff: true });
     }
   }
 
   account(): Account {
     const { view } = this.market, positions: Position[] = [];
-    for (const { instrument, product, holding } of this.holdings.values()) {
-      const { last } = view.quote(instrument), mine = (o: Kept) => o.request.instrument === instrument && o.request.product === product;
+    for (const [key, { instrument, product, holding }] of this.holdings) {
+      const { last } = view.quote(instrument), mine = (o: Kept) => o.request.instrument === instrument && o.request.product === product, exits = this.guards.get(key)?.exits;
       positions.push({
         instrument, product, qty: holding.qty, average: holding.qty ? holding.cost / Math.abs(holding.qty) : 0, last, realised: holding.realised, open: holding.open(last),
-        charges: this.charges(mine).total, margin: marginOf(product, holding, this.working(mine)),
+        charges: this.charges(mine, (m) => m.instrument === instrument && m.to === product).total, margin: marginOf(product, holding, this.working(mine)), ...(exits && Object.keys(exits).length ? { exits: { ...exits } } : {}),
       });
     }
     return { orders: this.orders.map((o) => this.shown(o)), fills: [...this.fills], positions, funds: this.funds() };
@@ -160,6 +222,8 @@ export class SimBroker {
       if (view.phase !== 'trading' && (waits || r.validity === 'now' || r.shows !== undefined)) return { ...REASONS.auction };
       if (view.taking === 'limits' && r.type === 'market') return no('auction', 'The auction has stopped taking market orders. A limit still goes in.');
       if (r.product === 'intraday' && view.tick >= HOURS.squareOff.shares) return no('session', 'Intraday orders have ended for today, and what was open has been closed.');
+      const bad = r.exits && this.badExits(r.instrument, up, this.judged(r), r.exits);
+      if (bad) return bad;
       // 3. An order over the exchange's limit is cut into parts when it is sent, so it is never refused here.
     }
     // 4. There is margin enough, with everything else that is working.
@@ -174,10 +238,71 @@ export class SimBroker {
     return undefined;
   }
 
+  /** Whether a stop and a target stand where they can: each on its own side of a price, in the exchange's steps and inside the band. */
+  private badExits(instrument: string, way: 1 | -1, from: Paise, { stop, target, trail }: Exits): Refusal | undefined {
+    const { tick } = this.instruments.get(instrument)!, { bandLow, bandHigh } = this.market.view.quote(instrument);
+    for (const [what, p] of [['stop', stop], ['target', target], ['distance', trail]] as const) if (p !== undefined && (!Number.isInteger(p) || p < 1 || p % tick)) return no('tick', `The ${what} moves in steps of ${rupees(tick)}, and ${rupees(p)} falls between two.`);
+    for (const [what, p, side] of [['stop', stop, -way], ['target', target, way]] as const) {
+      if (p === undefined) continue;
+      if ((p - from) * side <= 0) return no('exit', `The ${what} of a position that is ${way === 1 ? 'bought' : 'sold short'} at ${rupees(from)} goes ${side === 1 ? 'above' : 'below'} it.`);
+      if (p < bandLow || p > bandHigh) return no('band', `A ${what} at ${rupees(p)} is outside today’s band, which runs from ${rupees(bandLow)} to ${rupees(bandHigh)}.`);
+    }
+    return undefined;
+  }
+
+  private guardOf({ request, exit }: Kept): Guard | undefined { return exit && this.guards.get(`${request.instrument} ${request.product}`); }
+  private guard(key: string, way: 1 | -1, exits: Exits, best: Paise): void { const had = this.guards.get(key); if (had && had.way !== way) this.release(key, had); this.guards.set(key, { way, exits, best, legs: had?.way === way ? had.legs : {} }); }
+  /** One of the two is no longer wanted. */
+  private drop(guard: Guard, leg: Leg): void { const { [leg]: _, ...rest } = guard.exits; if (leg === 'stop') delete rest.trail; guard.exits = rest; delete guard.legs[leg]; }
+  private withdraw(leg: Kept | undefined): void { if (leg) for (const orderId of this.live(leg)) this.market.submit({ type: 'cancel', orderId }); }
+  private release(key: string, guard: Guard): void { for (const leg of LEGS) this.withdraw(guard.legs[leg]); this.guards.delete(key); }
+
+  /** An order that closes at once goes ahead of the stop and the target, so that the same shares are never sold twice. */
+  private standAside({ instrument, product, side, type, validity, qty }: OrderRequest): void {
+    const key = `${instrument} ${product}`, guard = this.guards.get(key), held = Math.abs(this.holdings.get(key)?.holding.qty ?? 0);
+    if (!guard || wayOf(side) === guard.way || (type !== 'market' && validity !== 'now')) return;
+    for (const leg of LEGS) { const order = guard.legs[leg]; if (!order) continue; if (qty >= held || order.parts.length > 1) this.withdraw(order); else for (const orderId of this.live(order)) this.market.submit({ type: 'change', orderId, qty: held - qty }); }
+  }
+
+  /** Keeps every stop and target as large as its position and where it should be, and takes them away with it. */
+  private tend(): void {
+    const { view } = this.market, { tick, taking, phase } = view;
+    if (!this.guards.size || taking !== 'all' || phase !== 'trading') return;
+    for (const [key, guard] of [...this.guards]) {
+      const { instrument, product, holding: { qty } } = this.holdings.get(key)!, { way, legs } = guard, { last } = view.quote(instrument), step = this.instruments.get(instrument)!.tick, side: Side = way === 1 ? 'sell' : 'buy', many = Math.abs(qty);
+      if (qty * way <= 0 || (product === 'intraday' && tick >= HOURS.squareOff.shares)) {
+        // Both can trade within one second. What that sold too much of is bought back.
+        if (qty * way < 0 && legs.stop?.filled && legs.target?.filled) this.send({ instrument, side: way === 1 ? 'buy' : 'sell', product, type: 'market', qty: many, validity: 'day' }, { exit: 'stop' });
+        this.release(key, guard);
+        continue;
+      }
+      guard.best = way === 1 ? Math.max(guard.best, last) : Math.min(guard.best, last);
+      const { trail } = guard.exits, follows = trail && (way === 1 ? Math.floor((guard.best - trail) / step) : Math.ceil((guard.best + trail) / step)) * step;
+      if (follows && (guard.exits.stop === undefined || (follows - guard.exits.stop) * way > 0)) guard.exits = { ...guard.exits, stop: follows };
+      for (const leg of LEGS) {
+        const px = guard.exits[leg], had = legs[leg], live = had ? this.live(had) : [];
+        if (px === undefined) { this.withdraw(had); delete legs[leg]; continue; }
+        if (had && live.length) {
+          const was = leg === 'stop' ? had.request.trigger : had.request.price, resized = this.left(had) !== many, reached = this.known().get(live[0]!)?.state === 'resting' && leg === 'stop';
+          if (reached || (!resized && was === px)) continue;
+          if (resized && live.length > 1) { this.withdraw(had); continue; }
+          for (const orderId of live) this.market.submit({ type: 'change', orderId, ...(resized ? { qty: many } : {}), ...(was === px ? {} : leg === 'stop' ? { stopPx: px } : { px }) });
+          had.request = { ...had.request, qty: had.filled + many, ...(leg === 'stop' ? { trigger: px } : { price: px }) };
+          continue;
+        }
+        // The exchange takes one away when the band moves past it, and the visitor is told so by the order itself.
+        const why = had?.parts.map((id) => this.known().get(id)?.why).find((w) => w && w !== 'asked' && w !== 'unfilled');
+        if (why) { this.drop(guard, leg); continue; }
+        const passed = leg === 'stop' && (last - px) * way <= 0;
+        legs[leg] = this.send({ instrument, side, product, type: leg === 'target' ? 'limit' : passed ? 'market' : 'stop', qty: many, validity: 'day', ...(leg === 'target' ? { price: px } : passed ? {} : { trigger: px }) }, { exit: leg });
+      }
+    }
+  }
+
   /** Sends an order on, in as many parts as the exchange asks for. */
-  private send(request: OrderRequest, squareOff: boolean): number {
-    const { instrument, side, type, qty, price, trigger, validity, shows } = request, { lot, freeze = Infinity } = this.instruments.get(instrument)!, most = Math.max(lot, Math.floor(freeze / lot) * lot);
-    const order: Kept = { id: this.orders.length + 1, tick: this.market.view.tick, request: { ...request }, parts: [], filled: 0, value: 0, squareOff };
+  private send(request: OrderRequest, own: { squareOff?: true; exit?: Leg } = {}): Kept {
+    const { instrument, side, type, qty, price, trigger, validity, shows } = request, { lot, freeze = Infinity } = this.instruments.get(instrument)!, most = Math.max(lot, Math.floor(freeze / lot) * lot), { bid, ask, last } = this.market.view.quote(instrument);
+    const order: Kept = { id: this.orders.length + 1, tick: this.market.view.tick, request: { ...request }, parts: [], filled: 0, value: 0, seen: bid && ask ? (bid + ask) / 2 : last, squareOff: own.squareOff === true, ...(own.exit ? { exit: own.exit } : {}) };
     for (let left = qty; left > 0; left -= most) {
       const part = Math.min(left, most);
       const id = this.market.submit({
@@ -188,7 +313,7 @@ export class SimBroker {
       this.partOf.set(id, order);
     }
     this.orders.push(order);
-    return order.id;
+    return order;
   }
 
   private held(instrument: string, product: Product): Holding {
@@ -214,7 +339,8 @@ export class SimBroker {
   /** The price an order is judged by before it trades. */
   private judged({ type, price, trigger, instrument }: OrderRequest): Paise { return (type === 'stop' ? trigger : type === 'market' ? undefined : price) ?? this.market.view.quote(instrument).last; }
 
-  private working(which: (o: Kept) => boolean): Working[] { return this.orders.filter((o) => which(o) && this.left(o) > 0).map((o) => ({ side: o.request.side, qty: this.left(o), px: this.judged(o.request) })); }
+  /** A stop and a target only ever close, and never both, so they hold nothing back and lay claim to no shares. */
+  private working(which: (o: Kept) => boolean): Working[] { return this.orders.filter((o) => !o.exit && which(o) && this.left(o) > 0).map((o) => ({ side: o.request.side, qty: this.left(o), px: this.judged(o.request) })); }
 
   /** Money held back for the whole account, and for some more orders if it is asked. */
   private used(more: readonly OrderRequest[] = [], instead?: Kept): Paise {
@@ -226,7 +352,7 @@ export class SimBroker {
     }, 0);
   }
 
-  private charges(which: (o: Kept) => boolean = () => true) { return chargesOn(this.orders.filter((o) => o.filled > 0 && which(o)).map((o) => ({ product: o.request.product, side: o.request.side, value: o.value }))); }
+  private charges(which: (o: Kept) => boolean = () => true, moves: (m: Moved & { instrument: string }) => boolean = () => true) { return chargesOn(this.orders.filter((o) => o.filled > 0 && which(o)).map((o) => ({ product: o.request.product, side: o.request.side, value: o.value })), this.moved.filter(moves)); }
 
   private funds() {
     const { view } = this.market, used = this.used(), charges = this.charges();
@@ -248,7 +374,7 @@ export class SimBroker {
     const state: OrderState = parts.includes(undefined) ? 'sent' : has('resting') ? (o.filled ? 'part filled' : 'open') : has('waiting') ? 'waiting' : has('held') ? 'held' : o.filled === o.request.qty ? 'filled' : parts.every((p) => p!.state === 'refused') ? 'refused' : 'cancelled';
     return {
       id: o.id, time: this.at(o.tick), request: { ...o.request }, state, filled: o.filled, left: this.left(o), average: o.filled ? o.value / o.filled : 0,
-      ...((state === 'refused' || state === 'cancelled') && ended ? { why: { ...REASONS[ended] } } : {}), ...(o.squareOff ? { squareOff: true as const } : {}),
+      ...((state === 'refused' || state === 'cancelled') && ended ? { why: { ...REASONS[ended] } } : {}), ...(o.squareOff ? { squareOff: true as const } : {}), ...(o.exit ? { exit: o.exit } : {}), seen: o.seen,
     };
   }
 }

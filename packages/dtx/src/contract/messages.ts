@@ -1,4 +1,4 @@
-import type { Account, OrderChange, OrderRequest } from './broker.ts';
+import type { Account, Exits, OrderChange, OrderRequest, Product } from './broker.ts';
 import type { About, Clock, Interval, Time, Update, Watch } from './feed.ts';
 
 /**
@@ -10,6 +10,10 @@ export type Question =
   | { kind: 'change'; id: number; change: OrderChange }
   | { kind: 'cancel'; id: number }
   | { kind: 'margin'; orders: OrderRequest[] }
+  | { kind: 'protect'; instrument: string; product: Product; exits: Exits }
+  | { kind: 'convert'; instrument: string; from: Product; qty: number }
+  | { kind: 'note' }
+  | { kind: 'traded'; id: string }
   | { kind: 'candles'; id: string; interval: Interval; from: Time; to: Time };
 export type ToMarket =
   | { kind: 'hello' }

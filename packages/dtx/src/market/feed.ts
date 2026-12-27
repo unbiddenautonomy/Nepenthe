@@ -1,7 +1,7 @@
 import {
   COMPANIES, dayNumber, fixturesOn, freezeQty, HOURS, INDICES, join, MinuteBars, minuteOf, openHistory, tradingDay, weekday, type Bar, type History, type Market,
 } from '@nepenthe/market-core';
-import { INTERVALS, type About, type Candle, type Clock, type Instrument, type Interval, type Level, type Print, type Quote, type Time } from '../contract/feed.ts';
+import { INTERVALS, type About, type Candle, type Clock, type Instrument, type Interval, type Level, type Print, type Quote, type Time, type TradedAt } from '../contract/feed.ts';
 import { timeOf, type DayTime } from './time.ts';
 
 /** Sessions of days and of minutes that charts reach back. */
@@ -16,7 +16,7 @@ const LENGTHS: Record<Exclude<Interval, '1d' | '1w' | '100t'>, number> = { '1m':
 const INDEX_TICK = 5;
 
 /** Today's trades of one company, gathered as they come: by the minute, who arrived in each minute, and by the hundred. */
-interface Today { bars: MinuteBars; seen: number; sides: Map<number, { bought: number; sold: number }>; counted: Candle[]; /** Trades in the last of those. */ many: number }
+interface Today { bars: MinuteBars; seen: number; at: Map<number, number>; sides: Map<number, { bought: number; sold: number }>; counted: Candle[]; /** Trades in the last of those. */ many: number }
 
 /** The simulated market, seen through the feed contract. */
 export class SimFeed {
@@ -67,6 +67,8 @@ export class SimFeed {
   /** Trades from a tick onwards. */
   prints(id: string, since: number): Print[] { return this.isShare(id) ? this.market.view.trades(id, since).map(({ tick, px, qty, side }) => ({ time: this.at(tick), px, qty, side })) : []; }
 
+  traded(id: string): TradedAt { if (this.isShare(id)) this.live(id); return { until: this.at(this.market.view.tick), at: [...this.today.get(id)?.at ?? []] }; }
+
   candles(id: string, interval: Interval, from: Time, to: Time): Candle[] {
     if (!this.isShare(id)) return [];
     if (interval === '100t') { this.live(id); return this.today.get(id)!.counted.filter((c) => c.time >= from && c.time < to).map((c) => ({ ...c })); }
@@ -95,10 +97,11 @@ export class SimFeed {
   }
 
   private live(id: string): Bar[] {
-    const { view } = this.market, mine: Today = this.today.get(id) ?? { bars: new MinuteBars(view.date), seen: 0, sides: new Map(), counted: [], many: 0 };
+    const { view } = this.market, mine: Today = this.today.get(id) ?? { bars: new MinuteBars(view.date), seen: 0, at: new Map(), sides: new Map(), counted: [], many: 0 };
     this.today.set(id, mine);
     for (const { tick, px, qty, side } of view.trades(id, mine.seen)) {
       mine.bars.add(tick, px, qty);
+      mine.at.set(px, (mine.at.get(px) ?? 0) + qty);
       const starts = mine.bars.bars.at(-1)!.tick, sides = mine.sides.get(starts) ?? { bought: 0, sold: 0 }, bought = side === 'buy' ? qty : 0, sold = side === 'sell' ? qty : 0;
       mine.sides.set(starts, { bought: sides.bought + bought, sold: sides.sold + sold });
       let bar = mine.counted.at(-1);

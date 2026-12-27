@@ -22,6 +22,11 @@ export class Holding {
     this.cost += px * (qty - closes);
   }
 
+  /** Takes out some of what is held, with its share of the cost, and says what that was. */
+  take(qty: number): Paise { const cost = Math.round(this.cost * qty / Math.abs(this.qty)); this.cost -= cost; this.qty -= Math.sign(this.qty) * qty; return cost; }
+  /** Adds shares that were bought before. */
+  add(qty: number, cost: Paise): void { this.qty += qty; this.cost += cost; }
+
   /** Profit on the open part at a price. */
   open(last: Paise): Paise { return this.qty * last - Math.sign(this.qty) * this.cost; }
 }

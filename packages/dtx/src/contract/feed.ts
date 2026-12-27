@@ -81,6 +81,9 @@ export type Update =
 /** What a feed says of itself, once. */
 export interface About { id: string; /** Puts the ™ mark on every name. Nothing else decides that. */ simulated: boolean; can: Abilities; instruments: Instrument[]; calendar: CalendarEvent[]; /** The day this feed is on, in order. */ day: Stage[] }
 
+/** Shares traded today at each price, and the time from which trades are not in it yet. */
+export interface TradedAt { until: Time; at: [px: Paise, qty: number][] }
+
 export interface Feed {
   readonly about: About;
   clock(): Clock;
@@ -89,6 +92,7 @@ export interface Feed {
   subscribe(watch: Watch, on: (updates: Update[]) => void): () => void;
   /** Bars that start from one time up to, but not including, another, the oldest first. The last may still be forming. */
   candles(id: string, interval: Interval, from: Time, to: Time): Promise<Candle[]>;
+  traded(id: string): Promise<TradedAt>;
 }
 
 /** The clock of a market that has one to turn. */

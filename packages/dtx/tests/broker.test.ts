@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DAY_TICKS, HOURS } from '@nepenthe/market-core';
-import type { Ack, OrderRequest } from '../src/contract/broker.ts';
+import type { Ack, Done, OrderRequest } from '../src/contract/broker.ts';
 import { chargesOn } from '../src/market/charges.ts';
 import type { SimDesk } from '../src/market/desk.ts';
 import { Holding, marginOf } from '../src/market/holding.ts';
@@ -142,4 +142,94 @@ test('intraday ends at the hour the broker sets: working orders go, positions ar
   assert.deepEqual(account.positions.map((p) => [p.instrument, p.qty]), [['RELIANCE', 0], ['ITC', 0], ['TITAN', 10]]);
   assert.equal(rule(d.broker.place(order())), 'session');
   assert.deepEqual(run(977).account, account, 'however the day is stepped');
+});
+
+const live = (d: SimDesk) => d.broker.account().orders.filter((o) => ['sent', 'open', 'waiting', 'part filled'].includes(o.state)), held = (d: SimDesk, product = 'intraday') => d.broker.account().positions.find((p) => p.instrument === 'RELIANCE' && p.product === product);
+const stepOf = (d: SimDesk) => d.feed.about.instruments.find((x) => x.id === 'RELIANCE')!.tick, near = (d: SimDesk, by: number) => { const t = stepOf(d); return Math.round(d.feed.quote('RELIANCE').last * (1 + by) / t) * t; };
+
+test('a stop and a target stand for all of a position, follow its size, and hold nothing back', () => {
+  const d = trading('exits'), { broker } = d, stop = near(d, -0.02), target = near(d, 0.02);
+  assert.equal(rule(broker.place(order({ exits: { stop: target } }))), 'exit', 'a stop under the price, for what is bought');
+  assert.equal(rule(broker.place(order({ exits: { stop: stop + 1 } }))), 'tick');
+  send(d, { exits: { stop, target } });
+  assert.deepEqual(held(d)!.exits, { stop, target });
+  d.run(1);
+  const legs = () => live(d).map((o) => [o.exit, o.request.side, o.left, o.request.trigger ?? o.request.price]);
+  assert.deepEqual(legs(), [['stop', 'sell', 100, stop], ['target', 'sell', 100, target]]);
+  assert.equal(broker.account().funds.used, held(d)!.margin);
+  assert.equal(held(d)!.margin, Math.ceil(held(d)!.average * 100 / 5));
+  // More of it, then less of it, and they go with it.
+  send(d, { qty: 50 }); d.run(2);
+  assert.deepEqual(legs().map((l) => l[2]), [150, 150]);
+  send(d, { side: 'sell', qty: 30 }); d.run(2);
+  assert.deepEqual(legs().map((l) => l[2]), [120, 120]);
+  // Moved by its own order, and taken away by it.
+  const [s, t] = live(d);
+  assert.equal(rule(broker.change(s!.id, { trigger: stop + 10 * stepOf(d) })), 'taken'); d.run(1);
+  assert.deepEqual([held(d)!.exits!.stop, rule(broker.change(s!.id, { qty: 10 }))], [stop + 10 * stepOf(d), 'exit']);
+  broker.cancel(t!.id); d.run(3);
+  assert.deepEqual([held(d)!.exits, legs().length], [{ stop: stop + 10 * stepOf(d) }, 1]);
+  // Closing by hand takes what is left away in the same second.
+  send(d, { side: 'sell', qty: 120 }); d.run(1);
+  assert.deepEqual([held(d)!.qty, held(d)!.exits, live(d).length], [0, undefined, 0]);
+});
+
+test('when one of the two trades the other goes, and nothing is ever sold twice', () => {
+  for (const seed of ['one', 'two', 'three', 'four', 'five', 'six']) for (const side of ['buy', 'sell'] as const) {
+    const d = trading(seed), { broker } = d, way = side === 'buy' ? 1 : -1;
+    send(d, { side, qty: 300, exits: { stop: near(d, -0.0012 * way), target: near(d, 0.0012 * way) } });
+    for (let i = 0; i < 4000 && held(d)!.qty; i++) { d.run(1); assert.ok(held(d)!.qty * way >= 0, 'it never turns the position over'); }
+    d.run(3);
+    const exits = broker.account().orders.filter((o) => o.exit), sold = exits.reduce((a, o) => a + o.filled, 0);
+    assert.deepEqual([held(d)!.qty, live(d).length, held(d)!.exits, sold], [0, 0, undefined, 300], `${seed} ${side}`);
+  }
+});
+
+test('a stop that follows the price never goes back, and the day is the same however it is stepped', () => {
+  const run = (step: number) => { const d = trading('follow'); send(d, { exits: { trail: Math.round(near(d, 0.003) - near(d, 0)) } }); const from = d.market.view.tick, seen: number[] = []; while (d.market.view.tick < from + 3000) { d.run(Math.min(step, from + 3000 - d.market.view.tick)); const s = held(d)?.exits?.stop; if (s) seen.push(s); } return { seen, account: d.broker.account() }; };
+  const slow = run(1);
+  assert.ok(slow.seen.length > 20 && slow.seen.every((s, i) => !i || s >= slow.seen[i - 1]!) && slow.seen.at(-1)! > slow.seen[0]!);
+  assert.deepEqual(run(120).account, slow.account);
+});
+
+test('a position gets exits later, an entry that waits sets them when it fills, and a new way round starts afresh', () => {
+  const d = trading('later'), { broker } = d;
+  assert.equal(rule2(broker.protect('RELIANCE', 'intraday', { stop: near(d, -0.01) })), 'position');
+  send(d, {}); assert.equal(rule2(broker.protect('RELIANCE', 'intraday', { stop: near(d, -0.02), target: near(d, 0.02) })), 'done'); d.run(1);
+  assert.equal(live(d).length, 2);
+  assert.equal(rule2(broker.protect('RELIANCE', 'intraday', {})), 'done'); d.run(2);
+  assert.deepEqual([live(d).length, held(d)!.exits], [0, undefined]);
+  // Turned from long to short, with exits of its own.
+  broker.protect('RELIANCE', 'intraday', { stop: near(d, -0.02) }); d.run(1);
+  send(d, { side: 'sell', qty: 250, exits: { stop: near(d, 0.02) } }); d.run(2);
+  assert.deepEqual([held(d)!.qty, live(d).map((o) => [o.exit, o.request.side, o.left])], [-150, [['stop', 'buy', 150]]]);
+});
+const rule2 = (a: Done) => (a.ok ? 'done' : a.refusal.rule);
+
+test('shares turn from one product to the other, paid for and taxed as what they became', () => {
+  const d = trading('convert'), { broker } = d;
+  assert.equal(rule2(broker.convert('NOBODY', 'intraday', 1)), 'position');
+  send(d, { exits: { stop: near(d, -0.02) } }); d.run(1);
+  const before = broker.account(), { average } = held(d)!;
+  assert.equal(rule2(broker.convert('RELIANCE', 'intraday', 101)), 'size');
+  assert.equal(rule2(broker.convert('RELIANCE', 'intraday', 40)), 'done'); d.run(2);
+  const after = broker.account(), value = average * 40;
+  assert.deepEqual([held(d)!.qty, held(d, 'delivery')!.qty, live(d).map((o) => [o.request.product, o.left])], [60, 40, [['intraday', 60]]]);
+  assert.ok(Math.abs(after.funds.used - (Math.ceil(average * 60 / 5) + value)) < 2);
+  // A tenth of a percent of tax, and stamp duty at five times the rate.
+  assert.ok(Math.abs(after.funds.charges.tax - before.funds.charges.tax - value * 0.001) < 2);
+  assert.equal(after.funds.charges.brokerage, before.funds.charges.brokerage);
+  assert.equal(rule2(broker.convert('RELIANCE', 'intraday', 60)), 'done'); d.run(2);
+  assert.deepEqual([held(d)!.qty, held(d, 'delivery')!.exits !== undefined, live(d).map((o) => [o.request.product, o.left])], [0, true, [['delivery', 100]]]);
+  const big = trading('too much'); send(big, { qty: 2500 });
+  assert.equal(rule2(big.broker.convert('RELIANCE', 'intraday', 2500)), 'margin');
+  assert.equal(held(big)!.qty, 2500, 'nothing moves without the money');
+});
+
+test('the contract note adds up to the account', () => {
+  const d = trading('note'); send(d, { qty: 130 }); send(d, { instrument: 'ITC', side: 'sell', qty: 700 }); send(d, { side: 'sell', qty: 130 });
+  const note = d.broker.note(), { charges, realised } = d.broker.account().funds;
+  assert.deepEqual([note.lines.length, note.charges, note.lines.reduce((a, l) => a + l.brokerage, 0)], [3, charges, charges.brokerage]);
+  assert.equal(note.lines.filter((l) => l.instrument === 'RELIANCE').reduce((a, l) => a + (l.side === 'sell' ? l.value : -l.value), 0), realised);
+  assert.equal(note.net, note.sold - note.bought - charges.total);
 });

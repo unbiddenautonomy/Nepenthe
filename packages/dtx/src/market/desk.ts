@@ -8,6 +8,8 @@ export type Session = Pick<DaySettings, 'seed' | 'date' | 'wire'>;
 /** Rupees the paper account begins with, unless a setting says otherwise. */
 export const START: Paise = 1_000_000_00;
 
+const READS = new Set<Question['kind']>(['candles', 'margin', 'note', 'traded']);
+
 /** What one pane was last told, so that it is told only what has changed. */
 class Watcher {
   private readonly what: Watch;
@@ -86,7 +88,7 @@ export class SimDesk {
           let reply: FromMarket;
           try { reply = { kind: 'answer', ask: m.ask, value: this.answer(m.question) }; } catch (e) { reply = { kind: 'fault', ask: m.ask, says: e instanceof Error ? e.message : String(e) }; }
           // The account goes out first, so an order is on the blotter when its answer comes. A question that only reads changes nothing.
-          if (m.question.kind !== 'candles' && m.question.kind !== 'margin') this.tell();
+          if (!READS.has(m.question.kind)) this.tell();
           window.post(reply);
           return;
         }
@@ -101,6 +103,10 @@ export class SimDesk {
       case 'change': return this.broker.change(q.id, q.change);
       case 'cancel': return this.broker.cancel(q.id);
       case 'margin': return this.broker.margin(q.orders);
+      case 'protect': return this.broker.protect(q.instrument, q.product, q.exits);
+      case 'convert': return this.broker.convert(q.instrument, q.from, q.qty);
+      case 'note': return this.broker.note();
+      case 'traded': return this.feed.traded(q.id);
       case 'candles': return this.feed.candles(q.id, q.interval, q.from, q.to);
     }
   }

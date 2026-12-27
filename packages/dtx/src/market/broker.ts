@@ -7,7 +7,7 @@ import { timeOf, type DayTime } from './time.ts';
 import { count, rupees } from './words.ts';
 
 /** One order of the visitor's, and the orders the exchange sees for it: several, when it is larger than the exchange takes at once. */
-interface Kept { id: number; tick: number; request: OrderRequest; parts: number[]; filled: number; value: Paise; seen: Paise; squareOff: boolean; exit?: Leg; /** Its exits have been set on the position. */ begun?: true }
+interface Kept { id: number; tick: number; request: OrderRequest; parts: number[]; filled: number; value: Paise; seen: Paise; squareOff: boolean; exit?: Leg; /** Where its trigger was first put. */ first?: Paise; /** Its exits have been set on the position. */ begun?: true }
 type Leg = 'stop' | 'target';
 /** What stands over a position: where it is to be left, the best price since, and the orders that wait there. `way` is 1 for a position that was bought. */
 interface Guard { way: 1 | -1; exits: Exits; best: Paise; legs: Partial<Record<Leg, Kept>> }
@@ -308,7 +308,7 @@ export class SimBroker {
   /** Sends an order on, in as many parts as the exchange asks for. */
   private send(request: OrderRequest, own: { squareOff?: true; exit?: Leg } = {}): Kept {
     const { instrument, side, type, qty, price, trigger, validity, shows } = request, { lot, freeze = Infinity } = this.instruments.get(instrument)!, most = Math.max(lot, Math.floor(freeze / lot) * lot), { bid, ask, last } = this.market.view.quote(instrument);
-    const order: Kept = { id: this.orders.length + 1, tick: this.market.view.tick, request: { ...request }, parts: [], filled: 0, value: 0, seen: bid && ask ? (bid + ask) / 2 : last, squareOff: own.squareOff === true, ...(own.exit ? { exit: own.exit } : {}) };
+    const order: Kept = { id: this.orders.length + 1, tick: this.market.view.tick, request: { ...request }, parts: [], filled: 0, value: 0, seen: bid && ask ? (bid + ask) / 2 : last, squareOff: own.squareOff === true, ...(own.exit ? { exit: own.exit } : {}), ...(trigger === undefined ? {} : { first: trigger }) };
     for (let left = qty; left > 0; left -= most) {
       const part = Math.min(left, most);
       const id = this.market.submit({
@@ -383,7 +383,8 @@ export class SimBroker {
     const state: OrderState = parts.includes(undefined) ? 'sent' : has('resting') ? (o.filled ? 'part filled' : 'open') : has('waiting') ? 'waiting' : has('held') ? 'held' : o.filled === o.request.qty ? 'filled' : parts.every((p) => p!.state === 'refused') ? 'refused' : 'cancelled';
     return {
       id: o.id, time: this.at(o.tick), request: { ...o.request }, state, filled: o.filled, left: this.left(o), average: o.filled ? o.value / o.filled : 0,
-      ...((state === 'refused' || state === 'cancelled') && ended ? { why: { ...REASONS[ended] } } : {}), ...(o.squareOff ? { squareOff: true as const } : {}), ...(o.exit ? { exit: o.exit } : {}), seen: o.seen,
+      ...((state === 'refused' || state === 'cancelled') && ended ? { why: { ...REASONS[ended] } } : {}), ...(o.squareOff ? { squareOff: true as const } : {}), ...(o.exit ? { exit: o.exit } : {}), seen: o.seen, ...(o.first === undefined ? {} : { first: o.first }),
+      ...(o.filled ? { charges: chargesOn([{ product: o.request.product, side: o.request.side, value: o.value }]).total } : {}),
     };
   }
 }

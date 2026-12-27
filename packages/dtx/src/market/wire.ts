@@ -26,7 +26,7 @@ const BAD: readonly Matter[] = [
 const IDLE: readonly string[] = ['{X} will speak at an investor conference next week.', '{X} moves the date of its annual meeting.', '{X} publishes its latest shareholding pattern.', '{X} will hold its analyst day in the spring.', '{X} updates its investor handbook.', '{X} opens its books for the quarterly review of index weights.'];
 
 const FROM: Record<Printed['source'], Source> = { notices: 'filing', wire: 'wire', talk: 'talk', mill: 'talk', visitor: 'talk' };
-export const sourceOf = (h: Printed): Source => FROM[h.source];
+export const sourceOf = (h: Pick<Printed, 'source'>): Source => FROM[h.source];
 
 /** What a line says. Lines of one story speak of one matter, and `turn` is the day's own, so that two days do not begin alike. */
 export function wordsOf(h: Printed, turn: number): string {

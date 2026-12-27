@@ -61,6 +61,10 @@ export interface Order {
   exit?: 'stop' | 'target';
   /** The middle of the market when it was sent, to judge its price by. */
   seen?: Paise;
+  /** Where a stop was first put. It may have been moved since, and what was risked is judged by this. */
+  first?: Paise;
+  /** What it has cost so far, charged as if it were the day's only order. Those of all orders add up to the day's, but for the rounding. */
+  charges?: Paise;
 }
 export interface Fill { order: number; time: Time; instrument: string; side: Side; product: Product; px: Paise; qty: number }
 

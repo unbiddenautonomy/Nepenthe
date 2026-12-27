@@ -2,6 +2,7 @@ import type { Account, Ack, Broker, Done, MarginQuote, Note } from './broker.ts'
 import type { Candle, Clock, Controls, Feed, Headline, Print, TradedAt, Update } from './feed.ts';
 import type { Play, Standing } from './play.ts';
 import type { Channel, FromMarket, Question, ToMarket } from './messages.ts';
+import type { Question as Guess, Traced, Xray } from './xray.ts';
 
 export interface Desk { feed: Feed; broker: Broker; /** Only a market with a clock to turn has them. */ controls?: Controls; /** Only a market that offers more than trading has it. */ play?: Play }
 
@@ -65,7 +66,7 @@ export function connect(channel: Channel<ToMarket, FromMarket>): Promise<Desk> {
             speed: (speed) => { channel.post({ kind: 'speed', speed }); }, direct: () => { channel.post({ kind: 'direct' }); }, step: (seconds) => { channel.post({ kind: 'step', seconds }); },
             skip: () => { channel.post({ kind: 'skip' }); }, care: (cares) => { channel.post({ kind: 'care', cares }); },
           } } : {}),
-          ...(m.play ? { play: { scenes: m.play.scenes, ...(m.play.scene ? { scene: m.play.scene } : {}), standing: () => standing!, onStanding: (on) => hear(standings, on), begin: () => { channel.post({ kind: 'begin' }); }, end: () => { channel.post({ kind: 'end' }); } } } : {}),
+          ...(m.play ? { play: { scenes: m.play.scenes, ...(m.play.scene ? { scene: m.play.scene } : {}), standing: () => standing!, onStanding: (on) => hear(standings, on), begin: () => { channel.post({ kind: 'begin' }); }, end: () => { channel.post({ kind: 'end' }); }, questions: () => ask<Guess[]>({ kind: 'questions' }), xray: () => ask<Xray>({ kind: 'xray' }), traced: (id) => ask<Traced>({ kind: 'traced', id }) } } : {}),
         });
       } else {
         const waiting = asked.get(m.ask);

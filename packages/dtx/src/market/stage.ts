@@ -1,4 +1,4 @@
-import { tickAt, type Tick } from '@nepenthe/market-core';
+import { DAY_TICKS, tickAt, type Tick } from '@nepenthe/market-core';
 import type { Paise } from '../contract/feed.ts';
 import type { SceneNow, Standing } from '../contract/play.ts';
 import type { SimBroker } from './broker.ts';
@@ -8,14 +8,14 @@ import type { DayTime } from './time.ts';
 /** Ticks between two looks at the account while it holds anything. They fall on the same ticks however the day is run, so a replay ends where the session did. */
 const LOOKS = 5;
 
-/** One session from its beginning to its end: a scene, or a day of free play that ends when the visitor says so. It keeps the score, and never touches the market. */
+/** One session from its beginning to its end: a scene, or a day of free play that ends with the day, or when the visitor says so. It keeps the score, and never touches the market. */
 export class Session {
   state: Standing['state'];
   readonly scene: Scene | undefined;
   readonly take: Take | undefined;
   private readonly broker: SimBroker;
   private readonly start: Paise;
-  private readonly from: Tick;
+  readonly from: Tick;
   private readonly to: Tick;
   private score: Paise = 0;
   private deepest: Paise = 0;
@@ -27,7 +27,7 @@ export class Session {
     this.scene = scene;
     this.take = take;
     this.from = scene ? tickAt(scene.from) : 0;
-    this.to = scene ? tickAt(scene.to) : Infinity;
+    this.to = scene ? tickAt(scene.to) : DAY_TICKS;
     this.state = scene ? 'setting' : 'on';
   }
 
@@ -39,9 +39,9 @@ export class Session {
   /** Told after every stretch the market has run. */
   look(tick: Tick): void {
     if (this.state === 'setting' && tick >= this.from) this.state = 'ready';
-    if (this.state !== 'on' || !this.scene || (tick % LOOKS && tick < this.to)) return;
+    if (this.state !== 'on' || (tick < this.to && (!this.scene || tick % LOOKS))) return;
     this.count();
-    if (this.scene.loss && this.score <= -this.scene.loss * 100) this.end('loss'); else if (tick >= this.to) this.end('time');
+    if (this.scene?.loss && this.score <= -this.scene.loss * 100) this.end('loss'); else if (tick >= this.to) this.end('time');
   }
   begin(): void { if (this.state === 'ready') this.state = 'on'; }
   end(why: NonNullable<Standing['ended']>): void { if (this.state !== 'on') return; this.count(); this.state = 'over'; this.ended = why; }

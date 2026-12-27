@@ -1,4 +1,5 @@
 import type { Paise, Time } from './feed.ts';
+import type { Question, Traced, Xray } from './xray.ts';
 
 /** A scene as it is told of before it is played. Nothing here says what will happen in it. */
 export interface SceneBrief {
@@ -40,6 +41,8 @@ export interface Standing {
   ended?: 'time' | 'loss' | 'left';
   /** What was really going on. Nobody is told before the end. */
   reveal?: readonly string[];
+  /** How much of the X-ray is ready, from 0 to 1, once the session has ended. */
+  measured?: number;
 }
 
 /** What a market offers to do besides trading it. */
@@ -53,4 +56,8 @@ export interface Play {
   begin(): void;
   /** Ends it before its time. */
   end(): void;
+  /** What the session was really like. Each of these is refused until it has ended. The questions come first, and `xray` answers once it is measured. */
+  questions(): Promise<Question[]>;
+  xray(): Promise<Xray>;
+  traced(id: string): Promise<Traced>;
 }

@@ -11,12 +11,18 @@ import type { Tick, Ticker, Way } from './units.ts';
  * leads to it, so a desk that wants the truth has to ask for it by name, and can keep a rule about who does.
  */
 
-/** What kind of trader somebody is. An insider is a regular trader who acts on a line before it prints, and sells out after. */
-export const KINDS = ['you', 'maker', 'regular', 'insider', 'value', 'trend'] as const;
+/** What kind of trader somebody is. An early one is a regular trader who acts on a line before it prints, and sells out after. */
+export const KINDS = ['you', 'maker', 'regular', 'early', 'value', 'trend'] as const;
 export type Kind = (typeof KINDS)[number];
 
-/** Whoever took the other side of a fill, and the line they knew of when they were an insider. */
-export interface Met { kind: Exclude<Kind, 'you'>; line?: number }
+/** Whoever took the other side of a fill. */
+export interface Met {
+  kind: Exclude<Kind, 'you'>;
+  /** The line they knew of, when they were early. */
+  line?: number;
+  /** The visitor arrived and they were waiting, and not the other way round. In an auction nobody arrives. */
+  came: boolean;
+}
 
 /** A line of the wire, or one that only went round among traders, and what was behind it. */
 export interface Told {
@@ -46,7 +52,7 @@ export interface Xray {
   flow(ticker: Ticker, from: Tick, to: Tick): Record<Kind, number>;
 }
 
-/** One insider's trade: who they are, and how much of it is still to be sold. */
+/** What one trader does ahead of a line: who they are, and how much of it is still to be sold. */
 interface Inside { line: number; owner: number; way: Way; from: Tick; until: Tick; leaves: Tick; held: number }
 
 export function xray(market: Market): Xray {
@@ -58,11 +64,11 @@ export function xray(market: Market): Xray {
     for (const [kind, count] of [['maker', crowd!.makers.count], ['regular', crowd!.noise.count], ['value', crowd!.believers.count]] as const) { if (place < count) return kind; place -= count; }
     return 'trend';
   };
-  /** The insiders of one company. They are told apart from the regular traders they are among by when and which way they arrive. */
+  /** The early traders of one company. They are told apart from the regular ones they are among by when and which way they arrive. */
   const insiders = (instrument: number): Inside[] => state.news.lines.flatMap((l) => (l.ticker !== instrument || !l.early || l.way === 0 ? [] : [{
     line: l.id, owner: state.ledger.firstOf(instrument) + crowd!.makers.count + l.early.who % crowd!.noise.count, way: l.way, from: l.early.from, until: l.tick, leaves: l.early.leaves, held: 0,
   }]));
-  /** Goes through a company's trades in order, with the insider who arrived for each when it was one. An insider's sales are known only from what they bought, so it always starts before any of them did. */
+  /** Goes through a company's trades in order, with the early trader who arrived for each when it was one. What they sell again is known only from what they had, so it always starts before any of them did. */
   const each = (instrument: number, from: Tick, to: Tick, on: (t: Traded, insider: Inside | undefined) => void): Inside[] => {
     const tape = state.tapes[instrument]!, inside = insiders(instrument), { every } = NEWS.leaks;
     for (let i = tape.since(Math.min(from, ...inside.map((x) => x.from))); i < tape.length; i++) {
@@ -85,8 +91,8 @@ export function xray(market: Market): Xray {
           const mine: Met[] = queue = [], i = state.indexOf(ticker);
           each(i, 0, Infinity, (t, x) => {
             if (t.buyer !== 0 && t.seller !== 0) return;
-            const kind = kindOf(i, t.buyer === 0 ? t.seller : t.buyer) as Met['kind'];
-            mine.push(x ? { kind: 'insider', line: x.line } : { kind });
+            const kind = kindOf(i, t.buyer === 0 ? t.seller : t.buyer) as Met['kind'], came = t.way !== 0 && (t.way === 1) === (t.buyer === 0);
+            mine.push(x ? { kind: 'early', line: x.line, came } : { kind, came });
           });
           queues.set(ticker, queue);
         }
@@ -104,8 +110,8 @@ export function xray(market: Market): Xray {
     flow(ticker, from, to) {
       const i = state.indexOf(ticker), out = Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<Kind, number>;
       each(i, from, to, (t, x) => {
-        out[x && t.way === 1 ? 'insider' : kindOf(i, t.buyer)] += t.qty;
-        out[x && t.way === -1 ? 'insider' : kindOf(i, t.seller)] -= t.qty;
+        out[x && t.way === 1 ? 'early' : kindOf(i, t.buyer)] += t.qty;
+        out[x && t.way === -1 ? 'early' : kindOf(i, t.seller)] -= t.qty;
       });
       return out;
     },

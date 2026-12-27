@@ -16,7 +16,10 @@ export type Question =
   | { kind: 'note' }
   | { kind: 'traded'; id: string }
   | { kind: 'prints'; id: string; from: Time; to: Time }
-  | { kind: 'candles'; id: string; interval: Interval; from: Time; to: Time };
+  | { kind: 'candles'; id: string; interval: Interval; from: Time; to: Time }
+  | { kind: 'questions' }
+  | { kind: 'xray' }
+  | { kind: 'traced'; id: string };
 export type ToMarket =
   | { kind: 'hello' }
   | { kind: 'ask'; ask: number; question: Question }

@@ -20,7 +20,7 @@ test('the holdings of all kinds of trader come to nothing at every tick, and agr
     SOME.forEach((ticker) => {
       const i = m.view.instruments.findIndex((x) => x.id === ticker), by = flow(ticker, 0, at), count = (from: number, many: number) => shares[i]!.slice(64 + from, 64 + from + many).reduce((a, b) => a + b, 0);
       assert.equal(KINDS.reduce((a, k) => a + by[k], 0), 0, `${ticker} at ${at}`);
-      assert.deepEqual([by.you, by.maker, by.regular + by.insider, by.value, by.trend], [shares[i]![0], count(0, 3), count(3, 18), count(21, 12), count(33, 6)]);
+      assert.deepEqual([by.you, by.maker, by.regular + by.early, by.value, by.trend], [shares[i]![0], count(0, 3), count(3, 18), count(21, 12), count(33, 6)]);
     });
   }
   // Any stretch comes to nothing too, and two that meet add up to the whole.
@@ -41,8 +41,9 @@ test('it knows who took the other side of each fill, and says when they were in 
   const { met, lines } = xray(m), fills = m.view.fills(0), all = met(), tape = m.view.trades('RELIANCE', 0).filter((t) => t.buyer === 0 || t.seller === 0);
   assert.equal(all.length, fills.length);
   assert.equal(tape.length, fills.length);
-  assert.ok(all.some((x) => x.kind === 'insider' && x.line === STAGED) && all.some((x) => x.kind !== 'insider'), JSON.stringify(all));
-  all.forEach((x, i) => { if (x.kind === 'insider') assert.ok(fills[i]!.tick >= at - 600 && fills[i]!.tick < at + 1200 && (fills[i]!.side === 'sell') === (fills[i]!.tick < at)); else assert.equal(x.line, undefined); });
+  assert.ok(all.some((x) => x.kind === 'early' && x.line === STAGED) && all.some((x) => x.kind !== 'early'), JSON.stringify(all));
+  assert.ok(all.every((x, i) => x.came === (fills[i]!.side === 'buy')));
+  all.forEach((x, i) => { if (x.kind === 'early') assert.ok(fills[i]!.tick >= at - 600 && fills[i]!.tick < at + 1200 && (fills[i]!.side === 'sell') === (fills[i]!.tick < at)); else assert.equal(x.line, undefined); });
   const told = lines().filter((l) => l.id >= STAGED), [true1, false1, quiet] = told;
   assert.equal(told.length, 3);
   assert.ok(true1!.true === true && true1!.moves > 0.005 && true1!.early!.qty > 1000 && true1!.early!.from === at - 600);

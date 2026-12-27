@@ -403,11 +403,11 @@ async function world(kind: 'gpu' | 'cpu'): Promise<void> {
     await friend.click('#race'); await friend.waitForFunction(() => room.race?.race.over, undefined, { timeout: PATIENCE }); const there = await friend.evaluate(() => room.race!.race.distances());
     say(reads === 'Your own: food 32, 1.5× as heavy, a fall ends its run, not all muscles whole' && JSON.stringify(there) === JSON.stringify(ran), `a link brings its world along, "${reads}", and the race under it is the same to the bit`); await friend.close(); await page.click('#back');
 
-    // One shove changes the walk in front and nothing that is learned.
-    await page.click('#play'); await page.click('#follow'); await page.waitForFunction(() => room.lesson!.showing!.at < 600 && room.walker.brain, undefined, { timeout: PATIENCE });
+    // One shove changes the walk in front and nothing that is learned. A creature that lies where it fell can't be shoved.
+    await page.click('#play'); await page.click('#follow'); await page.waitForFunction(() => room.lesson!.showing!.at < 600 && room.walker.brain && room.walker.state.at(-2) === 0, undefined, { timeout: PATIENCE });
     const speeds = await page.evaluate(() => { const speed = () => { let sum = 0; for (let p = 0; p < 11; p++) sum += room.walker.state[4 * p + 2]!; return sum / 11; }, before = speed(); (room.lesson as { proven: unknown }).proven = null; document.querySelector<HTMLButtonElement>('#shove')!.click(); return [before, speed()]; });
     await page.waitForFunction(() => room.lesson!.proven !== null, undefined, { timeout: PATIENCE }); const after = await page.evaluate(() => room.lesson!.proven!);
-    say(speeds[1]! > speeds[0]! + 0.2 && after.same, 'the creature that is followed can be shoved, and the test around it scores what it scored before'); await page.click('#back');
+    say(speeds[1]! > speeds[0]! + 0.2 && after.same, `the creature that is followed can be shoved, from a speed of ${speeds.map((v) => v.toFixed(2)).join(' to ')}, and the test around it ${after.same ? 'scores what it scored before' : 'scores something else'}`); await page.click('#back');
 
     // From nothing in the same world, and then in the setting of an animal. The curve before stays in sight.
     const walked = await page.evaluate(() => room.lesson!.curve.length); await page.click('#anew'); await page.waitForFunction(() => room.lesson!.curve.length === 2, undefined, { timeout: PATIENCE });

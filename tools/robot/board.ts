@@ -88,7 +88,7 @@ async function rowsFor(taught: NonNullable<Run['taught']>): Promise<string> {
   if (existsSync(out)) return out;
   const files: string[] = [], made = async (name: string, ...args: string[]) => { const file = join(folder, name); if (!existsSync(file)) { await node('make-demos.ts', '--out', `${file}.part`, ...args); renameSync(`${file}.part`, file); } files.push(file); };
   await made(`shown-${taught === 'the lesson' ? LESSON.shown : taught}.jsonl`, '--many', String(taught === 'the lesson' ? LESSON.shown : taught));
-  if (taught === 'the lesson') for (const [i, c] of LESSON.corrected.entries()) await made(`corrected-${i + 1}.jsonl`, '--many', String(c.many), '--from', String(c.from), '--lessons', c.lessons, '--carries', String(c.carries), ...(c.drops ? ['--drops'] : []), '--learner', join(ROOM, 'train', 'learners', `${c.learner}.rsw`));
+  if (taught === 'the lesson') for (const [i, c] of LESSON.corrected.entries()) await made(`corrected-${i + 1}.jsonl`, '--many', String(c.many), '--from', String(c.from), '--lessons', c.lessons, '--carries', String(c.carries), ...(c.drops ? ['--drops'] : []), ...(c.walls ? ['--walls'] : []), '--learner', join(ROOM, 'train', 'learners', `${c.learner}.rsw`));
   await node('demos-to-rows.ts', '--out', `${out}.part`, ...files); renameSync(`${out}.part`, out);
   return out;
 }

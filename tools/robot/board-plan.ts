@@ -20,8 +20,8 @@ export interface Run {
   questions: Question[];
 }
 
-/** One round of putting right: whose hand the planner takes, on which layouts and lessons, how many moves of a plan the learner carries out, and whether a tumbler comes down on the way. The learners are kept in `train/learners`. */
-export interface Correction { learner: 'first' | 'second' | 'third' | 'fourth' | 'fifth'; many: number; from: number; lessons: string; carries: number; drops?: true }
+/** One round of putting right: whose hand the planner takes, on which layouts and lessons, how many moves of a plan the learner carries out, whether a tumbler comes down on the way, and whether the planner also steps in before something is driven against a wall. The learners are kept in `train/learners`. */
+export interface Correction { learner: 'first' | 'second' | 'third' | 'fourth' | 'fifth' | 'sixth'; many: number; from: number; lessons: string; carries: number; drops?: true; walls?: true }
 /** The room's own lesson: what the planner showed, and then what it put right in the learners' hands. */
 export const LESSON: { shown: number; corrected: readonly Correction[] } = {
   shown: 1600,
@@ -30,10 +30,12 @@ export const LESSON: { shown: number; corrected: readonly Correction[] } = {
     { learner: 'second', many: 1600, from: 6600, lessons: 'ABCD', carries: 8 },
     { learner: 'third', many: 1600, from: 3000, lessons: 'D', carries: 8 },
     { learner: 'fourth', many: 1600, from: 0, lessons: 'C', carries: 4, drops: true },
+    { learner: 'fifth', many: 3200, from: 80000, lessons: 'CD', carries: 4, drops: true, walls: true },
+    { learner: 'sixth', many: 3200, from: 90000, lessons: 'CD', carries: 1, drops: true, walls: true },
   ],
 };
 /** Steps of training, for the room's own lesson and for the row that counts demonstrations, and how many rows each step sees. */
-export const TRAINING = { lesson: 60000, count: 20000, batch: 512, near: 16 } as const;
+export const TRAINING = { lesson: 120000, count: 20000, batch: 512, near: 16 } as const;
 /** When a tumbler comes down in the way, on a table without one. */
 export const DROP = 20;
 export const SEEDS = 5, COUNTS = [50, 100, 200, 400, 800, 1600, 3200] as const, COMMITS = [1, 2, 4, 8, 16] as const;

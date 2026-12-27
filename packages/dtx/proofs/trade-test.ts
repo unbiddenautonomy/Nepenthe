@@ -70,7 +70,8 @@ async function ladder(): Promise<void> {
   want('every price is a row, a tick apart, around the last trade', steps.every((p, i) => !i || Math.abs(steps[i - 1]! - p - 0.1) < 0.001) && lastAt > 3 && lastAt < steps.length - 3, `${steps.length} rows, the last at ${lastAt}`);
   want('it shows what waits and what has traded', await lad.locator('.size.bid').evaluateAll((all) => all.filter((e) => e.textContent).length) > 2 && await lad.locator('.traded').evaluateAll((all) => all.filter((e) => e.textContent).length) > 6);
   await page.keyboard.press('Space');
-  const low = lastAt + 2, px = (await price(low))!; await rows.nth(low).locator('.bid').click(); await beat(page);
+  // Low enough that the price does not come to it while the order is on its way.
+  const deep = Math.min(9, steps.length - lastAt - 4), low = lastAt + deep, px = (await price(low))!; await rows.nth(low).locator('.bid').click(); await beat(page);
   want('a press on the bid side writes a limit there, and sends nothing', (await sends(page).textContent())!.includes(`Buy 100 at ${px}`) && await lad.locator('.chip').count() === 0, `${await sends(page).textContent()}`);
   await page.keyboard.press('Enter'); await page.keyboard.press('.'); await page.keyboard.press('.');
   want('once it is sent it stands in its row', await comes(page, async () => await at(px).locator('.chip').count() === 1));
@@ -86,11 +87,11 @@ async function ladder(): Promise<void> {
   await lad.locator('.row:has(.chip) .chip button').click(); await page.keyboard.press('.'); await page.keyboard.press('.');
   want('its cross takes an order away', await comes(page, async () => await lad.locator('.chip').count() === 0));
   await page.getByRole('button', { name: 'Centre on the last price' }).click();
-  await beat(page); const under = await rows.evaluateAll((all) => all.findIndex((r) => r.hasAttribute('data-last'))) + 3, cheap = await price(under); await lad.getByRole('radio', { name: 'Sends' }).click(); await beat(page); await rows.nth(under).locator('.bid').click(); await page.keyboard.press('.'); await page.keyboard.press('.');
+  await beat(page); const under = await rows.evaluateAll((all) => all.findIndex((r) => r.hasAttribute('data-last'))) + deep, cheap = await price(under); await lad.getByRole('radio', { name: 'Sends' }).click(); await beat(page); await rows.nth(under).locator('.bid').click(); await page.keyboard.press('.'); await page.keyboard.press('.');
   want('a press sends at once when that is asked for', await comes(page, async () => await lad.locator('.chip').count() === 1), `${cheap}: ${await said(page)}`);
   await picture(page, 'ladder');
-  await lad.locator('.list').focus(); await page.keyboard.press('Control+z'); await beat(page);
-  want('and undo turns that off without touching the order', await lad.getByRole('radio', { name: 'Fills the ticket' }).getAttribute('aria-checked') === 'true' && await lad.locator('.chip').count() === 1);
+  await lad.locator('.list').focus(); await page.keyboard.press('Control+z');
+  want('and undo turns that off without touching the order', await comes(page, async () => await lad.getByRole('radio', { name: 'Fills the ticket' }).getAttribute('aria-checked') === 'true' && await lad.locator('.chip').count() === 1));
   await page.context().close();
 }
 

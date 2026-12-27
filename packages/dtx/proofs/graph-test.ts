@@ -30,8 +30,12 @@ const frames = async (page: Page) => { await page.evaluate(() => new Promise((do
 /** Several desks start at once here, on a machine with few cores, so the start alone may take its time. */
 const ready = async (page: Page) => {
   await page.locator('.legend').first().waitFor({ state: 'attached', timeout: 40_000 });
-  // The chart takes its dates and its heights on its first frames, which come late when the machine is busy. It is measured once it has stood still through four looks with frames between them.
+  await still(page);
+};
+/** The chart takes its dates and its heights some frames after they are asked for, and those come late when the machine is busy. It is measured once it has stood still through four looks with frames between them. */
+const still = async (page: Page): Promise<Look> => {
   for (let was = '', same = 0, i = 0; same < 4 && i < 200; i++) { await frames(page); const is = await stands(page).then((s) => JSON.stringify(s), () => `not yet ${i}`); same = is === was ? same + 1 : 0; was = is; }
+  return stands(page);
 };
 const id = (page: Page) => page.evaluate(() => (document.querySelector('.body.chart')?.id ?? 'body-pocket-chart').slice(5));
 /** Where the candles stand: the dates in view, the place of two prices and of two bars, all in fractions of a pixel. */
@@ -42,7 +46,7 @@ const stands = async (page: Page, pane?: string): Promise<Look> => page.evaluate
 const apart = (a: Look, b: Look) => Math.max(...(Object.keys(a) as (keyof Look)[]).map((k) => Math.abs(a[k] - b[k])));
 const which = (a: Look, b: Look) => (Object.keys(a) as (keyof Look)[]).filter((k) => Math.abs(a[k] - b[k]) > 0.01).map((k) => `${k} ${a[k].toFixed(2)}>${b[k].toFixed(2)}`).join(" ");
 /** Whether something comes to be so. A slow machine draws a change some frames after the click. */
-const comes = async (so: () => Promise<boolean>): Promise<boolean> => { for (const end = Date.now() + 3000; Date.now() < end;) { if (await so()) return true; await new Promise((r) => setTimeout(r, 50)); } return so(); };
+const comes = async (so: () => Promise<boolean>): Promise<boolean> => { for (const end = Date.now() + 6000; Date.now() < end;) { if (await so()) return true; await new Promise((r) => setTimeout(r, 50)); } return so(); };
 const kept = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('graph')!) as { arranged: { drawings: Record<string, Drawing[]>; studies: Record<string, { of: string; with?: number[] }[]>; lenses: { name: string }[] } });
 const drawings = async (page: Page) => (await kept(page)).arranged.drawings['RELIANCE'] ?? [];
 const plot = async (page: Page) => (await page.locator('.canvas:visible').first().boundingBox())!;
@@ -66,7 +70,7 @@ async function lenses(): Promise<void> {
   // A view of the visitor's own, neither the first nor the last there is.
   await page.mouse.move(box.x + 300, box.y + 200); await page.mouse.down(); await page.mouse.move(box.x + 420, box.y + 200, { steps: 5 }); await page.mouse.up();
   await page.mouse.wheel(0, -240); await page.waitForTimeout(150); await page.mouse.move(box.x + 260, box.y + 180); await page.waitForTimeout(150);
-  const before = await stands(page), drawn = JSON.stringify(await drawings(page)), under = () => page.locator('.legend .ohlc b').first().textContent(), hair = await under(), far: string[] = [], seen: string[] = [];
+  const before = await still(page), drawn = JSON.stringify(await drawings(page)), under = () => page.locator('.legend .ohlc b').first().textContent(), hair = await under(), far: string[] = [], seen: string[] = [];
   for (let i = 1; i <= LENSES.length; i++) {
     await page.keyboard.press(']'); await page.waitForTimeout(120);
     const lens = await page.locator('[data-menu=lens] b').textContent() ?? '', now = await stands(page);
@@ -107,7 +111,7 @@ async function studies(): Promise<void> {
 }
 
 async function shapes(): Promise<void> {
-  const page = await open(), pane = await id(page), before = await stands(page), wrong: string[] = [];
+  const page = await open(), pane = await id(page), before = await still(page), wrong: string[] = [];
   for (const type of TYPES) {
     await page.locator('[data-menu=type]').click(); await page.getByRole('menuitemradio', { name: type, exact: true }).click(); // Heikin-Ashi may reach a little further than the bars it is made of, and lines leave out the highs and lows, so the scale is theirs to set.
     if (!await comes(async () => { const now = await stands(page); return Math.abs(now.first - before.first) + Math.abs(now.last - before.last) + Math.abs(now.from - before.from) <= 0.01; })) wrong.push(type);
@@ -194,8 +198,8 @@ async function orders(): Promise<void> {
   want('a drag changes the price of the order itself', order!.request.price! < Math.round(typed * 100) && order!.request.price! % 10 === 0 && ['open', 'sent'].includes(order!.state), `${typed} to ${order!.request.price! / 100}, ${order!.state}`);
   await working.focus(); await page.keyboard.press('ArrowUp'); await page.waitForTimeout(80); await step(2); await page.waitForTimeout(120);
   want('an arrow key moves it one tick', (await account()).orders[0]!.request.price === order!.request.price! + 10);
-  await working.getByRole('button').click(); await step(2); await page.waitForTimeout(150);
-  want('and its cross cancels it', (await account()).orders[0]!.state === 'cancelled' && await working.count() === 0, `${(await account()).orders[0]!.state}, ${await working.count()} on the chart`);
+  await working.getByRole('button').click(); await step(2);
+  want('and its cross cancels it', await comes(async () => (await account()).orders[0]!.state === 'cancelled' && await working.count() === 0), `${(await account()).orders[0]!.state}, ${await working.count()} on the chart`);
   await page.keyboard.press('/'); await page.keyboard.type('B RELIANCE 200'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await page.waitForTimeout(80); await step(3); await page.waitForTimeout(200);
   want('what is held stands at its average, with what it has made', (await page.locator('.level[data-kind=held]').textContent())?.startsWith('Long 200') === true, await page.locator('.level[data-kind=held]').textContent().catch(() => '') ?? '');
   await draw(page, 'Plan a trade', [[300, 260], [360, 300]]); await page.getByRole('button', { name: 'Write the order' }).click(); await page.waitForTimeout(100);
@@ -216,7 +220,8 @@ async function signs(): Promise<void> {
   await page.getByRole('button', { name: 'Take them off this chart' }).click(); const gone = await left(0); await page.keyboard.press('Escape'); await page.locator('.panel.vital').waitFor({ state: 'detached' });
   await page.keyboard.press('/'); await page.keyboard.type('VITAL'); await page.keyboard.press('Enter'); await page.getByRole('button', { name: 'Keep them over this chart' }).click(); const again = await left(1); if (await page.locator('.panel.vital').count()) await page.keyboard.press('Escape');
   want('they can be taken off a chart and put back', gone && again && await over.count() === 1);
-  await page.locator('.row .name[data-id=ITC], .name[data-id=ITC]').first().hover(); await page.keyboard.down('Alt'); await page.locator('.peek .sign').first().waitFor(); await page.waitForTimeout(600);
+  await page.locator('.row .name[data-id=ITC], .name[data-id=ITC]').first().hover(); await page.keyboard.down('Alt'); await page.locator('.peek .sign').first().waitFor();
+  await comes(async () => !(await page.locator('.peek .sign b').allTextContents()).slice(0, 4).includes('…')); await page.waitForTimeout(100);
   const peek = await page.locator('.peek .sign b').allTextContents(), box = (await page.locator('.peek').boundingBox())!;
   want('the Peek card has them too, and stays on the screen', peek.length === 6 && !peek.slice(0, 4).includes('…') && box.y >= 0 && box.y + box.height <= 900, `${peek.join(', ')}, ${Math.round(box.height)} px tall`);
   await page.keyboard.up('Alt'); await page.keyboard.press('2'); await page.waitForTimeout(500);

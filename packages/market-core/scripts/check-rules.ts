@@ -23,7 +23,9 @@ const WHEN = /^(\d\d:\d\d|\d{4}-\d\d(-\d\d)?)$/;
 /** Files that hold or hand out hidden state, and the only files in src that may import each. */
 const HIDDEN: Record<string, string[]> = {
   'hidden.ts': ['ghost.ts', 'day-writer.ts'],
-  'internal.ts': ['hidden.ts', 'day.ts', 'ghost.ts'],
+  'internal.ts': ['hidden.ts', 'day.ts', 'ghost.ts', 'xray.ts'],
+  // The truth has an entry of its own, so whoever wants it asks for it by name, and nobody comes upon it.
+  'xray.ts': [],
 };
 /** Folders that see only what a visitor sees, and what they may import from the rest of the package. */
 const PUBLIC_ONLY = ['signals/', 'models/', 'strategies/'];

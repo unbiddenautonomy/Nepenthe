@@ -22,7 +22,7 @@ controls: [creature, floor, swarm]
 back:
   runs_on: Your GPU, or your processor where there is none. Nothing leaves the device
   monthly_cost_usd: 0
-  tests: 71
+  tests: 72
   notes: >-
     Each generation on screen is worked out twice, once to learn from and once to be watched, and both must score the same to the last bit.
     Its Board holds 720 recorded runs, 20 for every result. They say that simple random search goes further than the method the room teaches with.

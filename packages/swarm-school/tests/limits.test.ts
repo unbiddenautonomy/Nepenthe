@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { BAR_GROUPS, BAR_SEEDS, BARS } from '../board/bars.ts';
+import { SEEDS } from '../board/plan.ts';
 import { frameOf, type Body, type Frame } from '../core/body.ts';
 import { firstBrain } from '../core/brain.ts';
 import { gaitOf, pushOf } from '../core/gait.ts';
@@ -7,10 +9,10 @@ import { groundOf } from '../core/ground.ts';
 import { train } from '../core/run.ts';
 import { MARK, marksAt, PLACE, rest, runnerFor, score, stateSize, STEP } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
-import { endsOf, FREE, isFree, SHOVE, shovesOf, worldOf, type Limits, type World } from '../core/world.ts';
+import { endsOf, FREE, isFree, SHOVE, shovesOf, STOPS, worldOf, type Limits, type World } from '../core/world.ts';
 import { CpuEngine } from '../twin/engine.ts';
 import { houseRacer } from '../zoo/champions.ts';
-import { house } from '../zoo/house.ts';
+import { house, likeAnAnimal } from '../zoo/house.ts';
 
 const flat = groundOf({ kind: 'flat' }), { episode, dt } = SPEC.world, dog = house[0]!, champion = houseRacer(dog).brain;
 const under = (some: Partial<Limits>, pull: Float32Array | null = null): World => worldOf(flat, { ...FREE, ...some }, pull);
@@ -90,5 +92,14 @@ test('a change in the middle of a run holds from its generation on, and the lear
   for (const g of [3, 4, 6]) {
     const again = await train(new CpuEngine(), setup, { generations: g, changes: [heavy], from: { generation: g - 1, middle: kept.get(g - 1)! } });
     assert.deepEqual(again.generations, [changed.generations[g - 1]], `generation ${g}`);
+  }
+});
+
+test('the plan for the bars has every stop of each creature once, and none of the Board\'s seeds', () => {
+  assert.equal(new Set(BAR_GROUPS.map((g) => g.id)).size, BAR_GROUPS.length); assert.ok(BAR_SEEDS.every((s) => !SEEDS.includes(s)));
+  for (const { id } of house) {
+    const own = likeAnAnimal(id), mine = BAR_GROUPS.filter((g) => g.body.id === id).map((g) => g.limits!), at = (k: 'food' | 'weight' | 'fragility') => mine.filter((l) => (['food', 'weight', 'fragility'] as const).every((other) => other === k || l[other] === own[other])).map((l) => l[k]);
+    assert.ok(STOPS.weight.some((w) => w === own.weight), `the bar stops at the ${id}'s own weight`);
+    assert.deepEqual(new Set(at('food')), new Set(STOPS.food)); assert.deepEqual(new Set(at('fragility')), new Set(STOPS.fragility)); assert.deepEqual(new Set(at('weight')), new Set(BARS.weights));
   }
 });

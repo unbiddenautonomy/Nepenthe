@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isMainThread, parentPort } from 'node:worker_threads';
+import { limitsName } from '../../packages/swarm-school/board/bars.ts';
 import type { BrainKind } from '../../packages/swarm-school/core/brain.ts';
 import type { Method } from '../../packages/swarm-school/core/engine.ts';
 import type { FloorKind } from '../../packages/swarm-school/core/ground.ts';
@@ -20,7 +21,7 @@ import { SPEC } from '../../packages/swarm-school/core/spec.ts';
 import { FREE, type Limits } from '../../packages/swarm-school/core/world.ts';
 import { candidates } from './candidates.ts';
 import { onEveryCore } from './pool.ts';
-import { jobName, limitsName, record, spec, type Job, type RunRecord } from './record.ts';
+import { jobName, record, spec, type Job, type RunRecord } from './record.ts';
 
 /** The zoo's rule: half the swarm walks within 100 generations in at least 18 of 20 seeds. */
 export const QUALIFIES = { seeds: 20, atLeast: 18, within: 100 } as const;

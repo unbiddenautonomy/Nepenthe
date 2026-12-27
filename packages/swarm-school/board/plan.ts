@@ -3,6 +3,7 @@ import type { Body } from '../core/body.ts';
 import type { BrainKind } from '../core/brain.ts';
 import type { Method } from '../core/engine.ts';
 import type { Floor } from '../core/ground.ts';
+import type { Limits } from '../core/world.ts';
 import { house } from '../zoo/house.ts';
 
 export const BOARD = {
@@ -24,6 +25,8 @@ export interface Group {
   untilHalfWalks: boolean;
   /** Also scores the champion on every other floor and with an 8-bit brain, and lets it learn on. */
   floors: boolean;
+  /** What the creatures live under, or nothing for a world without limits. */
+  limits?: Limits;
 }
 const group = (body: Body, method: Method, brain: BrainKind, over: Partial<Group> = {}): Group => {
   const g = { body, method, brain, n: BOARD.n as number, generations: BOARD.generations as number, untilHalfWalks: false, floors: false, ...over };

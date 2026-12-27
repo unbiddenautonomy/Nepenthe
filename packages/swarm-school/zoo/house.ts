@@ -4,6 +4,7 @@
  * because each has a gait of its own that the eye can follow.
  */
 import type { Body } from '../core/body.ts';
+import type { Limits } from '../core/world.ts';
 import { dog } from './dog.ts';
 
 /** `"0-1 1-2"` joins points 0 and 1, then 1 and 2, by muscles. */
@@ -22,3 +23,8 @@ export const house: readonly Body[] = [
   draw('worm', 'Worm', [[0, 0], [3, 0], [6, 0], [9, 0], [12, 0], [1, 2], [4, 3], [8, 3], [11, 2]],
     '0-1 1-2 2-3 3-4 5-6 6-7 7-8 0-5 1-5 1-6 2-6 2-7 3-7 3-8 4-8'),
 ];
+
+/** The weight that suits each creature's strength, from the runs in `board/bars`. No creature gets one for its name. */
+export const WEIGHTS: Readonly<Record<string, number>> = { dog: 48, camel: 24, hopper: 12, stool: 12, tent: 24, worm: 12 };
+/** The room's second setting: some food, a body that a fall ends, and its own weight. A drawn creature starts light. */
+export const likeAnAnimal = (id: string): Limits => ({ food: 8, fragility: 1, weight: WEIGHTS[id] ?? 12, shoves: false });

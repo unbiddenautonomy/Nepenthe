@@ -1,5 +1,6 @@
 # Records Swarm school's Board. It only calls `npm run board`, which runs the same way on a laptop.
-# It starts by hand, or when `board/request.json` changes on a branch. Runs that are already recorded are skipped, here in
+# It starts by hand, or when `board/request.json` changes on a branch. The request may name another `plan`, such as bars.
+# Runs that are already recorded are skipped, here in
 # the repository or in the earlier run of this workflow that the request names under `from`. With `"record": false` it
 # records nothing, and only hands over what that run left.
 # It never pushes. The records come back as one file to download, called board-records, and as text in the join job's log,
@@ -18,11 +19,11 @@ jobs:
   ask:
     runs-on: ubuntu-latest
     timeout-minutes: 3
-    outputs: { from: "${{ steps.read.outputs.from }}", record: "${{ steps.read.outputs.record }}" }
+    outputs: { plan: "${{ steps.read.outputs.plan }}", from: "${{ steps.read.outputs.from }}", record: "${{ steps.read.outputs.record }}" }
     steps:
       - uses: actions/checkout@v4
       - id: read
-        run: jq -r '"from=\(.from // "")", "record=\(.record != false)"' packages/swarm-school/board/request.json >> "$GITHUB_OUTPUT"
+        run: jq -r '"plan=\(.plan // "board")", "from=\(.from // "")", "record=\(.record != false)"' packages/swarm-school/board/request.json >> "$GITHUB_OUTPUT"
   record:
     needs: ask
     if: needs.ask.outputs.record == 'true'
@@ -40,7 +41,7 @@ jobs:
       - uses: actions/download-artifact@v4
         if: needs.ask.outputs.from != ''
         with: { name: board-records, path: "${{ runner.temp }}/records", run-id: "${{ needs.ask.outputs.from }}", github-token: "${{ github.token }}" }
-      - run: npm run board -w @nepenthe/swarm-school -- --part ${{ matrix.part }}/18 --minutes ${{ inputs.minutes || '300' }} --to "$RUNNER_TEMP/records"
+      - run: npm run board -w @nepenthe/swarm-school -- --plan ${{ needs.ask.outputs.plan }} --part ${{ matrix.part }}/18 --minutes ${{ inputs.minutes || '300' }} --to "$RUNNER_TEMP/records"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "part-${{ matrix.part }}", path: "${{ runner.temp }}/records", if-no-files-found: ignore, retention-days: 7 }
@@ -58,7 +59,7 @@ jobs:
         with: { name: board-records, path: "${{ runner.temp }}/parts/earlier", run-id: "${{ needs.ask.outputs.from }}", github-token: "${{ github.token }}" }
       - uses: actions/download-artifact@v4
         with: { pattern: "part-*", path: "${{ runner.temp }}/parts" }
-      - run: mkdir -p "$RUNNER_TEMP/parts" && npm run board -w @nepenthe/swarm-school -- --join "$RUNNER_TEMP/parts" --to "$RUNNER_TEMP/records"
+      - run: mkdir -p "$RUNNER_TEMP/parts" && npm run board -w @nepenthe/swarm-school -- --plan ${{ needs.ask.outputs.plan }} --join "$RUNNER_TEMP/parts" --to "$RUNNER_TEMP/records"
       - uses: actions/upload-artifact@v4
         with: { name: board-records, path: "${{ runner.temp }}/records", retention-days: 30 }
       - run: tar -C "$RUNNER_TEMP/records" --sort=name -cJf - . | base64 -w 4000 | sed 's/^/RECORDS /'

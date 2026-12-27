@@ -9,6 +9,7 @@ import { train } from '../../packages/swarm-school/core/run.ts';
 import { specText } from '../../packages/swarm-school/core/spec.ts';
 import { frameOf } from '../../packages/swarm-school/core/body.ts';
 import { gaitOf } from '../../packages/swarm-school/core/gait.ts';
+import { limitsName } from '../../packages/swarm-school/board/bars.ts';
 import { FREE, worldAt, worldOf, type Laid, type Limits } from '../../packages/swarm-school/core/world.ts';
 import { floorName } from '../../packages/swarm-school/zoo/lesson.ts';
 import { CpuEngine } from '../../packages/swarm-school/twin/engine.ts';
@@ -28,9 +29,6 @@ export interface RunRecord {
   /** Only in a run under limits: what they were, and how its champion moved at the end. */
   limits?: Job['limits']; gait?: { score: number; froude: number; cost: number | null; jolt: number; air: number; dragged: number; tilt: number; steps: number };
 }
-
-/** Limits in a few characters: food, fragility and weight, then an s for shoves. */
-export const limitsName = ({ food, fragility, weight, shoves }: Limits): string => `${food ?? 'endless'}-${fragility}-${weight}${shoves ? '-s' : ''}`;
 
 export const spec = (): string => fingerprint(specText());
 export const jobName = (j: Job): string => [j.body.id, fingerprint(JSON.stringify([j.body.points, j.body.springs])), floorName(j.floor), j.method, j.brain, j.n, j.generations, j.untilHalfWalks ? 'until' : 'full', ...(j.limits ?? []).map((l) => `${l.from}-${limitsName(l)}`), j.seed].join('_');

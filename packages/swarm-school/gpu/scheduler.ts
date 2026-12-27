@@ -126,6 +126,8 @@ export class Lesson {
   #open: (losses: number) => Promise<Pair>; #setup: Setup; #pair: Pair | null = null; #life = 0;
   #generation = 1; #phase: Phase = 'make'; #at = 0; #scores: Float32Array | null = null; #memory = noMemory();
   #checkpoints = new Map<number, Float32Array>(); #floors: Laid[]; #under: Ground | null = null;
+  /** The champion's brain in some of the generations: those on screen, and those that can be rebuilt. */
+  readonly brains = new Map<number, Float32Array>();
   /** The learner's scores for each generation that can be rebuilt, so that a rebuilt one is proven too. */
   #scored = new Map<number, Float32Array>(); #proof: Proof | null = null; #shown = 0;
   #pace = new Pace(); #asked: number | null = null; #unwatched: boolean;
@@ -133,7 +135,7 @@ export class Lesson {
   /** `open` makes both swarms on a new device. It is told how many were lost, and may answer with the twin. */
   constructor(open: (losses: number) => Promise<Pair>, setup: Setup, { unwatched = false, from }: LessonOptions = {}) {
     this.#open = open; this.#setup = setup; this.#floors = [{ from: 1, ground: setup.ground }]; this.#unwatched = unwatched;
-    if (from) { this.curve = [...from.curve]; this.#checkpoints.set(from.curve.length, from.middle); }
+    if (from) { this.curve = [...from.curve]; this.#hold(from.curve.length, from.middle); }
   }
 
   get generation(): number { return this.#generation; }
@@ -196,7 +198,7 @@ export class Lesson {
       const { ground } = this.floorOf(this.#generation);
       if (ground !== this.#under) { learner.setGround(ground); this.#under = ground; }
       this.#send('perturb', learner, n, 1, () => learner.perturb(this.#generation)); learner.reset();
-      if (!this.showing || (this.showing.at >= episode && !this.held)) { replay.take(learner); replay.reset(); this.#show(this.#generation); }
+      if (!this.showing || (this.showing.at >= episode && !this.held)) { replay.take(learner); replay.reset(); this.#show(this.#generation); this.#keep(this.#generation - 1, false); }
       this.#phase = 'run'; this.#at = 0;
       return true;
     }
@@ -225,7 +227,9 @@ export class Lesson {
     to.spent = (ms) => { if (life === this.#life) this.planner.took(work, creatures, steps, planned, ms); };
     go(); to.spent = null;
   }
-  #keep(g: number): void { const life = this.#life; void this.#pair!.learner.middle().then((brain) => { if (life === this.#life) this.#checkpoints.set(g, brain); }, () => {}); }
+  /** Reads the middle brain after g generations, which leads generation g + 1. */
+  #keep(g: number, checkpoint = true): void { const life = this.#life; void this.#pair!.learner.middle().then((brain) => { if (life !== this.#life) return; if (checkpoint) this.#hold(g, brain); else this.brains.set(g + 1, brain); }, () => {}); }
+  #hold(g: number, brain: Float32Array): void { this.#checkpoints.set(g, brain); this.brains.set(g + 1, brain); }
   #show(generation: number): void { this.showing = { generation, at: 0 }; this.#proof = { generation, learner: this.#scored.get(generation) ?? null, replay: null }; this.#pace.again(); }
   #compare({ generation, learner, replay }: Proof): void {
     if (!learner || !replay) return;
@@ -242,9 +246,11 @@ export class Lesson {
     this.planner = new Planner(pair.stepsASecond, pair.budget); this.#shown = this.#unwatched ? 4 : this.planner.shown(this.#setup.n);
     await pair.learner.setup({ ...this.#setup, ground }); await pair.replay.setup({ ...this.#setup, ground, n: this.#shown });
     if (life !== this.#life) { pair.learner.dispose(); pair.replay.dispose(); return; }
-    if (from) pair.learner.setMiddle(this.#checkpoints.get(from)!); else this.#checkpoints.set(0, await pair.learner.middle());
+    if (from) pair.learner.setMiddle(this.#checkpoints.get(from)!); else this.#hold(0, await pair.learner.middle());
     this.#generation = from + 1; this.#phase = 'make'; this.#at = 0; this.#scores = null; this.#proof = null; this.showing = null;
     this.#under = ground; this.curve.length = from; this.#memory = noMemory();
+    // What was learned after the checkpoint is learned again, and not by the same steps.
+    for (const g of this.brains.keys()) if (g > from + 1) this.brains.delete(g);
     if (this.#setup.method === 'random' && from) this.#memory.best = this.curve[from - 1]!.champion;
     this.#pair = pair;
     void pair.lost.then(() => { if (this.#pair !== pair) return; this.#pair = null; this.losses++; this.#begin().catch((e: Error) => { this.trouble = e; this.playing = false; }); });

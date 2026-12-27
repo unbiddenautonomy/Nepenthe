@@ -18,12 +18,14 @@ const { tick, episode } = SPEC.world, { shown, shows } = LESSON;
 export class Recording {
   readonly recorded = true; readonly shown = shown; readonly work = 0;
   readonly stored: StoredLesson; readonly curve: Generation[];
+  /** The champion's brain in each generation that can be shown. */
+  readonly brains: ReadonlyMap<number, Float32Array>;
   showing: Showing | null = null; playing = false; hidden = false; held = false; trouble: Error | null = null;
   proven: { generation: number; same: boolean } | null = null;
   #body: Body; #swarm: Swarm | null; #ground: Ground; #middles: Float32Array[]; #pace = new Pace(); #at = 0; #rested = 0; #busy = false;
 
   constructor(swarm: Swarm, stored: StoredLesson, body: Body, ground: Ground) {
-    this.#swarm = swarm; this.stored = stored; this.#body = body; this.#ground = ground; this.#middles = stored.middles.map(floatsFromText);
+    this.#swarm = swarm; this.stored = stored; this.#body = body; this.#ground = ground; this.#middles = stored.middles.map(floatsFromText); this.brains = new Map(shows.map((g, i) => [g, this.#middles[i]!]));
     this.curve = stored.champion.map((champion, i) => ({ generation: i + 1, champion, median: stored.median[i]!, best: stored.best[i]!, walking: stored.walking[i]! }));
   }
   /** The last generation of the run. */

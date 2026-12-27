@@ -124,6 +124,7 @@ export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: 
       }
       if (after) {
         for (let p = 0, o = home; p < P; p++, o += PLACE) { state[o] = x[p]!; state[o + 1] = y[p]!; state[o + 2] = vx[p]!; state[o + 3] = vy[p]!; }
+        for (let m = 0; m < M; m++) state[slack + m] = pull[m]!;
         after(step, signals);
       }
     }

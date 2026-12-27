@@ -72,10 +72,19 @@
 <svg id="bar" role="img" aria-labelledby="bar-title bar-text" preserveAspectRatio="none"></svg>
 <p id="bar-text"></p>
 </section>
-<section class="plate" aria-labelledby="curve-title">
+<section id="gait" class="plate" aria-labelledby="gait-title">
+<p class="kicker">The champion</p>
+<h2 id="gait-title">The Gait</h2>
+<p id="gait-says"></p>
+<svg id="falls" role="img" preserveAspectRatio="none"></svg>
+<p class="soft ends"><span>Hind feet at the top, fore feet below</span><span>4 seconds</span></p>
+<dl id="gait-facts"></dl>
+</section>
+<section id="so-far" class="plate" aria-labelledby="curve-title">
 <p class="kicker">So far</p>
-<h2 id="curve-title">How far each generation got</h2>
-<svg id="curve" role="img" aria-labelledby="curve-title curve-text" preserveAspectRatio="none"></svg>
+<h2 id="curve-title">What each generation learned</h2>
+<fieldset id="which"><legend class="unseen">Graph</legend></fieldset>
+<div id="graphs"><figure data-graph="distance"><figcaption id="curve-name">Distance, in body lengths</figcaption><svg id="curve" role="img" aria-labelledby="curve-name curve-text" preserveAspectRatio="none"></svg></figure></div>
 <p id="curve-text"></p>
 <p id="past" hidden><label for="time">Replay generation</label> <span id="past-now"></span><input id="time" type="range" min="1" value="1"></p>
 </section>

@@ -4,10 +4,10 @@ Thousands of point-and-spring creatures learn to walk on the visitor's own GPU. 
 
 | Folder | Holds |
 | --- | --- |
-| `core` | The world, the brains, the noise, the floors, the links, the drawing rules, the wobble test and the race, as plain arithmetic. `spec.ts` holds every constant once. `sim.ts` is the reference the shaders are tested against |
+| `core` | The world, the brains, the noise, the floors, the links, the drawing rules, the wobble test, the race and the gait numbers, as plain arithmetic. `spec.ts` holds every constant once. `sim.ts` is the reference the shaders are tested against |
 | `twin` | The same world as an engine on the processor. It records every published number, and it is what a visitor without WebGPU gets, in a thread of its own |
 | `gpu` | The same world as an engine on the GPU, in four programs. `constants.ts` writes their constants from `spec.ts`, and `parity.ts` checks them against the twin. `scheduler.ts` shares each frame between the learner and the replay, on either engine. `field.ts` draws the replay from the GPU's own memory |
-| `room` | The page. `main.ts` runs it, `stage.ts` picks the GPU or the twin, `editor.ts` is the drawing sheet, `race-view.ts` shows a race, `recording.ts` plays a recorded lesson, `board.ts` shows the Board and makes its runs with `trial.ts`, `gallery.ts` replays the exploits, `panels.ts` fills the Card, the Trace and the Ledger, and `solo.ts` follows one creature. The look is the site's: `tokens.css` is a copy of the site's own file, `room.css` adds the few colours that only this room needs, and `look.ts` holds every size and timing |
+| `room` | The page. `main.ts` runs it, `stage.ts` picks the GPU or the twin, `editor.ts` is the drawing sheet, `race-view.ts` shows a race, `recording.ts` plays a recorded lesson, `board.ts` shows the Board and makes its runs with `trial.ts`, `gallery.ts` replays the exploits, `panels.ts` fills the Card, the Trace and the Ledger, `solo.ts` follows one creature, and `gait.ts` shows how the champion moves. The look is the site's: `tokens.css` is a copy of the site's own file, `room.css` adds the few colours that only this room needs, and `look.ts` holds every size and timing |
 | `board` | `plan.ts` lists every run the Board needs, `records` holds one line for each, `stats.ts` turns runs into numbers, `results.json` is what the page shows, and `rows.ts` says it in sentences. `ledger.json` is what the room has cost |
 | `exploits` | Creatures that found a hole in the rules, saved with the rules they broke before the hole was closed |
 | `golden` | Where twelve random creatures end an episode, to the bit. A change to the world's arithmetic fails a check |
@@ -39,6 +39,8 @@ npm run golden -w @nepenthe/swarm-school -- --write # record them again, after a
 A run depends on its settings and its seed alone. The noise for every brain number is a hash of the seed, the generation, the pair and the number's place, so a past generation is rebuilt and never stored.
 
 A visitor draws a body on a grid of 16 by 16 squares. `core/draft.ts` keeps each change inside the rules that every body has to pass, and `core/wobble.ts` drives sixteen copies of the finished body at random for two seconds before it may learn. A body that lives at the speed limit, or that stretches to three times its size, is sent back with its busiest point marked.
+
+`core/gait.ts` measures how a creature moves, by walking its brain once on the twin: its speed for its size, its energy per distance, the jolts to its head, and when each foot is on the ground. A foot is a point that touches the floor when the body stands at rest, so the numbers work for a drawn creature too. They describe a walk and never score it.
 
 A race runs on the twin on every device, with both brains in 8 bits. A link holds the same 8-bit brain and the floor, so it runs the same race to the bit wherever it is opened.
 

@@ -32,7 +32,7 @@ export function guesses(f: Facts): Guess[] {
   // Whether a line that nobody has settled is so is what every trader goes home wondering.
   const open = printed.findLast((l) => l.source !== 'notices' && !(l.story !== undefined && settled.has(l.story)));
   if (open) add('true', `At ${hour(f.at(open.tick))} ${open.source === 'wire' ? 'the newswire' : 'talk'} said: “${f.says(open.id) ?? `a story about {${open.ticker}}`}” Was it true?`, ['It was true', 'It was made up'], open.true ? 0 : 1,
-    open.true ? `It was true, and moved what {${open.ticker}} was worth by ${share(open.moves)}.` : `Nothing was behind it, so {${open.ticker}} was worth what it was before.`);
+    open.true ? `It moved what {${open.ticker}} was worth by ${share(open.moves)}.` : `Nothing was behind it, so {${open.ticker}} was worth what it was before.`);
 
   const first = printed.find((l) => l !== open);
   if (first) add('early', `Did anybody trade {${first.ticker}} ahead of the ${hour(f.at(first.tick))} headline?`, ['Somebody knew', 'Nobody did'], first.early ? 0 : 1,
@@ -40,7 +40,7 @@ export function guesses(f: Facts): Guess[] {
 
   if (front !== undefined) {
     const net = f.net(front), most = OTHERS.reduce((a, k) => (Math.abs(net[k]) > Math.abs(net[a]) ? k : a), 'maker' as Other), sold = net[most] < 0, options = [...OTHERS].sort((a, b) => Math.abs(net[b]) - Math.abs(net[a])).slice(0, 4).sort((a, b) => OTHERS.indexOf(a) - OTHERS.indexOf(b));
-    if (net[most]) add('large', `Who was the large ${sold ? 'seller' : 'buyer'} of {${front}}?`, options.map((k) => KINDS[k].name), options.indexOf(most), `${KINDS[most].name} ${sold ? 'sold' : 'bought'} ${count(Math.abs(net[most]))} more than they ${sold ? 'bought' : 'sold'}.`);
+    if (net[most]) add('large', `Who was the large ${sold ? 'seller' : 'buyer'} of {${front}}?`, options.map((k) => KINDS[k].name), options.indexOf(most), `They ${sold ? 'sold' : 'bought'} ${count(Math.abs(net[most]))} more than they ${sold ? 'bought' : 'sold'}.`);
   }
   if (front !== undefined) {
     const { px, worth, was } = f.ends(front), gap = px / worth - 1, moved = worth / was - 1;

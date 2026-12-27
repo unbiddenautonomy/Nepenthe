@@ -60,6 +60,9 @@ jobs:
       - name: Scenes, played to the same score here and in the page
         if: ${{ !cancelled() }}
         run: npm run scene-test -w @nepenthe/dtx -- ${{ matrix.engine }}
+      - name: The questions, the X-ray and the scorecard after a session
+        if: ${{ !cancelled() }}
+        run: npm run debrief-test -w @nepenthe/dtx -- ${{ matrix.engine }}
       - name: The desk's own chart, its lenses, studies, drawings, orders and vital signs
         if: ${{ !cancelled() }}
         run: npm run graph-test -w @nepenthe/dtx -- ${{ matrix.engine }}

@@ -24,7 +24,7 @@ export function sceneShelf(shelf: Shelf, { names }: Pick<SceneNow, 'names'>): Sh
       return JSON.stringify(now);
     },
     write(text) {
-      const now = read(text, first), mine = kept(), after: Saved = { ...mine, won: now.won, arranged: { ...now.arranged, drawings: mine.arranged.drawings, lists: now.arranged.lists.filter((l) => l.name !== SCENE_LIST) } };
+      const now = read(text, first), mine = kept(), after: Saved = { ...mine, won: now.won, calls: now.calls, arranged: { ...now.arranged, drawings: mine.arranged.drawings, lists: now.arranged.lists.filter((l) => l.name !== SCENE_LIST) } };
       shelf.write(JSON.stringify(after));
     },
   };

@@ -16,7 +16,8 @@ import { KeyFor, KeyList } from './keys.tsx';
 import { LookPanel } from './look.tsx';
 import { Peek } from './peek.tsx';
 import { Ribbon, SquawkLine } from './ribbon.tsx';
-import { Flash, StageCard } from './stage.tsx';
+import { StageCard } from './debrief.tsx';
+import { Flash } from './stage.tsx';
 import { createShell, ShellContext, useShell, type Shelf, type Stage } from './state.ts';
 import { Strip } from './strip.tsx';
 

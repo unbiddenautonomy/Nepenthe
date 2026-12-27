@@ -10,7 +10,7 @@ export const SPACES = ['Trade', 'Charts', 'Options', 'Flow', 'Markets', 'News', 
 /** The panes that are built, and the least room each can work in. */
 export const KINDS: Record<string, Least> = {
   WL: { w: 200, h: 120 }, Q: { w: 220, h: 120 }, GP: { w: 300, h: 180 }, TAPE: { w: 190, h: 100 }, TICKET: { w: 264, h: 160 }, LAD: { w: 250, h: 160 }, CHG: { w: 260, h: 56 }, POS: { w: 260, h: 56 }, ORD: { w: 260, h: 56 }, TRD: { w: 260, h: 56 }, FUNDS: { w: 240, h: 56 },
-  LAY: { w: 240, h: 140 }, KEYS: { w: 260, h: 140 }, HELP: { w: 260, h: 140 }, FEED: { w: 240, h: 140 }, SOON: { w: 240, h: 140 }, SCENE: { w: 240, h: 160 },
+  LAY: { w: 240, h: 140 }, KEYS: { w: 260, h: 140 }, HELP: { w: 260, h: 140 }, FEED: { w: 240, h: 140 }, SOON: { w: 240, h: 140 }, SCENE: { w: 240, h: 160 }, XRAY: { w: 300, h: 200 }, SCORE: { w: 260, h: 160 },
 };
 /** Panes about the account keep together, in as many pixels as three rows need. */
 export const ACCOUNT = new Set(['POS', 'ORD', 'TRD', 'FUNDS', 'CHG']), ACCOUNT_TALL = 172;

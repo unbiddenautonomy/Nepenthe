@@ -6,6 +6,7 @@ import { FeedStatus, Help, Keys, Layouts, Soon } from './desk.tsx';
 import { Ladder, LadderTools } from './ladder.tsx';
 import { LevelChoice, Quote } from './quote.tsx';
 import { NameAbout } from './parts.tsx';
+import { Score, Xray } from './after.tsx';
 import { Scenes } from './scenes.tsx';
 import { Tape } from './tape.tsx';
 import { Ticket } from './ticket.tsx';
@@ -36,5 +37,5 @@ export const PANES: Record<string, PaneKind> = {
   ORD: { title: 'Orders', class: 'blotter', body: Orders, count: AccountCount.orders },
   TRD: { title: 'Trades', class: 'blotter', body: Trades, count: AccountCount.trades },
   FUNDS: { title: 'Funds', class: 'blotter', body: Funds }, CHG: { title: 'Contract note', short: 'Note', class: 'blotter', body: ContractNote },
-  LAY: { title: 'Layouts', body: Layouts }, KEYS: { title: 'Keys', body: Keys }, HELP: { title: 'Help', body: Help }, FEED: { title: 'Feed', body: FeedStatus }, SCENE: { title: 'Scenes', body: Scenes, main: true }, SOON: { title: 'Soon', class: 'soon', body: Soon, main: true },
+  LAY: { title: 'Layouts', body: Layouts }, KEYS: { title: 'Keys', body: Keys }, HELP: { title: 'Help', body: Help }, FEED: { title: 'Feed', body: FeedStatus }, SCENE: { title: 'Scenes', body: Scenes, main: true }, XRAY: { title: 'X-ray', class: 'after', body: Xray, main: true }, SCORE: { title: 'Scorecard', short: 'Score', class: 'after', body: Score, main: true }, SOON: { title: 'Soon', class: 'soon', body: Soon, main: true },
 };

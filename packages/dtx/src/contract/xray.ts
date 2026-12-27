@@ -10,7 +10,7 @@ export type Kind = 'you' | 'maker' | 'regular' | 'early' | 'value' | 'trend';
 export type Other = Exclude<Kind, 'you'>;
 /** What they are called, and what they go by. */
 export const KINDS: Record<Kind, { name: string; goes: string }> = {
-  you: { name: 'You', goes: 'Whatever you went by' },
+  you: { name: 'You', goes: 'Your own orders, all together' },
   maker: { name: 'Market makers', goes: 'They quote both sides all day, and know no more than the tape' },
   regular: { name: 'Everyday traders', goes: 'They trade for reasons of their own, and know no more than the tape' },
   early: { name: 'Early traders', goes: 'They knew of a headline before it printed' },
@@ -96,6 +96,8 @@ export interface Traced {
   from: Time; every: number;
   price: Paise[];
   worth: number[];
+  /** What it stood at when the session ended, and what it was worth then. */
+  ended: { price: Paise; worth: number };
   /** Shares that each kind of trader bought in the session, less those they sold. Together they come to nothing. */
   net: Record<Kind, number>;
 }

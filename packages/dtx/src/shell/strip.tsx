@@ -5,6 +5,7 @@ import { timeText } from '../desk/table.ts';
 import { Change, Name, Price, rupees } from '../ui/figures.tsx';
 import { Panel } from '../ui/menu.tsx';
 import { CommandLine } from './command.tsx';
+import { EndButton } from '../after/parts.tsx';
 import { KeyFor } from './keys.tsx';
 import { SPEEDS } from '../desk/saved.ts';
 import { paceText, SLOWED, TEMPOS } from './ribbon.tsx';
@@ -34,13 +35,14 @@ function Pace(): JSX.Element {
   return (
     <>
       <button ref={from} class="glass pace" aria-haspopup="menu" aria-expanded={open()} title={paceText(at)} onClick={() => setOpen(!open())}>
-        <Dial speed={at.clock().speed} /><span><b class="num">{at.paused() ? stillWord(at) : `${at.clock().speed}×`}</b><br />{at.stood() !== 'on' ? 'Scene' : at.paused() ? 'Space goes on' : at.held() ? 'Held' : at.scene && !SLOWED.has(at.clock().tempo ?? '') ? 'Scene' : TEMPOS[at.clock().tempo ?? 'normal']}</span>
+        <Dial speed={at.clock().speed} /><span><b class="num">{at.paused() ? stillWord(at) : `${at.clock().speed}×`}</b><br />{at.stood() !== 'on' ? (at.scene ? 'Scene' : 'The day') : at.paused() ? 'Space goes on' : at.held() ? 'Held' : at.scene && !SLOWED.has(at.clock().tempo ?? '') ? 'Scene' : TEMPOS[at.clock().tempo ?? 'normal']}</span>
       </button>
       <Show when={open()}><Panel from={from} label="Pace" menu close={() => setOpen(false)}>
         <button onClick={() => { at.pause(); setOpen(false); }}>{at.paused() ? 'Go on' : 'Pause'}<KeyFor of="pause" /></button>
         <button onClick={() => at.step(1)}>One second<KeyFor of="step" /></button><Show when={!at.scene}><button onClick={() => { at.skip(); setOpen(false); }}>To the next event<KeyFor of="skip" /></button></Show><hr />
         <button role="menuitemradio" aria-checked={at.held() === undefined} onClick={() => { at.direct(); setOpen(false); }}>{at.scene ? 'The scene’s own' : 'The director'}<small>slow when it matters</small><KeyFor of="direct" /></button>
         <For each={at.speeds}>{(s) => <button role="menuitemradio" aria-checked={at.held() === s} onClick={() => { at.run(s); setOpen(false); }}>{s}×<small>{s === 1 ? 'as it happens' : at.scene ? 'at most' : `a session in ${Math.round(375 / s)} min`}</small></button>}</For>
+        <Show when={!at.scene && at.stood() === 'on'}><hr /><EndButton class="ends" done={() => setOpen(false)} /></Show>
       </Panel></Show>
     </>
   );

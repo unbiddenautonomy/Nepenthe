@@ -52,7 +52,9 @@ async function ticket(): Promise<void> {
   want('an order unfolds its fills, and says how well it traded', /:\d\d \d+ at 1,/.test(how!) && how!.includes('Against the middle of the market'), how!.slice(0, 120));
   await body(page, 'ORD').locator('.chip').first().hover(); await beat(page);
   want('the pointer on an order lights it in every pane', await page.locator('.chip.lit').count() === 2, `${await page.locator('.chip.lit').count()} chips`);
-  await ask(page, 'B ITC 5000000'); await beat(page, 500);
+  await ask(page, 'B ITC 5000000');
+  // The broker is asked once the hand has rested, and answers when it can.
+  for (let i = 0; i < 16 && !/margin|free/i.test((await thinks(page)) ?? ''); i++) await beat(page);
   want('an order too large is refused before it is sent, by its rule', /Margin|margin|free/.test((await thinks(page))!), `${await thinks(page)}`);
   await page.getByRole('button', { name: /shown/ }).click(); await field(page, 'Most to lose on a trade').fill('5,000'); await field(page, 'Most to lose on a trade').press('Tab'); await page.getByRole('radio', { name: 'Now' }).click(); await beat(page);
   want('the rule is the visitor’s to set, and undo covers it', await page.getByRole('button', { name: 'By risk' }).getAttribute('title').then((t) => t!.includes('5,000')) && (await page.getByRole('button', { name: /At once or not/ }).count()) === 1);

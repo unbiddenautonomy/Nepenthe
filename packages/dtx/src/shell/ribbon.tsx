@@ -70,7 +70,7 @@ export function Lanes(p: { bare?: boolean }): JSX.Element {
 /** What slowed the day, or what sets its pace. */
 export function paceText(at: ReturnType<typeof useShell>): string {
   const { tempo, cause } = at.clock();
-  if (at.stood() !== 'on') return at.stood() === 'over' ? 'The scene is over' : 'The hours before the scene';
+  if (at.stood() !== 'on') return at.stood() === 'over' ? at.over : 'The hours before the scene';
   if (at.paused()) return 'The market is paused';
   if (!tempo) return `Held at ${at.clock().speed}×`;
   const why: Partial<Record<NonNullable<typeof cause>['of'], string>> = { headline: 'a headline on a name you watch', level: 'a level was crossed', order: 'the price is close to an order of yours', fill: 'your order is filling', ticket: 'you have a ticket in hand', auction: 'an auction is about to match', open: 'trading has just opened', halt: 'trading is halted' };
@@ -111,6 +111,7 @@ export function SquawkLine(): JSX.Element {
       {/* Here and not beside the timeline, whose hours would move under the hand. */}
       <Show when={at.past()} fallback={<span class="why quiet">{paceText(at)}</span>}>{(t) => <><span class="quiet">Looking back at <b class="num">{clockText(t())}</b></span><button class="back" onClick={() => at.lookBack(undefined)}>Back to now<KeyFor of="now" /></button></>}</Show>
       <Show when={at.scene}>{(s) => <Meter of={s()} />}</Show>
+      <Show when={!at.scene && at.stood() === 'over'}><button class="back" onClick={() => at.uncover(false)}>See how it went</button></Show>
       <Show when={!at.scene && at.account().fills.length}><span class="num quiet">Day {signed(worth() / 100, (n) => `₹${count(Math.round(n))}`)}</span></Show>
       <Show when={open()}><Panel from={from} label="Everything that happened today" class="history" close={() => setOpen(false)}><Recent done={() => setOpen(false)} /></Panel></Show>
     </div>

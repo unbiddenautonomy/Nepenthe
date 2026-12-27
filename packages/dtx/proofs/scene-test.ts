@@ -45,7 +45,7 @@ async function same(): Promise<void> {
       await comes('over');
       // Once its answer is here, everything before it has been told.
       await broker.margin([]);
-      const { fills, funds } = broker.account(), end = play!.standing();
+      const { fills, funds } = broker.account(), { measured: _, ...end } = play!.standing();
       close();
       return { end, fills, funds };
     }, { id: s.id, asked: structuredClone(here.asked), from: tickAt(s.from), to: tickAt(s.to) });
@@ -102,7 +102,7 @@ async function laptop(): Promise<void> {
   want('the meter tells the goal again', (await text(page, '.goalpanel')).includes('Go with the stories') && /^2[34]:\d\d$/.test(await text(page, '.meter .left')), await text(page, '.meter .left'));
   await page.locator('.goalpanel .plain').click(); await page.locator('.ending').waitFor();
   const end = await text(page, '.ending');
-  want('the end says what it came to, and what was really going on', /You finished early/.test(end) && /after every charge/.test(end) && /The stake in TRENT™ was never real/.test(end) && /Orders filled1/.test(end) && /Played once/.test(end), end.slice(0, 90));
+  want('the end says what it came to, and gives nothing away before the questions', /You finished early/.test(end) && /after every charge/.test(end) && !/never real/.test(end) && /Orders filled1/.test(end) && /Played once/.test(end), end.slice(0, 90));
   await picture(page, 'end');
   await page.getByRole('button', { name: 'See the desk' }).click();
   await page.locator('.ticket .send').click();
@@ -137,7 +137,7 @@ async function phone(): Promise<void> {
   await page.locator('.meter').click(); await page.locator('.goalpanel').waitFor();
   want('and tells itself in full', !(await small('.goalpanel button')).length && await page.locator('.goalpanel').evaluate((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }));
   await page.locator('.goalpanel .plain').click(); await page.locator('.ending').waitFor(); await beat(page, 400);
-  want('the end fits it too', !(await small('.ending button')).length && await wide() <= 0 && /LT™ was being bought/.test(await text(page, '.ending')));
+  want('the end fits it too', !(await small('.ending button')).length && await wide() <= 0 && await page.locator('.ending .main').textContent() === 'Open the X-ray');
   await picture(page, 'phone-end');
   await page.getByRole('button', { name: 'Back to the market' }).click();
   want('and leads back to free play', await until(page, () => document.querySelectorAll('.meter').length === 0 && !!document.querySelector('.phone .name')));

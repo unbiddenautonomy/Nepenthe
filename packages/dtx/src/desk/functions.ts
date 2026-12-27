@@ -14,7 +14,7 @@ export interface DeskFunction {
   takes?: readonly Input[];
 }
 export type Input = 'name' | 'interval' | 'study' | 'lens' | 'order';
-const TAKES: Record<string, readonly Input[]> = { WL: [], Q: ['name'], GP: ['name', 'interval'], IND: ['name', 'study'], DRAW: ['name'], CMP: ['name'], LENS: ['name', 'lens'], VITAL: ['name'], TICKET: ['name'], B: ['order'], LAD: ['name'], CHG: [], SIZE: ['name'], ORD: [], POS: [], TRD: [], FUNDS: [], TAPE: ['name'], LAY: [], KEYS: [], HELP: [], FEED: [], DATA: [], SCENE: [] };
+const TAKES: Record<string, readonly Input[]> = { WL: [], Q: ['name'], GP: ['name', 'interval'], IND: ['name', 'study'], DRAW: ['name'], CMP: ['name'], LENS: ['name', 'lens'], VITAL: ['name'], TICKET: ['name'], B: ['order'], LAD: ['name'], CHG: [], SIZE: ['name'], ORD: [], POS: [], TRD: [], FUNDS: [], TAPE: ['name'], LAY: [], KEYS: [], HELP: [], FEED: [], DATA: [], SCENE: [], XRAY: ['name'], SCORE: [] };
 
 const lines: Record<FunctionGroup, string> = {
   'Market': `WL|Watchlist|names list
@@ -109,7 +109,7 @@ ARENA|Arena|deep|competition
 TOUR|Tour|next|learn start
 DATA|Any pane as a table|flip numbers copy csv
 WIN|Windows|deep|second screen monitor
-SCORE|Scorecard|next|results kpi win rate
+SCORE|Scorecard|results kpi win rate
 LUCK|Skill and luck|play|chance`,
   'Research': `EVT|Event study|deep|average path
 CORR|Correlations|deep|matrix
@@ -125,7 +125,7 @@ TODAY|Today’s market|play|daily
 CAREER|Career|play|stages
 WORLD|Experiments and the world builder|play|settings
 FORK|Fork the day|play|rewind branch
-XRAY|X-ray|next|truth hidden
+XRAY|X-ray|truth hidden worth
 GUIDE|Field guide|play|encyclopedia
 CARD|Recap card|play|share`,
 };

@@ -11,6 +11,8 @@ import { again, back, fresh, note, type History } from '../desk/history.ts';
 import type { Keys } from '../desk/keys.ts';
 import { add, change, close, dock, grow, panesOf, show, stacksOf, stackWith, type Group, type Node, type PaneAt } from '../desk/layout.ts';
 import { read, renamed, SPEEDS, type Arranged, type Carries, type Look, type Saved, type Speed } from '../desk/saved.ts';
+import { createReview, type Review } from '../after/review.ts';
+import { callsAfter } from '../desk/calls.ts';
 import { wonAfter, type Shelf } from '../desk/scene-desk.ts';
 import { ACCOUNT, ACCOUNT_TALL, SPACES, spaceAsMade, type Content, type Space } from '../desk/spaces.ts';
 import type { Rules } from '../desk/plan.ts';
@@ -27,7 +29,7 @@ export interface Cross { time: Time; price: number; by: string }
 export interface Range { from: Time; to: Time; by: string }
 export type { Shelf } from '../desk/scene-desk.ts';
 /** What the page can put in front of the desk. A scene has a market of its own, and free play waits meanwhile. */
-export interface Stage { /** Deals the next day of a scene, or the one that is named. */ open(scene: string, take?: number): void; /** Goes back to free play. */ leave(): void }
+export interface Stage { /** Deals the next day of a scene, or the one that is named. */ open(scene: string, take?: number): void; /** Goes back to free play. */ leave(): void; /** Begins another day of free play, on a market of its own. */ again(): void }
 
 const FIRST = 'RELIANCE';
 /** Above this pace nobody can follow each change, so panes draw a few times a second, the tape gives a summary, and no click sends an order. */
@@ -40,16 +42,18 @@ const WATCHING = new Set(['GP', 'LAD', 'Q', 'TAPE', 'TICKET']);
 const IN_HAND = 12_000;
 /** From this width, and below this height, the ladder and the ticket each get a column. */
 const SIDE_BY_SIDE = { wide: 1400, tall: 1080 };
+/** Panes that need a chart's room. */
+const LARGE = new Set(['HELP', 'XRAY', 'SCORE']);
 /** Levels of each side in which an order's place is followed. */
 const QUEUED = 20;
 
 /** What a desk remembers of a market, for when the visitor comes back to it from a scene. */
-interface Memory { ran: Ran; causes: readonly Cause[]; told: Set<string> }
+interface Memory { ran: Ran; causes: readonly Cause[]; told: Set<string>; review?: Review }
 const memories = new WeakMap<Desk['feed'], Memory>();
 
 /** `from` is when the visit begins. What the day brought before it is on the timeline, and is not called out. */
 export function createShell({ feed, broker, controls, play }: Desk, { shelf, link, from = 0, stage }: { shelf?: Shelf | undefined; link?: Space | undefined; from?: Time | undefined; stage?: Stage | undefined } = {}) {
-  const memory = memories.get(feed) ?? { ran: new Ran(from), causes: [], told: new Set<string>() };
+  const memory: Memory = memories.get(feed) ?? { ran: new Ran(from), causes: [], told: new Set<string>() };
   memories.set(feed, memory);
   const owner = getOwner(), { about } = feed, instruments = new Map(about.instruments.map((i) => [i.id, i])), exists = (id: string) => (instruments.has(id) ? id : FIRST);
   const saved = read(shelf?.read(), instruments.has(FIRST) ? FIRST : about.instruments[0]!.id);
@@ -63,7 +67,7 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
   let history: History<Arranged> = fresh(), hush: ReturnType<typeof setTimeout> | undefined, made = 0;
   /** The speed the visitor holds, or nothing while the director drives. */
   const [held, setHeld] = createSignal(saved.pace);
-  const scene = play?.scene, [standing, setStanding] = createSignal(play?.standing()), [won, setWon] = createSignal(saved.won);
+  const scene = play?.scene, [standing, setStanding] = createSignal(play?.standing()), [won, setWon] = createSignal(saved.won), [calls, setCalls] = createSignal(saved.calls), review = play && (memory.review ??= createReview(play));
   onCleanup(feed.onClock(setClock));
   onCleanup(broker.onAccount(setAccount));
 
@@ -76,7 +80,7 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
 
   createEffect(() => { groupBy(look().grouping); });
   // Only panes that some layout still has are remembered, along with any that undo could bring back in this visit.
-  createEffect(() => { const now: Saved = { v: 1, arranged: arranged(), won: won(), content: content(), groups: groups(), space: space(), ...(held() ? { pace: held()! } : {}) }; shelf?.write(JSON.stringify(now)); });
+  createEffect(() => { const now: Saved = { v: 1, arranged: arranged(), won: won(), calls: calls(), content: content(), groups: groups(), space: space(), ...(held() ? { pace: held()! } : {}) }; shelf?.write(JSON.stringify(now)); });
 
   /** Every change that undo covers comes through here. `run` joins the steps of one drag. */
   function alter(what: string, to: Partial<Arranged>, run = false): void { const was = arranged(); history = note(history, was, what, run); setArranged({ ...was, ...to }); }
@@ -122,8 +126,8 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
     const other = { TICKET: 'LAD', LAD: 'TICKET' }[pane.kind], beside = other && stacksOf(now).find((s) => s.panes.some((p) => p.kind === other))?.id;
     // A ladder is worth having for its rows, so on a laptop it stands beside the ticket at its full height. A high window has room for both in one column, and a narrow one has no width to give.
     if (beside) return innerWidth >= SIDE_BY_SIDE.wide && innerHeight < SIDE_BY_SIDE.tall ? dock(now, pane, 280) : add(now, pane, beside, pane.kind === 'LAD' ? 'bottom' : 'top');
-    // The list of functions is long and wide, so it goes over a chart when there is one.
-    return other ? dock(now, pane, 296) : add(now, pane, (pane.kind === 'HELP' && stacksOf(now).find((s) => s.panes.some((p) => p.kind === 'GP'))?.id) || mine || '');
+    // What is long and wide goes over a chart when there is one.
+    return other ? dock(now, pane, 296) : add(now, pane, (LARGE.has(pane.kind) && stacksOf(now).find((s) => s.panes.some((p) => p.kind === 'GP'))?.id) || mine || '');
   }
   /** Opens a function as a pane: the one already there when one will do, and otherwise a tab in the pane that has the keyboard. */
   function open(kind: string, more: { name?: string; interval?: Interval; apart?: boolean } = {}): string {
@@ -263,12 +267,17 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
   createEffect(() => { if (stood() === 'ready' && eager()) play!.begin(); });
   createEffect(on(stood, (now) => { setCovered(now !== 'on'); if (now === 'over' && scene) { const { medal, score } = untrack(standing)!; setWon((all) => ({ ...all, [scene.id]: wonAfter(all[scene.id], medal, score) })); } }, { defer: true }));
 
-  const paused = createMemo(() => clock().speed === 0), speeds: readonly Speed[] = scene ? SPEEDS.filter((s) => s <= SCENE_FASTEST) : SPEEDS;
-  const turns = (does: (c: NonNullable<typeof controls>) => void) => { if (stood() === 'over') say('The scene is over'); else if (stood() !== 'on') say('The scene has not begun'); else if (controls) does(controls); else say('This feed runs on its own clock'); };
+  // One session's guesses are counted once, whichever window or desk comes to hear the truth first.
+  createEffect(() => { const x = review?.xray(); if (!x || !review || review.counted) return; review.counted = true; setCalls((was) => callsAfter(was, review.guesses(), x.answers)); });
+
+  const over = scene ? 'The scene is over' : 'The day is over', paused = createMemo(() => clock().speed === 0), speeds: readonly Speed[] = scene ? SPEEDS.filter((s) => s <= SCENE_FASTEST) : SPEEDS;
+  const turns = (does: (c: NonNullable<typeof controls>) => void) => { if (stood() === 'over') say(over); else if (stood() !== 'on') say('The scene has not begun'); else if (controls) does(controls); else say('This feed runs on its own clock'); };
   /** Holds one speed. */
   const run = (to: Speed) => turns((c) => { setHeld(to); c.speed(to); }), direct = () => turns((c) => { setHeld(undefined); c.direct(); }), goOn = () => { const to = held(); if (to === undefined) controls?.direct(); else controls?.speed(to); };
   return {
-    feed, broker, controls, play, stage, scene, standing, stood, won, about,
+    feed, broker, controls, play, stage, scene, standing, stood, won, calls, review, about,
+    /** What to say of a session that has ended. */
+    over,
     /** Whether a card stands over the desk: a scene's beginning, or its end. */
     covered, uncover: (off: boolean) => setCovered(!off),
     /** Starts the scene, now or as soon as it is ready. */

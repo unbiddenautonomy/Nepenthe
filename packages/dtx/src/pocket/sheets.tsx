@@ -1,6 +1,7 @@
 /** What rises over a phone screen: the ticket, the day, and the account with the settings. */
 import { createEffect, createMemo, createSignal, For, on, Show, type JSX } from 'solid-js';
 import type { Position } from '../contract/broker.ts';
+import { EndButton } from '../after/parts.tsx';
 import { RANGES } from '../desk/plan.ts';
 import { today } from '../desk/happened.ts';
 import { timeText } from '../desk/table.ts';
@@ -67,6 +68,7 @@ export function Day(): JSX.Element {
         <ol><For each={at.ahead().toReversed()}>{(h) => <li class="next"><time class="num">{timeText(h.time, 'clock').slice(0, 5)}</time><span>{h.text}</span></li>}</For>
           <li class="at"><time class="num">{timeText(at.clock().time, 'clock').slice(0, 5)}</time><span>Now</span></li></ol>
         <Recent done={chart} />
+        <Show when={!at.scene && at.stood() === 'over'} fallback={<EndButton class="wide" done={() => pocket.setSheet(undefined)} />}><button class="wide" onClick={() => { pocket.setSheet(undefined); at.uncover(false); }}>See how it went</button></Show>
       </div>
     </Sheet>
   );

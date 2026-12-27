@@ -137,6 +137,8 @@ export interface Score {
   heat: Paise;
   /** Seconds that winners and losers were held for. */
   held: { winners?: Mean; losers?: Mean };
+  /** What the account was worth, from the first fill on. */
+  path: [Time, number][];
 }
 
 export function scoreOf(account: Account, prices: ReadonlyMap<string, Seconds>, now: Time): Score {
@@ -149,7 +151,7 @@ export function scoreOf(account: Account, prices: ReadonlyMap<string, Seconds>, 
     trips, net: gross - charges, gross, charges, wins: won.length, stops: trips.filter((t) => t.stop).length, heat: Math.min(0, ...trips.map((t) => t.worst)),
     ...out('costs', made > 0 ? charges / made : undefined), ...out('factor', losses > 0 ? sum(won.map((t) => t.net)) / losses : undefined),
     ...out('each', mean(trips.map((t) => t.net))), ...out('units', mean(risked)), ...out('win', mean(won.map((t) => t.net))), ...out('loss', mean(lost.map((t) => t.net))),
-    drawdown: { most, under, of: path.length ? now - path[0]![0] : 0 }, ...out('largest', lost.length ? lost.reduce((a, t) => (t.net < a.net ? t : a)) : undefined),
+    path, drawdown: { most, under, of: path.length ? now - path[0]![0] : 0 }, ...out('largest', lost.length ? lost.reduce((a, t) => (t.net < a.net ? t : a)) : undefined),
     ...out('kept', up.length ? { share: Math.max(0, sum(up.map((t) => t.gross))) / best, best, cases: up.length } : undefined),
     held: { ...out('winners', mean(won.map((t) => t.to - t.from))), ...out('losers', mean(lost.map((t) => t.to - t.from))) },
   };

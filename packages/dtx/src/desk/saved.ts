@@ -19,15 +19,17 @@ export interface Kept { name: string; space: Space }
 export interface Arranged { look: Look; keys: Keys; carries: Record<Exclude<Group, 0>, Carries>; spaces: Record<number, Node | null>; mine: Kept[]; /** The visitor's own lists of names. */ lists: MyList[]; /** Studies a visitor changed, by chart and lens, their own lenses, and what they drew on each name. */ studies: Record<string, StudyAt[]>; lenses: MyLens[]; drawings: Record<string, Drawing[]>; /** The visitor's own rules for trading. */ rules: Rules }
 /** What a visitor has won in a scene: its best medal, its best score in paise, and how often it was played to an end. */
 export interface Won { medal: 0 | 1 | 2 | 3; score: number; times: number }
+/** How often guesses were right, out of how many, when the visitor said they were sure and when they did not. */
+export interface Calls { sure: [right: number, of: number]; guess: [right: number, of: number] }
 /** All that is kept on the device. */
-export interface Saved { v: 1; arranged: Arranged; won: Record<string, Won>; /** What each pane holds, and what each group is on. Picking a name is no change to the desk, so undo leaves these alone. */ content: Record<string, Content>; groups: Record<Exclude<Group, 0>, { name: string; interval: Interval }>; space: number; /** The speed the visitor holds. Without one the director sets the pace. */ pace?: Speed }
+export interface Saved { v: 1; arranged: Arranged; won: Record<string, Won>; calls: Calls; /** What each pane holds, and what each group is on. Picking a name is no change to the desk, so undo leaves these alone. */ content: Record<string, Content>; groups: Record<Exclude<Group, 0>, { name: string; interval: Interval }>; space: number; /** The speed the visitor holds. Without one the director sets the pace. */ pace?: Speed }
 
 const only: Carries = { interval: false, crosshair: false, range: false };
 export const LOOK: Look = { theme: 'system', accent: 'blue', density: 'comfortable', grouping: 'lakh', send: 'slide' };
 /** The second group comes with its crosshair linked, because the Charts workspace shows one name four ways. */
 export const asMade = (name: string): Saved => ({
   v: 1, arranged: { look: LOOK, keys: {}, carries: { 1: only, 2: { ...only, crosshair: true }, 3: only, 4: only }, spaces: {}, mine: [], lists: [], studies: {}, lenses: [], drawings: {}, rules: RULES },
-  won: {}, content: {}, groups: { 1: { name, interval: '1m' }, 2: { name, interval: '5m' }, 3: { name, interval: '15m' }, 4: { name, interval: '1d' } }, space: 1,
+  won: {}, calls: { sure: [0, 0], guess: [0, 0] }, content: {}, groups: { 1: { name, interval: '1m' }, 2: { name, interval: '5m' }, 3: { name, interval: '15m' }, 4: { name, interval: '1d' } }, space: 1,
 });
 
 // What comes back from a device or a link may be anything, so it is read field by field, and what does not fit is left out.
@@ -61,6 +63,10 @@ const readWon = (x: unknown): Saved['won'] => Object.fromEntries(Object.entries(
   const { medal, score, times } = thing(w), best = oneOf(medal, [0, 1, 2, 3] as const);
   return ID.test(id) && best !== undefined && Number.isSafeInteger(score) && Number.isSafeInteger(times) && (times as number) > 0 ? [[id, { medal: best, score: score as number, times: times as number }]] : [];
 }));
+function readCalls(x: unknown): Calls {
+  const c = thing(x), pair = (y: unknown): [number, number] => { const [right, of] = list(y); return Number.isSafeInteger(right) && Number.isSafeInteger(of) && (right as number) >= 0 && (of as number) >= (right as number) ? [right as number, of as number] : [0, 0]; };
+  return { sure: pair(c['sure']), guess: pair(c['guess']) };
+}
 function readContent(x: unknown): Record<string, Content> {
   return Object.fromEntries(Object.entries(thing(x)).filter(([id]) => ID.test(id)).slice(0, 400).map(([id, c]) => {
     const o = thing(c), name = text(o['name'], NAME), interval = oneOf(o['interval'], INTERVALS), choice = text(o['choice'], /^[+#]?[\p{L}\p{N}_][\p{L}\p{M}\p{N}_ ,&'’().-]{0,47}$/u), sort = text(o['sort'], /^-?[a-z]{1,12}$/);
@@ -80,7 +86,7 @@ export function read(written: string | null | undefined, name: string): Saved {
   const each = <T>(f: (g: 1 | 2 | 3 | 4) => T) => ({ 1: f(1), 2: f(2), 3: f(3), 4: f(4) });
   const pace = oneOf(o['pace'], SPEEDS);
   return {
-    v: 1, ...(pace ? { pace } : {}), space: oneOf(o['space'], SPACES.map((_, i) => i + 1)) ?? 1, content: readContent(o['content']), won: readWon(o['won']),
+    v: 1, ...(pace ? { pace } : {}), space: oneOf(o['space'], SPACES.map((_, i) => i + 1)) ?? 1, content: readContent(o['content']), won: readWon(o['won']), calls: readCalls(o['calls']),
     groups: each((g) => { const l = thing(groups[g]); return { name: text(l['name'], NAME) ?? name, interval: oneOf(l['interval'], INTERVALS) ?? made.groups[g].interval }; }),
     arranged: {
       look: {

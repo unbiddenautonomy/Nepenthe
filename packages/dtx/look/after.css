@@ -1,0 +1,151 @@
+/* After a session: the questions, the X-ray and the scorecard. The laptop, its panes and the phone share these, and each part asks how wide it is. */
+.opens{display:flex;gap:12px;align-items:start;padding:12px 14px;border-radius:9px;color:var(--fg);background:color-mix(in srgb,var(--acc) 7%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 22%,transparent)}
+.opens .icon{margin-top:2px;width:18px;height:18px;color:var(--acc)}
+
+.asking ol{display:grid;gap:18px;margin:0;padding:0;list-style:none}
+.asking li{display:grid;gap:8px}
+.asking li>p{font-size:15px;font-weight:550;color:var(--fg)}
+.asking li{grid-template-columns:minmax(0,1fr) auto;align-items:center}.asking .surely{grid-area:1/2}.options{grid-area:2/1/3/3;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.options button{min-height:34px;padding:5px 14px;border-radius:9px;font-size:13px;font-weight:500;white-space:normal;color:var(--soft);background:var(--pan2);box-shadow:inset 0 0 0 1px var(--line)}
+.options button:hover:not(:disabled){color:var(--fg);box-shadow:inset 0 0 0 1px var(--tick)}
+.options [aria-pressed=true]{color:var(--acc-ink)!important;background:var(--acc);box-shadow:none}
+.surely{display:flex;align-items:center;gap:8px;height:30px;font-size:13px;font-weight:500;color:var(--soft)}
+.ending footer .plain{padding:0 11px}
+.surely i{position:relative;width:26px;height:15px;border-radius:8px;background:var(--dim);transition:background-color .15s var(--ease)}
+.surely i::after{content:"";position:absolute;left:2px;top:2px;width:11px;height:11px;border-radius:50%;background:var(--pan);box-shadow:0 1px 2px var(--shade);transition:transform .15s var(--ease)}
+.surely[aria-checked=true] i{background:var(--acc)}.surely[aria-checked=true] i::after{transform:translateX(11px)}
+.surely:disabled{opacity:.45;cursor:default}
+.main:disabled{opacity:.5;cursor:default}
+
+/* A small word is quiet here, and the accent marks what can be pressed. */
+.stagecard.debrief small{color:var(--mute)}.stagecard.debrief .num small{display:inline;font-size:inherit}.stagecard.debrief small b{color:var(--soft)}
+
+/* The debrief: one tall card with its header and its ways on held still. */
+.stagecard.debrief{width:min(1280px,100%);height:100%;padding:0;gap:0;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+.debrief::before{top:14px!important;height:28px!important}
+.debrief>header{display:flex;align-items:center;gap:14px;padding:12px 14px 12px 22px;border-bottom:1px solid var(--line)}
+.debrief .titled{flex:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px}
+.debrief .titled h3{font-size:19px}.debrief .titled .change{font-size:15px;font-weight:600}
+.debrief>header .choice{height:30px}.debrief>header .choice button{padding:0 14px;font-size:13px}
+.debrief .shut{width:30px;height:30px}
+.debrief>.scroll{overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--dim) transparent;container-type:inline-size}
+.debrief>footer{padding:10px 18px!important;border-top:1px solid var(--line)}
+.debrief>footer .main{height:34px}.debrief>footer .plain{height:34px}
+.after .scroll{height:100%;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--dim) transparent;container-type:inline-size}
+:is(.xray,.scorecard) h4{margin:0;font-size:13px;font-weight:600;letter-spacing:-.005em;color:var(--fg)}
+.sign{flex:none;display:block}.sign circle{fill:none;stroke:var(--tick);stroke-width:1.4}.sign path{fill:none;stroke:var(--mute);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sign[data-so=yes] circle{fill:var(--acc);stroke:var(--acc)}.sign[data-so=yes] path{stroke:var(--acc-ink)}
+.sign[data-so=no] circle{stroke:var(--soft)}.sign[data-so=no] path{stroke:var(--fg)}
+
+.xray{display:grid;grid-template-columns:minmax(0,1fr);gap:26px;padding:20px 22px 30px;font-size:13px;line-height:1.5;color:var(--soft)}
+.xray section>header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:26px;margin-bottom:8px}
+.xray section{min-width:0}
+.xray :is(ul,ol){margin:0;padding:0;list-style:none}
+.xray .quiet{font-size:12px}
+.first{display:grid;gap:22px}
+.xray .truth{align-self:start;font-size:14.5px;color:var(--fg)}.xray .truth h4{color:var(--acc);font-weight:550}
+.answers ol{display:grid;gap:12px}
+.answers li{display:grid;grid-template-columns:16px minmax(0,1fr);gap:10px}.answers .sign{margin-top:2px}
+.answers .asks{color:var(--fg);font-weight:550}.answers small{font-size:12px;color:var(--mute)}.answers b{color:var(--fg);font-weight:600}
+
+.chart-part .names{display:flex;flex-wrap:wrap;gap:4px}
+.chart-part .names button{height:28px;padding:0 11px;border-radius:14px;font-size:12.5px;color:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+.chart-part .names button:hover{color:var(--fg)}
+.chart-part .names [aria-checked=true]{color:var(--acc-ink);background:var(--acc);box-shadow:none}.chart-part .names [aria-checked=true] .tm{color:inherit}
+.reading{margin-bottom:6px;font-size:14px;color:var(--fg)}
+.trace .whats{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--soft)}
+.whats span{display:flex;align-items:center;gap:6px}
+:is(.whats,.tip,.readout) i{width:14px;height:0;border-top:2px solid var(--soft)}:is(.whats,.tip,.readout) i.of-worth{border-color:var(--acc2)}
+.whats .bought{fill:var(--up)}.whats .sold{fill:var(--down)}
+.plane{position:relative;height:330px;margin-top:4px;touch-action:pan-y;cursor:crosshair;border-radius:6px;outline-offset:2px}
+.trace.tight .plane{height:260px}
+.plane>.quiet{display:grid;place-items:center;height:100%}
+.plane svg{display:block;overflow:visible}
+.plane path{fill:none}
+.plane .grid{stroke:var(--line);stroke-width:1}
+.plane .axis{fill:var(--mute);font:500 11px var(--mono);font-variant-numeric:tabular-nums}.plane .middle{text-anchor:middle}
+.plane .before{fill:color-mix(in srgb,var(--mute) 8%,transparent)}
+.plane .gap{fill:color-mix(in srgb,var(--acc-base) 13%,transparent)}
+.plane path.of-price{stroke:var(--soft);stroke-width:1.5;stroke-linejoin:round}
+.plane path.of-worth{stroke:var(--acc2);stroke-width:2;stroke-linejoin:round}
+.plane .heard{stroke:var(--tick);stroke-width:1;stroke-dasharray:2 3;opacity:.7}
+.plane .fill-mark{stroke:var(--pan);stroke-width:2;paint-order:stroke;stroke-linejoin:round}.plane .fill-mark.bought{fill:var(--up)}.plane .fill-mark.sold{fill:var(--down)}
+.so circle{fill:var(--pan);stroke:var(--tick);stroke-width:1.4}.so path{stroke:var(--mute);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.so[data-so=yes] circle{fill:var(--acc);stroke:var(--acc)}.so[data-so=yes] path{stroke:var(--acc-ink)}
+.so[data-so=no] circle{stroke:var(--soft)}.so[data-so=no] path{stroke:var(--fg)}
+.plane .cross{stroke:var(--mute);stroke-width:1}
+.plane .on-price{fill:var(--soft);stroke:var(--pan);stroke-width:2}.plane .on-worth{fill:var(--acc2);stroke:var(--pan);stroke-width:2}
+.tip{position:absolute;top:30px;left:calc(var(--x) + 12px);z-index:2;width:max-content;max-width:248px;display:grid;gap:4px;padding:8px 11px 9px;border-radius:8px;font-size:12px;line-height:1.4;color:var(--soft);background:var(--solid);box-shadow:0 0 0 1px var(--line),0 12px 28px -12px var(--shade);pointer-events:none}
+/* What the crosshair stands on, in a box beside it, or on a phone below the chart. */
+.tip.flip-left{left:auto;right:calc(100% - var(--x) + 12px)}
+:is(.tip,.readout) time{font-size:11.5px;color:var(--mute)}.tip dl{display:grid;gap:2px}:is(.tip,.readout) dl div{display:flex;justify-content:space-between;gap:18px}:is(.tip,.readout) dt{display:flex;align-items:center;gap:6px}:is(.tip,.readout) b{color:var(--fg);font-weight:600}
+.readout{display:grid;gap:4px;min-height:84px;margin-top:10px;padding:10px 12px;border-radius:9px;font-size:13px;background:var(--pan2);box-shadow:inset 0 0 0 1px var(--line)}.readout time.num{font-size:13px}.readout dl{display:flex;flex-wrap:wrap;gap:2px 20px}.readout dl div{gap:8px}
+
+.flows ul{display:grid;gap:11px}
+.flows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:baseline}.flows li>.num{color:var(--fg)}
+.flows b{font-weight:550;color:var(--fg)}.flows small{display:block;font-size:11.5px;line-height:1.35;color:var(--mute)}
+.flows .leaning{grid-column:1/3;position:relative;height:8px;border-radius:2px;background:var(--pan2)}
+.flows .leaning::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--mute)}
+.flows .leaning i{position:absolute;top:0;height:100%;min-width:1px}.flows .leaning .bought{border-radius:0 3px 3px 0}.flows .leaning .sold{border-radius:3px 0 0 3px}
+.flows [data-kind=you] b::after{content:"";display:inline-block;width:6px;height:6px;margin-left:6px;vertical-align:1px;border-radius:50%;background:var(--acc)}
+
+:is(.truths,.takers) ul{display:grid}
+:is(.truths,.takers) li+li{border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+:is(.truths,.takers) li button{display:grid;grid-template-columns:16px minmax(0,1fr);gap:11px;align-items:start;width:100%;padding:9px 8px;text-align:left;white-space:normal;border-radius:7px}
+:is(.truths,.takers) li button:hover{background:color-mix(in srgb,var(--acc) 6%,transparent)}
+:is(.truths,.takers) [aria-current=true]{background:color-mix(in srgb,var(--acc) 9%,transparent)}
+.told-line{display:grid;gap:1px}.told-line>span{color:var(--fg)}
+.told-line small{display:flex;flex-wrap:wrap;gap:0 9px;font-size:12px;color:var(--mute)}.told-line small b{font-weight:600;color:var(--soft)}.told-line small .num{font-size:12px}.told-line small.behind-it{display:block}
+.truths [data-so=yes] small b{color:var(--acc)!important}
+.takers b.num{font-weight:600}
+.arrow{justify-self:center;margin-top:6px;border:5px solid transparent;border-top:0;border-bottom:8px solid var(--up);background:none!important}.arrow.sold{border-bottom:0;border-top:8px solid var(--down)}
+.more-of{margin-top:6px}
+.working{display:grid;justify-items:center;align-content:center;gap:12px;min-height:240px;padding:40px 24px;text-align:center;color:var(--soft)}
+.working i{width:min(280px,70%);height:4px;border-radius:2px;background:linear-gradient(90deg,var(--acc2) var(--far),var(--pan2) 0)}
+.not-yet{display:grid;justify-items:center;gap:10px;max-width:46ch;margin:0 auto;padding:36px 20px;text-align:center;font-size:13px;line-height:1.5;color:var(--soft)}
+.not-yet .icon{width:26px;height:26px;color:var(--acc)}.not-yet h3{margin:0;font-size:17px;font-weight:650;letter-spacing:-.02em;color:var(--fg)}.not-yet .main{margin-top:6px}
+
+/* The scorecard. A row holds four tiles, and one that is wide takes two places. */
+.scorecard{display:grid;gap:20px;padding:20px 22px 30px;font-size:13px;line-height:1.45;color:var(--soft)}
+.scorecard h4{margin-bottom:8px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tile{display:grid;align-content:start;gap:4px;padding:11px 13px 12px;border-radius:9px;background:var(--pan2);box-shadow:inset 0 0 0 1px var(--line)}
+.tile.twice{grid-column:span 2}
+.tile>dt{font-size:12px;color:var(--mute)}
+.tile dd{display:grid;gap:3px}
+.value{display:flex;align-items:baseline;min-height:28px;color:var(--fg)}.value>.num,.value .pair-of{font-size:20px;font-weight:600;letter-spacing:-.03em}
+.value .change i{border-width:4px;border-bottom-width:6px}.value .change.down i{border-top-width:6px;border-bottom-width:0}.value .change.flat i{display:none}
+.value .nothing-yet{font-size:15px;font-weight:500;color:var(--mute)}
+.value .pair-of{display:flex;flex-wrap:wrap;gap:0 14px}.value .pair-of .num{font-size:17px}.value .pair-of.words{font-size:15px;letter-spacing:-.01em}
+.spans{display:flex;gap:18px;font-size:15px;font-weight:600}.spans small{display:block;font-size:11.5px;font-weight:450;color:var(--mute)}
+.cases{font-size:11.5px;color:var(--mute)}
+.tile p{font-size:12px;text-wrap:pretty}.tile .ruled{display:flex;gap:7px}
+.curve{display:block;width:100%;height:46px;margin-top:6px}
+.curve path{fill:none}.curve .told-line{stroke:var(--acc2);stroke-width:1.75;stroke-linejoin:round}.curve .area{fill:color-mix(in srgb,var(--acc-base) 14%,transparent)}.curve .nil{stroke:var(--tick);stroke-width:1;stroke-dasharray:2 3}
+.curve.under .told-line{stroke:var(--down)}.curve.under .area{fill:color-mix(in srgb,var(--down) 16%,transparent)}
+.keeps{display:block;height:6px;margin-top:8px;border-radius:3px;background:linear-gradient(90deg,var(--acc2) var(--part),var(--dim) 0)}
+.split{display:grid;gap:3px;margin-top:6px;padding-top:7px;border-top:1px solid var(--line)}
+.split div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.split dt{font-size:12px}.split dd{display:block}.split .change{font-size:12px}
+.scorecard .every{justify-self:center;box-shadow:inset 0 0 0 1px var(--line)}
+.scorecard .note{font-size:12.5px;color:var(--mute)}
+
+@container (max-width:330px){.tiles{grid-template-columns:minmax(0,1fr)}.tile.twice{grid-column:auto}.xray,.scorecard{padding-inline:12px}}
+@container (min-width:640px){.first{grid-template-columns:1fr 1fr;gap:30px}.xray:not(.with-reveal) .answers ol{grid-template-columns:repeat(3,1fr);gap:20px}.xray:not(.with-reveal) .first{grid-template-columns:1fr}}
+@container (min-width:900px){
+  .xray{grid-template-columns:minmax(0,1fr) 316px;gap:30px 34px}.first{grid-column:1/3}
+  .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .scorecard{padding-inline:26px}
+}
+.ends{color:var(--soft)}
+
+.phone .debrief{height:calc(100% - env(safe-area-inset-top,0px) - 10px);padding:0}
+.phone .debrief>header{flex-wrap:wrap;gap:8px 10px;padding:12px 6px 10px 18px}.phone .debrief>header .choice{order:5;flex:1 1 100%;height:auto;margin-right:12px}.phone .debrief .choice button{min-height:44px;font-size:14px}
+.phone .debrief .shut{width:44px;height:44px}.phone .debrief .titled h3{font-size:18px}
+.phone .debrief>footer{position:static;margin:0;padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px))!important;gap:4px}.phone .debrief>footer .main{flex:1 1 auto;height:44px;padding:0 10px;font-size:14px}.phone .debrief>footer .plain{flex:0 1 auto;height:44px;font-size:13px;padding:0 8px}
+.phone .xray,.phone .scorecard{padding:16px 16px 24px;font-size:14px}
+.phone .xray .quiet{font-size:13px}.phone .chart-part .names{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}.phone .chart-part .names button{height:44px;border-radius:22px;padding:0 16px;font-size:14px;flex:none}
+.phone .chart-part>header{flex-wrap:wrap}.phone .chart-part .choice{height:auto}
+.phone .options button{min-height:44px;font-size:14px}.phone .surely{align-self:start}
+.phone :is(.truths,.takers) li button{padding:10px 4px}.phone .tile p,.phone .told-line small{font-size:13px}.phone .tile>dt,.phone .cases{font-size:12.5px}
+.phone .scorecard h4{margin:0 0 8px}.phone .xray h4{margin:0}
+.phone .day .wide{margin:14px 0 4px;width:100%}

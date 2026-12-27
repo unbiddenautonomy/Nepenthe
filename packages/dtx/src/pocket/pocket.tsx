@@ -4,7 +4,8 @@ import { Dynamic } from 'solid-js/web';
 import { pressed } from '../desk/keys.ts';
 import { timeText } from '../desk/table.ts';
 import { Peek } from '../shell/peek.tsx';
-import { Flash, Meter, plainly, StageCard, stillWord } from '../shell/stage.tsx';
+import { StageCard } from '../shell/debrief.tsx';
+import { Flash, Meter, plainly, stillWord } from '../shell/stage.tsx';
 import { ShellContext, useShell, type Shell } from '../shell/state.ts';
 import { Change, count, Name } from '../ui/figures.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
@@ -68,7 +69,7 @@ function Frame(): JSX.Element {
       <Show when={pocket.sheet() === 'ticket'} fallback={<Foot />}><Ticket /></Show>
       <Show when={over()} keyed>{(name) => <><div class="behind" onClick={close} /><Dynamic component={SHEETS[name]} /></>}</Show>
       <Peek />
-      <StageCard />
+      <StageCard phone />
     </div>
   );
 }

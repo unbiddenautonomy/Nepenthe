@@ -113,7 +113,7 @@ export class Truth {
       price.push(px);
       worth.push(Math.round(this.worths[i]![place]! * 10) / 10);
     }
-    return { from: this.at(0), every: EVERY, price, worth, net: this.net(id, part) };
+    return { from: this.at(0), every: EVERY, price, worth, ended: { price: this.last(id), worth: Math.round(this.worthAt(id) * 10) / 10 }, net: this.net(id, part) };
   }
 
   private guess(part: Part) {

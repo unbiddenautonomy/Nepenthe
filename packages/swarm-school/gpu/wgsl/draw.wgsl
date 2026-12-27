@@ -7,7 +7,7 @@ struct View {
   floor: vec4f, edge: vec4f, ice: vec4f,
   creatures: u32, star: u32,                                  // how many are drawn, and the one that is drawn in full
   line: f32,                                                  // the floor's edge, in pixels
-  spare: u32,
+  pale: f32,                                                  // how much of a creature is left once its run is over
 }
 @group(0) @binding(0) var<uniform> shape: Shape;
 @group(0) @binding(1) var<uniform> body: Body;
@@ -17,6 +17,8 @@ struct View {
 
 // `spot` runs from -1 to 1 across a joint and is 0 everywhere on a spring. `round` is the joint's radius in pixels.
 struct Out { @builtin(position) at: vec4f, @location(0) @interpolate(flat) colour: vec4f, @location(1) spot: vec2f, @location(2) @interpolate(flat) round: f32 }
+// A creature whose run is over is drawn paler. The mark is in the last four numbers of its state.
+fn strength_of(creature: u32) -> f32 { return select(1f, view.pale, state[creature * shape.stride + shape.stride - 1u].z > 0f); }
 fn seen(place: vec2f) -> vec2f { return (place - view.middle) * view.scale; }
 
 // Six corners to a spring, and every spring of every creature in one run: drawing them as thousands of tiny instances
@@ -43,7 +45,7 @@ fn seen(place: vec2f) -> vec2f { return (place - view.middle) * view.scale; }
   let side = select(-1f, 1f, corner == 1u || corner == 2u || corner == 4u);
   let end = select(a - along * wide * 0.5, b + along * wide * 0.5, corner == 2u || corner >= 4u);
   let place = end + vec2f(-along.y, along.x) * side * wide;
-  return Out(vec4f(place / view.size, 0f, 1f), select(view.crowd, select(view.bone, view.muscle, muscle), star), vec2f(0f), 1f);
+  return Out(vec4f(place / view.size, 0f, 1f), select(view.crowd, select(view.bone, view.muscle, muscle), star) * strength_of(creature), vec2f(0f), 1f);
 }
 
 // Six corners to each of the star's joints.
@@ -53,7 +55,7 @@ fn seen(place: vec2f) -> vec2f { return (place - view.middle) * view.scale; }
   let round = view.thick_star * 0.8f + 0.5f;
   // Clip space is two units across, so a pixel is two of its parts.
   let place = seen(state[view.star * shape.stride + vertex / 6u].xy) + spot * round * 2f / view.size;
-  return Out(vec4f(place, 0f, 1f), view.bone, spot, round);
+  return Out(vec4f(place, 0f, 1f), view.bone * strength_of(view.star), spot, round);
 }
 @fragment fn paint(in: Out) -> @location(0) vec4f { return in.colour * clamp((1f - length(in.spot)) * in.round, 0f, 1f); }
 

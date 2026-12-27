@@ -38,6 +38,13 @@ export function rest(frame: Frame, state: Float32Array, creature: number): void 
   for (let p = 0; p < frame.points; p++) { state[home + p * PLACE] = frame.x[p]!; state[home + p * PLACE + 1] = frame.y[p]!; }
 }
 
+/** One shove for one creature, between two steps: it changes the speed of the top more than that of the bottom. A run that is over is left alone. */
+export function shove(frame: Frame, state: Float32Array, creature: number, push: number): void {
+  const home = creature * stride(frame), top = Math.max(...frame.y);
+  if (state[home + marksAt(frame) + MARK.over]) return;
+  for (let p = 0, o = home; p < frame.points; p++, o += PLACE) state[o + 2] = f32(state[o + 2]! + f32(push * f32(0.5 + f32(state[o + 1]! / top))));
+}
+
 /** Body lengths moved since the start, or up to the step in which a limit ended the run. */
 export function score(frame: Frame, state: Float32Array, creature: number): number {
   let sum = 0;

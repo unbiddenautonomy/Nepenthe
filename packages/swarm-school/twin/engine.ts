@@ -3,7 +3,7 @@ import { firstBrain } from '../core/brain.ts';
 import { frameOf, type Frame, type Problem } from '../core/body.ts';
 import { worldIn, type Setup, type Swarm } from '../core/engine.ts';
 import { freshAdam, moveMiddle, perturbPair, type Adam } from '../core/learners.ts';
-import { rest, runnerFor, score, stateSize, STEP, type Rules, type Runner } from '../core/sim.ts';
+import { rest, runnerFor, score, shove, stateSize, STEP, type Rules, type Runner } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
 import { shovesOf, type World } from '../core/world.ts';
 
@@ -30,6 +30,7 @@ export class CpuEngine implements Swarm {
   }
   setWorld(w: World): void { this.#world = w; }
   take(from: CpuEngine): void { this.brains.set(from.brains.subarray(0, this.brains.length)); this.#world = from.#world; this.#generation = from.#generation; }
+  shove(creature: number, push: number): void { shove(this.#frame, this.state, creature, Math.fround(push)); }
   perturb(generation: number): void { this.#generation = generation; for (let p = 0; p < this.#setup.n / 2; p++) perturbPair(this.#setup.method, this.#middle, this.brains, this.#setup.seed, generation, p); }
   reset(): void {
     const { ground, limits, pull } = this.#world;

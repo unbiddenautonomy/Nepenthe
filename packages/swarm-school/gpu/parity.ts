@@ -90,6 +90,11 @@ export async function parity(device: GPUDevice, pipelines: Pipelines, bodies: re
     whole = Math.max(whole, Math.abs(sumUp(ours, 0, 0).median - sumUp(theirs, 0, 0).median) / spread); equal.push(ours.filter((score, i) => score === theirs[i]).length);
     for (let i = marks; i < cpu.state.length; i += wide) ended += cpu.state[i + MARK.over]!;
   }
+  // One shove by hand, for a swarm that is free.
+  await both(setup(bodies[0]!, 'es', 'network')); stir(bodies[0]!, 'network'); cpu.perturb(3); gpu.write('brains', cpu.brains);
+  for (const e of [gpu, cpu]) { e.reset(); e.step(100); e.shove(5, -0.4); e.step(50); }
+  const pushed = furthest(await gpu.state(), cpu.state, (i) => { const at = i % stride(frameOf(bodies[0]!)); return at >= frameOf(bodies[0]!).points * 4 || at % 4 > 1; });
+  say('Fifty steps after a shove by hand: every position', pushed <= 1e-3, shown(pushed));
   say('Under limits: one step from the same state, then fifty', apartOne <= 1e-5 && apartFifty <= 1e-3, `${shown(apartOne)}, then ${shown(apartFifty)}`);
   say('Under limits: the work done, and whose run is over', spent <= 1e-4 && wrongEnds === 0, `the work differs by ${(100 * spent).toFixed(4)}% at most, and ${wrongEnds} runs ended on one side alone`);
   say('Under limits: whole episodes', whole < 0.05, `the medians are ${(100 * whole).toFixed(2)}% of the swarm's spread apart at most. ${ended} of ${N * limited.length} runs ended early. Creatures with the very same score: ${equal.join(', ')} of ${N}`);

@@ -5,9 +5,12 @@ struct Limits {
   tank: f32,       // the work after which the food is gone
   hard: f32,       // the square of the speed at which a landing is too hard
   top: f32,        // the highest point at rest
-  feet: vec4u,     // one bit for each point that may touch the floor, in the first number
-  at: vec4u,       // the step of each shove
-  push: vec4f,     // and the speed it gives
+  feet: u32,       // one bit for each point that may touch the floor
+  one: u32,        // a creature that is shoved by hand, the step, and the speed it gives
+  when: u32,
+  by: f32,
+  at: vec4u,       // the step of each shove that everybody gets
+  push: vec4f,     // and its speed
 }
 @group(0) @binding(7) var<uniform> limits: Limits;
 var<private> before: array<f32, MOST_SPRINGS>;    // how far each muscle had got in the step before
@@ -31,8 +34,9 @@ var<private> before: array<f32, MOST_SPRINGS>;    // how far each muscle had got
         // A creature whose run is over lets go of every muscle, and drops where it is.
         for (var m = 0u; m < shape.muscles; m++) { signal[m] = 0f; }
       } else {
+        if (limits.one == creature && limits.when == step) { shove(limits.by); }
         for (var k = 0u; k < SHOVES; k++) {
-          if (limits.at[k] == step) { for (var p = 0u; p < shape.points; p++) { speed[p].x = speed[p].x + limits.push[k] * (0.5f + place[p].y / limits.top); } }
+          if (limits.at[k] == step) { shove(limits.push[k]); }
         }
         think(creature * shape.size, step);
       }
@@ -66,7 +70,7 @@ var<private> before: array<f32, MOST_SPRINGS>;    // how far each muscle had got
       var cell = ground[spot.cell];
       if (next.y < cell.x + cell.y * spot.into) {
         // A fall, or a landing: what counts is the speed that the point arrives with, and a pressed foot has none.
-        if (((limits.feet.x >> p) & 1u) == 0u || (speed[p].y < 0f && speed[p].y * speed[p].y > limits.hard)) { broken = true; }
+        if (((limits.feet >> p) & 1u) == 0u || (speed[p].y < 0f && speed[p].y * speed[p].y > limits.hard)) { broken = true; }
         let into = v.x * cell.z + v.y * cell.w;
         if (into < 0f) {
           let along = (v.x * cell.w - v.y * cell.z) * slide_of(spot.cell);
@@ -94,6 +98,9 @@ var<private> before: array<f32, MOST_SPRINGS>;    // how far each muscle had got
   state[last] = vec4f(work, marks.y, f32(over), 0f);
   scores[creature] = select(score(), marks.y, over);
 }
+
+// It tips the top more than the bottom.
+fn shove(by: f32) { for (var p = 0u; p < shape.points; p++) { speed[p].x = speed[p].x + by * (0.5f + place[p].y / limits.top); } }
 
 fn score() -> f32 {
   var sum = 0f;

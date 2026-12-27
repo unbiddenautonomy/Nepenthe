@@ -22,6 +22,8 @@ export interface Limits {
 /** As the room was built: nothing ends a run but its time. */
 export const FREE: Limits = { food: null, fragility: 0, weight: SPEC.world.gravity, shoves: false };
 export const isFree = ({ food, fragility, weight, shoves }: Limits): boolean => food === null && fragility === 0 && weight === SPEC.world.gravity && !shoves;
+/** How strong a muscle can be made: whole, weak or slack. */
+export const STRENGTH = { whole: 1, weak: f32(1 / 3), slack: 0 } as const;
 /** Where each bar stops. */
 export const STOPS = { food: [null, 32, 16, 8, 4], weight: [SPEC.world.gravity, 7, 12, 17, 24, 34, 48], fragility: [0, 1, 2] } as const;
 

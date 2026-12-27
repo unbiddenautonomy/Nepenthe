@@ -20,7 +20,7 @@ export function readInk(narrow: boolean): RoomInk {
   };
   const inks = { crowd: ink('crowd', 0.1), muscle: ink('acc'), bone: ink('fg'), floor: ink('floor'), edge: ink('floor-edge'), ice: ink('ice'), rival: ink('mute'), words: getComputedStyle(document.body).color, font: getComputedStyle(document.body).fontFamily };
   swatch.remove();
-  return { thick: 1, ...STAR[narrow ? 'narrow' : 'wide'], line: 2, ...inks };
+  return { thick: 1, ...STAR[narrow ? 'narrow' : 'wide'], line: 2, pale: 0.4, ...inks };
 }
 /** The Board's strip charts, in pixels: how tall one is, its dots, and how far the dots are spread so that they can be told apart. Then the share of the width that the scale takes when some runs never got there, and the edge that keeps a dot whole. */
 export const CHART = { strip: 32, dot: 4, spread: 4.5, never: 0.78, edge: 0.03 } as const;

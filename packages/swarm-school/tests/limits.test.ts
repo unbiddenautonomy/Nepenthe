@@ -7,7 +7,8 @@ import { firstBrain } from '../core/brain.ts';
 import { gaitOf, pushOf } from '../core/gait.ts';
 import { groundOf } from '../core/ground.ts';
 import { train } from '../core/run.ts';
-import { MARK, marksAt, PLACE, rest, runnerFor, score, stateSize, STEP } from '../core/sim.ts';
+import { Race, RACE_STEPS } from '../core/race.ts';
+import { MARK, marksAt, PLACE, rest, runnerFor, score, shove, stateSize, STEP } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
 import { endsOf, FREE, isFree, SHOVE, shovesOf, STOPS, worldOf, type Limits, type World } from '../core/world.ts';
 import { CpuEngine } from '../twin/engine.ts';
@@ -102,4 +103,21 @@ test('the plan for the bars has every stop of each creature once, and none of th
     assert.ok(STOPS.weight.some((w) => w === own.weight), `the bar stops at the ${id}'s own weight`);
     assert.deepEqual(new Set(at('food')), new Set(STOPS.food)); assert.deepEqual(new Set(at('fragility')), new Set(STOPS.fragility)); assert.deepEqual(new Set(at('weight')), new Set(BARS.weights));
   }
+});
+
+test('one shove by hand moves the same creature as a shove of the lesson, and no other', async () => {
+  const engine = new CpuEngine(), frame = frameOf(dog), setup = { body: dog, ground: flat, brain: 'network', method: 'es', n: 4, seed: 1 } as const;
+  await engine.setup(setup); engine.setMiddle(champion); engine.perturb(1); engine.reset(); engine.step(200);
+  const before = engine.state.slice(), one = marksAt(frame) + PLACE; engine.shove(0, 0.5);
+  assert.deepEqual(engine.state.subarray(one), before.subarray(one)); engine.step(100);
+  const wide = walk(frame, champion, under({ food: 1e6 }), { shoves: { at: Uint32Array.of(200), push: Float32Array.of(0.5) }, after: (step, state) => { if (step === 299) assert.deepEqual(engine.state.slice(0, marksAt(frame)), state.slice(0, marksAt(frame))); } });
+  assert.ok(!wide.over); engine.reset(); engine.step(300); const calm = engine.state.slice(0, one); engine.reset(); engine.step(200); assert.deepEqual(engine.state.slice(0, one), before.slice(0, one), 'the next walk knows nothing of it'); assert.notDeepEqual(calm, before.slice(0, one));
+  const over = before.slice(); over[marksAt(frame) + MARK.over] = 1; shove(frame, over, 0, 0.5); assert.equal(over[2], before[2]);
+});
+
+test('a race under limits: whoever ends stops there, the other goes on, and it is over when both have', () => {
+  const limits: Limits = { ...FREE, food: 4 }, hungry = { ...STEP, limits }, racer = { body: dog, kind: 'network' as const, brain: champion };
+  const run = (rules: (typeof hungry | undefined)[]) => { const race = new Race(rules.map((r) => ({ ...racer, ...(r ? { rules: r } : {}) })), flat); while (!race.over) race.step(5); return race; };
+  const mixed = run([hungry, undefined]), both = run([hungry, hungry]), [mine, theirs] = mixed.distances() as [number, number];
+  assert.equal(mixed.at, RACE_STEPS); assert.ok(mine > 0 && theirs > 1.5 * mine, `${mine} and ${theirs}`); assert.ok(both.at < RACE_STEPS && both.at > 250); assert.equal(both.distances()[0], mine);
 });

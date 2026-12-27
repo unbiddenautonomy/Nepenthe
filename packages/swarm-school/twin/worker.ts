@@ -15,6 +15,7 @@ addEventListener('message', ({ data }: MessageEvent<Asked>) => {
     case 'update': swarm.update(data.weights); break;
     case 'take': swarm.take(swarms[data.swarm === 0 ? 1 : 0]); break;
     case 'put': swarm.setMiddle(data.brain); break;
+    case 'shove': swarm.shove(data.creature, data.push); break;
     case 'scores': void swarm.scores().then((numbers) => tell({ id, numbers })); break;
     case 'middle': void swarm.middle().then((numbers) => tell({ id, numbers })); break;
     case 'state': tell({ id, numbers: swarm.state.slice() }); break;

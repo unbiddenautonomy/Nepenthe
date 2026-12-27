@@ -10,7 +10,7 @@ export interface View {
   x: number; y: number; wide: number;
 }
 /** The crowd is drawn thin in one colour. The star, which is one creature of it, is drawn thick: its muscles, then its plain springs and joints. */
-export interface Ink { thick: number; thickStar: number; line: number; crowd: Colour; muscle: Colour; bone: Colour; floor: Colour; edge: Colour; ice: Colour }
+export interface Ink { thick: number; thickStar: number; line: number; /** How much of a creature is left once its run is over. */ pale: number; crowd: Colour; muscle: Colour; bone: Colour; floor: Colour; edge: Colour; ice: Colour }
 type Pens = Record<'surface' | 'spring' | 'joint', GPURenderPipeline>;
 const SAMPLES = 4;
 
@@ -53,7 +53,7 @@ export class GpuField {
     this.#creatures = creatures;
     const numbers = new Float32Array(36), across = 2 / view.wide, flat = ([r, g, b, a]: Colour) => [r * a, g * a, b * a, a];
     numbers.set([view.x, view.y, across, (across * width) / height, width, height, ink.thick, ink.thickStar, ...[ink.crowd, ink.muscle, ink.bone, ink.floor, ink.edge, ink.ice].flatMap(flat)]);
-    numbers[34] = ink.line; new Uint32Array(numbers.buffer).set([creatures, star], 32);
+    numbers[34] = ink.line; numbers[35] = ink.pale; new Uint32Array(numbers.buffer).set([creatures, star], 32);
     this.#device.queue.writeBuffer(this.#view, 0, numbers);
     this.again();
     this.#waiting++; void this.#device.queue.onSubmittedWorkDone().then(() => { this.#waiting--; }, () => {});

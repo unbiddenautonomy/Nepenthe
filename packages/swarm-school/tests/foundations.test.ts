@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { BEAT, brainSize, firstBrain, metronome, packBrain, unpackBrain } from '../core/brain.ts';
 import { frameOf, problemsWith, type Body, type Problem } from '../core/body.ts';
 import { FLOORS, floorHeight, groundOf, type Floor } from '../core/ground.ts';
+import { FREE, STOPS, STRENGTH } from '../core/world.ts';
 import { readLink, REFUSALS, writeLink, type Refusal } from '../core/link.ts';
 import { cosineOfTurn, f32, logOfPart, smallTangent, tanh } from '../core/maths.ts';
 import { noise, noiseAt, pairKey, pcg, stream } from '../core/rng.ts';
@@ -105,12 +106,22 @@ test('a thousand random bodies, each with an 8-bit brain, survive a link and bac
     const body = randomBody(i), frame = frameOf(body), kind = i % 2 ? 'network' : 'one-layer', brain = Float32Array.from({ length: brainSize(kind, frame) }, (_, j) => noise(i, 1, 1, j));
     const shared = { floor: floors[i % floors.length]!, points: body.points, springs: body.springs, brain: i % 5 ? { kind, ...packBrain(brain) } as const : null }, link = writeLink(shared), read = readLink(link);
     assert.ok(read.ok, read.ok ? '' : read.says);
-    assert.deepEqual(read.shared, shared);
+    assert.deepEqual(read.shared, { ...shared, limits: FREE, pull: null }); assert.equal(Buffer.from(link.slice(3), 'base64url')[0], 1, 'a free creature still gets a link of the first version');
     longest = Math.max(longest, link.length);
     if (read.shared.brain) { const back = unpackBrain(read.shared.brain); brain.forEach((n, j) => near(back[j]!, n, read.shared.brain!.scale * 0.5001, 'a brain number')); }
   }
   assert.ok(longest > 1200 && longest < 2600, `the longest link has ${longest} characters`);
   assert.deepEqual([...packBrain(new Float32Array(4)).bytes], [0, 0, 0, 0]);
+});
+
+test('a link carries every world that the bars can make, and each muscle as it is', () => {
+  let at = 0;
+  for (const food of STOPS.food) for (const weight of STOPS.weight) for (const fragility of STOPS.fragility) for (const shoves of [false, true]) {
+    const body = randomBody(at++), limits = { food, weight, fragility, shoves }, { muscles } = frameOf(body), pull = at % 3 ? Float32Array.from({ length: muscles }, (_, m) => [STRENGTH.whole, STRENGTH.weak, STRENGTH.slack][(m + at) % 3]!) : null;
+    const shared = { floor: { kind: 'ice' }, points: body.points, springs: body.springs, brain: null, limits, pull } as const, read = readLink(writeLink(shared));
+    assert.ok(read.ok, read.ok ? '' : read.says); assert.deepEqual(read.shared, { ...shared, pull: pull?.some((n) => n !== 1) ? pull : null });
+  }
+  assert.throws(() => writeLink({ floor: { kind: 'flat' }, points: square.points, springs: square.springs, brain: null, limits: { ...FREE, weight: 5 } }));
 });
 
 test('each kind of broken link is refused by name', () => {
@@ -119,16 +130,21 @@ test('each kind of broken link is refused by name', () => {
   const text = (b: readonly number[]) => `#s=${Buffer.from(b).toString('base64url')}`, put = (from: readonly number[], at: number, n: number) => from.map((old, i) => (i === at ? n : old));
   // In a square: 1 version, 1 floor, 1 count, 4 points from byte 3, 1 count at byte 7, 6 springs from byte 8, 1 byte of muscles at 14, the brain at 15, its scale from 16.
   const broken: [string, Refusal][] = [
-    ['#s=', 'empty'], ['#s=AQ!!', 'letters'], [text(put(bytes, 0, 2)), 'version'], [text(bytes.slice(0, 40)), 'short'], [text(bytes.slice(0, 9)), 'short'], [text([1]), 'short'], ...[1, 2, 3, 4].map((cut): [string, Refusal] => [writeLink(good).slice(0, -cut), 'short']), [text(put(bytes, 1, 4)), 'floor'], [text(put(bytes, 1, 43)), 'floor'],
+    ['#s=', 'empty'], ['#s=AQ!!', 'letters'], [text(put(bytes, 0, 3)), 'version'], [text(bytes.slice(0, 40)), 'short'], [text(bytes.slice(0, 9)), 'short'], [text([1]), 'short'], ...[1, 2, 3, 4].map((cut): [string, Refusal] => [writeLink(good).slice(0, -cut), 'short']), [text(put(bytes, 1, 4)), 'floor'], [text(put(bytes, 1, 43)), 'floor'],
     [text([...bytes, 0]), 'long'], [text([...bare, 7]), 'long'], [text(put(bytes, 15, 3)), 'brain'], [text(bytes.map((n, i) => (i === 18 ? 0xc0 : i === 19 ? 0x7f : n))), 'scale'], [text(put(bytes, 26, 128)), 'value'],
     [text(put(bytes, 14, 0b11000000)), 'spare-bits'], [text(put(bytes, 2, 2)), 'points'], [text(put(bytes, 2, 200)), 'points'], [text(put(bytes, 7, 41)), 'springs'],
     [text(put(bare, 6, bare[3]!)), 'shared-cell'], [text(put(bare, 8, 0x14)), 'loose-spring'], [text(put(bare, 9, 0x10)), 'twin-spring'], [text(put(bare, 14, 0)), 'no-muscle'],
   ];
   for (const [link, why] of broken) { const read = readLink(link); assert.ok(!read.ok, why); assert.equal(read.why, why); assert.equal(read.says, REFUSALS[why]); }
+  // The second version: 1 version, 2 bytes of the world, and then as above. Food at 8 is stop 3, a fall is 1, and the weight of 48 is stop 6 in 2 dimensions.
+  const limited = [...Buffer.from(writeLink({ ...good, limits: { food: 8, fragility: 1, weight: 48, shoves: false } }).slice(3), 'base64url')];
+  assert.deepEqual(limited.slice(0, 4), [2, 0b001011, 0b10110, 0]); assert.equal(limited.length, bytes.length + 3);
+  for (const [at, n, why] of [[1, 0b001101, 'world'], [1, 0b011011, 'world'], [1, 0b1001011, 'world'], [2, 0b10111, 'world'], [2, 0b110110, 'world'], [2, 0b11110, 'dimensions'], [17, 0b10000, 'spare-bits']] as const) broken.push([text(put(limited, at, n)), why]);
+  for (const [link, why] of broken.slice(-7)) { const read = readLink(link); assert.ok(!read.ok && read.why === why, `${why}, and not ${read.ok ? 'read' : read.why}`); }
   assert.ok(new Set(broken.map(([, why]) => why)).size >= 12);
   // Whatever arrives, the reader answers.
   const next = stream(5);
-  for (let i = 0; i < 20000; i++) readLink(text(bytes.slice(0, Math.floor(next() * 60)).map((n) => (next() < 0.1 ? Math.floor(next() * 256) : n))));
+  for (const from of [bytes, limited]) for (let i = 0; i < 20000; i++) readLink(text(from.slice(0, Math.floor(next() * 60)).map((n) => (next() < 0.1 ? Math.floor(next() * 256) : n))));
 });
 
 test('the build rules hold, and catch each break', () => {

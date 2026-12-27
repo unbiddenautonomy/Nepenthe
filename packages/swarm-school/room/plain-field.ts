@@ -2,7 +2,7 @@
 import type { Frame } from '../core/body.ts';
 import type { Ground } from '../core/ground.ts';
 import type { Lane } from '../core/race.ts';
-import { PLACE, rest, stateSize, stride } from '../core/sim.ts';
+import { MARK, marksAt, PLACE, rest, stateSize, stride } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
 import type { Colour, Ink, View } from '../gpu/field.ts';
 import { NAME, type RoomInk } from './look.ts';
@@ -13,7 +13,7 @@ const { start, cell, cells } = SPEC.floor;
 export const atRest = (frame: Frame): Float32Array => { const state = new Float32Array(stateSize(frame, 1)); rest(frame, state, 0); return state; };
 
 /** Clears the canvas and lays the floor. Returns the pen, and where a place in the world lies on the canvas. */
-function lay(canvas: HTMLCanvasElement, ground: Ground, view: View, ink: Pick<Ink, 'floor' | 'edge' | 'ice' | 'line'>) {
+function lay(canvas: HTMLCanvasElement, ground: Ground, view: View, ink: Pick<Ink, 'floor' | 'edge' | 'ice' | 'line' | 'pale'>) {
   const pen = canvas.getContext('2d')!, { width, height } = canvas, one = width / view.wide, x = (at: number) => width / 2 + (at - view.x) * one, y = (at: number) => height / 2 - (at - view.y) * one;
   pen.clearRect(0, 0, width, height);
   const from = Math.max(0, Math.floor((view.x - view.wide / 2 - start) / cell)), to = Math.min(cells - 1, Math.ceil((view.x + view.wide / 2 - start) / cell));
@@ -29,8 +29,10 @@ function lay(canvas: HTMLCanvasElement, ground: Ground, view: View, ink: Pick<In
   pen.lineCap = pen.lineJoin = 'round'; pen.strokeStyle = css(ink.edge); pen.lineWidth = ink.line; pen.beginPath();
   for (let i = from; i <= to; i++) { const high = ground.height[i]!, down = ink.line / 2; pen.lineTo(i === 0 ? Math.min(0, x(start)) : x(start + i * cell), y(high) + down); pen.lineTo(i === cells - 1 ? Math.max(width, x(start + cells * cell)) : x(start + (i + 1) * cell), y(high + ground.rise[i]!) + down); }
   pen.stroke();
+  /** A creature whose run is over is drawn paler. */
+  const fade = (frame: Frame, state: Float32Array, home: number) => { pen.globalAlpha = state[home + marksAt(frame) + MARK.over] ? ink.pale : 1; };
   const crowd = (frame: Frame, state: Float32Array, creature: number, colour: Colour, thick: number) => {
-    const home = creature * stride(frame);
+    const home = creature * stride(frame); fade(frame, state, home);
     pen.strokeStyle = css(colour); pen.lineWidth = thick; pen.beginPath();
     for (let s = 0; s < frame.springs; s++) { const a = home + PLACE * frame.a[s]!, b = home + PLACE * frame.b[s]!; pen.moveTo(x(state[a]!), y(state[a + 1]!)); pen.lineTo(x(state[b]!), y(state[b + 1]!)); }
     pen.stroke();
@@ -38,6 +40,7 @@ function lay(canvas: HTMLCanvasElement, ground: Ground, view: View, ink: Pick<In
   /** One creature in full. A muscle swells as it shortens, as the shader draws it too. */
   const star = (frame: Frame, state: Float32Array, creature: number, { muscle, bone, thick }: { muscle: Colour; bone: Colour; thick: number }) => {
     const home = creature * stride(frame), slack = home + PLACE * frame.points, [strong, plain] = [css(muscle), css(bone)];
+    fade(frame, state, home);
     for (let s = 0; s < frame.springs; s++) {
       const a = home + PLACE * frame.a[s]!, b = home + PLACE * frame.b[s]!, m = frame.muscle[s]!;
       pen.strokeStyle = m < 0 ? plain : strong; pen.lineWidth = thick * (m < 0 ? 0.5 : 1 - 0.45 * state[slack + m]!);
@@ -45,7 +48,7 @@ function lay(canvas: HTMLCanvasElement, ground: Ground, view: View, ink: Pick<In
     }
     pen.fillStyle = plain; pen.beginPath();
     for (let p = 0, o = home; p < frame.points; p++, o += PLACE) { pen.moveTo(x(state[o]!), y(state[o + 1]!)); pen.arc(x(state[o]!), y(state[o + 1]!), thick * 0.8, 0, 7); }
-    pen.fill();
+    pen.fill(); pen.globalAlpha = 1;
   };
   return { pen, x, y, crowd, star };
 }

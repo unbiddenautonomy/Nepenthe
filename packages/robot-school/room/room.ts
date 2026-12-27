@@ -17,7 +17,7 @@ const LESSON_NAMES: Record<Lesson, string> = { A: 'Thali', B: 'Thali and tumbler
 const BODY_NAMES: Record<Body, string> = { thali: 'thali', spoon: 'spoon', tumbler: 'tumbler' };
 const PACE_NAMES: Record<Pace, string> = { slow: 'Slow', live: 'Live', step: 'Step by step' };
 /** The settings that a page opens with. The layouts are the test's own, which nothing was taught on. */
-const OPENS = { lesson: 'B', layout: 0, method: 'flow', steps: 4, pace: 'slow' } as const;
+const OPENS = { lesson: 'D', layout: 0, method: 'flow', steps: 4, pace: 'slow' } as const;
 const [FIRST, END] = SPEC.sets.test, MANY = END - FIRST;
 /** What the dial offers. A hundred steps are for the Board alone. */
 export const dial = (method: Method): readonly number[] => STEPS[method].filter((k) => k <= 16);

@@ -45,6 +45,7 @@ const phone = { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch:
 try {
   if (!existsSync('.scratch/rangrez/node_modules')) execFileSync('node', ['scripts/deploy-demos.ts', '--prepare'], { stdio: 'inherit' });
   if (!existsSync('public/play/slipstream')) execFileSync('node', ['scripts/copy-static.ts'], { stdio: 'inherit' });
+  execFileSync('npm', ['run', '-s', 'rooms'], { stdio: ['ignore', 'ignore', 'inherit'] });
   execFileSync('npm', ['run', '-s', 'build'], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, COPY_RANGREZ: `${GAME}/`, EXTRA_ROOMS: extra } });
   await Promise.all([
     serve(['--port', '4310', '--inspector-port', '9510', '--var', 'DESK_KEY:acceptance'], `${SITE}/`),
@@ -184,6 +185,23 @@ try {
       await f.locator('canvas').first().waitFor();
       assert.match((await p.locator('iframe').getAttribute('src'))!, new RegExp(`^${SITE}/play/slipstream/`));
       await f.getByText('km/h').first().waitFor();
+      await p.locator('[data-power]').click();
+      assert.equal(await p.locator('iframe').count(), 0);
+    }),
+    check('Swarm school opens untaught, learns after Play, tells the site how it goes, does what the site asks, and closes', {}, async (p) => {
+      await p.goto('/p/swarm-school');
+      await p.evaluate(() => { const told: Record<string, unknown[]> = {}; Object.assign(window, { told }); document.addEventListener('project', (e) => { const m = (e as CustomEvent).detail; (told[m.name ?? m.type] ??= []).push(m.value); }); });
+      await p.locator('[data-power]').click();
+      const f = p.frameLocator('iframe'), told = () => p.evaluate(() => (window as unknown as { told: Record<string, number[]> }).told);
+      const ask = (m: object) => p.evaluate((message) => document.querySelector('iframe')!.contentWindow!.postMessage({ v: 1, ...message }, location.origin), m);
+      await f.getByRole('button', { name: 'Play', exact: true }).waitFor();
+      assert.equal(await f.locator('#dress').isVisible(), false, 'the site has its own switch for day and night');
+      await ask({ type: 'control', name: 'creature', value: 'tent' }); await f.getByText('The tent, untaught.').waitFor();
+      await p.waitForTimeout(1500); assert.deepEqual(Object.keys(await told()), ['ready'], 'nothing learns before Play');
+      await f.getByRole('button', { name: 'Play', exact: true }).click();
+      await p.waitForFunction(() => { const { told: t } = window as unknown as { told: Record<string, number[]> }; return (t.generation?.at(-1) ?? 0) > 3 && t.champion?.length && t.walking?.length; }, undefined, { timeout: 60_000 });
+      await ask({ type: 'pause' }); await p.waitForTimeout(1200); const before = (await told()).generation!.length; await p.waitForTimeout(2500); assert.equal((await told()).generation!.length, before, 'it rests while the site asks for it');
+      await ask({ type: 'resume' }); await p.waitForFunction((n) => (window as unknown as { told: Record<string, number[]> }).told.generation!.length > n, before, { timeout: 30_000 });
       await p.locator('[data-power]').click();
       assert.equal(await p.locator('iframe').count(), 0);
     }),

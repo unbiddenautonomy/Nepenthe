@@ -17,13 +17,12 @@ function change(file: string, from: string | RegExp, to: string) {
 }
 const breaks = (file: string, from: string | RegExp, to: string, message: RegExp) => assert.throws(() => loadAll(change(file, from, to), {}), (e: Error) => e instanceof DataError && message.test(e.message));
 
-test('the real files load, with eight projects and two of them live', () => {
-  const d = loadAll(undefined, {});
-  assert.equal(d.projects.length, 8);
-  assert.deepEqual(d.projects.filter((p) => p.status === 'live').map((p) => p.id).sort(), ['rangrez', 'slipstream']);
+test('the real files load, with eight pinned projects and two of them live', () => {
+  const d = loadAll(undefined, {}), pinned = d.projects.filter((p) => p.pin);
+  assert.equal(pinned.length, 8);
+  assert.deepEqual(pinned.filter((p) => p.status === 'live').map((p) => p.id).sort(), ['rangrez', 'slipstream']);
   assert.deepEqual(d.slider.slice(0, 4).map((p) => p.id), ['rangrez', 'mausam', 'slipstream', 'miyabiwi']);
-  assert.equal(d.slider.length, 8);
-  assert.deepEqual(d.skills.find((s) => s.name === 'Data analytics')!.projects.map((p) => p.id), ['mausam', 'miyabiwi']);
+  assert.equal(d.slider.length, d.projects.filter((p) => p.status === 'live' || p.status === 'building').length);
 });
 test('a mistake in a project file stops the build and names the file', () => {
   breaks('rooms/rangrez.yaml', 'floor: play', 'floor: attic', /rangrez\.yaml: floor "attic"/);

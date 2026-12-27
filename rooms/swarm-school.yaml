@@ -1,0 +1,38 @@
+id: swarm-school
+title: Swarm school
+plain: Thousands of creatures learn to walk on your GPU
+room: Lab
+floor: lab
+theme: ai
+size: l
+status: live
+level: 3
+way: native
+package: packages/swarm-school
+entry: /play/swarm-school/
+poster: swarm-school.webp
+loop: swarm-school.mp4
+paint: [cobalt, mint]
+face: [100, 400]
+try: Draw a creature and teach it to walk.
+why: A physics engine and a learner written for your GPU. Your swarm starts from nothing.
+client_line: Training that usually needs a rented cluster, running live in a browser tab at no cost.
+signals: [generation, walking, champion]
+controls: [creature, floor, swarm]
+back:
+  runs_on: Your GPU, or your processor where there is none. Nothing leaves the device
+  monthly_cost_usd: 0
+  tests: 60
+  notes: >-
+    Each generation on screen is worked out twice, once to learn from and once to be watched, and both must score the same to the last bit.
+    Its Board holds 720 recorded runs, 20 for every result. They say that simple random search goes further than the method the room teaches with.
+    The GPU program has been checked on a software GPU, and not yet on a range of real ones.
+  flow:
+    nodes:
+      - { id: body, label: Body, note: points and springs }
+      - { id: brain, label: Brain, note: one small network }
+      - { id: swarm, label: Swarm, note: noisy copies of it }
+      - { id: world, label: World, note: 250 steps a second }
+      - { id: learner, label: Learner, note: keeps what worked }
+      - { id: replay, label: Replay, note: at watching speed }
+    links: [[body, swarm], [brain, swarm], [swarm, world], [world, learner], [world, replay]]

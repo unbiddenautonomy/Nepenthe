@@ -1,0 +1,52 @@
+name: Swarm school
+# The room's own rules and tests. They run only when this room's files change, and are held under eight minutes.
+on:
+  push:
+    paths: ["packages/swarm-school/**", "tools/swarm/**", "src/lib/messages.ts", "rooms/swarm-school.yaml", ".github/workflows/swarm-school.yml"]
+  workflow_dispatch:
+concurrency: { group: "swarm-school-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build -w @nepenthe/swarm-school
+      - run: npm test -w @nepenthe/swarm-school
+      - name: The GPU programs against the CPU twin, on a software GPU
+        run: |
+          npx playwright-core install --with-deps chromium
+          npm run parity -w @nepenthe/swarm-school
+      - name: How fast the CPU twin is on this machine
+        run: npm run speed -w @nepenthe/swarm-school
+
+  # The room, opened the way a visitor does. A software GPU takes a whole machine, so that visit gets one to itself.
+  visits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix: { visits: ["gpu", "cpu,draw,site", "recorded,look,board", "board-gpu"] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build -w @nepenthe/swarm-school
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run acceptance -w @nepenthe/swarm-school -- --visits ${{ matrix.visits }}
+
+  # Records made anywhere are checked here: a few cheap ones are made again, others each day.
+  records:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run board -w @nepenthe/swarm-school -- --check 3
+      - run: npm run board-results -w @nepenthe/swarm-school -- --check

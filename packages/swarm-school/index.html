@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-accent="blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Swarm school</title>
+<meta name="description" content="Thousands of creatures learn to walk on your own device, a generation at a time.">
+<script>
+// Set before the first paint, so that the page never flashes the other theme. The site keeps its choice in the same place.
+// `framed` says that the page around this one is the site itself, from the same address.
+(() => {
+  const r = document.documentElement;
+  try { r.dataset.theme = localStorage.theme || 'light'; r.dataset.accent = localStorage.accent || 'blue'; } catch { /* storage is off */ }
+  try { if (parent !== window && parent.location.origin === location.origin) r.dataset.framed = ''; } catch { /* the page around it is somebody else's */ }
+})();
+</script>
+<link rel="stylesheet" href="./room/room.css">
+</head>
+<body>
+<main>
+<header>
+<p class="kicker">Evolution, on your own device</p>
+<h1>Swarm school</h1>
+<p class="lead">A swarm that has never moved learns to walk. Every generation, the creatures that got further teach the next one.</p>
+</header>
+<div id="stage">
+<div class="frame hud"><div id="field">
+<div id="wall" aria-hidden="true"></div>
+<canvas id="gpu" hidden></canvas>
+<canvas id="plain" role="img" aria-label="The swarm on its floor"></canvas>
+<div id="tape" aria-hidden="true"></div>
+</div><i class="fold" aria-hidden="true"></i></div>
+<dialog id="editor" aria-labelledby="editor-title">
+<div class="row"><h2 id="editor-title">Draw a creature</h2><button id="editor-close" type="button" class="btn">Close</button></div>
+<svg id="grid" tabindex="0" role="application" aria-label="Drawing grid of 16 by 16 squares" aria-describedby="editor-keys"></svg>
+<p id="draft-says" role="status">Tap a square to place a point. It joins its nearest neighbours by itself.</p>
+<p id="draft-needs"></p>
+<div class="row"><button id="undo" type="button" class="btn">Undo</button><button id="remove" type="button" class="btn">Remove</button><button id="clear" type="button" class="btn">Start again</button><button id="teach" type="button" class="btn fill">Teach it to walk</button></div>
+<ul id="editor-help"><li>Drag a point to move it.</li><li>Tap two points to join them. Tap them again for a plain spring, and once more for none.</li><li>Tap a spring to switch it between a muscle, drawn thick, and a plain spring.</li></ul>
+<p id="editor-keys" class="unseen">Arrow keys move. Enter places a point, picks one, or joins the picked one to another. Shift and an arrow key moves the picked point. Delete removes it.</p>
+</dialog>
+</div>
+<div id="counters"><p class="gl">One moment.</p></div>
+<div id="under"><p id="showing">Nothing is running.</p>
+<p id="key"><span class="champion" id="star">The champion: what the swarm has learned so far</span> <span class="middle">The rest of the swarm</span></p></div>
+<p id="notice" hidden></p>
+<div id="dock">
+<button id="play" type="button" class="btn fill" disabled>Getting ready</button>
+<button id="draw" type="button" class="btn">Draw<span class="more">&nbsp;a creature</span></button>
+<button id="race" type="button" class="btn" disabled>Race<span class="more">&nbsp;the dog</span></button>
+<button id="follow" type="button" class="btn" disabled>Follow<span class="more">&nbsp;one</span></button>
+<button id="back" type="button" class="btn" hidden>Back to the swarm</button>
+</div>
+<section id="solo" class="plate" aria-labelledby="solo-title" hidden>
+<div class="row"><h2 id="solo-title">One creature</h2><button id="another" type="button" class="btn">The next best</button></div>
+<p id="solo-says"></p>
+<canvas id="traces" role="img" aria-label="How hard each muscle pulls, over the four seconds"></canvas>
+<p class="soft">Each line is one muscle through the four seconds. It goes up as the muscle shortens and down as it stretches.</p>
+</section>
+<div id="tools">
+<div><fieldset id="zoo"><legend>House creatures</legend></fieldset>
+<div class="row"><button id="watch" type="button" class="btn">Watch its recorded lesson</button><button id="share" type="button" class="btn" disabled>Copy link</button><button id="again" type="button" class="btn" hidden>Try the GPU again</button></div>
+<div id="shared" hidden><label for="link">A link to this creature</label><input id="link" type="text" readonly><label id="light"><input id="short" type="checkbox"> Shorter, without its brain. It learns again where it is opened</label></div></div>
+<div><fieldset id="floors"><legend>Floor</legend></fieldset>
+<p id="slope" hidden><label for="tilt">Tilt</label> <span id="tilt-now"></span><input id="tilt" type="range" step="1" value="5"></p>
+<fieldset id="dial" hidden><legend>Creatures in the swarm</legend></fieldset></div>
+</div>
+<div id="charts">
+<section class="plate" aria-labelledby="bar-title">
+<p class="kicker">On screen</p>
+<h2 id="bar-title">How far they have got, in body lengths</h2>
+<svg id="bar" role="img" aria-labelledby="bar-title bar-text" preserveAspectRatio="none"></svg>
+<p id="bar-text"></p>
+</section>
+<section class="plate" aria-labelledby="curve-title">
+<p class="kicker">So far</p>
+<h2 id="curve-title">How far each generation got</h2>
+<svg id="curve" role="img" aria-labelledby="curve-title curve-text" preserveAspectRatio="none"></svg>
+<p id="curve-text"></p>
+<p id="past" hidden><label for="time">Replay generation</label> <span id="past-now"></span><input id="time" type="range" min="1" value="1"></p>
+</section>
+</div>
+<nav id="panels" aria-label="Behind the room"><button id="board-open" type="button" class="btn" aria-expanded="false" aria-controls="board">The Board</button></nav>
+<section id="board" class="plate" aria-labelledby="board-title" hidden>
+<h2 id="board-title" tabindex="-1">The Board</h2>
+<div id="board-rows"></div>
+</section>
+<section id="panel" class="plate" aria-labelledby="panel-title" hidden>
+<h2 id="panel-title" tabindex="-1"></h2>
+<div id="panel-body"></div>
+</section>
+<footer id="dress"></footer>
+<p id="spoken" class="unseen" role="status"></p>
+</main>
+<noscript>This room needs JavaScript. The swarm is worked out on your own device.</noscript>
+<script type="module" src="./room/main.ts"></script>
+</body>
+</html>

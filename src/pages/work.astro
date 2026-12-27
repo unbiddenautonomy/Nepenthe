@@ -1,5 +1,11 @@
 ---
 import Page from '../components/Page.astro';
 import Index from '../components/Index.astro';
+import Contact from '../components/Contact.astro';
+import { data } from '../lib/data.ts';
+const { nav, things, contact } = data.words;
 ---
-<Page title="All work" here="/work"><div class="plain"><h1>All work</h1><Index /></div></Page>
+<Page title={nav.all} description={`${things.index_title}. ${things.index_line}`} here="/work">
+  <Index kicker={things.kicker} h1={things.index_title} line={things.index_line} />
+  <Contact title={contact.index_title} line={contact.index_line} />
+</Page>

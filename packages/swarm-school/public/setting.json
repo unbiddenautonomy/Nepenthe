@@ -1,0 +1,6 @@
+{
+  "v": 1,
+  "level": "live",
+  "board_runs": "live",
+  "largest_swarm": { "phone": 1024, "laptop": 16384 }
+}

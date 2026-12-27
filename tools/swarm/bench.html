@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Swarm school bench</title>
+<meta name="claude:search" content="A speed test for WebGPU. One button runs swarms of 1,024, 4,096 and 16,384 simulated creatures on this device's graphics chip, prints how fast each ran and whether the screen stalled, then teaches a small line-drawn creature to walk. Plain page with large figures and short tables. Also known as a GPU benchmark.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#14181d,#eef1f4);--soft:light-dark(#4d5865,#a9b4c0);--line:light-dark(#d5dbe2,#2c343d);--go:light-dark(#0b57c2,#7db4ff);--on-go:light-dark(#fff,#08111d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+main{max-width:44rem;margin:0 auto;padding:2rem 1rem 4rem}
+h1{font-size:clamp(1.9rem,6vw,2.6rem);line-height:1.1;margin:0 0 .75rem;font-weight:650;letter-spacing:-.02em}
+h2{font-size:1.15rem;line-height:1.3;margin:2.5rem 0 .5rem;font-weight:650}
+p{margin:0 0 1rem;max-width:62ch}
+button{font:inherit;font-weight:600;min-height:48px;padding:0 1.5rem;border:0;border-radius:8px;background:var(--go);color:var(--on-go);cursor:pointer}
+button:disabled{opacity:.55;cursor:default}button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#now{color:var(--soft);min-height:1.55em;margin:.75rem 0 0}
+#bar{height:3px;background:var(--line);margin-top:.5rem;overflow:hidden;visibility:hidden}#bar i{display:block;height:100%;width:25%;background:var(--go)}
+.busy #bar{visibility:visible}.busy #bar i{animation:go 1.6s linear infinite}@keyframes go{from{transform:translateX(-100%)}to{transform:translateX(400%)}}
+#headline{font-size:clamp(1.7rem,6vw,2.4rem);line-height:1.1;font-weight:650;letter-spacing:-.02em;margin:2.5rem 0 .5rem}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:.6rem .75rem .6rem 0;border-top:1px solid var(--line);vertical-align:top;font-weight:400}
+thead th{border:0;color:var(--soft);font-size:.875rem;line-height:1.3}
+#sizes td,.numbers th:not(:first-child){text-align:right}#more th{width:46%;color:var(--soft)}
+canvas{display:block;width:100%;height:150px;color:var(--ink);margin-top:1.5rem}canvas[hidden]{display:none}
+#caption{color:var(--soft);font-size:.9375rem}
+pre{overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;border-top:1px solid var(--line);padding-top:1rem;margin:1.5rem 0 0;color:var(--soft)}
+@media(max-width:520px){th,td{font-size:15px;padding-right:.5rem}}
+@media(prefers-reduced-motion:reduce){.busy #bar i{animation:none;width:100%}}
+</style>
+</head>
+<body>
+<main>
+<h1>Swarm school bench</h1>
+<p>This finds out how many creatures your device can teach at once. It takes under a minute. Keep the page in view until it says it has finished, and if this is a laptop, run it on the power you normally use.</p>
+<button id="start" type="button">Start the bench</button>
+<p id="now" role="status">Nothing runs until you press the button.</p>
+<div id="bar" aria-hidden="true"><i></i></div>
+<section id="results" hidden>
+<p id="headline"></p>
+<p id="verdict"></p>
+<canvas id="dog" role="img" aria-label="A line drawing of the creature that this device has just taught to walk" hidden></canvas>
+<p id="caption" hidden>The dog your device has just taught to walk. The marks on the ground are one body length apart.</p>
+<h2>How fast each swarm ran</h2>
+<table class="numbers"><thead><tr><th>Creatures</th><th>Million creature-steps a second</th><th>Longest slice</th><th>Frames over 50 ms</th></tr></thead><tbody id="sizes"></tbody></table>
+<h2>What that means for the room</h2>
+<table><tbody id="more"></tbody></table>
+</section>
+<section id="after" hidden>
+<h2>The report</h2>
+<p id="kept">Saving the numbers with this page.</p>
+<button id="copy" type="button">Copy the report</button>
+<pre id="report"></pre>
+</section>
+</main>
+<!--script-->
+</body>
+</html>

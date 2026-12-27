@@ -1,9 +1,11 @@
 id: slipstream
 title: SlipStream
 plain: A 3D racing game that runs in the browser
+about: A 3D racing game that runs in the browser, with a fixed physics step.
 room: Garage
 floor: basement-1
 theme: games
+skills: [3D on the web, Game building]
 featured: 3
 size: l
 status: live

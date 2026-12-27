@@ -1,0 +1,108 @@
+/**
+ * Is the GPU running the same world as the twin? Every program is started from the same numbers as the twin's
+ * function of the same name, and the two answers are compared. It runs in a build and on a visitor's own device.
+ */
+import { frameOf, type Body } from '../core/body.ts';
+import type { Method, Setup } from '../core/engine.ts';
+import { FLOORS, groundOf, type Floor } from '../core/ground.ts';
+import { brainSize, type BrainKind } from '../core/brain.ts';
+import { noise } from '../core/rng.ts';
+import { stride } from '../core/sim.ts';
+import { sumUp, train } from '../core/run.ts';
+import { SPEC } from '../core/spec.ts';
+import { CpuEngine } from '../twin/engine.ts';
+import { GpuEngine, type Pipelines } from './engine.ts';
+
+export interface Check { name: string; ok: boolean; found: string }
+const N = 256, EPISODE = SPEC.world.episode;
+/** Swarms of N that the medians of whole episodes are taken over. */
+const DRAWS = 8;
+
+/** The furthest apart that two lists get, leaving out what `skip` says. */
+const furthest = (a: Float32Array, b: Float32Array, skip: (i: number) => boolean = () => false): number => { let most = 0; for (let i = 0; i < a.length; i++) if (!skip(i)) most = Math.max(most, Math.abs(a[i]! - b[i]!)); return a.length === b.length ? most : Infinity; };
+const sameBits = (a: Float32Array, b: Float32Array) => { const p = new Uint32Array(a.buffer, a.byteOffset, a.length), q = new Uint32Array(b.buffer, b.byteOffset, b.length); return p.length === q.length && p.every((n, i) => n === q[i]); };
+const shown = (n: number) => (n === 0 ? 'no difference' : `${n.toExponential(1)} apart at most`);
+
+/** `most` is the most steps that this device may be given in one call, for the slow ones. */
+export async function parity(device: GPUDevice, pipelines: Pipelines, bodies: readonly Body[], { workgroup = 64, most = EPISODE as number } = {}): Promise<Check[]> {
+  const checks: Check[] = [], gpu = new GpuEngine(device, pipelines, workgroup), cpu = new CpuEngine();
+  const say = (name: string, ok: boolean, found: string) => checks.push({ name, ok, found });
+  const both = async (s: Setup) => { await gpu.setup(s); await cpu.setup(s); };
+  const setup = (body: Body, method: Method, brain: BrainKind, kind: 'flat' | 'steps' = 'flat'): Setup => ({ body, ground: groundOf({ kind }), brain, method, n: N, seed: 20261227 });
+  /** Brains wide enough to move a body well about, the same on both. */
+  const stir = (body: Body, brain: BrainKind) => { const m = Float32Array.from({ length: brainSize(brain, frameOf(body)) }, (_, j) => noise(5, 1, 1, j) * 0.4); gpu.setMiddle(m); cpu.setMiddle(m); };
+
+  // Perturb, then update, for each method.
+  let made = 0, moved = 0;
+  for (const body of bodies) for (const [method, brain] of [['es', 'network'], ['ars', 'one-layer'], ['random', 'network']] as const) {
+    await both(setup(body, method, brain)); stir(body, brain);
+    gpu.perturb(7); cpu.perturb(7);
+    made = Math.max(made, furthest(await gpu.read('brains'), cpu.brains));
+    const weights = Float32Array.from({ length: N / 2 }, (_, p) => (method === 'random' ? (p === 9 ? -1 : 0) : method === 'ars' && p % 4 ? 0 : noise(6, 1, 1, p) * (method === 'ars' ? 0.03 : 0.4)));
+    // From the same brains, so that this measures the update and nothing before it.
+    gpu.write('brains', cpu.brains);
+    for (let i = 0; i < 2; i++) { gpu.update(weights); cpu.update(weights); }
+    moved = Math.max(moved, furthest(await gpu.middle(), await cpu.middle()));
+  }
+  say('Perturb: every brain number', made <= 1e-5, shown(made)); say('Update: every number of the middle brain, for each method', moved <= 1e-5, shown(moved));
+
+  // From a state 200 steps into an episode: one step, then fifty.
+  let one = 0, fifty = 0;
+  for (const body of bodies) for (const [brain, floor] of [['network', 'flat'], ['one-layer', 'steps'], ['no-metronome', 'flat']] as const) {
+    await both(setup(body, 'es', brain, floor)); stir(body, brain); cpu.perturb(3); gpu.write('brains', cpu.brains);
+    const frame = frameOf(body), wide = stride(frame), muscle = (i: number) => i % wide >= frame.points * 4, still = (i: number) => muscle(i) || i % 4 > 1;
+    cpu.step(200);
+    for (const steps of [1, 50]) {
+      const from = cpu.state.slice(), at = cpu.at;
+      gpu.write('state', from); gpu.at = at; gpu.run(steps); cpu.run(steps);
+      const state = await gpu.read('state');
+      if (steps === 1) one = Math.max(one, furthest(state, cpu.state, muscle)); else fifty = Math.max(fifty, furthest(state, cpu.state, still));
+      cpu.state.set(from); cpu.at = at;
+    }
+  }
+  say('One step from the same state: every position and velocity', one <= 1e-5, shown(one)); say('Fifty steps from the same state: every position', fifty <= 1e-3, shown(fifty));
+
+  // The same episode cut into slices of three lengths, and against the twin.
+  let alike = true;
+  const apart: number[] = [], exact: number[] = [], slices = [EPISODE, 100, 5].filter((s) => s <= most);
+  for (const body of bodies) {
+    await both(setup(body, 'es', 'network')); stir(body, 'network'); cpu.perturb(3); gpu.write('brains', cpu.brains);
+    const runs: Float32Array[] = [];
+    for (const slice of slices) { gpu.reset(); for (let at = 0; at < EPISODE; at += slice) gpu.step(slice); runs.push(await gpu.read('state')); }
+    alike &&= runs.every((r) => sameBits(r, runs[0]!));
+    // One digit in the last place sends single creatures elsewhere, and the middle of 256 of them moves by 3% or more in one run of four, on the twin alone. So the two medians are taken over many more.
+    const ours: number[] = [], theirs: number[] = [];
+    for (let draw = 3; draw < 3 + DRAWS; draw++) {
+      cpu.perturb(draw); gpu.write('brains', cpu.brains);
+      gpu.reset(); for (let at = 0; at < EPISODE; at += slices[0]!) gpu.step(slices[0]!);
+      cpu.reset(); cpu.step(EPISODE);
+      ours.push(...await gpu.scores()); theirs.push(...await cpu.scores());
+    }
+    const sorted = theirs.toSorted((a, b) => a - b), spread = sorted[Math.floor(sorted.length * 0.9)]! - sorted[Math.floor(sorted.length * 0.1)]!;
+    // The median can sit near zero for an untrained swarm, so the difference is taken against the larger of the median and the swarm's spread.
+    const g = sumUp(Float32Array.from(ours), 0, 0).median, c = sumUp(Float32Array.from(theirs), 0, 0).median;
+    apart.push(Math.abs(g - c) / Math.max(Math.abs(c), spread)); exact.push(ours.filter((s, i) => s === theirs[i]).length);
+  }
+  say(`An episode in slices of ${slices.join(', ')} steps: the same bits`, alike, alike ? 'identical' : 'different');
+  say('Whole episodes: the two swarms\' median scores', Math.max(...apart) < 0.03, `${(100 * Math.max(...apart)).toFixed(2)}% apart at most. Creatures with the very same score: ${exact.join(', ')} of ${N * DRAWS}`);
+
+  // Two short runs, from start to finish.
+  const run = () => train(gpu, setup(bodies[0]!, 'es', 'network'), { generations: 20, slice: 50 }), first = await run(), second = await run();
+  const same = sameBits(first.middle, second.middle) && first.generations.every((g, i) => g.median === second.generations[i]!.median);
+  say('Two runs of 20 generations: the same bits', same, same ? 'identical' : 'different');
+
+  // What those 20 generations learned, put on every floor that a visitor can lay.
+  const floors: Floor[] = [...FLOORS.filter((kind) => kind !== 'tilt').map((kind) => ({ kind })), ...[-SPEC.floor.steepest, SPEC.floor.steepest].map((degrees) => ({ kind: 'tilt' as const, degrees }))];
+  let off = 0, swarm = 0;
+  const walked: string[] = [];
+  for (const floor of floors) {
+    await both({ ...setup(bodies[0]!, 'es', 'network'), ground: groundOf(floor) });
+    for (const e of [gpu, cpu]) { e.setMiddle(first.middle); e.perturb(21); e.reset(); for (let at = 0; at < EPISODE; at += 50) e.step(50); }
+    const ours = await gpu.scores(), theirs = await cpu.scores();
+    off = Math.max(off, Math.abs(ours[0]! - theirs[0]!)); swarm = Math.max(swarm, Math.abs(sumUp(ours, 0, 0).median - sumUp(theirs, 0, 0).median));
+    walked.push(`${floor.kind}${floor.degrees ? ` ${floor.degrees}` : ''} ${theirs[0]!.toFixed(1)}`);
+  }
+  say('A champion on every floor: how far it gets', off <= 0.5 && swarm <= 0.1, `${shown(off)}. In body lengths: ${walked.join(', ')}`);
+  gpu.dispose(); cpu.dispose();
+  return checks;
+}

@@ -1,0 +1,11 @@
+---
+import Note from './Note.astro';
+import { data } from '../lib/data.ts';
+const { contact } = data.words;
+interface Props { title?: string; line?: string }
+const { title = contact.title, line = contact.line } = Astro.props;
+---
+<section id="contact"><div class="wrap contact">
+  <div class="lead in"><header class="sh"><p class="kicker">{contact.kicker}</p><h2>{title}</h2></header><p>{line}</p><slot /></div>
+  <Note class="in" />
+</div></section>

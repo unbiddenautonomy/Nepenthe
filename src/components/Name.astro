@@ -1,0 +1,7 @@
+---
+/** The site's name, with its accent letters marked. Always one unbroken word, spelled exactly as the words file has it. */
+import { data } from '../lib/data.ts';
+const { name, accent_letters: accent } = data.words;
+const at = accent ? name.indexOf(accent) : name.length;
+---
+<span>{name.slice(0, at)}{accent && <b>{accent}</b>}{name.slice(at + accent.length)}</span>

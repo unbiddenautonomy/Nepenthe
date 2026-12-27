@@ -1,0 +1,116 @@
+# The words and settings the site and the House show now.
+# To bring the personal version back, set `words: nachiket` in site.yaml. Nothing else changes.
+# Both files hold the same keys. {thing}, {things}, {Things} and {name} are filled in from this file.
+# [words](project-id) is a link to a project.
+
+name: plAIground            # exact capitals everywhere, never upper-cased by the styling
+accent_letters: AI          # the part of the name drawn in the accent colour
+title: "plAIground. Come in and play"
+description: Games, everyday tools, AI and machines that run right on the page. Nothing to install.
+voice: we                   # we / I. Every line below is written in it
+
+settings:
+  theme: light
+  accent: blue
+  pages: { with_me: false }   # off: the page is not built, and nothing links to it
+  client_lines: false         # off: a project page has no "for a client" line
+  repo_links: false
+
+thing: { one: app, many: apps }           # one project, several projects
+nav: { things: "{Things}", all: "All {things}", contact: Say hello, house: The House, site: Website }
+
+hero:
+  kicker: Games, tools, AI and machines
+  lead: Come in and
+  types: [play, race, mix, tinker, break things]
+  sentence: Come in and play, race, mix, tinker and break things.
+  jumps: { about: About, offer: What we offer, grid: Sections, things: "{Things}" }
+
+about:
+  kicker: About
+  title: What this place is
+  text:
+    - >-
+      {name} is a collection of apps that work: games, everyday tools, a DJ desk, a small drone. Some have AI inside,
+      and some are just fun.
+    - >-
+      Anything marked live opens right here, with nothing to install. The others show a recording or a cover until
+      they are ready.
+  facts:
+    - { label: Inside, text: "Games, tools, AI and machines" }
+    - { label: Play now, list: live }
+    - { label: On the bench, list: building }
+    - { label: You need, text: A browser }
+
+offer:
+  kicker: What we offer
+  title: "Things to play, try and take apart"
+  link: ""
+  proof: Try
+  cards:
+    - title: Games to sit down with
+      line: Board games, dice and racing. Open one and you are in.
+      points: ["Dice, trading and racing", "Alone, or with friends in a live room"]
+      proof: rangrez
+    - title: Tools to press every button in
+      line: Working tools for everyday jobs, filled with invented data.
+      points: ["A restaurant till, a shared wallet, a DJ desk", "Invented data, so nothing real can break"]
+      proof: mausam
+    - title: Machines to look inside
+      line: Turn any page over to see how the thing is built.
+      points: [Fast 3D and a palm-sized drone, "Turn a page over to see how it is built"]
+      proof: slipstream
+
+grid:                       # each section, and what is in it. The order and the ids come from themes.yaml
+  by: section
+  kicker: Sections
+  title: Pick where to start
+  names: { business: Everyday tools, money: Money, games: Games, music: Music, machines: Machines, ai: AI lab }
+  soon: { ai: Being built }
+
+things:
+  kicker: "{Things}"
+  title: Open one and play
+  index_title: "Everything in {name}"
+  index_line: The live ones open right here. The rest say how far along they are.
+  ask: Tell us what you think      # opens the note form on a project page
+  subject: "About {project}"
+
+contact:
+  kicker: Say hello
+  title: "Found a bug, or want a new {thing}?"
+  line: Tell us. We read every note.
+  placeholder: What should we fix, change or build?
+  button: Send
+  sent: "Thank you, {visitor}. Your note is sent."
+  sent_page: "We have it. If it needs an answer, we will write to you by email."
+  index_title: Did one of these stick?
+  index_line: "Tell us which one, and what you would add to it."
+  extra: []
+
+with_me: null               # only the personal version has this page
+
+guide:
+  name: "Droid, your guide"
+  line: jalsa toh rehvana   # the droid's one answer until it gets the script below
+  empty: "Type the name of an app, or what you are looking for."
+  none: I have no written answer for that. You can send us a note.
+  note: Send a note
+  like: "Tell us what you would change in {project}."
+  answers:
+    - { words: [contact, email, reach, talk, bug, broken, idea, hello], text: "Send us a note. It takes a name, an email and a few lines.", link: contact }
+    - { words: [price, cost, pay, free], text: "Nothing here asks for money. Open one and play.", link: things }
+    - { words: [code, source, github, repository], text: "The source is private. The back of each page explains how the thing is built.", link: things }
+    - { words: [who are you, about you, who made, who built, what is this], text: "This is {name}: games, tools, AI and machines you can open and try.", link: things }
+
+house:                      # the House thread keeps this part
+  sign: "{name}"
+  title: "Every room in this building holds a working {thing}."
+  text: "Games, everyday tools, AI and machines, one to a room. Ride the lift down and open any of them. There is nothing to install."
+  button: Say hello
+  down: Ride down to the games      # the button goes to the Play floor
+  floors:
+    office: { name: Everyday, short: Everyday, line: "Tools for a restaurant and a home, filled with invented data." }   # not "Apps": every room holds one
+    street: { line: "What we offer: every room in the building, on one board." }
+  desk_room: { room: Front desk, title: Say hello, plain: "Report a bug, or ask for a new {thing}.", try: "Tell us what to build next.", button: Write a note, steps: [IDEA, BUILD, TEST, PLAY] }   # steps: the labels in the room's picture
+  street_desk: { title: "Found a bug, or want a new {thing}?", text: "The front desk is three floors up.", button: Say hello }

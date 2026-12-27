@@ -1,16 +1,20 @@
 id: colonizers
 title: Colonizers
 plain: A hex-and-resources trading game for friends
+about: A hex-and-resources trading game for friends, with computer players.
 room: Parlour
 floor: play
 order: 2
 theme: games
+skills: [Real-time multiplayer, Game building]
+featured: 7
 size: m
 status: building
 level: 0
 way: demo
 pin: { repo: unbiddenautonomy/colonizers, commit: 42efa556a396684251c0608a7275d7feb5241888 }
 poster: colonizers.webp
+blank: true
 paint: [baize, ivory]
 face: [100, 700]
 try: Trade with a computer player that wants what you have.

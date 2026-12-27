@@ -16,6 +16,30 @@ button:focus-visible, input:focus-visible, canvas:focus-visible { outline: 3px s
 
 .head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px 8px; align-items: end; }
 .feel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 28px; align-items: center; }
+#asking { grid-column: 1 / -1; align-items: center; }
+#asking label { background: none; border: 0; padding: 0 10px 0 0; color: var(--ink); font-size: 20px; font-weight: 600; white-space: nowrap; }
+#words { flex: 1; height: var(--touch); padding: 0 16px; font-size: 18px; text-transform: none; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+#words::placeholder { color: var(--soft); opacity: 1; }
+#asking button { padding: 0 24px; }
+/* What the band understood, with each change to be taken back on its own. */
+#heard { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--ink); }
+#heard:empty { display: none; }
+#heard button, .did { display: flex; gap: 10px; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 10px; font-size: 15px; font-weight: 600; }
+.did { padding-inline: 0; }
+#heard button span { color: var(--accent); }
+#heard button:disabled { text-decoration: line-through; }
+#heard button:disabled span { visibility: hidden; }
+#how { grid-column: 1 / -1; color: var(--soft); font-size: 15px; }
+#how summary { cursor: pointer; width: fit-content; border-radius: var(--round-small); }
+#how > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 40px; padding-top: 12px; }
+#how p, #how ul { max-width: 65ch; }
+#seen { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; grid-row: span 2; align-content: start; color: var(--ink); }
+#seen:empty { display: none; }
+#seen li { display: grid; grid-template-columns: minmax(0, 1fr) 120px 5ch; gap: 12px; align-items: center; font-variant-numeric: tabular-nums; }
+#seen meter { appearance: none; width: 100%; height: 6px; border: 0; border-radius: 3px; background: var(--groove); }
+#seen meter::-webkit-meter-bar { height: 6px; border: 0; border-radius: 3px; background: var(--groove); }
+#seen meter::-webkit-meter-optimum-value { border-radius: 3px; background: var(--accent); }
+#seen meter::-moz-meter-bar { border-radius: 3px; background: var(--accent); }
 #dials { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 28px; }
 .dial { display: grid; gap: 4px; }
 .dial > span { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; white-space: nowrap; }
@@ -82,7 +106,14 @@ form input { width: 104px; height: 100%; border: 0; background: none; color: var
   /* The end of the roll stays in sight above the card, so that a punched note is seen going by. */
   main { display: flex; flex-direction: column; align-items: stretch; padding-bottom: 84px; }
   .reading { position: sticky; top: var(--stuck, 0px); z-index: 1; }
-  .feel { order: 1; gap: 8px 16px; }
+  .feel { order: 1; gap: 8px 16px; grid-template-columns: minmax(0, 1fr); }
+  #asking { flex-wrap: wrap; }
+  #asking label { flex-basis: 100%; }
+  #words { font-size: 16px; }
+  /* Clear of the buttons that stay at the foot of the screen. */
+  #heard { scroll-margin-bottom: 92px; }
+  #how > div { grid-template-columns: minmax(0, 1fr); }
+  #seen li { grid-template-columns: minmax(0, 1fr) 72px 5ch; }
   .punch { order: 2; }
   .foot { order: 3; }
   #mix { order: 1; }
@@ -97,7 +128,7 @@ form input { width: 104px; height: 100%; border: 0; background: none; color: var
   form button { padding: 0 12px; }
   h1 { font-size: 34px; }
   #what { font-size: 15px; margin-top: 4px; }
-  #roll { height: min(46vh, 400px); }
+  #roll { height: min(40vh, 400px); }
   .paper { grid-template-columns: minmax(0, 1fr); }
   #names > div { font-size: 12px; font-weight: 600; min-height: 28px; padding: 0; text-align: center; color: var(--soft); }
   #mix:not(:empty) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 20px; }

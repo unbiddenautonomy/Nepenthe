@@ -3,10 +3,12 @@ import { compose, explain, type Bar } from '../core/composer.ts';
 import type { Feel } from '../core/feel.ts';
 import { keyName, noteName, SEVEN } from '../core/harmony.ts';
 import { DEALT, nextNumber, readLink, readNumber, STEPS, trackName, writeLink, type Card } from '../core/link.ts';
-import { VOICES } from '../core/style.ts';
+import { VOICES, type SectionName } from '../core/style.ts';
 import { placeOf, SECTION, SIDE, trackOf, type Track } from '../core/track.ts';
 import { Player, type PlayerState } from '../engine/player.ts';
 import { house } from '../styles/house.ts';
+import { Reader } from '../ask/read.ts';
+import { Asking } from './ask.ts';
 import { CardSheet } from './card.ts';
 import { narrow, still, watchLook } from './look.ts';
 import { Mixer, NAMES } from './mixer.ts';
@@ -113,6 +115,16 @@ $('play').onclick = () => {
   }
 };
 $('next').onclick = () => turnTo(nextNumber(track.number), true, 0);
+/** The next place in the track with this part, which every side has. */
+function goTo(part: SectionName): void {
+  const here = Math.floor(now() / STEPS / SECTION);
+  for (let i = here + 1; i <= here + (2 * SIDE) / SECTION; i++) if (placeOf(track, i * SECTION).name === part) { turnTo(track.number, true, i * SECTION); return; }
+}
+new Asking(mixer, { go: (part) => goTo(part === 'break' ? 'Break' : 'Drop'), next: () => $('next').click() }, async () => {
+  const answer = await fetch('band.bin');
+  if (!answer.ok) throw new Error(`The model did not arrive (${answer.status}).`);
+  return new Reader(await answer.arrayBuffer());
+});
 $<HTMLFormElement>('ask').onsubmit = (e) => {
   e.preventDefault();
   const number = readNumber($<HTMLInputElement>('number').value);

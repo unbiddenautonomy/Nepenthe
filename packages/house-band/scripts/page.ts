@@ -24,6 +24,7 @@ export async function buildPage(entries: Record<string, string> = PARTS): Promis
   mkdirSync(DIST, { recursive: true });
   await build({ absWorkingDir: HERE, entryPoints: entries, outdir: DIST, bundle: true, format: 'esm', target: 'es2022', logLevel: 'warning' });
   for (const file of ['index.html', 'look.css', 'room.css']) copyFileSync(join(HERE, 'room', file), join(DIST, file));
+  copyFileSync(join(HERE, 'ask/model/band.bin'), join(DIST, 'band.bin'));
 }
 async function sizes(): Promise<boolean> {
   let fits = true;

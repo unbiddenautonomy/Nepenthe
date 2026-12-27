@@ -43,8 +43,10 @@ async function golden(name: Name, browser: Browser, url: string): Promise<void> 
 async function visit(name: Name, browser: Browser, url: string): Promise<void> {
   const page = await browser.newPage(), errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  const asked: string[] = [];
   await page.goto(`${url}#h1-9f96`);
   await page.waitForTimeout(1500);
+  page.on('request', (r) => { if (!/band-(thread|kit)\.js$/.test(r.url())) asked.push(r.url()); });
   const quiet = await page.evaluate(() => (window as unknown as { band: Player }).band.state);
   check(name, 'no sound before the first tap', quiet === 'silent', quiet);
   // Listens from inside the page for the first sixteenth note to reach the speakers.
@@ -87,6 +89,24 @@ async function visit(name: Name, browser: Browser, url: string): Promise<void> {
   await page.click('#reset'); await page.waitForTimeout(700);
   const back = await pace(), left = await page.evaluate(() => document.querySelectorAll('.voice [aria-pressed=true]').length);
   check(name, 'a volume at zero and a tapped name both turn a player off, and Reset puts all of it back', offs === 'Bass Hats' && !left && Math.abs(back - 123) < 0.05, `${offs}, then ${back.toFixed(2)} beats a minute`);
+  await set('[aria-label="Drums"]', 100); await set('[aria-label="Mood"]', -100); await page.waitForTimeout(2500);
+  const felt = await page.evaluate(() => { const { band } = window as unknown as { band: Player }; return `${band.state}, ${document.querySelector<HTMLInputElement>('[aria-label="Drums"]')!.ariaValueText}, ${document.querySelector<HTMLInputElement>('[aria-label="Mood"]')!.ariaValueText}`; });
+  check(name, 'the feel can be changed while it plays', felt === 'playing, busy, 100%, sad, 100%', felt);
+  await page.click('#reset');
+  // What is typed must not leave the page, and the model must not come before someone types.
+  const early = asked.length;
+  await page.fill('#words', 'turn the hats off and slow it down to 110 bpm'); await page.press('#words', 'Enter'); await page.waitForSelector('#heard button');
+  const told = () => page.evaluate(() => ({ heard: [...document.querySelectorAll('#heard button')].map((b) => b.firstChild!.textContent).sort().join('; '), offs: [...document.querySelectorAll('.voice [aria-pressed=true]')].map((b) => b.textContent).join(' '), bpm: document.getElementById('bpm')!.textContent }));
+  const done = await told();
+  check(name, 'does what is typed, and says what it understood', done.heard === 'Hats off; Tempo, 123 to 110 BPM' && done.offs === 'Hats' && done.bpm === '110 BPM', `${done.heard}`);
+  await page.click('#heard button:has-text("Hats off")');
+  const taken = await told();
+  check(name, 'takes one change back and leaves the other', taken.offs === '' && taken.bpm === '110 BPM', taken.bpm);
+  await page.fill('#words', 'book me a flight to paris'); await page.press('#words', 'Enter'); await page.waitForTimeout(300);
+  const cannot = await page.textContent('#heard');
+  check(name, 'says so when it cannot do something', /can’t|not sure/.test(cannot ?? '') && (await told()).bpm === '110 BPM', cannot?.slice(0, 40));
+  check(name, 'the model comes only when someone types, and the words go nowhere', early === 0 && asked.length === 1 && asked[0]!.endsWith('/band.bin'), asked.join(' '));
+  await page.click('#reset');
   await page.click('#next'); await page.waitForTimeout(1500);
   const next = await state();
   check(name, 'New track gives another track', next.name !== first.name && next.state === 'playing', next.name);

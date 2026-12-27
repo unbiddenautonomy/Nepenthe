@@ -17,8 +17,18 @@
   <p id="say" role="status"></p>
 </section>
 <section class="feel" aria-label="Change the track">
+  <form id="asking"><label for="words">Ask the band</label><input id="words" maxlength="120" autocomplete="off" enterkeyhint="go" placeholder="darker, a bit slower, no hats"><button>Ask</button></form>
+  <p id="heard" role="status"></p>
   <div id="dials"><label class="dial"><span><span>Tempo</span><output id="bpm"></output></span><input id="tempo" type="range" aria-label="Tempo"></label></div>
   <button id="reset" disabled title="Put the tempo, the feel and every volume back">Reset</button>
+  <details id="how">
+    <summary>How the band reads your words</summary>
+    <div>
+      <ul id="seen"></ul>
+      <p id="took">Ask for something, and this shows what the band made of it.</p>
+      <p id="facts"></p>
+    </div>
+  </details>
 </section>
 <section class="reading">
   <div id="parts" role="group" aria-label="Jump to a part of the track"></div>

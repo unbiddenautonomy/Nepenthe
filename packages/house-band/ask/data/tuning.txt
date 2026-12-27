@@ -59,3 +59,157 @@ save this for me | ?
 is this AI | ?
 qwerty | ?
 rap over this | ?
+# A second batch, written to find whole kinds of request that the lessons leave out.
+the kick is giving me a headache | kick- / kick0
+could the piano come down a notch | chords-
+love the bassline, more of that | bass+
+i cant stand those claps | clap0 / clap-
+where have the congas gone | hands1 / hands+
+let the melody shine | tune+
+this needs way more low end | bass+
+strip everything away but the chords | chords!
+lose the drums for a while | beat0
+bring the drums in | beat1
+bring the beat back but keep it quiet | beat1 / beat- / beat1 beat-
+less thump more melody | kick- tune+
+hats are way too loud and the bass is too quiet | hats- bass+
+swap the hats for more claps | hats0 clap+
+mute the synths and turn the bass up | chords0 bass+
+no vocals please | tune0
+instrumental only | tune0 / ?
+turn off everything except the bass | bass!
+just drums for a moment | beat!
+a cappella, only the lead | tune!
+the percussion is a bit much, dial it back | beat- / hands- / drums-
+quieter hand drums, louder kick | hands- kick+
+make my notes stand out more | yours+
+hide the notes i put in | yours0
+take my melody away and bring the tune back | yours0 tune1
+i can't hear the piano over the drums | chords+ / chords+ beat- / beat-
+drums are drowning out the tune | beat- / tune+ / beat- tune+
+snare off, hihat off, kick stays | clap0 hats0
+everything but the kick can go | kick!
+get rid of that annoying ticking | hats0
+that whistling sound has to go | tune0
+bit more punch on the kick | kick+
+push the keys back in the mix | chords-
+i want to feel the bass in my chest | bass+
+deeper bass | bass+ / bass+ bright-
+my neighbours are complaining about the bass | bass- / bass0
+pick it up a little | tempo+
+too fast for me | tempo-
+faster faster faster | tempo+
+i want to run to this | tempo+ / drums+ tempo+ / drums+
+something i can jog to | tempo+ / drums+ tempo+ / drums+
+bring it down to about 100 | tempo=100
+try 126 | tempo=126
+can we get to 130 bpm and lose the claps | tempo=130 clap0
+slow it right down and drown it in echo | space+ tempo-
+slower but keep the energy | tempo-
+don't change the speed, just make it darker | bright-
+less rushed please | tempo-
+double time | tempo+
+it feels like it is crawling | tempo+
+a nice relaxed tempo | tempo-
+sounds like it's underwater, fix that | bright+
+make it sound like it's underwater | bright- / bright- space+
+like it's playing in the club next door | bright- / bright- space+
+too tinny | bright- / bass+
+warmer sound, less harsh | bright- / mood+ bright-
+the high notes hurt | bright-
+bit dull isn't it | bright+
+make it glow | mood+ / bright+
+take some of the brightness out | bright-
+crisper and tighter | bright+ space-
+could do with some more air | space+ / bright+
+as if we're in a huge empty church | space+
+like you're playing in my bedroom | space-
+it sounds too far away | space-
+too much wash | space-
+give it some room to breathe | space+ / drums-
+i want to float away | space+
+make it trippy | space+ / ?
+spacier and sadder | mood- space+
+bone dry | space-
+closer, like you are whispering | space-
+less echo on everything | space-
+let the drummer go crazy | drums+
+simpler drums, busier drums confuse me | drums-
+the rhythm is all over the shop | drums-
+i keep losing the beat, simplify | drums-
+give the percussion more to do | drums+
+more groove | drums+
+make it hypnotic and minimal | drums- / drums- space+
+strip it back | drums-
+it's a bit empty | drums+
+too repetitive, add some variation | drums+ / ?
+this is for a party | drums+ / bright+ drums+ / drums+ mood+
+music for reading a book | drums- / bright- drums-
+get me hyped | drums+ / bright+ drums+
+gym mode | drums+ / bright+ drums+ / drums+ tempo+
+tone it all down | drums- / bright- drums-
+i'm trying to sleep | drums- / bright- drums- / drums- tempo-
+something for a dinner party | drums- / mood+ / bright- drums- / drums- mood+
+i just got dumped | mood-
+play something happier | mood+
+it's too gloomy for a monday | mood+
+more hopeful, less gloomy | mood+
+turn that frown upside down | mood+
+bring some sunshine | mood+ / bright+
+i want goosebumps | mood- / ?
+more melancholy, but not slower | mood-
+like the end credits of a sad film | mood-
+make it feel like a memory | mood- / mood- space+ / space+
+a bit less cheesy | mood-
+happier chords and a faster beat | mood+ tempo+
+make it warm and slow with no drums | mood+ tempo- beat0
+dark, deep and slow | bright- space+ tempo-
+brighter, busier, louder bass | bass+ bright+ drums+
+sad and spacious with only piano | chords! mood- space+
+calm down the drums and lift the mood | drums- mood+
+softer hats and a dreamier sound | hats- space+
+less busy, more warmth, 118 bpm | drums- mood+ tempo=118 / bright- drums- tempo=118
+take me straight to the good part | drop
+when does the beat come in, go there | drop / ?
+skip ahead to the breakdown please | break
+i want the calm bit in the middle | break
+ok now hit me with the drop | drop
+boring, next | new
+nah, give me something else | new
+can i hear a different one | new
+i'm done with this track | new
+play me another tune | new
+no wait, undo | undo
+that sounded better before | undo
+hmm no, the last one was better | undo
+put it back how it was | undo / reset
+bring it all back to how you had it | reset
+let's start over | reset
+clean slate | reset
+undo all my mess | reset
+back to factory | reset
+what's the name of this song | ?
+do you take requests | ?
+play wonderwall | ?
+put some guitar on it | ?
+can you add a violin | ?
+make it sound like daft punk | ?
+turn this into reggae | ?
+is this ai | ?
+i love you | ?
+good stuff | ?
+this slaps | ?
+what are you | ?
+change it to a major key | mood+ / ?
+make it 7/8 | ?
+pitch the vocal up | ?
+give me the sheet music | ?
+how do i save this | ?
+louder | ?
+turn the whole thing up | ?
+stop | ?
+pause it | ?
+who is singing | ?
+make it purple | ?
+tell me about house music | ?
+add a rap | ?

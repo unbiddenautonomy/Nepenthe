@@ -251,7 +251,7 @@ html:has(.phone) #desk{height:100dvh}
 /* A phone on its side is all chart. */
 @media (max-height:499px) and (orientation:landscape){
   .phone.charting:not(.writing){grid-template-rows:minmax(0,1fr)}
-  .phone.charting:not(.writing) :is(.time,.foot,.pages){display:none}
+  .phone.charting:not(.writing) :is(.head-room,.foot,.pages){display:none}
   .charting:not(.writing) .deck{grid-template-rows:44px minmax(0,1fr);padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
   .charting:not(.writing) .title{padding:0 var(--gap);justify-content:flex-start}
   .charting:not(.writing) .chart-page{display:contents}

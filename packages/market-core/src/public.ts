@@ -12,6 +12,27 @@ export interface DaySettings {
   wire: 'calm' | 'normal' | 'busy';
   /** Parts of the day to leave switched off. */
   off?: System[];
+  /** Lines that a scene puts on the wire. The day's own keep clear of them. */
+  script?: Staged[];
+}
+/**
+ * A line that a scene stages. Whether it is so is settled before the day opens, as it is for every other story, and traders come to
+ * it by the same rules. Its words are the scene's, and never enter the market.
+ */
+export interface Staged {
+  tick: Tick; ticker: Ticker; kind: Exclude<HeadlineKind, 'rumour'>; source: StorySource;
+  /** Which way the story points, also when the line denies it. A neutral line has none. */
+  way: 1 | -1;
+  /** Up to 2, for the largest. */
+  size: number;
+  /** Whether the story is so. */
+  true: boolean;
+  /** It goes round among traders by word of mouth, and the wire never prints it. */
+  quiet?: boolean;
+  /** Lines with one number tell one story. */
+  story: number;
+  /** Someone who trades ahead of it, how many times the usual size they trade, and when they begin to sell out. */
+  early?: { from: Tick; leaves: Tick; times: number };
 }
 export type System = 'stories' | 'mill' | 'neutral' | 'leaks' | 'links';
 

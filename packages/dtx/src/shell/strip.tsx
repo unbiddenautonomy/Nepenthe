@@ -7,7 +7,8 @@ import { Panel } from '../ui/menu.tsx';
 import { CommandLine } from './command.tsx';
 import { KeyFor } from './keys.tsx';
 import { SPEEDS } from '../desk/saved.ts';
-import { paceText, TEMPOS } from './ribbon.tsx';
+import { paceText, SLOWED, TEMPOS } from './ribbon.tsx';
+import { stillWord } from './stage.tsx';
 import { useShell } from './state.ts';
 
 const PHASES: Record<Phase, string> = { 'pre-open': 'Pre-open auction', 'trading': 'Continuous trading', 'halt': 'Halted', 'closing': 'Closing auction', 'after': 'Closed' };
@@ -33,13 +34,13 @@ function Pace(): JSX.Element {
   return (
     <>
       <button ref={from} class="glass pace" aria-haspopup="menu" aria-expanded={open()} title={paceText(at)} onClick={() => setOpen(!open())}>
-        <Dial speed={at.clock().speed} /><span><b class="num">{at.paused() ? 'Paused' : `${at.clock().speed}×`}</b><br />{at.paused() ? 'Space goes on' : at.held() ? 'Held' : TEMPOS[at.clock().tempo ?? 'normal']}</span>
+        <Dial speed={at.clock().speed} /><span><b class="num">{at.paused() ? stillWord(at) : `${at.clock().speed}×`}</b><br />{at.stood() !== 'on' ? 'Scene' : at.paused() ? 'Space goes on' : at.held() ? 'Held' : at.scene && !SLOWED.has(at.clock().tempo ?? '') ? 'Scene' : TEMPOS[at.clock().tempo ?? 'normal']}</span>
       </button>
       <Show when={open()}><Panel from={from} label="Pace" menu close={() => setOpen(false)}>
         <button onClick={() => { at.pause(); setOpen(false); }}>{at.paused() ? 'Go on' : 'Pause'}<KeyFor of="pause" /></button>
-        <button onClick={() => at.step(1)}>One second<KeyFor of="step" /></button><button onClick={() => { at.skip(); setOpen(false); }}>To the next event<KeyFor of="skip" /></button><hr />
-        <button role="menuitemradio" aria-checked={at.held() === undefined} onClick={() => { at.direct(); setOpen(false); }}>The director<small>slow when it matters</small><KeyFor of="direct" /></button>
-        <For each={[...SPEEDS]}>{(s) => <button role="menuitemradio" aria-checked={at.held() === s} onClick={() => { at.run(s); setOpen(false); }}>{s}×<small>{s === 1 ? 'as it happens' : `a session in ${Math.round(375 / s)} min`}</small></button>}</For>
+        <button onClick={() => at.step(1)}>One second<KeyFor of="step" /></button><Show when={!at.scene}><button onClick={() => { at.skip(); setOpen(false); }}>To the next event<KeyFor of="skip" /></button></Show><hr />
+        <button role="menuitemradio" aria-checked={at.held() === undefined} onClick={() => { at.direct(); setOpen(false); }}>{at.scene ? 'The scene’s own' : 'The director'}<small>slow when it matters</small><KeyFor of="direct" /></button>
+        <For each={at.speeds}>{(s) => <button role="menuitemradio" aria-checked={at.held() === s} onClick={() => { at.run(s); setOpen(false); }}>{s}×<small>{s === 1 ? 'as it happens' : at.scene ? 'at most' : `a session in ${Math.round(375 / s)} min`}</small></button>}</For>
       </Panel></Show>
     </>
   );
@@ -54,7 +55,7 @@ export function Strip(): JSX.Element {
   const at = useShell(), day = () => { const { worth, start } = at.account().funds; return (worth - start) / 100; };
   return (
     <header class="strip">
-      <div class="glass brand"><strong>DTX</strong><span class="mode" title="Free play: every product is open and nothing is scored">Free</span></div>
+      <div class="glass brand"><strong>DTX</strong><Show when={at.scene} fallback={<span class="mode" title="Free play: every product is open and nothing is scored">Free</span>}>{(s) => <span class="mode staged" title={`A scene: ${s().title}. Free play waits meanwhile`}>Scene</span>}</Show></div>
       <div class="glass clock"><time class="num">{timeText(at.clock().time, 'clock')}</time><span>{dateText(at.clock().date)}<br /><b>{PHASES[at.clock().phase]}</b></span></div>
       <Show when={at.controls}><Pace /></Show>
       <div class="glass indices"><For each={['NIFTY', 'BANKNIFTY'].filter(at.has)}>{(id) => <Index id={id} />}</For></div>

@@ -10,7 +10,7 @@ export const SPACES = ['Trade', 'Charts', 'Options', 'Flow', 'Markets', 'News', 
 /** The panes that are built, and the least room each can work in. */
 export const KINDS: Record<string, Least> = {
   WL: { w: 200, h: 120 }, Q: { w: 220, h: 120 }, GP: { w: 300, h: 180 }, TAPE: { w: 190, h: 100 }, TICKET: { w: 264, h: 160 }, LAD: { w: 250, h: 160 }, CHG: { w: 260, h: 56 }, POS: { w: 260, h: 56 }, ORD: { w: 260, h: 56 }, TRD: { w: 260, h: 56 }, FUNDS: { w: 240, h: 56 },
-  LAY: { w: 240, h: 140 }, KEYS: { w: 260, h: 140 }, HELP: { w: 260, h: 140 }, FEED: { w: 240, h: 140 }, SOON: { w: 240, h: 140 },
+  LAY: { w: 240, h: 140 }, KEYS: { w: 260, h: 140 }, HELP: { w: 260, h: 140 }, FEED: { w: 240, h: 140 }, SOON: { w: 240, h: 140 }, SCENE: { w: 240, h: 160 },
 };
 /** Panes about the account keep together, in as many pixels as three rows need. */
 export const ACCOUNT = new Set(['POS', 'ORD', 'TRD', 'FUNDS', 'CHG']), ACCOUNT_TALL = 172;
@@ -39,6 +39,7 @@ export function spaceAsMade(at: number, density: Density): Space {
       return split('row', [only('WL', 2), 248, 'px'], [grid('1m', '5m'), 1], [grid('15m', '1d'), 1]);
     }
     if (at === 4) return split('row', [only('Q', 1), 320, 'px'], [split('column', [only('GP', 1), 1], [only('POS', 0), 56, 'px']), 1], [only('TAPE', 1), 280, 'px']);
+    if (at === 8) return split('row', [only('SCENE', 0), 1]);
     return split('row', [only('SOON', 0, { choice: SPACES[at - 1]! }), 1]);
   };
   const root = made();

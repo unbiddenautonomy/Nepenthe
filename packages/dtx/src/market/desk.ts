@@ -1,17 +1,29 @@
-import { DAY_TICKS, openDay, Pace, RULESET, type DaySettings, type Market } from '@nepenthe/market-core';
+import { DAY_TICKS, openDay, Pace, RULESET, type DaySettings, type Market, type Tick } from '@nepenthe/market-core';
+import type { Done } from '../contract/broker.ts';
 import type { Cares, Clock, Paise, Update, Watch } from '../contract/feed.ts';
+import type { SessionState } from '../contract/play.ts';
 import type { Channel, Frame, FromMarket, Question, ToMarket } from '../contract/messages.ts';
 import { SimBroker } from './broker.ts';
 import { Director, TEMPO } from './director.ts';
 import { SimFeed } from './feed.ts';
+import { briefOf, dayFor, stagedBy } from './scene.ts';
+import { SCENES, taken } from './scenes.ts';
+import { Session } from './stage.ts';
+import { timeOf } from './time.ts';
 
-export type Session = Pick<DaySettings, 'seed' | 'date' | 'wire'>;
+/** A market to open: an ordinary day, or one of the days a scene is dealt from. */
+export type Opening = Pick<DaySettings, 'seed' | 'date' | 'wire'> | { scene: string; take: number };
+/** Something the visitor asked for that may change the account, and the tick on which they did. With the opening, all a replay needs. */
+export interface Asked { tick: Tick; question: Question }
 /** Rupees the paper account begins with, unless a setting says otherwise. */
 export const START: Paise = 1_000_000_00;
 
 const READS = new Set<Question['kind']>(['candles', 'margin', 'note', 'prints', 'traded']);
+const SHUT: Record<Exclude<SessionState, 'on'>, string> = { setting: 'The scene has not begun yet.', ready: 'The scene begins when you press Start.', over: 'The session has ended, and its account is closed.' };
 /** Market seconds that pass between two looks of the director's, and those of a skip that are run at a time. */
 const LOOKS = 5, STRIDE = 60;
+/** Market seconds played at a time on the way to a scene's beginning. */
+const SETTING = 120;
 /** Above this many times real speed nobody can read each change, so the windows hear of them together, once in so many real milliseconds. Ten times a second still looks like a market that moves, and leaves the computer its breath. */
 const READABLE = 10, TOGETHER = 100;
 /** What the clock shows while it skips. */
@@ -45,7 +57,7 @@ class Watcher {
 /** A pane that opens on the tape is given the last few minutes of it. */
 const RECENT = 300;
 
-interface Window { post(message: FromMarket): void; watchers: Map<number, Watcher>; clock: string; account: string; /** Lines of the wire it has been told. */ told: number; cares?: Cares }
+interface Window { post(message: FromMarket): void; watchers: Map<number, Watcher>; clock: string; account: string; standing: string; /** Lines of the wire it has been told. */ told: number; cares?: Cares }
 
 /** One running market, with its feed and its broker, and every window that looks at it. */
 export class SimDesk {
@@ -53,70 +65,87 @@ export class SimDesk {
   readonly feed: SimFeed;
   readonly broker: SimBroker;
   readonly director: Director;
+  readonly session: Session;
+  /** Everything the visitor asked for since the session began. */
+  readonly asked: Asked[] = [];
   private readonly pace = new Pace(1);
   private directed = false;
+  /** The speed the visitor holds. */
+  private held = 1;
   private skipping = false;
   /** Real milliseconds since the windows last heard. */
   private unsaid = 0;
   private readonly windows = new Set<Window>();
 
-  /** `market` is the session's own, unless a test brings a smaller one. */
-  constructor(session: Session, start: Paise = START, market: Market = openDay({ ruleset: RULESET, ...session })) {
-    this.market = market;
-    this.feed = new SimFeed(market, session.seed);
+  /** `market` is the opening's own, unless a test brings a smaller one. */
+  constructor(opening: Opening, start: Paise = START, market?: Market) {
+    const staged = 'scene' in opening ? taken(opening.scene, opening.take) : undefined, day = staged ? dayFor(staged.take) : opening as Exclude<Opening, { scene: string }>;
+    this.market = market ?? openDay({ ruleset: RULESET, ...day });
+    this.feed = new SimFeed(this.market, day.seed, staged && stagedBy(staged.take));
     this.broker = new SimBroker(this.market, this.feed.about.instruments, start);
+    this.session = new Session(this.broker, start, staged?.scene, staged?.take);
     this.director = new Director(this.market, this.feed, this.broker);
   }
 
   /** Runs the market on, and stops at every tick on which the broker has something to do. How a stretch is divided changes nothing. */
   run(ticks: number): void {
-    const { market: { view }, broker } = this;
-    for (const end = Math.min(DAY_TICKS, view.tick + ticks); view.tick < end;) {
+    const { market: { view }, broker, session } = this;
+    for (const end = Math.min(DAY_TICKS, view.tick + ticks); view.tick < Math.min(end, session.stops(view.tick));) {
       broker.act();
-      this.market.step(Math.min(end, broker.acts()) - view.tick);
+      this.market.step(Math.min(end, broker.acts(), session.stops(view.tick), session.looks(view.tick)) - view.tick);
       broker.follow();
+      session.look(view.tick);
     }
   }
 
   /** Passes some real time, and tells every window what came of it. Most calls are too soon for a whole tick, and nothing changes between ticks. */
   pass(milliseconds: number): void {
-    const due = this.skipping ? STRIDE : this.pace.pass(milliseconds), { view } = this.market;
+    const { session } = this, due = session.state === 'setting' ? SETTING : this.skipping ? STRIDE : this.pace.pass(milliseconds), { view } = this.market;
     let news = false;
     this.unsaid += milliseconds;
-    if (due <= 0 || view.tick >= DAY_TICKS) { this.skipping = false; return; }
-    for (const end = view.tick + due; view.tick < Math.min(end, DAY_TICKS);) {
+    if (due <= 0 || view.tick >= Math.min(DAY_TICKS, session.stops(view.tick))) { this.skipping = false; return; }
+    const { state } = session;
+    for (const end = view.tick + due; view.tick < Math.min(end, DAY_TICKS) && session.state === state;) {
       this.run(Math.min(LOOKS, end - view.tick));
       // What is left of a stretch belongs to the pace before, and is let go when something begins.
       if (this.director.look()) { news = true; if (this.directed || this.skipping) { this.skipping = false; break; } }
     }
     this.drive();
-    if (news || this.unsaid >= TOGETHER || view.tick >= DAY_TICKS || (!this.skipping && this.pace.speed <= READABLE)) this.tell();
+    if (news || session.state !== state || this.unsaid >= TOGETHER || view.tick >= DAY_TICKS || (!this.skipping && this.pace.speed <= READABLE)) this.tell();
   }
 
   /** Gives the clock the pace the director wants, no faster than any window can follow. */
   private drive(): void {
-    if (this.directed) this.pace.speed = TEMPO[this.director.tempo()];
+    const { session, market: { view } } = this;
+    // A scene has a pace of its own, and the director only slows it further, for what is happening to the visitor.
+    const tempo = this.director.tempo(), slowed = tempo === 'moment' || tempo === 'hold';
+    if (session.scene) this.pace.speed = Math.min(session.speed(view.tick), this.directed ? (slowed ? TEMPO[tempo] : Infinity) : this.held);
+    else if (this.directed) this.pace.speed = TEMPO[tempo];
     this.pace.speed = Math.min(this.pace.speed, ...[...this.windows].map((w) => w.cares?.most ?? Infinity));
   }
 
   /** Opens the desk to a window. */
   serve(channel: Channel<FromMarket, ToMarket>): void {
-    const window: Window = { post: (m) => { channel.post(m); }, watchers: new Map(), clock: '', account: '', told: 0 };
+    const window: Window = { post: (m) => { channel.post(m); }, watchers: new Map(), clock: '', account: '', standing: '', told: 0 };
     channel.listen((m) => {
       switch (m.kind) {
         case 'hello': {
           const clock = this.clock(), account = this.broker.account(), news = this.feed.news(0);
-          Object.assign(window, { clock: JSON.stringify(clock), account: JSON.stringify(account), told: news.length });
-          window.post({ kind: 'about', about: this.feed.about, clock, account, news, squareOff: this.broker.squareOff });
+          const standing = this.session.standing(), scene = this.session.now(timeOf(this.market.view.date));
+          Object.assign(window, { clock: JSON.stringify(clock), account: JSON.stringify(account), standing: JSON.stringify(standing), told: news.length });
+          window.post({ kind: 'about', about: this.feed.about, clock, account, news, squareOff: this.broker.squareOff, play: { scenes: SCENES.map(briefOf), ...(scene ? { scene } : {}), standing } });
           this.windows.add(window);
           return;
         }
         case 'watch': window.watchers.set(m.watch, new Watcher({ ...m.what, ids: m.what.ids.filter((id) => this.feed.about.instruments.some((i) => i.id === id)) }, this.market.view.tick)); break;
         case 'unwatch': window.watchers.delete(m.watch); return;
-        case 'speed': this.skipping = false; if (m.speed > 0) { this.pace.speed = m.speed; this.directed = false; } this.pace.paused = m.speed <= 0; this.drive(); break;
+        case 'speed': this.skipping = false; if (m.speed > 0) { this.pace.speed = this.held = m.speed; this.directed = false; } this.pace.paused = m.speed <= 0; this.drive(); break;
         case 'direct': this.directed = true; this.pace.paused = false; this.drive(); break;
         case 'step': this.run(m.seconds); this.director.look(); this.drive(); break;
-        case 'skip': this.director.goOn(); this.skipping = true; break;
+        // A scene is short, and what matters in it is in every minute of it.
+        case 'skip': if (!this.session.scene) { this.director.goOn(); this.skipping = true; } break;
+        case 'begin': this.session.begin(); break;
+        case 'end': this.session.end('left'); break;
         case 'care': window.cares = m.cares; this.director.care(this.cares()); this.drive(); break;
         case 'ask': {
           let reply: FromMarket;
@@ -131,7 +160,13 @@ export class SimDesk {
     });
   }
 
-  private answer(q: Question): unknown {
+  /** Does what the visitor asks, or answers them. What may change the account is written down, and only a session that is on takes it. */
+  answer(q: Question): unknown {
+    if (!READS.has(q.kind)) {
+      const { state } = this.session;
+      if (state !== 'on') return { ok: false, refusal: { rule: 'scene', says: SHUT[state] } } satisfies Done;
+      this.asked.push({ tick: this.market.view.tick, question: q });
+    }
     switch (q.kind) {
       case 'place': return this.broker.place(q.order);
       case 'change': return this.broker.change(q.id, q.change);
@@ -147,8 +182,8 @@ export class SimDesk {
   }
 
   private clock(): Clock {
-    const { cause } = this.director;
-    return { ...this.feed.clock(this.skipping ? SKIPPING : this.pace.paused ? 0 : this.pace.speed), ...(this.directed ? { tempo: this.skipping ? 'quiet' : this.director.tempo() } : {}), ...(cause ? { cause } : {}) };
+    const { cause } = this.director, { state } = this.session;
+    return { ...this.feed.clock(this.skipping || state === 'setting' ? SKIPPING : this.pace.paused || state !== 'on' ? 0 : this.pace.speed), ...(this.directed ? { tempo: this.skipping ? 'quiet' : this.director.tempo() } : {}), ...(cause ? { cause } : {}) };
   }
 
   /** What every window cares about, taken together. The name in front in the first of them comes first. */
@@ -160,14 +195,25 @@ export class SimDesk {
   /** Sends every window what has changed since it last heard, as one message. */
   private tell(): void {
     this.unsaid = 0;
-    const clock = this.clock(), account = this.broker.account(), printed = this.market.view.headlines(0).length, now = { clock: JSON.stringify(clock), account: JSON.stringify(account) };
+    const clock = this.clock(), account = this.broker.account(), printed = this.market.view.headlines(0).length, standing = this.session.standing(), now = { clock: JSON.stringify(clock), account: JSON.stringify(account), standing: JSON.stringify(standing) };
     for (const w of this.windows) {
       const frame: Frame = { kind: 'frame', updates: [] };
       if (w.clock !== now.clock) { frame.clock = clock; w.clock = now.clock; }
       if (w.account !== now.account) { frame.account = account; w.account = now.account; }
+      if (w.standing !== now.standing) { frame.standing = standing; w.standing = now.standing; }
       if (w.told < printed) { frame.news = this.feed.news(0).slice(w.told); w.told = printed; }
       for (const [watch, watcher] of w.watchers) { const updates = watcher.updates(this.feed, this.market.view.tick); if (updates.length) frame.updates.push({ watch, updates }); }
-      if (frame.clock || frame.account || frame.news || frame.updates.length) w.post(frame);
+      if (frame.clock || frame.account || frame.news || frame.standing || frame.updates.length) w.post(frame);
     }
   }
+}
+
+/** Plays a scene, or a day, from its opening and what was asked of it, up to the end of the session or to a tick. It comes out as it did the first time, in any engine. */
+export function replay(opening: Opening, asked: readonly Asked[], until: Tick = DAY_TICKS, market?: Market): SimDesk {
+  const desk = new SimDesk(opening, START, market), { session, market: { view } } = desk, runTo = (tick: Tick) => { while (view.tick < tick) { const from = view.tick; desk.run(tick - from); if (view.tick === from) return; } };
+  if (session.state === 'setting') runTo(until);
+  session.begin();
+  for (const { tick, question } of asked) { runTo(tick); desk.answer(question); }
+  runTo(until);
+  return desk;
 }

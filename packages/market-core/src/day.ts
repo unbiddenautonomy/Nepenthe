@@ -58,7 +58,7 @@ export class DayState implements Tape {
   private submitting = 0;
 
   constructor(settings: DaySettings, crowd: CrowdSettings | null, companies?: readonly Ticker[]) {
-    this.settings = freeze({ ...settings, ...(settings.off ? { off: [...settings.off] } : {}) });
+    this.settings = freeze({ ...settings, ...(settings.off ? { off: [...settings.off] } : {}), ...(settings.script ? { script: settings.script.map((s) => ({ ...s, ...(s.early ? { early: { ...s.early } } : {}) })) } : {}) });
     this.crowd = freeze(crowd);
     const { listed, plan } = listFor(worldOf(settings.seed), settings.date, companies);
     this.listed = listed;

@@ -2,7 +2,7 @@ import { NEWS } from '../news/settings.ts';
 import type { Tick, Way } from '../units.ts';
 import type { Desk } from './desk.ts';
 
-export interface EarlyTrade { /** The line they know of. */ line: number; from: Tick; until: Tick; leaves: Tick; way: Way; who: number }
+export interface EarlyTrade { /** The line they know of. */ line: number; from: Tick; until: Tick; leaves: Tick; way: Way; who: number; /** How many times the usual size they trade. */ times?: number }
 
 /** A regular trader who knows a line before it prints. They buy ahead of it and sell out after. */
 export class EarlyTraders {
@@ -20,8 +20,8 @@ export class EarlyTraders {
     const { every, size } = NEWS.leaks, { desk } = this;
     for (const t of this.trades) {
       if (tick < t.from || (tick - t.from) % every !== 0) continue;
-      if (tick < t.until) t.held += desk.market(t.owner, t.way, desk.shares(size)).filled;
-      else if (tick >= t.leaves && t.held > 0) t.held -= desk.market(t.owner, t.way === 1 ? -1 : 1, Math.min(desk.shares(size), t.held)).filled;
+      if (tick < t.until) t.held += desk.market(t.owner, t.way, desk.shares(size * (t.times ?? 1))).filled;
+      else if (tick >= t.leaves && t.held > 0) t.held -= desk.market(t.owner, t.way === 1 ? -1 : 1, Math.min(desk.shares(size * (t.times ?? 1)), t.held)).filled;
     }
   }
 }

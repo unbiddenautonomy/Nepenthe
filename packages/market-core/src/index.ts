@@ -1,6 +1,7 @@
 export { CHECKPOINT_EVERY, openDay, RULESET, RulesetError } from './day.ts';
 export { credibility, PRESS } from './press.ts';
 export { openGhost } from './ghost.ts';
+export { STAGED } from './news/schedule.ts';
 export type { Phase, Taking } from './exchange.ts';
 export { join, MINUTE, MinuteBars, minuteOf, MINUTES, type Bar } from './bars.ts';
 export { dayNumber, fixturesOn, tradingDay, weekday, type Day, type Fixture } from './calendar.ts';

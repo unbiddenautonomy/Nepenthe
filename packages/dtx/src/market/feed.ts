@@ -1,5 +1,5 @@
 import {
-  COMPANIES, dayNumber, fixturesOn, freezeQty, HOURS, INDICES, join, MinuteBars, minuteOf, openHistory, tradingDay, weekday, type Bar, type History, type Market,
+  STAGED, COMPANIES, dayNumber, fixturesOn, freezeQty, HOURS, INDICES, join, MinuteBars, minuteOf, openHistory, tradingDay, weekday, type Bar, type History, type Market,
 } from '@nepenthe/market-core';
 import { INTERVALS, type About, type Candle, type Clock, type Due, type Headline, type Instrument, type Interval, type Level, type Print, type Quote, type Time, type TradedAt } from '../contract/feed.ts';
 import { timeOf, type DayTime } from './time.ts';
@@ -19,6 +19,9 @@ const INDEX_TICK = 5;
 /** Today's trades of one company, gathered as they come: by the minute, who arrived in each minute, and by the hundred. */
 interface Today { bars: MinuteBars; seen: number; at: Map<number, number>; sides: Map<number, { bought: number; sold: number }>; counted: Candle[]; /** Trades in the last of those. */ many: number }
 
+/** What a scene adds to the day: the words of its own lines, and what it puts on the calendar. */
+export interface Staged { said?(id: number, first: number): string | undefined; due?(at: DayTime): Due[] }
+
 /** The simulated market, seen through the feed contract. */
 export class SimFeed {
   readonly about: About;
@@ -30,9 +33,13 @@ export class SimFeed {
   private readonly days = new Map<string, Bar[]>();
   private readonly turn: number;
 
-  constructor(market: Market, seed: string) {
+  private readonly staged: Staged;
+
+  /** `staged` is what a scene adds to the day. */
+  constructor(market: Market, seed: string, staged: Staged = {}) {
     const { view } = market, { date } = view;
     this.market = market;
+    this.staged = staged;
     this.history = openHistory(seed, date);
     this.at = timeOf(date);
     this.turn = dayNumber(date);
@@ -43,7 +50,7 @@ export class SimFeed {
     const closes = new Map(shares.map((s) => [s.id, s.previousClose]));
     // An index needs all of its members, and a day that lists only some companies has none.
     const indices = INDICES.filter((x) => x.of.every((i) => closes.has(COMPANIES[i]!.id))).map((x): Instrument => ({ id: x.id, name: x.name, kind: 'index', industry: '', tick: INDEX_TICK, lot: 1, previousClose: levelOf(x, (id) => closes.get(id)!) }));
-    const calendar = [], today = fixturesOn(date), due: Due[] = [];
+    const calendar = [], today = fixturesOn(date), due: Due[] = [...(staged.due?.(timeOf(date)) ?? [])];
     if (today.includes('policy')) due.push({ time: this.at(HOURS.policy), what: 'policy' });
     if (today.includes('weekly expiry') || today.includes('monthly expiry')) due.push({ time: this.at(HOURS.settlement.from), what: 'settlement' });
     for (let day = date, i = 0; i < AHEAD; i++, day = tradingDay(day, 1)) for (const what of fixturesOn(day)) calendar.push({ date: day, what });
@@ -57,7 +64,7 @@ export class SimFeed {
   clock(speed: number): Clock { const { date, tick, phase, taking } = this.market.view; return { date, time: this.at(tick), phase, taking, speed }; }
 
   /** What the wire has printed from a tick onwards. */
-  news(since: number): Headline[] { return this.market.view.headlines(since).map((h) => ({ id: h.id, time: this.at(h.tick), ...(h.ticker === '*' ? {} : { instrument: h.ticker }), source: sourceOf(h), text: wordsOf(h, this.turn) })); }
+  news(since: number): Headline[] { return this.market.view.headlines(since).map((h) => ({ id: h.id, time: this.at(h.tick), ...(h.ticker === '*' ? {} : { instrument: h.ticker }), source: sourceOf(h), text: this.staged.said?.(h.id, STAGED) ?? wordsOf(h, this.turn) })); }
 
   /** The last session before this one. An index has none until it has books of figures of its own. */
   yesterday(id: string): Bar | undefined { return this.isShare(id) ? this.kept(this.days, id, () => this.history.days(id, PAST.days)).at(-1) : undefined; }

@@ -202,6 +202,8 @@ async function speed(): Promise<void> {
   await page.evaluate(() => { const took: number[] = []; Object.assign(globalThis, { took }); addEventListener('keydown', (e) => { requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = () => { took.push(performance.now() - e.timeStamp); }; c.port2.postMessage(0); }); }, true); });
   await page.locator('[data-row=INFY]:visible').click();
   for (let i = 0; i < 8; i++) for (const key of ['ArrowDown', 'f', 'f', 'z', 'z']) { await page.keyboard.press(key); await page.waitForTimeout(60); }
+  // The last few may still be on their way to the screen.
+  await page.waitForFunction(() => (globalThis as unknown as { took: number[] }).took.length >= 40, null, { timeout: 5000 }).catch(() => {});
   const at = (all: number[], share: number) => all.sort((a, b) => a - b)[Math.floor(all.length * share)]!, took = await page.evaluate(() => (globalThis as unknown as { took: number[] }).took);
   // The desk's own part of that: what it does with the key, and laying the page out again. Drawing is the machine's part. The budget is for a mid laptop, and a shared test machine is allowed twice as long.
   const work = await page.evaluate(async () => { const work: number[] = []; for (let i = 0; i < 8; i++) for (const key of ['ArrowDown', 'f', 'f', 'z', 'z']) { const from = performance.now(); (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); document.body.getBoundingClientRect(); work.push(performance.now() - from); await new Promise((done) => setTimeout(done, 60)); } return work; });

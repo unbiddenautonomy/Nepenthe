@@ -16,7 +16,8 @@ import { KeyFor, KeyList } from './keys.tsx';
 import { LookPanel } from './look.tsx';
 import { Peek } from './peek.tsx';
 import { Ribbon, SquawkLine } from './ribbon.tsx';
-import { createShell, ShellContext, useShell, type Shelf } from './state.ts';
+import { Flash, StageCard } from './stage.tsx';
+import { createShell, ShellContext, useShell, type Shelf, type Stage } from './state.ts';
 import { Strip } from './strip.tsx';
 
 function Rail(p: { keys: () => void }): JSX.Element {
@@ -52,7 +53,8 @@ function Wall(): JSX.Element {
   onMount(() => {
     const press = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement, typing = el.matches('input,textarea,select,[contenteditable]'), key = pressed(e);
-      if (!key || e.defaultPrevented) return;
+      // While a card stands over the desk, the desk has no keys.
+      if (!key || e.defaultPrevented || at.covered()) return;
       if (key === 'Escape') { if (listing()) setListing(false); else if (at.past() !== undefined) at.lookBack(undefined); else if (at.zoomed()) at.zoom(); return; }
       // While a field has the keyboard, only a key held with Ctrl or Command is the desk's, and undo there is the field's own.
       const action = actionOn(key, at.arranged().keys);
@@ -68,7 +70,7 @@ function Wall(): JSX.Element {
   });
   return (
     <div class="desk" data-zoomed={at.zoomed() ? '' : undefined}>
-      <Strip /><Rail keys={() => setListing(!listing())} /><Floor steps={(s) => { steps = s; }} /><SquawkLine /><Ribbon /><Peek />
+      <Strip /><Rail keys={() => setListing(!listing())} /><Floor steps={(s) => { steps = s; }} /><SquawkLine /><Ribbon /><Peek /><Flash /><StageCard />
       <Show when={listing()}><aside class="allkeys" aria-label="Keys"><header><h2>Keys</h2><span class="quiet">{PANES[at.here()?.kind ?? 'SOON']!.title} has the keyboard</span><button class="tool words" onClick={() => { setListing(false); at.open('KEYS'); }}>Move a key</button><button class="tool" aria-label="Close" onClick={() => setListing(false)}><Icon of="close" /></button></header><KeyList fixed /></aside></Show>
     </div>
   );
@@ -88,7 +90,7 @@ function Frame(): JSX.Element {
 }
 
 /** `from` is the time at which the visit begins, when the day has already run for a while. */
-export function Desk(p: { market: Market; shelf?: Shelf; link?: Space; from?: Time }): JSX.Element {
+export function Desk(p: { market: Market; shelf?: Shelf; link?: Space; from?: Time; stage?: Stage }): JSX.Element {
   nameFrom(p.market.feed.about);
-  return <ShellContext.Provider value={createShell(p.market, { shelf: p.shelf, link: p.link, from: p.from })}><Frame /></ShellContext.Provider>;
+  return <ShellContext.Provider value={createShell(p.market, { shelf: p.shelf, link: p.link, from: p.from, stage: p.stage })}><Frame /></ShellContext.Provider>;
 }

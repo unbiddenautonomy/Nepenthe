@@ -52,14 +52,13 @@ export function Ticket(): JSX.Element {
   );
 }
 
-const AUTO = 'Director';
 /** The laptop's timeline: its lanes, what is coming, and what has been. Pressing a moment turns to the chart and looks back at it. */
 export function Day(): JSX.Element {
-  const at = useShell(), pocket = usePocket(), chart = () => pocket.to('Chart', 'Chart');
+  const at = useShell(), pocket = usePocket(), chart = () => pocket.to('Chart', 'Chart'), auto = at.scene ? 'Scene' : 'Director';
   return (
     <Sheet title="The day" class="day" close={() => pocket.setSheet(undefined)}>
-      <Show when={at.controls}><div class="drive"><button onClick={at.pause}><Icon of={at.paused() ? 'play' : 'pause'} />{at.paused() ? 'Go on' : 'Pause'}</button><button onClick={() => at.step(1)}><Icon of="step" />One second</button><button onClick={() => { at.skip(); pocket.setSheet(undefined); }}><Icon of="next" />Next event</button>
-        <Choice label="Pace" of={[AUTO, ...PACES.map((n) => `${n}×`)]} at={at.held() ? `${at.held()}×` : AUTO} pick={(t) => { const n = PACES.find((x) => `${x}×` === t); if (n) at.run(n); else at.direct(); }} /></div></Show>
+      <Show when={at.controls}><div class="drive"><button onClick={at.pause}><Icon of={at.paused() ? 'play' : 'pause'} />{at.paused() ? 'Go on' : 'Pause'}</button><button onClick={() => at.step(1)}><Icon of="step" />One second</button><Show when={!at.scene}><button onClick={() => { at.skip(); pocket.setSheet(undefined); }}><Icon of="next" />Next event</button></Show>
+        <Choice label="Pace" of={[auto, ...PACES.filter((n) => at.speeds.includes(n)).map((n) => `${n}×`)]} at={at.held() ? `${at.held()}×` : auto} pick={(t) => { const n = PACES.find((x) => `${x}×` === t); if (n) at.run(n); else at.direct(); }} /></div></Show>
       <Lanes bare />
       <Show when={at.past()}>{(t) => <button class="onward" onClick={chart}><span>See {timeText(t(), 'clock').slice(0, 5)} on the chart</span><Icon of="right" /></button>}</Show>
       <div class="scroll">

@@ -9,7 +9,7 @@ import type { Paise, Tick } from './units.ts';
  */
 export const paise = (rupees: number): Paise => Math.round(rupees * 100);
 
-const secondsOf = (time: string): number => { const [h, m] = time.split(':').map(Number) as [number, number]; return h * 3600 + m * 60; };
+const secondsOf = (time: string): number => { const [h, m, s = 0] = time.split(':').map(Number) as [number, number, number?]; return h * 3600 + m * 60 + s; };
 const { sessions, intraday, derivatives, charges } = rulebook, OPENS = secondsOf(sessions.preOpen.opens);
 /** The tick on which a time of day falls, as `15:30`. A tick is a second, and the first is the start of the pre-open. */
 export const tickAt = (time: string): Tick => secondsOf(time) - OPENS;

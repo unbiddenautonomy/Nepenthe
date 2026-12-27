@@ -6,7 +6,7 @@ import { hits } from '../desk/command.ts';
 import { timeText } from '../desk/table.ts';
 import { brieflyOf, held, LIVE, profit, stateText, working } from '../panes/blotter.tsx';
 import { Chart, Intervals, LensChips } from '../panes/chart.tsx';
-import { WAITING } from '../panes/desk.tsx';
+import { SceneCards } from '../panes/scenes.tsx';
 import { Ladder } from '../panes/ladder.tsx';
 import { createList, listTitle } from '../panes/lists.tsx';
 import { LastOf } from '../panes/parts.tsx';
@@ -128,4 +128,4 @@ export function Positions(): JSX.Element {
 }
 
 /** Its job: start something that fits the time you have. */
-export const Play = (): JSX.Element => { const pocket = usePocket(); return <section class="screen play" aria-label="Play"><div class="later"><h3>Play</h3><p>{WAITING['Play']}</p><button class="wide" onClick={() => pocket.to('Chart', 'Chart')}>Trade today’s market meanwhile</button></div></section>; };
+export const Play = (): JSX.Element => <section class="screen play" aria-label="Play"><div class="top"><h3>Scenes</h3></div><div class="list"><SceneCards /></div></section>;

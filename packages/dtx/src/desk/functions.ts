@@ -14,7 +14,7 @@ export interface DeskFunction {
   takes?: readonly Input[];
 }
 export type Input = 'name' | 'interval' | 'study' | 'lens' | 'order';
-const TAKES: Record<string, readonly Input[]> = { WL: [], Q: ['name'], GP: ['name', 'interval'], IND: ['name', 'study'], DRAW: ['name'], CMP: ['name'], LENS: ['name', 'lens'], VITAL: ['name'], TICKET: ['name'], B: ['order'], LAD: ['name'], CHG: [], SIZE: ['name'], ORD: [], POS: [], TRD: [], FUNDS: [], TAPE: ['name'], LAY: [], KEYS: [], HELP: [], FEED: [], DATA: [] };
+const TAKES: Record<string, readonly Input[]> = { WL: [], Q: ['name'], GP: ['name', 'interval'], IND: ['name', 'study'], DRAW: ['name'], CMP: ['name'], LENS: ['name', 'lens'], VITAL: ['name'], TICKET: ['name'], B: ['order'], LAD: ['name'], CHG: [], SIZE: ['name'], ORD: [], POS: [], TRD: [], FUNDS: [], TAPE: ['name'], LAY: [], KEYS: [], HELP: [], FEED: [], DATA: [], SCENE: [] };
 
 const lines: Record<FunctionGroup, string> = {
   'Market': `WL|Watchlist|names list
@@ -118,7 +118,7 @@ FACT|Factor exposure|deep|beta
 FLOW|Flows board|market|fii dii block
 GRADE|Indicator grades|deep|score
 ATTR|Attribution|options|where profit came from`,
-  'Play': `SCENE|Scenes|play|mission level
+  'Play': `SCENE|Scenes|mission level goal medal
 ROLE|Roles|play|market maker
 ARC|Arcade|play|drills
 TODAY|Today’s market|play|daily

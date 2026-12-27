@@ -1,0 +1,82 @@
+{
+  "id": "the-opening-drive",
+  "title": "The opening drive",
+  "family": "Open and close",
+  "role": "Trader",
+  "teaches": "How to tell a drive from the noise of the first minutes: orders that keep coming back on one side, on volume that is not usual.",
+  "minutes": 5,
+  "story": [
+    "Trading opens at 09:15. Somebody large has business to do in one of these names this morning, up or down, and will not wait for a better price.",
+    "The other names will move too. Most of that will come to nothing."
+  ],
+  "goal": "Find the name that is being driven, go with it, and leave when the orders dry up.",
+  "tips": [
+    "A drive shows as arrivals on one side, minute after minute. Pressure and the tape show it before the chart does.",
+    "The first minute has the widest spreads of the day.",
+    "A drive ends when whoever began it has finished. When the arrivals dry up, so does the reason to stay."
+  ],
+  "from": "09:14:00",
+  "to": "09:36:00",
+  "loss": 25000,
+  "pace": [
+    {
+      "at": "09:14:00",
+      "speed": 3
+    },
+    {
+      "at": "09:18:00",
+      "speed": 5
+    }
+  ],
+  "takes": [
+    {"seed": "drive 0", "date": "2026-10-21", "wire": "calm", "names": ["ICICIBANK", "SBIN", "MARUTI", "LT", "ITC"], "medals": [2000, 8000, 15000], "reveal": ["{D} was being bought, in twelve rounds between 09:16 and 09:26.", "The early rise in {B} was word of mouth that turned out to be wrong. It was gone by 09:23."], "lines": [
+      {"at": "09:15:35", "on": "B", "kind": "report", "source": "wire", "way": "up", "size": 0.5, "true": false, "story": 90},
+      {"at": "09:16:40", "on": "D", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 1},
+      {"at": "09:17:30", "on": "D", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 2},
+      {"at": "09:18:20", "on": "D", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 3},
+      {"at": "09:19:10", "on": "D", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 4},
+      {"at": "09:20:00", "on": "D", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 5},
+      {"at": "09:20:50", "on": "D", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 6},
+      {"at": "09:21:05", "on": "B", "kind": "deny", "source": "wire", "way": "up", "size": 0.5, "true": false, "story": 90},
+      {"at": "09:21:40", "on": "D", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 7},
+      {"at": "09:22:30", "on": "D", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 8},
+      {"at": "09:23:20", "on": "D", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 9},
+      {"at": "09:24:10", "on": "D", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 10},
+      {"at": "09:25:00", "on": "D", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 11},
+      {"at": "09:25:50", "on": "D", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 12}
+    ]},
+    {"seed": "drive 0", "date": "2026-10-28", "wire": "calm", "names": ["TATASTEEL", "HINDALCO", "JSWSTEEL", "INFY", "TITAN"], "medals": [2000, 10000, 20000], "reveal": ["{A} was being sold, in twelve rounds between 09:17 and 09:28. The other metal names were dragged along behind it.", "The early fall in {D} was word of mouth that turned out to be wrong. It had come back by 09:24."], "lines": [
+      {"at": "09:15:45", "on": "D", "kind": "report", "source": "wire", "way": "down", "size": 0.5, "true": false, "story": 90},
+      {"at": "09:17:10", "on": "A", "kind": "report", "source": "notices", "way": "down", "size": 0.2, "true": true, "story": 1},
+      {"at": "09:18:05", "on": "A", "kind": "report", "source": "notices", "way": "down", "size": 0.2, "true": true, "story": 2},
+      {"at": "09:19:00", "on": "A", "kind": "report", "source": "notices", "way": "down", "size": 0.2, "true": true, "story": 3},
+      {"at": "09:19:55", "on": "A", "kind": "report", "source": "notices", "way": "down", "size": 0.2, "true": true, "story": 4},
+      {"at": "09:20:35", "on": "D", "kind": "deny", "source": "wire", "way": "down", "size": 0.5, "true": false, "story": 90},
+      {"at": "09:20:50", "on": "A", "kind": "report", "source": "notices", "way": "down", "size": 0.2, "true": true, "story": 5},
+      {"at": "09:21:45", "on": "A", "kind": "report", "source": "notices", "way": "down", "size": 0.2, "true": true, "story": 6},
+      {"at": "09:22:40", "on": "A", "kind": "report", "source": "notices", "way": "down", "size": 0.2, "true": true, "story": 7},
+      {"at": "09:23:35", "on": "A", "kind": "report", "source": "notices", "way": "down", "size": 0.2, "true": true, "story": 8},
+      {"at": "09:24:30", "on": "A", "kind": "report", "source": "notices", "way": "down", "size": 0.2, "true": true, "story": 9},
+      {"at": "09:25:25", "on": "A", "kind": "report", "source": "notices", "way": "down", "size": 0.2, "true": true, "story": 10},
+      {"at": "09:26:20", "on": "A", "kind": "report", "source": "notices", "way": "down", "size": 0.2, "true": true, "story": 11},
+      {"at": "09:27:15", "on": "A", "kind": "report", "source": "notices", "way": "down", "size": 0.2, "true": true, "story": 12}
+    ]},
+    {"seed": "drive 0", "date": "2026-11-04", "wire": "calm", "names": ["HINDUNILVR", "NTPC", "POWERGRID", "BHARTIARTL", "ADANIPORTS"], "medals": [2000, 10000, 20000], "reveal": ["{E} was being bought, in thirteen rounds between 09:18 and 09:28.", "The early rise in {B} was word of mouth that turned out to be wrong. It was gone by 09:23."], "lines": [
+      {"at": "09:15:30", "on": "B", "kind": "report", "source": "wire", "way": "up", "size": 0.6, "true": false, "story": 90},
+      {"at": "09:18:20", "on": "E", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 1},
+      {"at": "09:19:05", "on": "E", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 2},
+      {"at": "09:19:50", "on": "E", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 3},
+      {"at": "09:20:15", "on": "B", "kind": "deny", "source": "wire", "way": "up", "size": 0.6, "true": false, "story": 90},
+      {"at": "09:20:35", "on": "E", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 4},
+      {"at": "09:21:20", "on": "E", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 5},
+      {"at": "09:22:05", "on": "E", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 6},
+      {"at": "09:22:50", "on": "E", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 7},
+      {"at": "09:23:35", "on": "E", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 8},
+      {"at": "09:24:20", "on": "E", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 9},
+      {"at": "09:25:05", "on": "E", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 10},
+      {"at": "09:25:50", "on": "E", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 11},
+      {"at": "09:26:35", "on": "E", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 12},
+      {"at": "09:27:20", "on": "E", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 13}
+    ]}
+  ]
+}

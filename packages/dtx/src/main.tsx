@@ -7,16 +7,18 @@ import '../look/shell.css';
 import '../look/time.css';
 import '../look/panes.css';
 import '../look/chart.css';
+import '../look/play.css';
 import '../look/pocket.css';
 import { render } from 'solid-js/web';
 import { fromLink } from './desk/saved.ts';
 import { openSimulated } from './open.ts';
-import { Desk } from './shell/desk.tsx';
-import type { Shelf } from './shell/state.ts';
+import { App } from './app.tsx';
+import type { Shelf } from './desk/scene-desk.ts';
 
 const PLACE = 'dtx';
 /** A page inside another may be refused its storage, and then the desk forgets between visits and says nothing of it. */
-const shelf: Shelf = { read: () => { try { return localStorage.getItem(PLACE); } catch { return null; } }, write: (text) => { try { localStorage.setItem(PLACE, text); } catch { /* Kept for this visit only. */ } } };
+let latest: string | null = null;
+const shelf: Shelf = { read: () => { if (latest === null) { try { latest = localStorage.getItem(PLACE); } catch { /* It begins as it was made. */ } } return latest; }, write: (text) => { latest = text; try { localStorage.setItem(PLACE, text); } catch { /* Kept for this visit only. */ } } };
 /** The desk opens with the first three quarters of an hour of trading behind it, so that there is something to read. */
 const MORNING = 3600;
 /** Seconds of it played at a time, and the milliseconds each stretch may take before the next is made longer. */
@@ -28,7 +30,7 @@ if (link) history.replaceState(null, '', location.pathname + location.search);
 const fonts = Promise.all(['500 12px "Inter"', '500 12px "JetBrains Mono"'].map((f) => document.fonts.load(f, 'A₹1')));
 void Promise.all([openSimulated({ seed: 'open', wire: 'normal' }), fonts]).then(([market]) => {
   holder.replaceChildren();
-  render(() => <Desk market={market} shelf={shelf} from={market.feed.clock().time + MORNING} {...(space ? { link: space } : {})} />, holder);
+  render(() => <App market={market} shelf={shelf} from={market.feed.clock().time + MORNING} {...(space ? { link: space } : {})} />, holder);
   // Each stretch is asked for once the last is on the screen, so that a click in the meantime is not kept waiting behind all of them.
   const { controls, feed } = market;
   if (!controls) return;

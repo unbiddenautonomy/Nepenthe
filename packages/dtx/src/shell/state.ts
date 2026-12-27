@@ -1,5 +1,5 @@
 /** What the desk is showing: its layout, its links, its settings and the pane that has the keyboard. The market's own state stays behind the contracts. */
-import { batch, createContext, createEffect, createMemo, createSignal, getOwner, onCleanup, runWithOwner, untrack, useContext, type Accessor } from 'solid-js';
+import { batch, createContext, createEffect, createMemo, createSignal, getOwner, on, onCleanup, runWithOwner, untrack, useContext, type Accessor } from 'solid-js';
 import type { Account, Exits, Order, Product } from '../contract/broker.ts';
 import type { Desk } from '../contract/connect.ts';
 import type { Cares, Cause, Clock, Headline, Instrument, Interval, Level, Print, Quote, Time } from '../contract/feed.ts';
@@ -11,6 +11,7 @@ import { again, back, fresh, note, type History } from '../desk/history.ts';
 import type { Keys } from '../desk/keys.ts';
 import { add, change, close, dock, grow, panesOf, show, stacksOf, stackWith, type Group, type Node, type PaneAt } from '../desk/layout.ts';
 import { read, renamed, SPEEDS, type Arranged, type Carries, type Look, type Saved, type Speed } from '../desk/saved.ts';
+import { wonAfter, type Shelf } from '../desk/scene-desk.ts';
 import { ACCOUNT, ACCOUNT_TALL, SPACES, spaceAsMade, type Content, type Space } from '../desk/spaces.ts';
 import type { Rules } from '../desk/plan.ts';
 import { Queues } from '../desk/queue.ts';
@@ -24,12 +25,15 @@ type Linked = Exclude<Group, 0>;
 /** Where the crosshair is and which dates are in view, passed along a link. `by` is the pane it came from. */
 export interface Cross { time: Time; price: number; by: string }
 export interface Range { from: Time; to: Time; by: string }
-/** Where the desk keeps itself between visits. A page inside another may have nowhere. */
-export interface Shelf { read(): string | null; write(text: string): void }
+export type { Shelf } from '../desk/scene-desk.ts';
+/** What the page can put in front of the desk. A scene has a market of its own, and free play waits meanwhile. */
+export interface Stage { /** Deals the next day of a scene, or the one that is named. */ open(scene: string, take?: number): void; /** Goes back to free play. */ leave(): void }
 
 const FIRST = 'RELIANCE';
 /** Above this pace nobody can follow each change, so panes draw a few times a second, the tape gives a summary, and no click sends an order. */
 export const TOO_FAST = 10;
+/** A scene is never run faster than this, so a visitor may only slow it. */
+const SCENE_FASTEST = 5;
 /** Panes whose name the visitor is watching for as long as they are open. */
 const WATCHING = new Set(['GP', 'LAD', 'Q', 'TAPE', 'TICKET']);
 /** Real milliseconds after the last touch for which a ticket still counts as in hand. */
@@ -39,8 +43,14 @@ const SIDE_BY_SIDE = { wide: 1400, tall: 1080 };
 /** Levels of each side in which an order's place is followed. */
 const QUEUED = 20;
 
+/** What a desk remembers of a market, for when the visitor comes back to it from a scene. */
+interface Memory { ran: Ran; causes: readonly Cause[]; told: Set<string> }
+const memories = new WeakMap<Desk['feed'], Memory>();
+
 /** `from` is when the visit begins. What the day brought before it is on the timeline, and is not called out. */
-export function createShell({ feed, broker, controls }: Desk, { shelf, link, from = 0 }: { shelf?: Shelf | undefined; link?: Space | undefined; from?: Time | undefined } = {}) {
+export function createShell({ feed, broker, controls, play }: Desk, { shelf, link, from = 0, stage }: { shelf?: Shelf | undefined; link?: Space | undefined; from?: Time | undefined; stage?: Stage | undefined } = {}) {
+  const memory = memories.get(feed) ?? { ran: new Ran(from), causes: [], told: new Set<string>() };
+  memories.set(feed, memory);
   const owner = getOwner(), { about } = feed, instruments = new Map(about.instruments.map((i) => [i.id, i])), exists = (id: string) => (instruments.has(id) ? id : FIRST);
   const saved = read(shelf?.read(), instruments.has(FIRST) ? FIRST : about.instruments[0]!.id);
   const [arranged, setArranged] = createSignal<Arranged>(saved.arranged), [content, setContent] = createSignal(saved.content), [groups, setGroups] = createSignal(saved.groups), [space, setSpace] = createSignal(saved.space);
@@ -53,6 +63,7 @@ export function createShell({ feed, broker, controls }: Desk, { shelf, link, fro
   let history: History<Arranged> = fresh(), hush: ReturnType<typeof setTimeout> | undefined, made = 0;
   /** The speed the visitor holds, or nothing while the director drives. */
   const [held, setHeld] = createSignal(saved.pace);
+  const scene = play?.scene, [standing, setStanding] = createSignal(play?.standing()), [won, setWon] = createSignal(saved.won);
   onCleanup(feed.onClock(setClock));
   onCleanup(broker.onAccount(setAccount));
 
@@ -65,7 +76,7 @@ export function createShell({ feed, broker, controls }: Desk, { shelf, link, fro
 
   createEffect(() => { groupBy(look().grouping); });
   // Only panes that some layout still has are remembered, along with any that undo could bring back in this visit.
-  createEffect(() => { const now: Saved = { v: 1, arranged: arranged(), content: content(), groups: groups(), space: space(), ...(held() ? { pace: held()! } : {}) }; shelf?.write(JSON.stringify(now)); });
+  createEffect(() => { const now: Saved = { v: 1, arranged: arranged(), won: won(), content: content(), groups: groups(), space: space(), ...(held() ? { pace: held()! } : {}) }; shelf?.write(JSON.stringify(now)); });
 
   /** Every change that undo covers comes through here. `run` joins the steps of one drag. */
   function alter(what: string, to: Partial<Arranged>, run = false): void { const was = arranged(); history = note(history, was, what, run); setArranged({ ...was, ...to }); }
@@ -205,10 +216,10 @@ export function createShell({ feed, broker, controls }: Desk, { shelf, link, fro
   createEffect(() => { controls?.care(cares()); });
 
   // What the day has brought, in sentences. Each new one is called out on the squawk line, one at a time.
-  const words = { named, count, rupees }, squawk = new Squawk(), toldKeys = new Set<string>(), [news, setNews] = createSignal<readonly Headline[]>(feed.news()), [causes, setCauses] = createSignal<readonly Cause[]>([]), [line, setLine] = createSignal<Line>();
+  const words = { named, count, rupees }, squawk = new Squawk(), toldKeys = memory.told, [news, setNews] = createSignal<readonly Headline[]>(feed.news()), [causes, setCauses] = createSignal(memory.causes), [line, setLine] = createSignal<Line>();
   onCleanup(feed.onNews(setNews));
   const phase = createMemo(() => clock().phase), cause = createMemo(() => clock().cause, undefined, { equals: (a, b) => a?.of === b?.of && a?.time === b?.time && a?.id === b?.id });
-  createEffect(() => { const c = cause(); if (c) setCauses((all) => [...all, c]); });
+  createEffect(() => { const c = cause(); if (c && c !== untrack(causes).at(-1)) memory.causes = setCauses((all) => [...all, c]); });
   const orders = createMemo(() => account().orders, undefined, { equals: (a, b) => a.length === b.length && a.every((o, i) => { const x = b[i]!; return o.state === x.state && o.filled === x.filled && o.request.price === x.request.price && o.request.trigger === x.request.trigger; }) });
   const watched = createMemo(() => new Set([...cares().names, ...orders().map((o) => o.request.instrument)]), undefined, { equals: (a, b) => a.size === b.size && [...a].every((x) => b.has(x)) });
   const story = createMemo((): readonly Happening[] => { phase(); return happened(feed.clock().time, { day: about.day, account: { orders: orders(), fills: broker.account().fills }, news: news().filter((h) => !h.instrument || watched().has(h.instrument)), causes: causes(), lines: new Set(cares().levels.map((l) => `${l.id} ${l.px}`)) }, words); });
@@ -219,7 +230,7 @@ export function createShell({ feed, broker, controls }: Desk, { shelf, link, fro
   createEffect(() => { let any = false; for (const h of story()) { if (toldKeys.has(h.key)) continue; toldKeys.add(h.key); if (h.time >= from) { squawk.push(h, performance.now()); any = true; } } if (any) callOut(); });
 
   // How the day ran, for the timeline.
-  const ran = new Ran(from), [drawn, setDrawn] = createSignal(0);
+  const { ran } = memory, [drawn, setDrawn] = createSignal(0);
   createEffect(() => { if (ran.hear(clock(), account().funds.worth)) setDrawn((n) => n + 1); });
   /** The moment the desk is looking back at. The market goes on meanwhile. */
   const [past, setPast] = createSignal<Time>(), lookBack = (time: Time | undefined) => { setPast(time === undefined ? undefined : Math.max(about.day[0]!.from, Math.min(feed.clock().time, Math.round(time)))); };
@@ -246,12 +257,22 @@ export function createShell({ feed, broker, controls }: Desk, { shelf, link, fro
     if (Object.keys(studies).length) setArranged((a) => ({ ...a, studies: { ...a.studies, ...studies }, lenses: [...a.lenses, ...[...theirs].map(([name, s]) => ({ name, studies: [...s] }))] }));
   }
 
-  const paused = createMemo(() => clock().speed === 0);
-  const turns = (does: (c: NonNullable<typeof controls>) => void) => { if (controls) does(controls); else say('This feed runs on its own clock'); };
+  // A scene waits for the visitor before it runs, and is over for good. Free play is always on.
+  const stood = createMemo(() => standing()?.state ?? 'on'), [covered, setCovered] = createSignal(stood() !== 'on'), [eager, setEager] = createSignal(false);
+  if (play) onCleanup(play.onStanding(setStanding));
+  createEffect(() => { if (stood() === 'ready' && eager()) play!.begin(); });
+  createEffect(on(stood, (now) => { setCovered(now !== 'on'); if (now === 'over' && scene) { const { medal, score } = untrack(standing)!; setWon((all) => ({ ...all, [scene.id]: wonAfter(all[scene.id], medal, score) })); } }, { defer: true }));
+
+  const paused = createMemo(() => clock().speed === 0), speeds: readonly Speed[] = scene ? SPEEDS.filter((s) => s <= SCENE_FASTEST) : SPEEDS;
+  const turns = (does: (c: NonNullable<typeof controls>) => void) => { if (stood() === 'over') say('The scene is over'); else if (stood() !== 'on') say('The scene has not begun'); else if (controls) does(controls); else say('This feed runs on its own clock'); };
   /** Holds one speed. */
-  const run = (to: Speed) => turns((c) => { setHeld(to); c.speed(to); }), direct = () => turns((c) => { setHeld(undefined); c.direct(); }), goOn = () => turns((c) => { const to = held(); if (to === undefined) c.direct(); else c.speed(to); });
+  const run = (to: Speed) => turns((c) => { setHeld(to); c.speed(to); }), direct = () => turns((c) => { setHeld(undefined); c.direct(); }), goOn = () => { const to = held(); if (to === undefined) controls?.direct(); else controls?.speed(to); };
   return {
-    feed, broker, controls, about, simulated: about.simulated, instrument: (id: string): Instrument => instruments.get(id)!, has: (id: string) => instruments.has(id),
+    feed, broker, controls, play, stage, scene, standing, stood, won, about,
+    /** Whether a card stands over the desk: a scene's beginning, or its end. */
+    covered, uncover: (off: boolean) => setCovered(!off),
+    /** Starts the scene, now or as soon as it is ready. */
+    begin: () => setEager(true), eager, simulated: about.simulated, instrument: (id: string): Instrument => instruments.get(id)!, has: (id: string) => instruments.has(id),
     arranged, look, night, root, space, visited, rootOf, focused, zoomed, flipped, said, clock, account, draft, groups, holds, hold, say, alter, list, arrange, front, open, shut, pick, paneOf, here, nameIn, intervalOf, setIntervalOf, fill, write, turnTo, strike, aheadOf, writing, setWriting, qty, setQty, product, setProduct, lit, setLit, lensOf, studiesOn, restudy, keepLens, dropLens, drawingsOn, draw, quoteOf, sparkOf, setFocused, freshId, dressed, touch, story, ahead, watched, news, line, words, past, lookBack, held, setMost,
     ran: () => { drawn(); return ran; },
     /** Said once the page has its new colours, so that a canvas can read them. */
@@ -270,12 +291,12 @@ export function createShell({ feed, broker, controls }: Desk, { shelf, link, fro
     lay: (what: string, laid: Space) => { const mine = renamed(laid, freshId()); batch(() => { arrange(what, mine.root); unpack(mine); setZoomed(undefined); setFocused(panesOf(mine.root)[0]?.id ?? ''); }); },
     /** The workspace as it stands, to be kept or sent. */
     laid: (): Space | undefined => { const now = root(); return now && { root: now, content: Object.fromEntries(panesOf(now).flatMap((p) => { const sets = Object.fromEntries(Object.entries(arranged().studies).flatMap(([k, s]) => (k.startsWith(`${p.id}/`) ? [[k.slice(p.id.length + 1), s]] : []))), lens = lensOf(p.id); if (arranged().lenses.some((l) => l.name === lens)) sets[lens] = [...studiesOn(p.id)]; const c = { ...holds(p.id), ...(Object.keys(sets).length ? { sets } : {}) }; return Object.keys(c).length ? [[p.id, c]] : []; })) }; },
-    paused, pause: () => { if (clock().speed === 0) goOn(); else turns((c) => c.speed(0)); }, run, direct, skip: () => turns((c) => c.skip()),
+    paused, pause: () => turns((c) => { if (clock().speed === 0) goOn(); else c.speed(0); }), run, direct, skip: () => turns((c) => { if (scene) say('A scene has nothing to skip'); else c.skip(); }),
     /** Holds the speed it runs at, or the nearest one below that can be held. */
-    holdPace: () => run(SPEEDS.findLast((s) => s <= clock().speed) ?? SPEEDS[0]),
+    holdPace: () => run(speeds.findLast((s) => s <= clock().speed) ?? speeds[0]!),
     /** Holds the next speed up or down from the one it runs at. */
-    pace: (way: 1 | -1) => { const now = held() ?? clock().speed; run((way > 0 ? SPEEDS.find((s) => s > now) : SPEEDS.findLast((s) => s < now)) ?? SPEEDS[way > 0 ? SPEEDS.length - 1 : 0]!); },
-    step: (seconds: number) => { if (controls) { if (clock().speed) controls.speed(0); controls.step(seconds); } },
+    pace: (way: 1 | -1) => { const now = held() ?? clock().speed; run((way > 0 ? speeds.find((s) => s > now) : speeds.findLast((s) => s < now)) ?? speeds[way > 0 ? speeds.length - 1 : 0]!); }, speeds,
+    step: (seconds: number) => turns((c) => { if (clock().speed) c.speed(0); c.step(seconds); }),
     /** What a link passes on besides names. A pane hears what others in its group did, when the group carries it. */
     cross: (id: string): Cross | undefined => { const p = paneOf(id), c = p?.link ? cross()[p.link] : undefined; return p?.link && arranged().carries[p.link].crosshair && c?.by !== id ? c : undefined; },
     point: (id: string, at: { time: Time; price: number } | undefined) => { const link = untrack(() => paneOf(id)?.link); if (link) setCross((all) => ({ ...all, [link]: at && { ...at, by: id } })); },

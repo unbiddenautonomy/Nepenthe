@@ -360,6 +360,9 @@ export class SimBroker {
 
   private charges(which: (o: Kept) => boolean = () => true, moves: (m: Moved & { instrument: string }) => boolean = () => true) { return chargesOn(this.orders.filter((o) => o.filled > 0 && which(o)).map((o) => ({ product: o.request.product, side: o.request.side, value: o.value })), this.moved.filter(moves)); }
 
+  /** What the account would be worth with everything still open at its last price. */
+  worth(): Paise { return this.funds().worth; }
+
   private funds() {
     const { view } = this.market, used = this.used(), charges = this.charges();
     let realised = 0, open = 0, losing = 0;

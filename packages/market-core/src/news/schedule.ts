@@ -1,4 +1,4 @@
-import type { DaySettings, HeadlineKind, StorySource, System } from '../public.ts';
+import type { DaySettings, HeadlineKind, Staged, StorySource, System } from '../public.ts';
 import { stream, type Stream } from '../random.ts';
 import type { Tick, Way } from '../units.ts';
 import { NEWS } from './settings.ts';
@@ -15,13 +15,17 @@ export interface Line {
   size: number;
   story?: Story;
   early?: Early;
+  /** The wire never prints it. */
+  quiet?: true;
 }
 
 /** A story and its hidden truth. */
 export interface Story { id: number; ticker: number; way: Way; size: number; source: StorySource; true: boolean }
 
 /** Someone who trades before a line prints: a leak ahead of a true story, or whoever planted a rumour. */
-export interface Early { from: Tick; leaves: Tick; /** Picks one of the company's regular traders. */ who: number }
+export interface Early { from: Tick; leaves: Tick; /** Picks one of the company's regular traders. */ who: number; times?: number }
+/** Lines a scene stages are numbered from here, and so are their stories. */
+export const STAGED = 500;
 
 const SOURCES: StorySource[] = ['notices', 'wire', 'talk'];
 
@@ -31,6 +35,19 @@ function pick<T extends { share: number }>(draws: Stream, options: readonly T[])
   return options.length - 1;
 }
 const between = (draws: Stream, [low, high]: readonly number[]): number => low! + draws.below(high! - low! + 1);
+
+/** Puts a scene's lines on the day's wire. What the day itself had to say of those companies is left unsaid, and so is any story of its own that would print close to them. */
+export function stage(lines: readonly Line[], script: readonly Staged[], indexOf: (ticker: string) => number): Line[] {
+  const staged = script.map((s, i): Line => {
+    const ticker = indexOf(s.ticker), way = s.kind === 'neutral' ? 0 : s.kind === 'deny' ? -s.way as Way : s.way, story = STAGED + s.story;
+    return {
+      id: STAGED + i, tick: s.tick, kind: s.kind, source: s.source, ticker, way, score: 100 * way, size: way ? s.size : 0,
+      ...(way ? { story: { id: story, ticker, way: s.way, size: s.size, source: s.source, true: s.true } } : {}), ...(s.early ? { early: { ...s.early, who: i } } : {}), ...(s.quiet ? { quiet: true } : {}),
+    };
+  });
+  const clear = (l: Line) => staged.every((s) => s.ticker !== l.ticker && Math.abs(s.tick - l.tick) >= NEWS.wire.gap), lost = new Set(lines.flatMap((l) => (!clear(l) && l.story ? [l.story.id] : [])));
+  return [...lines.filter((l) => clear(l) && !(l.story && lost.has(l.story.id))), ...staged].sort((a, b) => a.tick - b.tick || a.id - b.id);
+}
 
 /** Everything the wire will print today about so many companies, settled before the day opens. `seed` is the day's own. */
 export function schedule(day: Pick<DaySettings, 'wire' | 'off'>, seed: string, companies: number): Line[] {

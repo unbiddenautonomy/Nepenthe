@@ -57,7 +57,7 @@ export function FeedStatus(p: { at: PaneUse }): JSX.Element {
   );
 }
 
-export const WAITING: Record<string, string> = { Options: 'Chains, payoffs and greeks on the index and on every company. They come with the options desk.', Markets: 'The heatmap, sectors, movers and breadth. They come with the living market.', News: 'The wire, and the box where you write a headline and watch the market take it in. They come with the living market.', Study: 'The models, their scores and your own trades to look back on. They come with the assistant.', Play: 'Scenes, roles, today’s market and Career. The first scenes come next.' };
+export const WAITING: Record<string, string> = { Options: 'Chains, payoffs and greeks on the index and on every company. They come with the options desk.', Markets: 'The heatmap, sectors, movers and breadth. They come with the living market.', News: 'The wire, and the box where you write a headline and watch the market take it in. They come with the living market.', Study: 'The models, their scores and your own trades to look back on. They come with the assistant.' };
 export function Soon(p: { at: PaneUse }): JSX.Element {
   const at = useShell(), name = () => p.at.choice() ?? SPACES[at.space() - 1]!;
   p.at.tell((): Rows => ({ title: name(), heads: [{ name: 'Workspace', as: 'text' }, { name: 'What it waits for', as: 'text' }], rows: [[name(), WAITING[name()] ?? '']] }));

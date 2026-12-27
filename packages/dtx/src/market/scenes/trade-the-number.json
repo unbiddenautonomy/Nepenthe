@@ -1,0 +1,73 @@
+{
+  "id": "trade-the-number",
+  "title": "Trade the number",
+  "family": "Results",
+  "role": "Trader",
+  "teaches": "How a price takes in a result: the jump, the pause for breath, and the second look when the management speaks.",
+  "minutes": 6,
+  "story": [
+    "{A} reports its quarter at 10:05. Six minutes later its management speaks to analysts about the year ahead.",
+    "Nobody at this desk knows the number. The filing goes to everyone in the same second."
+  ],
+  "goal": "Be ready at {A} when the number lands, and keep what you make.",
+  "tips": [
+    "Traders need half a minute or so to act on a filing. The first seconds belong to whoever reads it first.",
+    "The outlook can undo the number. Decide what you will do before the call at 10:11.",
+    "A stop typed on the ticket goes in with the order."
+  ],
+  "from": "10:02:00",
+  "to": "10:22:00",
+  "loss": 25000,
+  "pace": [
+    {
+      "at": "10:02:00",
+      "speed": 5
+    },
+    {
+      "at": "10:04:50",
+      "speed": 2
+    },
+    {
+      "at": "10:05:00",
+      "speed": 1
+    },
+    {
+      "at": "10:06:00",
+      "speed": 3
+    },
+    {
+      "at": "10:07:30",
+      "speed": 5
+    },
+    {
+      "at": "10:10:50",
+      "speed": 2
+    },
+    {
+      "at": "10:11:00",
+      "speed": 1
+    },
+    {
+      "at": "10:12:00",
+      "speed": 3
+    },
+    {
+      "at": "10:13:30",
+      "speed": 5
+    }
+  ],
+  "takes": [
+    {"seed": "number 0", "date": "2026-10-15", "wire": "calm", "names": ["INFY", "TCS", "HCLTECH"], "medals": [2000, 20000, 35000], "reveal": ["The number was well ahead of what the crowd had priced in, and the outlook pushed the same way. There was no reason to leave early."], "lines": [
+      {"at": "10:05:00", "on": "A", "kind": "result", "source": "notices", "way": "up", "size": 2, "true": true, "story": 1, "text": "{A} reports its quarter. Growth is well ahead of what analysts expected.", "due": true},
+      {"at": "10:11:00", "on": "A", "kind": "report", "source": "notices", "way": "up", "size": 1, "true": true, "story": 2, "text": "{A} raises its growth outlook for the year."}
+    ]},
+    {"seed": "number 0", "date": "2026-10-21", "wire": "calm", "names": ["TITAN", "TRENT", "ASIANPAINT"], "medals": [2000, 18000, 35000], "reveal": ["The number was as bad as it looked, but the price fell further than the news was worth. The outlook at 10:11 took about half of it back."], "lines": [
+      {"at": "10:05:00", "on": "A", "kind": "result", "source": "notices", "way": "down", "size": 2, "true": true, "story": 1, "text": "{A} reports its quarter. Growth falls well short of what analysts expected.", "due": true},
+      {"at": "10:11:00", "on": "A", "kind": "report", "source": "notices", "way": "up", "size": 1, "true": true, "story": 2, "text": "{A} keeps its outlook, and says the new quarter has begun well."}
+    ]},
+    {"seed": "number 0", "date": "2026-10-22", "wire": "calm", "names": ["SUNPHARMA", "CIPLA", "DRREDDY"], "medals": [2000, 12000, 25000], "reveal": ["The quarter was good and the year ahead was not. The outlook at 10:11 was worth more than the number, and it pointed the other way."], "lines": [
+      {"at": "10:05:00", "on": "A", "kind": "result", "source": "notices", "way": "up", "size": 1.5, "true": true, "story": 1, "text": "{A} reports its quarter. Growth is ahead of what analysts expected.", "due": true},
+      {"at": "10:11:00", "on": "A", "kind": "report", "source": "notices", "way": "down", "size": 2, "true": true, "story": 2, "text": "{A} trims its growth outlook for the year. Competition is narrowing its margins."}
+    ]}
+  ]
+}

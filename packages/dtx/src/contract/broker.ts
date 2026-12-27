@@ -39,7 +39,7 @@ export interface OrderChange { qty?: number; price?: Paise; trigger?: Paise }
 export type OrderState = 'sent' | 'open' | 'part filled' | 'waiting' | 'held' | 'filled' | 'cancelled' | 'refused';
 
 /** The rule that stopped an order, or ended one early. */
-export type Rule = 'instrument' | 'size' | 'lot' | 'tick' | 'price' | 'band' | 'shown' | 'margin' | 'shares' | 'session' | 'auction' | 'own order' | 'unfilled' | 'gone' | 'exit' | 'position';
+export type Rule = 'instrument' | 'size' | 'lot' | 'tick' | 'price' | 'band' | 'shown' | 'margin' | 'shares' | 'session' | 'auction' | 'own order' | 'unfilled' | 'gone' | 'exit' | 'position' | 'scene';
 export interface Refusal { rule: Rule; /** The rule and the numbers it was judged by, in a sentence. */ says: string }
 /** An order the desk's own checks stop never gets a number. */
 export type Ack = { ok: true; id: number } | { ok: false; refusal: Refusal };

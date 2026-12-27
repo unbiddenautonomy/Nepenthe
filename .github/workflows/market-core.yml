@@ -35,7 +35,7 @@ jobs:
         run: npm run speed -w @nepenthe/market-core
   desk:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix: { engine: [chromium, firefox, webkit] }
@@ -57,6 +57,9 @@ jobs:
       - name: The day's timeline, with the director at the wheel
         if: ${{ !cancelled() }}
         run: npm run time-test -w @nepenthe/dtx -- ${{ matrix.engine }}
+      - name: Scenes, played to the same score here and in the page
+        if: ${{ !cancelled() }}
+        run: npm run scene-test -w @nepenthe/dtx -- ${{ matrix.engine }}
       - name: The desk's own chart, its lenses, studies, drawings, orders and vital signs
         if: ${{ !cancelled() }}
         run: npm run graph-test -w @nepenthe/dtx -- ${{ matrix.engine }}

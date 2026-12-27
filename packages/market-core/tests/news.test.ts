@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { tradingDay } from '../src/calendar.ts';
 import { makeDay } from '../src/day.ts';
 import { hidden } from '../src/hidden.ts';
-import { credibility, DAY_TICKS, HOURS, openGhost, PRESS, RULESET, type DaySettings, type Input, type RumourInput, type System } from '../src/index.ts';
+import { credibility, DAY_TICKS, HOURS, openGhost, PRESS, RULESET, type DaySettings, type Input, type RumourInput, type Staged, type System } from '../src/index.ts';
 import { NEWS } from '../src/news/settings.ts';
 import { COMPANIES } from '../src/rulebook.ts';
 import { worldOf } from '../src/world/world.ts';
@@ -124,4 +124,45 @@ test('the crowd tires of one voice', () => {
   assert.equal(credibility(sent, 0, 'ITC', -1), 75);
   assert.equal(credibility(sent, half, 'LT', 1), 88);
   assert.equal(credibility(sent, PRESS.returns, 'ITC', 1), 50);
+});
+
+const staged = (more: Partial<Staged> = {}): Staged => ({ tick: T, ticker: 'INFY', kind: 'result', source: 'notices', way: 1, size: 2, true: true, story: 1, ...more });
+const scene = (seed: string, script?: Staged[]) => makeDay({ ...settings(seed), ...(script ? { script } : {}) }, { companies: SOME, checkpoints: false });
+
+test('a staged line prints when it is told to, and moves worth only when it is so', () => {
+  const worth = (script: Staged[]) => { const m = scene('stage', script); m.step(T + 1); return Math.log(hidden(m).fair('INFY')); }, plain = worth([staged({ tick: T + 9000 })]), full = 2 * NEWS.move * volatility('INFY', 'stage');
+  assert.ok(Math.abs(worth([staged()]) - plain - full) < 1e-4);
+  assert.ok(Math.abs(worth([staged({ way: -1, size: 1 })]) - plain + full / 2) < 1e-4);
+  assert.equal(worth([staged({ kind: 'report', source: 'talk', true: false })]), plain);
+  const m = scene('stage', [staged({ source: 'talk', kind: 'report', true: false }), staged({ tick: T + 1200, source: 'talk', kind: 'deny', true: false }), staged({ tick: T + 1201, kind: 'neutral', story: 2 })]);
+  m.step(T + 1300);
+  assert.deepEqual(m.view.headlines(0).filter((h) => h.id >= 500).map((h) => [h.id, h.tick, h.kind, h.score, h.story]), [[500, T, 'report', 100, 501], [501, T + 1200, 'deny', -100, 501], [502, T + 1201, 'neutral', 0, undefined]]);
+  assert.throws(() => scene('stage', [staged({ ticker: 'NOBODY' })]), /no company/);
+});
+
+test('word of mouth moves worth and the price, and is never printed or flagged', () => {
+  const told = scene('mouth', [staged({ quiet: true, kind: 'report' })]), calm = scene('mouth', [staged({ quiet: true, kind: 'report', tick: T + 9000 })]);
+  for (const m of [told, calm]) m.step(T + 1);
+  assert.ok(Math.abs(Math.log(hidden(told).fair('INFY') / hidden(calm).fair('INFY')) - 2 * NEWS.move * volatility('INFY', 'mouth')) < 1e-4);
+  for (const m of [told, calm]) m.step(600);
+  assert.ok(told.view.quote('INFY').last > calm.view.quote('INFY').last);
+  assert.ok(told.view.headlines(0).every((h) => h.id < 500) && told.view.flags(0).every((f) => f.headline < 500));
+});
+
+test('the day keeps clear of what is staged, and is otherwise the day it was', () => {
+  for (const seed of ['a', 'b', 'c']) {
+    const plain = hidden(scene(seed)).lines(), at = plain[3]!, script = [staged({ tick: at.tick + 100, ticker: 'LT' })], with_ = hidden(scene(seed, script)).lines(), own = with_.filter((l) => l.id < 500), lost = plain.filter((l) => !own.some((o) => o.id === l.id));
+    assert.deepEqual(own, plain.filter((l) => !lost.includes(l)));
+    assert.ok(lost.includes(at) && own.every((l) => SOME[l.ticker] !== 'LT' && Math.abs(l.tick - at.tick - 100) >= NEWS.wire.gap));
+    // A story is told whole or not at all.
+    for (const l of lost) if (l.story) assert.ok(!own.some((o) => o.story?.id === l.story!.id));
+  }
+  const m = scene('ghost', [staged({ early: { from: T - 300, leaves: T + 300, times: 4 } })]), calm = scene('ghost', [staged()]);
+  m.step(T); calm.step(T);
+  assert.ok(m.view.quote('INFY').last > calm.view.quote('INFY').last, 'whoever knew it early has bought');
+  m.step(600);
+  const ghost = openGhost(m, () => false, (h) => h.id === 500);
+  assert.equal(ghost.view.headlines(0).filter((h) => h.id >= 500).length, 0);
+  assert.ok(ghost.view.quote('INFY').last < m.view.quote('INFY').last);
+  assert.equal(scene('ghost', []).fork(0).hash(), scene('ghost').hash());
 });

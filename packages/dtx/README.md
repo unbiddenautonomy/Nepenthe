@@ -12,6 +12,8 @@ The trading desk. So far it holds the simulated market behind its two contracts,
 | `npm run graph-test` | Drives the desk's own chart with the market held still: a lens that moves no candle, studies, seven ways to draw the bars, ten intervals, eight drawing tools, orders on their lines, the vital signs, and the phone's chart. `-- firefox` and `-- webkit` pick another engine, and a part's name after it runs that part |
 | `npm run chart-test` | Drives the chart test in Chromium: an order dragged by its line, a drawing through four intervals, thirty sessions of minutes |
 | `npm run pocket-test` | Drives the phone's desk on the live market in Chromium, or in WebKit with `-- webkit`, at 360, 390 and 430 pixels and on its side: nothing sideways, 44 px targets, and a name found, read, bought with a slide and sold |
+| `npm run scene-test` | Plays each scene with the same orders here and in the page, which must come to the same score, and then plays as a visitor would on a laptop and a phone. `-- firefox` and `-- webkit` pick another engine |
+| `npm run scenes` | Plays every day of every scene with a few simple traders, to see what its medals ask for. `-- the-opening-drive 2 --quick` picks a scene, a day, and its named companies alone |
 | `npm run one-file` | Folds a page of `proofs` into one HTML file: `-- proofs/trade.html out.html` |
 
 - `src/contract` is all a screen may know of a market and a broker: what it can ask, and what it hears. It is plain data and imports nothing. The broker is a paper one, and the type has no other value.
@@ -25,6 +27,7 @@ The trading desk. So far it holds the simulated market behind its two contracts,
 - `src/ui/mark.ts` alone decides whether a name wears ™. The feed's `simulated` flag is all it reads, and `shell-test` looks at every word on the page and on the canvas.
 - `src/chart` puts orders, drawings, headlines, a footprint and Renko bricks on Lightweight Charts, whose licence asks for the TradingView logo that stays on every chart.
 - `src/chart/view.ts` is one chart, `src/chart/board.ts` what a hand draws on it, and `src/chart/level.ts` an order on its price. A lens changes the studies and never moves a candle, so everything over the candles leaves their scale alone, and what is under them has the same height for one study as for two.
+- `src/market/scenes` holds the scenes, each a file: the hours it runs, what it asks, and the days it is dealt from with their staged news, medals and what was really going on. `scene.ts` reads one and refuses it with a reason when it cannot be played. The page is sent the brief when it opens and the rest only when it is over.
 - `src/study` is the studies. Each is a pure function of the bars with a sentence for what it reads. `tests/reference.json` holds what TA-Lib and pandas-ta-classic give for the same bars, and `scripts/reference` says how it was made.
 - `src/desk/vitals.ts` is the six vital signs. Each is counted to the last whole minute and ranked against the last thirty days at that same minute.
 - `src/ui` holds the panes, chips and figures every screen uses. `look` holds their styles.

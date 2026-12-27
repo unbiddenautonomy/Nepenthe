@@ -41,6 +41,8 @@ const stands = async (page: Page, pane?: string): Promise<Look> => page.evaluate
 }, pane ?? await id(page));
 const apart = (a: Look, b: Look) => Math.max(...(Object.keys(a) as (keyof Look)[]).map((k) => Math.abs(a[k] - b[k])));
 const which = (a: Look, b: Look) => (Object.keys(a) as (keyof Look)[]).filter((k) => Math.abs(a[k] - b[k]) > 0.01).map((k) => `${k} ${a[k].toFixed(2)}>${b[k].toFixed(2)}`).join(" ");
+/** Whether something comes to be so. A slow machine draws a change some frames after the click. */
+const comes = async (so: () => Promise<boolean>): Promise<boolean> => { for (const end = Date.now() + 3000; Date.now() < end;) { if (await so()) return true; await new Promise((r) => setTimeout(r, 50)); } return so(); };
 const kept = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('graph')!) as { arranged: { drawings: Record<string, Drawing[]>; studies: Record<string, { of: string; with?: number[] }[]>; lenses: { name: string }[] } });
 const drawings = async (page: Page) => (await kept(page)).arranged.drawings['RELIANCE'] ?? [];
 const plot = async (page: Page) => (await page.locator('.canvas:visible').first().boundingBox())!;
@@ -107,10 +109,8 @@ async function studies(): Promise<void> {
 async function shapes(): Promise<void> {
   const page = await open(), pane = await id(page), before = await stands(page), wrong: string[] = [];
   for (const type of TYPES) {
-    await page.locator('[data-menu=type]').click(); await page.getByRole('menuitemradio', { name: type, exact: true }).click(); await page.waitForTimeout(80);
-    const now = await stands(page);
-    // Heikin-Ashi may reach a little further than the bars it is made of, and lines leave out the highs and lows, so the scale is theirs to set.
-    if (Math.abs(now.first - before.first) + Math.abs(now.last - before.last) + Math.abs(now.from - before.from) > 0.01) wrong.push(type);
+    await page.locator('[data-menu=type]').click(); await page.getByRole('menuitemradio', { name: type, exact: true }).click(); // Heikin-Ashi may reach a little further than the bars it is made of, and lines leave out the highs and lows, so the scale is theirs to set.
+    if (!await comes(async () => { const now = await stands(page); return Math.abs(now.first - before.first) + Math.abs(now.last - before.last) + Math.abs(now.from - before.from) <= 0.01; })) wrong.push(type);
   }
   want('seven ways to draw the bars keep the same dates in view', !wrong.length, wrong.join());
   await page.locator('[data-menu=type]').click(); await page.getByRole('menuitemradio', { name: 'Candles', exact: true }).click();
@@ -124,11 +124,12 @@ async function shapes(): Promise<void> {
   want('ten intervals each show their own bars', many.length === 10 && new Set(many.map((m) => m.split(' ')[1])).size === 10, many.join(', '));
   await page.locator('.choice [role=radio]', { hasText: '5m' }).first().click(); await page.waitForTimeout(300);
   await page.keyboard.press('/'); await page.keyboard.type('CMP TCS'); await page.keyboard.press('Enter'); await page.locator('.beside').waitFor();
-  const sums = await page.evaluate(async (pane) => {
+  const byHand = () => page.evaluate(async (pane) => {
     const { feed, chartAt } = (globalThis as unknown as G).proof, { view } = chartAt(pane), left = Math.ceil(view!.chart.timeScale().getVisibleLogicalRange()!.from), from = view!.bars[left]!.time, percent = async (id: string) => { const all = await feed.candles(id, '5m', 0, Infinity), start = all.filter((c) => c.time <= from).at(-1)!.close; return ((all.at(-1)!.close / start - 1) * 100).toFixed(2); };
     return [await percent('RELIANCE'), await percent('TCS')];
-  }, pane), shown = (await page.locator('.beside .num').allTextContents()).map((t) => t.replace('−', '-').replace(/[+%]/g, ''));
-  want('a name beside this one is counted in percent from the left edge', sums.join() === shown.join(), `${shown.join(' and ')}, by hand ${sums.join(' and ')}`);
+  }, pane), onIt = async () => (await page.locator('.beside .num').allTextContents()).map((t) => t.replace('−', '-').replace(/[+%]/g, ''));
+  let sums: string[] = [], shown: string[] = [];
+  want('a name beside this one is counted in percent from the left edge', await comes(async () => { [sums, shown] = [await byHand(), await onIt()]; return sums.join() === shown.join(); }), `${shown.join(' and ')}, by hand ${sums.join(' and ')}`);
   await page.context().close();
 }
 

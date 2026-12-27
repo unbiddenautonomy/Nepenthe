@@ -11,6 +11,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 
+import pyarrow
 import pyarrow.parquet as parquet
 import requests
 
@@ -75,7 +76,7 @@ BAD_QUALITY = {"3", "7"}    # NOAA marks a wrong value with these
 
 
 def noaa() -> Host:
-    return Host("noaa", STATION_FILES, at_once=4, tries=6, first_wait=1, longest_wait=16)
+    return Host("noaa", STATION_FILES, at_once=4, tries=6, first_wait=1, longest_wait=16, patience=120)
 
 
 def station_rows(host: Host, place: Place, year: int) -> list[dict] | None:
@@ -85,9 +86,12 @@ def station_rows(host: Host, place: Place, year: int) -> list[dict] | None:
         return None
     if content[:4] != b"PAR1" or content[-4:] != b"PAR1":
         raise Refused(f"The station file of {place.id} for {year} is not a whole parquet file")
-    table = parquet.ParquetFile(io.BytesIO(content))
     wanted = ["DATE", "temperature", "temperature_Quality_Code", "temperature_Report_Type", "REM"]
-    rows = table.read([c for c in wanted if c in table.schema_arrow.names]).to_pylist()
+    try:
+        table = parquet.ParquetFile(io.BytesIO(content))
+        rows = table.read([c for c in wanted if c in table.schema_arrow.names]).to_pylist()
+    except (pyarrow.ArrowException, OSError) as error:
+        raise Refused(f"The station file of {place.id} for {year} cannot be read: {error}")
     if not rows:
         raise Refused(f"The station file of {place.id} for {year} has no rows")
     return rows
@@ -125,14 +129,14 @@ def ask_live(codes: list[str], since: datetime, until: datetime | None = None, t
     for attempt in range(tries):
         time.sleep(1 if attempt == 0 else 5 * attempt)    # well inside its hundred calls a minute
         try:
-            answer = requests.get(LIVE, params=params, headers={"User-Agent": AGENT}, timeout=(10, 60))
-        except requests.RequestException as error:
+            answer = requests.get(LIVE, params=params, headers={"User-Agent": AGENT}, timeout=(10, 30))
+            rows = answer.json() if answer.status_code == 200 else None
+        except requests.RequestException as error:    # an answer that is not JSON is one of these too
             why = type(error).__name__
             continue
         if answer.status_code == 204:
             return []
-        if answer.status_code == 200:
-            rows = answer.json()
+        if rows is not None:
             if len(rows) < MOST:
                 return rows
             if len(codes) > 1:

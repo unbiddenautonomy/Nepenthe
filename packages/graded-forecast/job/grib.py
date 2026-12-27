@@ -46,6 +46,8 @@ def nearest(handle) -> list[int]:
 
 def decode(message: bytes, param: str, step: str, day: str, hour: int = 0) -> Field:
     """The value at each place. The message has to say that it is the field, the step and the run that were asked for."""
+    if message[:4] != b"GRIB" or message[-4:] != b"7777":
+        raise WrongMessage(f"What came for {param}, step {step}, in the run of {day}, is not a whole GRIB message")
     handle = eccodes.codes_new_from_message(message)
     try:
         get = lambda key, kind=None: eccodes.codes_get(handle, key, kind)

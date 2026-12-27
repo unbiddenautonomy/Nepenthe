@@ -27,7 +27,7 @@ class Host:
     def __init__(self, name: str, base: str, at_once: int, tries: int, first_wait: float, longest_wait: float,
                  patience: float = math.inf):
         self.name, self.base, self.at_once = name, base, at_once
-        self.patience = patience    # seconds of waiting in all, after which it is asked for nothing more
+        self.patience = patience    # seconds lost to it in all, after which it is asked for nothing more
         self.tries, self.first_wait, self.longest_wait = tries, first_wait, longest_wait
         self.gate, self.session = threading.Semaphore(at_once), requests.Session()
         self.session.headers["User-Agent"] = AGENT
@@ -45,10 +45,12 @@ class Host:
                 wait = min(wait * 1.6, self.longest_wait)
             if self.patience <= 0:
                 break
+            began = time.monotonic()
             try:
                 with self.gate:
                     answer = self.session.get(self.base + path, headers=headers, timeout=(10, 60))
             except requests.RequestException as error:
+                self.patience -= time.monotonic() - began
                 why = type(error).__name__
                 continue
             if answer.status_code == 404:
@@ -64,8 +66,8 @@ class Host:
         raise Refused(f"{self.name} did not give {path}. " + (f"The last answer was {why}" if why else "It has refused too often today"))
 
 
-def google(at_once: int = 8) -> Host:
-    return Host("google", "https://storage.googleapis.com/ecmwf-open-data/", at_once, tries=6, first_wait=1, longest_wait=16)
+def google(at_once: int = 8, patience: float = math.inf) -> Host:
+    return Host("google", "https://storage.googleapis.com/ecmwf-open-data/", at_once, tries=6, first_wait=1, longest_wait=16, patience=patience)
 
 
 def amazon(patience: float = 240) -> Host:
@@ -125,7 +127,10 @@ def fetch_from(host: Host, model: str, day: date) -> Fetched | None:
     def read(step: str) -> list[tuple[tuple[str, str], bytes | None]]:
         name = file_name(model, day, step)
         index = opening if step == first else host.get(name + ".index")
-        rows = [json.loads(line) for line in (index or b"").decode().splitlines() if line.strip()]
+        try:
+            rows = [json.loads(line) for line in (index or b"").decode().splitlines() if line.strip()]
+        except ValueError:
+            raise Refused(f"{host.name} gave a broken index for {name}")
         out = []
         for param, at in by_file[step]:
             row = next((r for r in rows if r["param"] == param and r["levtype"] == "sfc" and r["step"] == at), None)

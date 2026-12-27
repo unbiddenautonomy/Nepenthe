@@ -77,7 +77,7 @@ class Made(daily.World):
         kind, rows, moment = ("FM15" if PLACES[n].live else "FM12"), [], self.station_until - timedelta(days=30)
         while moment <= self.station_until:
             if moment.year == int(year):
-                rows.append({"DATE": f"{moment:%Y-%m-%dT%H:%M:%S}", "temperature": thermometer(n, moment) + self.station_shift,
+                rows.append({"DATE": f"{moment:%Y-%m-%dT%H:%M:%S}", "temperature": None if (read := thermometer(n, moment)) is None else read + self.station_shift,
                              "temperature_Quality_Code": "1", "temperature_Report_Type": kind, "REM": text(n, moment)})
             moment += timedelta(minutes=30)
         if not rows:
@@ -227,6 +227,49 @@ def test_a_shut_airport_service_leaves_the_day_for_the_station_file(archive):
     world.station_until = at("2026-12-21T19:30")
     job(archive, world, "2026-12-23T09:17")
     assert archive.read("days", date(2026, 12, 20))["state"] == "final"
+
+
+def test_a_part_that_breaks_never_stops_the_forecasts_from_being_saved(archive, monkeypatch):
+    world = Made("2026-12-21T09:17")
+
+    def broken(*asked):
+        raise ZeroDivisionError("nobody foresaw this")
+    monkeypatch.setattr(airports, "station_rows", broken)
+    log = job(archive, world)
+    assert archive.has("runs", FIRST) and archive.read("days", date(2026, 12, 20))["state"] == "early"
+    assert log.faults == ["Reading the station files broke. ZeroDivisionError: nobody foresaw this"]
+    world.live = broken
+    log = job(archive, world, "2026-12-22T09:17")
+    assert archive.has("runs", date(2026, 12, 22)) and len(log.faults) == 2
+
+
+def test_the_forecasts_are_saved_before_the_station_files_are_opened(archive, monkeypatch):
+    seen = []
+    monkeypatch.setattr(airports, "station_rows", lambda *asked: seen.append(archive.has("runs", FIRST)))
+    job(archive, Made("2026-12-21T09:17"))
+    assert seen and all(seen)
+
+
+def test_a_reading_that_only_the_live_reports_had_is_kept(archive, monkeypatch):
+    world, day, honest = Made("2026-12-21T01:17"), date(2026, 12, 20), thermometer
+    job(archive, world)
+    monkeypatch.setitem(globals(), "thermometer", lambda n, moment: None if n == 0 and moment.day == 20 else honest(n, moment))
+    world.station_until = at("2026-12-21T19:30")
+    job(archive, world, "2026-12-23T01:17")
+    final = archive.read("days", day)
+    assert (final["state"], final["am"][0], final["moved"]) == ("final", honest(0, at("2026-12-20T00:00")), [])
+
+
+def test_a_day_is_settled_in_time_even_when_the_first_stations_file_has_stopped(archive, monkeypatch):
+    world, whole = Made("2026-12-21T01:17"), airports.station_rows
+    job(archive, world)
+    monkeypatch.setattr(airports, "station_rows", lambda host, place, year: None if place is PLACES[0] else whole(host, place, year))
+    world.station_until = at("2026-12-28T19:30")
+    job(archive, world, "2026-12-27T01:17")
+    assert archive.read("days", date(2026, 12, 20))["state"] == "early"
+    job(archive, world, "2026-12-29T01:17")
+    settled = archive.read("days", date(2026, 12, 20))
+    assert (settled["state"], settled["by"][0], settled["by"][1]) == ("final", "live", "station")
 
 
 def test_it_crosses_into_a_new_year_before_the_new_station_files_exist(archive):

@@ -9,3 +9,4 @@ public/fonts
 public/play
 src/styles/tokens.css
 __pycache__/
+packages/robot-school/.board/

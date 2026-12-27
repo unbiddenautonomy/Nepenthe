@@ -54,6 +54,8 @@ export function roomMode(root: HTMLElement): void {
   const layoutRow = el('div', { className: 'layout' }, el('label', { htmlFor: 'layout' }, `Layout, 1 to ${MANY}`), el('div', { className: 'row' }, which, button('Again', () => void begin()), button('Next', () => next())));
   // Hands on the table.
   const tumbler = button('Put a tumbler in the way', () => toggleTumbler()), copied = button('Copy a link to this', () => void copy());
+  // A page saved as one file has no address of its own to link to.
+  copied.hidden = document.documentElement.dataset['mode'] !== undefined;
   const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as const;
   const handles = (['thali', 'spoon', 'tumbler'] as const).map((body) => {
     const b = button(`Move the ${BODY_NAMES[body]}`, () => { if (held?.body === body) drop(); else if (player && canTouch()) { player.finish(); held = lift(player.run.world, body); say(`You are holding the ${BODY_NAMES[body]}. Move it with the arrow keys, and press Enter to put it down.`); wake(); } });

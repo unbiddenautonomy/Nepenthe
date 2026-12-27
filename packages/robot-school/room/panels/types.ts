@@ -1,0 +1,37 @@
+/** What the four panels show. Each panel is given one of these and nothing else, so the site's own panels can take over. */
+import type { Lesson, Method } from '../../core/spec.ts';
+import type { Interval } from '../../core/stats.ts';
+
+/** One bar on the Board: a mean with its interval, and a dot for each training seed. All are shares from 0 to 1. */
+export interface Bar extends Interval { dots: number[] }
+export interface Row extends Bar { method: Method; tipped: number; placement: Bar }
+/** How every test layout ended for one shipped network, so that a visitor's own device can be held against it: base64 of a byte, two bytes and four bytes for each layout. */
+export interface Recorded { ends: string; moves: string; prints: string }
+export interface Kept { link: string; layout: number; says: string }
+
+export interface BoardFile {
+  v: 1; spec: string; recorded: string; layouts: number; seeds: number;
+  success: Record<Lesson, Row[]>;
+  /** The planner's success plus ten points, on each lesson. */
+  bar: Record<Lesson, number>;
+  /** Flow matching less each of the others, on the full tray and with the same layouts drawn for both. */
+  ahead: { lesson: Lesson; than: Method; by: Interval }[];
+  shoved: { far: number; rows: Row[] }[];
+  steps: { method: 'flow' | 'diffusion'; steps: number; bar: Bar }[];
+  teaching: { demos: number; bar: Bar }[];
+  commits: { carries: number; bar: Bar }[];
+  shrink: { method: Method; small: number; full: number; layouts: number }[];
+  pusht: { rows: { method: Method; steps: number; success: Bar; coverage: Bar }[]; episodes: number; training: number; minutes: number; networks: number } | null;
+  replay: Partial<Record<Method, Partial<Record<Lesson, Recorded>>>>;
+  misses: { method: Method; kept: Kept[] }[];
+  forks: { layouts: number; tipped: { flow: number; regression: number }; split: number; flowPasses: Kept[]; regressionPasses: Kept[] };
+}
+
+export interface CardFile {
+  v: 1; hidden: number; blocks: number; weights: number; bytes: Record<string, number>;
+  demos: { planner: number; human: number }; steps: number; batch: number;
+}
+/** What the room is doing now. */
+export interface TraceNow { move: number; why: string; ms: number; steps: number; candidates: number; fast: boolean; layout: string; seed: number }
+/** Minutes are of one processor core. `person` is what somebody spent teaching by hand. */
+export interface LedgerFile { v: 1; gpu: 0; training: number; recording: number; person: number; dollars: 0; machines: string[] }

@@ -12,7 +12,7 @@ import { observe, SEEN, toNet } from '../../packages/robot-school/core/observe.t
 import { fingerprint } from '../../packages/robot-school/core/rng.ts';
 import { mayTune, SPEC, SPEC_HASH } from '../../packages/robot-school/core/spec.ts';
 import { AT, present, snapshot, type World } from '../../packages/robot-school/core/world.ts';
-import { gap, shapeOf } from '../../packages/robot-school/core/shapes.ts';
+import { gap, RADIUS, shapeOf } from '../../packages/robot-school/core/shapes.ts';
 import { flag } from './pool.ts';
 
 /** Reads the planner's lines or a person's list. */
@@ -20,13 +20,19 @@ export function readDemos(file: string): Demo[] {
   const text = readFileSync(file, 'utf8').trim();
   return (text.startsWith('[') ? JSON.parse(text) : text.split('\n').map((line) => JSON.parse(line) as unknown)) as Demo[];
 }
-/** Each row ends with its kind, and training draws every kind equally often. Pushing fills most of a demonstration, and the choices are made while walking. */
-export const KINDS = ['pushing the thali', 'pushing the spoon', 'walking', 'walking near the tumbler', 'the last stretch of the spoon'] as const, NEAR = { tumbler: 0.25, outline: 0.07, spoon: 0.08 };
+/** Each row ends with its kind, and training draws every kind equally often. Pushing fills most of a demonstration, and the choices are made in the few moves when the tumbler is in the way. */
+export const KINDS = ['pushing the thali', 'pushing the spoon', 'walking', 'the tumbler in the way', 'the last stretch of the spoon'] as const, NEAR = { tumbler: 0.06, outline: 0.07, spoon: 0.08 };
 export const WIDE = SEEN + SPEC.policy.outputs + 1;
-function kindOf(w: World): number {
-  const finger = shapeOf(w, 'finger'), off = (b: 'thali' | 'spoon' | 'tumbler') => (present(w, b) ? gap(finger, shapeOf(w, b)) : Infinity);
+/** The kind of a row, from the table and where the fingertip is told to go by the end of the plan. */
+function kindOf(w: World, [toX, toY]: readonly [number, number]): number {
+  const finger = shapeOf(w, 'finger'), off = (b: 'thali' | 'spoon') => (present(w, b) ? gap(finger, shapeOf(w, b)) : Infinity);
+  if (present(w, 'tumbler')) {
+    // How near the straight way there passes the tumbler.
+    const x = w[AT.tumbler + 1]! - finger.x, y = w[AT.tumbler + 2]! - finger.y, dx = toX - finger.x, dy = toY - finger.y, t = Math.max(0, Math.min(1, (x * dx + y * dy) / (dx * dx + dy * dy || 1)));
+    if (Math.hypot(x - t * dx, y - t * dy) < RADIUS.finger + RADIUS.tumbler + NEAR.tumbler) return 3;
+  }
   if (off('spoon') < NEAR.spoon && Math.hypot(w[AT.spoonGoal]! - w[AT.spoon + 1]!, w[AT.spoonGoal + 1]! - w[AT.spoon + 2]!) < NEAR.outline) return 4;
-  return off('spoon') <= 0.015 ? 1 : off('thali') <= 0.015 ? 0 : off('tumbler') < NEAR.tumbler ? 3 : 2;
+  return off('spoon') <= 0.015 ? 1 : off('thali') <= 0.015 ? 0 : 2;
 }
 export function rowsOf(demo: Demo): Float32Array {
   const wrong = wrongWith(demo); if (wrong) throw new Error(`${demo.lesson} ${demo.layout}: ${wrong}`);
@@ -41,7 +47,7 @@ export function rowsOf(demo: Demo): Float32Array {
     if (m <= last && meant(m)) {
       const at = many++ * WIDE;
       observe(before ?? world, world, rows, at);
-      rows[at + WIDE - 1] = kindOf(world);
+      rows[at + WIDE - 1] = kindOf(world, demo.moves[Math.min(m + plans - 1, demo.moves.length - 1)]!);
       toNet(world, Array.from({ length: plans }, (_, k) => demo.moves[Math.min(m + k, demo.moves.length - 1)]!).flat(), rows, at + SEEN);
     }
     before = snapshot(world);

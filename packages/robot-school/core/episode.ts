@@ -43,6 +43,9 @@ export class Run {
   planned = 0;
   used = 0;
   candidates: number;
+  /** How many of the episode's changes and switches have been made. More may be added while it runs. */
+  private changed = 0;
+  private switched = 0;
 
   constructor(episode: Episode, cast: Cast, candidates = 1) {
     this.episode = episode; this.cast = cast; this.candidates = candidates;
@@ -64,8 +67,9 @@ export class Run {
   /** Whatever was done by hand before this move, and a new plan if one is due. */
   think(): Plan {
     const now = this.move;
-    for (const c of this.episode.changes) if (c.move === now) this.take(c);
-    for (const s of this.episode.switches) if (s.move === now) { this.method = s.method; this.steps = s.steps; this.plan = null; }
+    const { changes, switches } = this.episode;
+    for (; this.changed < changes.length && changes[this.changed]!.move <= now; this.changed++) this.take(changes[this.changed]!);
+    for (; this.switched < switches.length && switches[this.switched]!.move <= now; this.switched++) { this.method = switches[this.switched]!.method; this.steps = switches[this.switched]!.steps; this.plan = null; }
     if (!this.plan || this.used >= this.episode.carries) {
       this.plan = this.cast(this.method).plan(this.before, this.world, { seed: this.episode.seed, move: now, steps: this.steps, candidates: this.candidates });
       this.planned = now; this.used = 0;

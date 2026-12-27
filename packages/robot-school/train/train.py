@@ -95,7 +95,8 @@ def example(method, plan, seen, kept, draw, early=1.0):
         level = torch.randint(0, LEVELS, (len(plan),), generator=draw)
         a = kept[level][:, None]
         return input_rows(a.sqrt() * plan + (1 - a).sqrt() * noise, level.float(), seen), noise
-    t = torch.rand(len(plan), generator=draw) ** early
+    # Only the moments that the steps dial can ask for: eighths of the way.
+    t = torch.randint(0, SPEC['finest'], (len(plan),), generator=draw) / SPEC['finest'] if early == 0 else torch.rand(len(plan), generator=draw) ** early
     mixed = (1 - t[:, None]) * noise + t[:, None] * plan
     return input_rows(mixed, 100 * t, seen), plan if method == 'flow' else plan - noise
 

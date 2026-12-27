@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 import { play, episodeOf } from '../core/episode.ts';
 import { bench, plainDense } from '../core/kernel.ts';
@@ -9,6 +9,7 @@ import { levelsFor, Policy, readWeights } from '../core/policy.ts';
 import { gaussians } from '../scripts/made-up.ts';
 import { SPEC, SPEC_HASH } from '../core/spec.ts';
 import { AT } from '../core/world.ts';
+import { recordedWords, words } from '../scripts/golden.ts';
 import { kernelText } from '../scripts/build-kernel.ts';
 import { madeUpWeights } from '../scripts/made-up.ts';
 import { specJson } from '../scripts/spec-json.ts';
@@ -76,4 +77,9 @@ test('a weights file that is broken, cut short or made for other rules is refuse
   assert.equal(readWeights(good).head.spec, SPEC_HASH);
   assert.match(text(() => readWeights(good.slice(0, 3))), /begin like one/); assert.match(text(() => readWeights(good.slice(0, 40))), /cut short/); assert.match(text(() => readWeights(good.slice(0, -4))), /not as long/);
   assert.match(text(() => readWeights(madeUpWeights('flow', { spec: 'other' }))), /other rules/); assert.match(text(() => readWeights(madeUpWeights('flow', { inputs: 64 }))), /another shape/);
+});
+
+test('the weights that ship play the same twenty episodes that were recorded, and fit their budget', () => {
+  assert.deepEqual(words(), recordedWords());
+  for (const method of ['flow', 'diffusion', 'regression'] as const) assert.ok(statSync(new URL(`../public/weights/${method}.rsw`, import.meta.url)).size < 700_000, method);
 });

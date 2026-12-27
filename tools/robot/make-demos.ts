@@ -57,8 +57,9 @@ export function corrected(lesson: Lesson, layout: number, stream: number, learne
   let world = start(lesson, mayTune(layout)); const moves: [number, number][] = [], jogs: [number, number][] = [], was: World[] = [snapshot(world)], next = random(pcg((stream ^ 0xda66e5) >>> 0)), between = (r: { least: number; most: number }) => r.least + Math.floor(next() * (r.most - r.least + 1));
   const take = (x: number, y: number) => { const to: [number, number] = [asWritten(x), asWritten(y)]; moves.push(to); move(world, ...to); count(world); was.push(snapshot(world)); };
   const over = () => succeeded(world) || moves.length >= SPEC.time.moves || world[AT.tipped] === 1;
-  while (!over()) {
-    if (moves.length < LAST_GO) {
+  // In every other demonstration the planner begins, so that its first moves are shown too.
+  for (let planners = next() < 0.5; !over(); planners = false) {
+    if (!planners && moves.length < LAST_GO) {
       const from = moves.length, until = from + between(GO);
       while (!over() && moves.length < until) {
         const { moves: plan } = learner.plan(was[Math.max(0, moves.length - 1)]!, world, { seed: stream, move: moves.length, steps: 4, candidates: 1 });

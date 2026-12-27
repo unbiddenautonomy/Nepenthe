@@ -23,3 +23,17 @@ jobs:
         run: |
           npx playwright-core install --with-deps chromium
           npm run visit -w @nepenthe/robot-school
+  browsers:
+    # The same episodes to the last bit, in the browsers that this room's own machine does not have.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { browser: [firefox, webkit] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build -w @nepenthe/robot-school
+      - run: npx playwright-core install --with-deps ${{ matrix.browser }}
+      - run: npm run visit -w @nepenthe/robot-school -- --visits bench,room --within 60
+        env: { BROWSER: "${{ matrix.browser }}" }

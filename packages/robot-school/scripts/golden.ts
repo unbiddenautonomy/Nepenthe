@@ -2,10 +2,17 @@
  * The golden episodes: twelve tables pushed about by set moves, and the exact bits of where they ended. They hold the
  * table's arithmetic still. `--write` records them again, and refuses while the spec is unchanged, because a recording
  * names the spec it was made with and would then claim to match a table that has moved.
+ *
+ * And one word for twenty episodes of each method with the weights that ship. `--write` records those again whenever
+ * a weights file changes.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { play } from '../core/episode.ts';
+import { planner } from '../core/planner.ts';
+import { Policy, readWeights } from '../core/policy.ts';
+import { sameEpisodes, sameWord } from '../core/same.ts';
 import { start } from '../core/layout.ts';
-import { LESSONS, SPEC, TABLE_HASH } from '../core/spec.ts';
+import { LESSONS, METHODS, SPEC, TABLE_HASH, type Method } from '../core/spec.ts';
 import { move } from '../core/step.ts';
 import { AT, fingerprintOf } from '../core/world.ts';
 import { wildMoves } from './random-moves.ts';
@@ -23,16 +30,24 @@ export function goldenEpisodes(): Golden {
   return { spec: TABLE_HASH, episodes };
 }
 
+const WORDS = new URL('../golden/policies.json', import.meta.url);
+export const recordedWords = (): Record<Method, string> => JSON.parse(readFileSync(WORDS, 'utf8')) as Record<Method, string>;
+export const shipped = (method: Exclude<Method, 'planner'>): Policy => new Policy(readWeights(readFileSync(new URL(`../public/weights/${method}.rsw`, import.meta.url))));
+export const words = (): Record<Method, string> => Object.fromEntries(METHODS.map((method) => { const actor = method === 'planner' ? planner : shipped(method); return [method, sameWord(sameEpisodes(method).map((e) => play(e, actor)))]; })) as Record<Method, string>;
+
 if (import.meta.main) {
   const now = goldenEpisodes();
   let before: Golden | null = null;
   try { before = recorded(); } catch { /* The first time. */ }
   const other = now.episodes.filter((e, i) => e.ended !== before?.episodes[i]?.ended).map((e) => `${e.lesson}${e.layout}`);
   if (!process.argv.includes('--write')) {
-    console.log(other.length ? `These episodes end somewhere else: ${other.join(', ')}.` : 'All twelve episodes end where they were recorded, to the bit.');
+    const then = recordedWords(), here = words();
+    other.push(...METHODS.filter((m) => then[m] !== here[m]));
+    console.log(other.length ? `These episodes end somewhere else: ${other.join(', ')}.` : 'Every golden episode ends where it was recorded, to the bit.');
     process.exit(other.length ? 1 : 0);
   }
   if (before && other.length && before.spec === now.spec) { console.error('The episodes changed and the spec did not. Raise `edition` in core/spec.ts first.'); process.exit(1); }
   writeFileSync(FILE, `${JSON.stringify(now, null, 1)}\n`);
-  console.log('Recorded twelve golden episodes.');
+  writeFileSync(WORDS, `${JSON.stringify(words(), null, 1)}\n`);
+  console.log('Recorded twelve golden episodes, and twenty for each method.');
 }

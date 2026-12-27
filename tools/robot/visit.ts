@@ -7,9 +7,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { Browser, Page } from 'playwright-core';
+import { episodeOf, play } from '../../packages/robot-school/core/episode.ts';
+import { shipped } from '../../packages/robot-school/scripts/golden.ts';
+import type { Probe as RoomProbe } from '../../packages/robot-school/room/room.ts';
 import { replay, type Demo } from '../../packages/robot-school/core/demo.ts';
 import { nextMove } from '../../packages/robot-school/core/planner.ts';
 import { AT } from '../../packages/robot-school/core/world.ts';
+import type { BenchResult } from '../../packages/robot-school/room/bench.ts';
 import { withRoom, type BrowserName } from './browser.ts';
 import { checkSet } from './check-human.ts';
 import { flag } from './pool.ts';
@@ -49,6 +53,46 @@ const VISITS: Record<string, (browser: Browser, address: string) => Promise<void
     await page.getByRole('button', { name: 'Undo the last one' }).click(); assert.equal((await look(page)).demos, 1);
     const at = (await look(page)).world; await page.getByRole('button', { name: 'Skip this one' }).click(); assert.notDeepEqual((await look(page)).world, at);
     if (flag('shots')) await page.screenshot({ path: `${flag('shots')}/record.png` });
+    assert.deepEqual(wrong, []);
+  },
+  /** The bench measures, and this browser plays the same episodes as Node did. */
+  async bench(browser, address) {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } }), wrong: string[] = []; page.on('pageerror', (e) => wrong.push(e.message));
+    await page.goto(`${address}?bench`);
+    await page.waitForFunction(() => (globalThis as unknown as { robotSchool?: { bench: BenchResult } }).robotSchool?.bench.done, null, { timeout: 180000 });
+    const { speeds, same, fast } = await page.evaluate(() => (globalThis as unknown as { robotSchool: { bench: BenchResult } }).robotSchool.bench), one = speeds.find((s) => s.steps === 4 && s.candidates === 30)!;
+    console.log(`  thirty plans at 4 steps: ${one.ms.toFixed(1)} ms, slowest ${one.slowest.toFixed(1)}`);
+    assert.ok(fast, 'the fast arithmetic runs'); assert.deepEqual(same, { flow: true, diffusion: true, regression: true, planner: true });
+    assert.ok(one.ms < Number(flag('within') ?? 10), 'thirty plans are quick enough');
+    if (flag('shots')) await page.screenshot({ path: `${flag('shots')}/bench.png`, fullPage: true });
+    assert.deepEqual(wrong, []);
+  },
+  /** The room: a full tray played to its end, another method, another number of steps, the fan, the keyboard and the three paces. */
+  async room(browser, address) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }), wrong: string[] = [];
+    page.on('pageerror', (e) => wrong.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
+    const now = () => page.evaluate(() => { const r = (globalThis as unknown as { robotSchool: RoomProbe | null }).robotSchool; return r && { ...r, world: [...r.world] }; }), until = async (what: string, is: (r: RoomProbe) => boolean, limit = 60000) => { for (const end = Date.now() + limit; Date.now() < end; await page.waitForTimeout(30)) { const r = await now(); if (r && is(r as unknown as RoomProbe)) return r; } throw new Error(`Never saw ${what}.`); };
+    const pick = (name: string) => page.getByRole('radio', { name, exact: true }).check();
+    await page.goto(address);
+    await until('thirty plans', (r) => r.candidates === 30 && r.phase === 'thinking');
+    if (flag('shots')) await page.screenshot({ path: `${flag('shots')}/room.png` });
+    await pick('Live'); await pick('Full tray');
+    const end = await until('a full tray end', (r) => r.lesson === 'D' && r.ended > 0); assert.ok(end.last!.success || end.last!.tipped || end.last!.moves === 300);
+    // The page ends where the same episode ends in Node.
+    assert.deepEqual(end.last, play(episodeOf({ lesson: 'D', layout: end.layout, method: 'flow' }), shipped('flow')));
+    await pick('Slow'); await pick('Diffusion'); await until('diffusion', (r) => r.method === 'diffusion' && r.candidates === 30);
+    await pick('16'); await until('sixteen steps', (r) => r.method === 'diffusion' && r.steps === 16);
+    await pick('Plain regression'); await until('regression', (r) => r.method === 'regression' && r.candidates === 1); assert.ok(await page.getByRole('radio', { name: '4', exact: true }).isDisabled());
+    // By keyboard alone: back along the methods to flow matching, and one step at a time.
+    await page.getByRole('radio', { name: 'Plain regression' }).focus(); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await until('flow matching', (r) => r.method === 'flow');
+    await page.getByRole('radio', { name: 'Slow' }).focus(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+    const held = await until('a held plan', (r) => r.phase === 'thinking'); await page.waitForTimeout(500); const quiet = (await now())!.drawn; await page.waitForTimeout(300); assert.equal((await now())!.drawn, quiet, 'nothing is drawn while it waits');
+    await page.getByRole('slider').focus(); await page.keyboard.press('Home'); assert.match((await page.locator('.stepper output').textContent())!, /Pure noise/);
+    if (flag('shots')) await page.screenshot({ path: `${flag('shots')}/room-noise.png` });
+    await page.getByRole('button', { name: 'Carry it out' }).press('Enter'); await until('the next plan', (r) => r.phase === 'thinking' && r.move === held.move + 8);
+    assert.match((await page.locator('#table-now').textContent())!, /^Move \d+ of 300\. The thali is/);
+    const small = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }); await small.goto(address); await small.waitForFunction(() => (globalThis as unknown as { robotSchool: RoomProbe | null }).robotSchool?.phase === 'moving');
+    assert.equal(await small.evaluate(() => document.documentElement.scrollWidth), 390, 'nothing hangs over the side of a phone'); if (flag('shots')) await small.screenshot({ path: `${flag('shots')}/room-phone.png` });
     assert.deepEqual(wrong, []);
   },
 };

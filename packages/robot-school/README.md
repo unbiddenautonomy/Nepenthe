@@ -7,8 +7,9 @@ A small policy pushes a thali and a spoon into place on a tray, and the visitor 
 | `core` | The table, the layouts, the task, the planner and the links, as plain arithmetic that every device rounds the same way. `spec.ts` holds every constant once |
 | `demos` | `planner.jsonl`, 300 demonstrations by the planner. Each is a layout number and the fingertip's targets, and replays exactly |
 | `train` | `train.py` trains the one network by any of the three rules, on rows that the room's own code wrote. Python never runs the table |
-| `golden` | Where twelve pushed-about tables end, to the bit. A change to the table's arithmetic fails a check |
-| `room` | The page. `record.ts` is the tool a person teaches with, opened with `?record` |
+| `golden` | Where twelve pushed-about tables end, and twenty episodes of each method, to the bit. A change to the arithmetic fails a check |
+| `public/weights` | The networks that ship, one file for each method |
+| `room` | The page. `player.ts` plays an episode against the clock, and `fan.ts` draws the plans that are weighed. `?record` opens the tool a person teaches with, and `?bench` measures a device |
 | `scripts` | `check-rules.ts` stops a clock, unseeded random numbers, or a maths function that devices round differently from entering an episode. It also stops a command that tunes from reading the test's layouts |
 | `tests` | Node's test runner. `npm test` |
 
@@ -19,7 +20,7 @@ npm test -w @nepenthe/robot-school
 npm run visit -w @nepenthe/robot-school                 # opens the built page and uses it the way a person does
 npm run speed -w @nepenthe/robot-school                 # steps of the table a second, on one core
 npm run speed -w @nepenthe/robot-school -- --soak 10000 # and ten thousand wild episodes, looking for shapes that sink into each other
-npm run golden -w @nepenthe/robot-school                # do the twelve episodes still end where they were recorded?
+npm run golden -w @nepenthe/robot-school                # do the golden episodes still end where they were recorded?
 npm run golden -w @nepenthe/robot-school -- --write     # record them again, after a change that raised `edition` in spec.ts
 npm run demos -w @nepenthe/robot-school                 # the planner's 300 again. The same command writes the same file
 npm run rows -w @nepenthe/robot-school -- --out /tmp/rows.bin   # demonstrations to training rows

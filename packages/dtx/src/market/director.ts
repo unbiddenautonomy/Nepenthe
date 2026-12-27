@@ -92,7 +92,7 @@ export class Director {
     this.stir(names, ordinary);
     if (holds.length) ordinary(DIRECTING.least);
     for (const l of this.levels()) {
-      const key = `${l.id} ${l.px}`, px = view.quote(l.id).last, had = this.sides.get(key), above = px === l.px ? had?.above ?? false : px > l.px;
+      const key = `${l.id} ${l.px}`, px = this.feed.last(l.id), had = this.sides.get(key), above = px === l.px ? had?.above ?? false : px > l.px;
       if (!had) { this.sides.set(key, { above, spent: 0 }); continue; }
       if (above === had.above) continue;
       had.above = above;
@@ -136,7 +136,7 @@ export class Director {
     if (beat === this.sampled || view.phase !== 'trading') return;
     this.sampled = beat;
     for (const id of names) {
-      const walk = this.walks.get(id) ?? { px: [], far: 0, many: 0 }, { last } = view.quote(id), then = walk.px.at(-over);
+      const walk = this.walks.get(id) ?? { px: [], far: 0, many: 0 }, last = this.feed.last(id), then = walk.px.at(-over);
       this.walks.set(id, walk);
       if (then) {
         const far = Math.abs(last / then - 1);

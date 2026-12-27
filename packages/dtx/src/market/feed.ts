@@ -1,7 +1,7 @@
 import {
   STAGED, COMPANIES, dayNumber, fixturesOn, freezeQty, HOURS, INDICES, join, MinuteBars, minuteOf, openHistory, tradingDay, weekday, type Bar, type History, type Market,
 } from '@nepenthe/market-core';
-import { INTERVALS, type About, type Candle, type Clock, type Due, type Headline, type Instrument, type Interval, type Level, type Print, type Quote, type Time, type TradedAt } from '../contract/feed.ts';
+import { INTERVALS, type About, type Candle, type Clock, type Due, type Headline, type Instrument, type Interval, type Level, type Paise, type Print, type Quote, type Time, type TradedAt } from '../contract/feed.ts';
 import { timeOf, type DayTime } from './time.ts';
 import { sourceOf, wordsOf } from './wire.ts';
 
@@ -69,10 +69,13 @@ export class SimFeed {
   /** The last session before this one. An index has none until it has books of figures of its own. */
   yesterday(id: string): Bar | undefined { return this.isShare(id) ? this.kept(this.days, id, () => this.history.days(id, PAST.days)).at(-1) : undefined; }
 
+  /** What a share last traded at, or where an index stands. */
+  last(id: string): Paise { const { view } = this.market, index = INDICES.find((x) => x.id === id); return index ? levelOf(index, (c) => view.quote(c).last) : view.quote(id).last; }
+
   quote(id: string): Quote {
     const { view } = this.market, index = INDICES.find((x) => x.id === id);
     // Until the indices have books of figures of their own, one says only where it stands.
-    if (index) return { bid: 0, ask: 0, bidQty: 0, askQty: 0, last: levelOf(index, (c) => view.quote(c).last), open: 0, high: 0, low: 0, close: 0, volume: 0, value: 0, bandLow: 0, bandHigh: 0 };
+    if (index) return { bid: 0, ask: 0, bidQty: 0, askQty: 0, last: this.last(id), open: 0, high: 0, low: 0, close: 0, volume: 0, value: 0, bandLow: 0, bandHigh: 0 };
     const { previousClose: _, auction, ...q } = view.quote(id);
     return { ...q, ...(auction ? { auction: { px: auction.px, qty: auction.qty, left: auction.left } } : {}) };
   }

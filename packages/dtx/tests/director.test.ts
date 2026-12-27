@@ -7,7 +7,8 @@ import { DIRECTING, TEMPO } from '../src/market/director.ts';
 import { ALL_WORDS } from '../src/market/wire.ts';
 import { Ran } from '../src/desk/ran.ts';
 import { Squawk, type Line } from '../src/desk/squawk.ts';
-import { deskOf, order, SOME, trading, windowOn } from './help.ts';
+import { SimDesk } from '../src/market/desk.ts';
+import { DATE, deskOf, order, SOME, trading, windowOn } from './help.ts';
 
 const cares = (more: Partial<Cares> = {}): Cares => ({ names: ['RELIANCE'], levels: [], ...more });
 const seconds = (n: number) => n * 1000;
@@ -72,6 +73,19 @@ test('it slows as a price nears an order and as it crosses a line, once each', a
   assert.ok(crossed.length <= 1 + 15_000 / DIRECTING.spent * 3, seen.join());
   assert.ok(seen.includes('order'), seen.join());
   assert.ok(seen.indexOf('order') < seen.indexOf('fill') || !seen.includes('fill'));
+});
+
+test('an index can be in front, with a line on it, and the day goes on', async () => {
+  // Only the whole market has indices.
+  const desk = new SimDesk({ seed: 'an index', date: DATE, wire: 'calm' });
+  desk.run(HOURS.opens + 60);
+  const { controls, feed } = await windowOn(desk), { last } = desk.feed.quote('NIFTY'), { tick } = desk.market.view, causes = new Set<string>();
+  assert.ok(last > 0 && last === desk.feed.last('NIFTY'));
+  controls!.care(cares({ names: ['NIFTY', 'RELIANCE'], levels: [-2, -1, 1, 2].map((n) => ({ id: 'NIFTY', px: Math.round(last * (1 + n * 0.0002)) })) }));
+  controls!.speed(20);
+  for (let i = 0; i < 60; i++) { desk.pass(1000); const { cause } = feed.clock(); if (cause?.of === 'level') causes.add(cause.id!); }
+  assert.equal(desk.market.view.tick, tick + 1200);
+  assert.deepEqual([...causes], ['NIFTY'], 'crossing a line on an index is a moment like any other');
 });
 
 test('a skip stops at the next thing that matters, and leaves the clock as it was', async () => {

@@ -102,6 +102,20 @@ test('a name’s worth is what the market held it to be, and its holders come to
   assert.throws(() => desk.answer({ kind: 'traced', id: 'NIFTY' }), RangeError);
 });
 
+test('a day on which nothing was traded is told of the first share in view, and stays with it', async () => {
+  const desk = deskOf('nothing traded'), { controls, play } = await windowOn(desk);
+  desk.run(HOURS.opens + 900);
+  controls!.care({ names: ['NIFTY', 'ITC', 'TITAN'], levels: [] });
+  desk.session.end('left');
+  const questions = await play!.questions();
+  controls!.care({ names: ['TITAN'], levels: [] });
+  const { names, answers } = xrayOf(desk);
+  assert.deepEqual(names, ['ITC']);
+  assert.equal(questions.length, 3);
+  assert.deepEqual(answers.map((a) => a.id), questions.map((q) => q.id));
+  assert.ok(questions.some((q) => q.asks.includes('{ITC}')) && !questions.some((q) => q.asks.includes('{TITAN}')));
+});
+
 test('every scene has three questions, and their answers are what its file says', () => {
   for (const s of SCENES) for (const [n, t] of s.takes.entries()) {
     const desk = open(s, n), [first] = t.names;

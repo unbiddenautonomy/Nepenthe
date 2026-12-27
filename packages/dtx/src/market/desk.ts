@@ -82,6 +82,7 @@ export class SimDesk {
   private unsaid = 0;
   /** Known only here, and told only once the session is over. */
   readonly #truth: Truth;
+  #part: Part | undefined;
   private measured = 0;
   /** Who waits for an X-ray that is still being measured. */
   private waiting: (() => void)[] = [];
@@ -135,10 +136,11 @@ export class SimDesk {
     if (this.measured === 1) for (const answer of this.waiting.splice(0)) answer();
   }
 
-  /** The part of the day that the session was: a scene, or the trading day as far as it went. */
+  /** The part of the day that the session was: a scene, or the trading day as far as it went. It is settled once, so that the answers belong to the questions whatever is picked between them. */
   private part(): Part {
-    const { scene, take, from } = this.session, { tick } = this.market.view, [front] = this.cares().names;
-    return { from: scene ? from : Math.min(HOURS.opens, tick), to: tick, names: take?.names ?? (front ? [front] : []), only: scene !== undefined };
+    if (this.#part) return this.#part;
+    const { scene, take, from } = this.session, { tick } = this.market.view, shares = this.market.view.instruments.map((i) => i.id), front = this.cares().names.find((id) => shares.includes(id)) ?? shares[0]!;
+    return this.#part = { from: scene ? from : Math.min(HOURS.opens, tick), to: tick, names: take?.names ?? [front], only: scene !== undefined };
   }
 
   /** Gives the clock the pace the director wants, no faster than any window can follow. */

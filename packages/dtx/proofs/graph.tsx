@@ -17,4 +17,4 @@ controls!.speed(0);
 const ten = feed.clock().time + 3600;
 await new Promise<void>((done) => { const stop = feed.onClock((c) => { if (c.time >= ten) { stop(); done(); } }); controls!.step(3600); });
 Object.assign(globalThis, { proof: { chartAt, broker, feed, controls } });
-render(() => <Desk market={{ ...market, controls: { ...controls!, speed: () => {} } }} shelf={{ read: () => localStorage.getItem('graph'), write: (text) => { localStorage.setItem('graph', text); } }} />, document.getElementById('desk')!);
+render(() => <Desk market={{ ...market, controls: { ...controls!, speed: () => {}, direct: () => {} } }} shelf={{ read: () => localStorage.getItem('graph'), write: (text) => { localStorage.setItem('graph', text); } }} />, document.getElementById('desk')!);

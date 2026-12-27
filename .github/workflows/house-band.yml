@@ -35,5 +35,6 @@ jobs:
         working-directory: .
       - run: npx playwright-core install --with-deps ${{ matrix.engine }}
       # The machine has no speakers, and Firefox will not play without any. This gives it a pair that lead nowhere.
-      - run: sudo apt-get install -y pulseaudio && pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink
+      - if: matrix.engine == 'firefox'
+        run: sudo apt-get install -y pulseaudio && pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink
       - run: npm run browsers -- ${{ matrix.engine }}

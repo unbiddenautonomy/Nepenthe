@@ -19,6 +19,9 @@ type Name = keyof typeof ENGINES;
 const problems: string[] = [];
 const check = (name: Name, what: string, right: boolean, found: unknown = '') => { console.log(`${name}: ${right ? 'yes' : 'NO '}  ${what}${found === '' ? '' : `  (${found})`}`); if (!right) problems.push(`${name}: ${what}`); };
 
+/** A page that never answers must not hold the others up. */
+const within = <T>(seconds: number, work: Promise<T>): Promise<T> => Promise.race([work, new Promise<never>((_, late) => setTimeout(() => late(new Error(`no answer in ${seconds} seconds`)), seconds * 1000).unref())]);
+
 async function golden(name: Name, browser: Browser, url: string): Promise<void> {
   const page = await browser.newPage(), notes = recorded().tracks;
   await page.goto(url);
@@ -94,7 +97,7 @@ for (const name of names) {
   const browser = await ENGINES[name].launch(name === 'chromium' && process.env['CHROMIUM'] ? { executablePath: process.env['CHROMIUM'] } : {});
   console.log(`${name} ${browser.version()}`);
   // The live page goes first and alone, or the files being written would make it skip.
-  try { await visit(name, browser, url); await golden(name, browser, url); } catch (e) { check(name, 'finished', false, e instanceof Error ? e.message : String(e)); }
+  for (const [what, seconds, run] of [['the visit', 90, visit], ['the golden tracks', 300, golden]] as const) try { await within(seconds, run(name, browser, url)); } catch (e) { check(name, `${what} finished`, false, e instanceof Error ? e.message : String(e)); }
   await browser.close();
 }
 close();

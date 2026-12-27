@@ -121,7 +121,7 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     // The timeline, by keyboard.
     await page.focus('#time'); await page.keyboard.press('Home');
     await page.waitForFunction(() => room.lesson!.showing!.generation === 1, undefined, { timeout: 10_000 });
-    await page.waitForFunction(() => room.lesson!.proven!.generation === 1, undefined, { timeout: 20_000 });
+    await page.waitForFunction(() => room.lesson!.proven!.generation === 1, undefined, { timeout: PATIENCE });
     say(await page.evaluate(() => room.lesson!.proven!.same), 'the timeline goes back to generation 1, and it is the same generation 1');
 
     // One creature alone, by keyboard and then by hand. Its generation walks again, and scores what it scored before.
@@ -148,11 +148,11 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     const sloped = await page.locator('#tilt').isVisible();
     await page.keyboard.press('ArrowRight');
     const from = await page.evaluate(() => room.lesson!.worlds.at(-1)!.from);
-    await page.waitForFunction((g) => room.lesson!.curve.length >= g && room.lesson!.showing!.generation >= g && room.lesson!.showing!.at > 500 && room.lesson!.showing!.at < 800, from, { timeout: 60_000 });
+    await page.waitForFunction((g) => room.lesson!.curve.length >= g && room.lesson!.showing!.generation >= g && room.lesson!.showing!.at > 500 && room.lesson!.showing!.at < 800, from, { timeout: PATIENCE });
     const [last, first] = await page.evaluate((g) => [room.lesson!.curve[g - 2]!.walking, room.lesson!.curve[g - 1]!.walking], from), marked = await page.waitForFunction(() => document.querySelector('#curve')!.textContent!.includes('Steps'), undefined, { timeout: 5000 }).then(() => true, () => false);
     say(sloped && marked && first! < last!, `steps are laid from generation ${from}, and the share that walks goes from ${Math.round(100 * last!)}% to ${Math.round(100 * first!)}%. The curve marks the change`);
     await look(page, `${kind}-4-steps`, false);
-    await page.waitForFunction((g) => room.lesson!.proven!.generation >= g, from, { timeout: 20_000 });
+    await page.waitForFunction((g) => room.lesson!.proven!.generation >= g, from, { timeout: PATIENCE });
     say(await page.evaluate(() => room.lesson!.proven!.same), 'the replay on the steps scored what the learner scored, to the bit');
 
     // Hidden, then shown, then paused.
@@ -197,7 +197,7 @@ async function draws(): Promise<void> {
       await page.goto(address + PATH + hash); await page.waitForFunction(() => document.querySelector('#play')?.textContent === 'Play');
       return page;
     };
-    const race = async (page: Page) => { await page.click('#race'); await page.waitForFunction(() => room.race?.race.over, undefined, { timeout: 30_000 }); return { says: (await page.textContent('#showing'))!, exactly: await page.evaluate(() => room.race!.race.distances()) }; };
+    const race = async (page: Page) => { await page.click('#race'); await page.waitForFunction(() => room.race?.race.over, undefined, { timeout: PATIENCE }); return { says: (await page.textContent('#showing'))!, exactly: await page.evaluate(() => room.race!.race.distances()) }; };
     const phone = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await phone.tap('#draw'); await phone.waitForSelector('#grid', { state: 'visible' });
     const box = (await phone.locator('#grid').boundingBox())!, at = (x: number, y: number) => [box.x + ((x + 0.9) / 16.8) * box.width, box.y + ((15.9 - y) / 16.8) * box.height] as const;
@@ -207,7 +207,7 @@ async function draws(): Promise<void> {
     await phone.touchscreen.tap(...at(4.5, 2)); const switched = await phone.textContent('#draft-says'); await phone.tap('#undo');
     if (shots) await phone.screenshot({ path: join(shots, 'draw-phone.png') });
     say(/^6 points/.test(six!) && six!.includes('Ready') && /plain spring/.test(switched!) && (await phone.textContent('#draft-needs')) === six, `six taps on a phone give a body: "${six}" A tap on a spring says "${switched}", and Undo takes it back`);
-    await phone.tap('#teach'); await phone.waitForFunction(() => room.lesson!.curve.length >= 12, undefined, { timeout: 60_000 });
+    await phone.tap('#teach'); await phone.waitForFunction(() => room.lesson!.curve.length >= 12, undefined, { timeout: PATIENCE });
     // A floor of its own, so that the link has to carry the floor as well.
     await phone.check('input[name=floor][value=steps]');
     const sent = await race(phone); await phone.tap('#share'); const link = await phone.inputValue('#link');
@@ -237,7 +237,7 @@ async function draws(): Promise<void> {
     const joined = await wide.textContent('#draft-says'), needs = await wide.textContent('#draft-needs');
     if (shots) await wide.screenshot({ path: join(shots, 'draw-wide.png') });
     for (let i = 0; i < 8 && !(await wide.evaluate(() => document.activeElement?.id === 'teach')); i++) await press('Tab');
-    await press('Enter'); await wide.waitForFunction(() => room.lesson?.curve.length, undefined, { timeout: 30_000 });
+    await press('Enter'); await wide.waitForFunction(() => room.lesson?.curve.length, undefined, { timeout: PATIENCE });
     say(/plain spring/.test(joined!) && needs!.startsWith('3 points and 3 springs, 2'), `a triangle is drawn and taught by keyboard: "${joined}" "${needs}"`);
   }, false);
 }
@@ -374,7 +374,7 @@ async function board(kind: 'gpu' | 'cpu'): Promise<void> {
     if (shots) await page.locator(`#row-${row}`).screenshot({ path: join(shots, `board-${kind}-ran.png`) });
 
     if (kind === 'cpu') {
-      for (const id of ['buzz', 'hover', 'speck']) { await page.locator(`#exploit-${id} button`).click(); await page.waitForFunction((e) => document.querySelector(`#exploit-${e} button`)!.textContent === 'Watch it again', id, { timeout: 30_000 }); }
+      for (const id of ['buzz', 'hover', 'speck']) { await page.locator(`#exploit-${id} button`).click(); await page.waitForFunction((e) => document.querySelector(`#exploit-${e} button`)!.textContent === 'Watch it again', id, { timeout: PATIENCE }); }
       if (shots) await page.locator('#exploits').screenshot({ path: join(shots, 'board-exploits.png') });
       const names = await page.locator('#board').ariaSnapshot();
       say(!/^\s*- (button|slider|radio|img|combobox)\s*$/m.test(names) && names.includes('row "Tent'), 'the three exploits play to their end, and every control and picture has a name');

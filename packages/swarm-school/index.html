@@ -52,11 +52,23 @@
 <button id="back" type="button" class="btn" hidden>Back to the swarm</button>
 </div>
 <section id="solo" class="plate" aria-labelledby="solo-title" hidden>
-<div class="row"><h2 id="solo-title">One creature</h2><button id="another" type="button" class="btn">The next best</button></div>
+<div class="row"><h2 id="solo-title">One creature</h2><button id="shove" type="button" class="btn">Shove it</button><button id="another" type="button" class="btn">The next best</button></div>
 <p id="solo-says"></p>
 <canvas id="traces" role="img" aria-label="How hard each muscle pulls, over the four seconds"></canvas>
 <p class="soft">Each line is one muscle through the four seconds. It goes up as the muscle shortens and down as it stretches.</p>
 </section>
+<details id="world" class="plate">
+<summary><h2>Its world</h2><span id="world-now" class="soft"></span></summary>
+<fieldset id="settings"><legend id="settings-legend"></legend></fieldset>
+<p id="measured" class="soft"></p>
+<div id="alive">
+<div id="bars"></div>
+<div id="strengths"><svg id="muscles" role="group" aria-label="The creature's muscles"></svg><p id="muscles-say" class="soft"></p><button id="whole" type="button" class="btn" hidden>Make all of them whole</button></div>
+<label id="shoving"><input id="shoves" type="checkbox"> <span><b>Shoves.</b> Four in every walk, at moments that no creature can know</span></label>
+<p class="soft">All of it can be changed while the swarm learns. The next generation lives in the new world. This is free play, and one run proves nothing.</p>
+<button id="anew" type="button" class="btn" hidden>Start again from nothing</button>
+</div>
+</details>
 <div id="tools">
 <div><fieldset id="zoo"><legend>House creatures</legend></fieldset>
 <div class="row"><button id="watch" type="button" class="btn">Watch its recorded lesson</button><button id="share" type="button" class="btn" disabled>Copy link</button><button id="again" type="button" class="btn" hidden>Try the GPU again</button></div>

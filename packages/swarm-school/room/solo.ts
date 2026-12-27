@@ -4,12 +4,16 @@ import { PLACE, stride } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
 import { TRACE } from './look.ts';
 
+/** How far a place is from a line between two others. */
+export function awayFrom(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax, dy = by - ay, along = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(x - ax - along * dx, y - ay - along * dy);
+}
 /** The creature whose body is nearest to a place in the world, or null if none is within reach. */
 export function nearest(frame: Frame, state: Float32Array, x: number, y: number, reach: number): number | null {
   const long = stride(frame); let best: number | null = null, least = reach;
   for (let home = 0; home < state.length; home += long) for (let s = 0; s < frame.springs; s++) {
-    const a = home + PLACE * frame.a[s]!, b = home + PLACE * frame.b[s]!, ax = state[a]!, ay = state[a + 1]!, dx = state[b]! - ax, dy = state[b + 1]! - ay;
-    const along = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), away = Math.hypot(x - ax - along * dx, y - ay - along * dy);
+    const a = home + PLACE * frame.a[s]!, b = home + PLACE * frame.b[s]!, away = awayFrom(x, y, state[a]!, state[a + 1]!, state[b]!, state[b + 1]!);
     if (away < least) { least = away; best = home / long; }
   }
   return best;

@@ -38,7 +38,7 @@ export async function record(job: Job): Promise<RunRecord> {
   const { body, brain, method, n, seed, generations, untilHalfWalks } = job, checkpoints: { g: number; middle: string }[] = [], engine = new CpuEngine(), ground = groundOf(job.floor), changes: Laid[] = (job.limits ?? []).map(({ from, ...limits }) => ({ ...worldOf(ground, limits), from }));
   const run = await train(engine, { body, ground, brain, method, n, seed }, { generations, untilHalfWalks, changes, ...(job.checkpoints ? { checkpoint: (g, m) => checkpoints.push({ g, middle: floatsToText(m) }) } : {}) });
   const list = (k: 'champion' | 'median' | 'best' | 'walking') => run.generations.map((g) => short(g[k]));
-  const { distance: score, falls: _, ...gait } = gaitOf(frameOf(body), worldAt(changes, run.generations.length) ?? worldOf(ground, FREE), brain, run.middle);
+  const { distance: score, falls: _, ended: __, ...gait } = gaitOf(frameOf(body), worldAt(changes, run.generations.length) ?? worldOf(ground, FREE), brain, run.middle);
   return {
     v: 1, spec: spec(), engine: 'cpu', node: process.versions.node, body: body.id, floor: floorName(job.floor), brain, method, n, seed,
     champion: list('champion'), median: list('median'), best: list('best'), walking: list('walking'), reached: run.reached, ended: fingerprint(run.middle), ...(job.checkpoints ? { checkpoints } : {}), ...(job.limits ? { limits: job.limits, gait: { score, ...gait } } : {}),

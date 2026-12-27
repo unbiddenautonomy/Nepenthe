@@ -1,9 +1,10 @@
 /**
  * Records the house creatures. One training run gives a creature's lesson and its champion, which is stored as the
- * link that a visitor would share.
+ * link that a visitor would share. Last it measures how each champion moves, which the room says before anything has run.
  *   npm run zoo -w @nepenthe/swarm-school -- --bodies dog
  *
  * --bodies house | all | ids. `house` is the six in the zoo, and `all` is every body ever drawn for it
+ * --kinds free,animal,lame. What the creatures live under. Only the dog has a lame one
  * --to a folder to write to instead of the zoo
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -12,53 +13,56 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { isMainThread, parentPort } from 'node:worker_threads';
 import type { Body } from '../../packages/swarm-school/core/body.ts';
+import { championGait } from './gaits.ts';
 import { packBrain, unpackBrain } from '../../packages/swarm-school/core/brain.ts';
 import { floatsToText } from '../../packages/swarm-school/core/bytes.ts';
 import { groundOf } from '../../packages/swarm-school/core/ground.ts';
 import { writeLink } from '../../packages/swarm-school/core/link.ts';
 import { train } from '../../packages/swarm-school/core/run.ts';
 import { SPEC } from '../../packages/swarm-school/core/spec.ts';
-import { worldOf } from '../../packages/swarm-school/core/world.ts';
+import { worldAt } from '../../packages/swarm-school/core/world.ts';
 import { CpuEngine } from '../../packages/swarm-school/twin/engine.ts';
 import type { Champion } from '../../packages/swarm-school/zoo/champions.ts';
-import { EVERY_FLOOR, floorName, LESSON, proofOf, setupOf, type StoredLesson } from '../../packages/swarm-school/zoo/lesson.ts';
+import { ANIMAL, EVERY_FLOOR, floorName, KINDS, laid, LAME, LESSON, lessonId, proofOf, setupOf, worldsOf, type Kind, type StoredLesson } from '../../packages/swarm-school/zoo/lesson.ts';
 import { candidates } from './candidates.ts';
 import { onEveryCore } from './pool.ts';
 import { spec } from './record.ts';
 
-interface Job { body: Body; recorded: string }
+interface Job { body: Body; kind: Kind; recorded: string }
 interface Kept { lesson: StoredLesson; champion: Champion }
 const short = (n: number) => Number(n.toFixed(4));
 
-async function teach({ body, recorded }: Job): Promise<Kept> {
-  const { n, seed, generations, shows } = LESSON, kept = new Map<number, Float32Array>();
-  const run = await train(new CpuEngine(), { ...setupOf(body, seed), n }, { generations, keeps: (g) => shows.some((s) => s === g + 1), checkpoint: (g, middle) => kept.set(g, middle) });
+async function teach({ body, kind, recorded }: Job): Promise<Kept> {
+  const { n, seed } = LESSON, { generations, shows } = { free: LESSON, animal: ANIMAL, lame: LAME }[kind], kept = new Map<number, Float32Array>(), stored = worldsOf(body, kind), worlds = laid(stored, groundOf({ kind: 'flat' }));
+  const run = await train(new CpuEngine(), { ...setupOf(body, seed), ...worlds[0]!, n }, { generations, changes: worlds, keeps: (g) => shows.some((s) => s === g + 1), checkpoint: (g, middle) => kept.set(g, middle) });
   const middles = shows.map((g) => kept.get(g - 1)!), engine = new CpuEngine(), proofs: Record<string, string[]> = {};
-  await engine.setup(setupOf(body, seed));
+  await engine.setup({ ...setupOf(body, seed), ...worlds[0]! });
   const play = async (middle: Float32Array, g: number) => { engine.setMiddle(middle); engine.perturb(g); engine.reset(); engine.step(SPEC.world.episode); return engine.scores(); };
   for (const floor of EVERY_FLOOR) {
-    engine.setWorld(worldOf(groundOf(floor))); proofs[floorName(floor)] = [];
-    for (const [i, g] of shows.entries()) proofs[floorName(floor)]!.push(proofOf(await play(middles[i]!, g)));
+    const here = laid(stored, groundOf(floor)); proofs[floorName(floor)] = [];
+    for (const [i, g] of shows.entries()) { engine.setWorld(worldAt(here, g)!); proofs[floorName(floor)]!.push(proofOf(await play(middles[i]!, g))); }
   }
-  engine.setWorld(worldOf(groundOf({ kind: 'flat' })));
+  const { limits, pull } = worlds.at(-1)!; engine.setWorld(worlds.at(-1)!);
   // Creature 0 of a swarm is its middle brain, unchanged.
   const small = packBrain(run.middle), walks = async (brain: Float32Array) => Number((await play(brain, 1))[0]!.toFixed(2)), list = (k: 'champion' | 'median' | 'best' | 'walking') => run.generations.map((g) => short(g[k]));
   return {
-    lesson: { v: 1, spec: spec(), recorded, body: body.id, n, seed, champion: list('champion'), median: list('median'), best: list('best'), walking: list('walking'), reached: run.reached, middles: middles.map(floatsToText), proofs },
-    champion: { spec: spec(), n, generations, seed, lengths: await walks(run.middle), lengthsIn8Bits: await walks(unpackBrain(small)), link: writeLink({ floor: { kind: 'flat' }, points: body.points, springs: body.springs, brain: { kind: 'network', ...small } }) },
+    lesson: { v: 1, spec: spec(), recorded, body: body.id, n, seed, champion: list('champion'), median: list('median'), best: list('best'), walking: list('walking'), reached: run.reached, ...(kind === 'free' ? {} : { worlds: stored, shows: [...shows] }), middles: middles.map(floatsToText), proofs },
+    champion: { spec: spec(), n, generations, seed, lengths: await walks(run.middle), lengthsIn8Bits: await walks(unpackBrain(small)), link: writeLink({ floor: { kind: 'flat' }, points: body.points, springs: body.springs, brain: { kind: 'network', ...small }, limits, pull }) },
   };
 }
 
 if (!isMainThread) parentPort!.on('message', async ({ at, job }: { at: number; job: Job }) => parentPort!.postMessage({ at, result: await teach(job) }));
 else {
-  const { values: o } = parseArgs({ options: { bodies: { type: 'string', default: 'house' }, to: { type: 'string', default: fileURLToPath(new URL('../../packages/swarm-school/zoo', import.meta.url)) } } });
+  const { values: o } = parseArgs({ options: { bodies: { type: 'string', default: 'house' }, kinds: { type: 'string', default: KINDS.join() }, to: { type: 'string', default: fileURLToPath(new URL('../../packages/swarm-school/zoo', import.meta.url)) } } });
   const { house } = await import('../../packages/swarm-school/zoo/house.ts'), bodies = o.bodies === 'house' ? house : o.bodies === 'all' ? candidates : candidates.filter((b) => o.bodies.split(',').includes(b.id));
   const file = join(o.to, 'champions.json'), champions: Record<string, Champion> = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}, recorded = new Date().toISOString().slice(0, 10);
   mkdirSync(join(o.to, 'lessons'), { recursive: true });
-  await onEveryCore<Job, Kept>(new URL(import.meta.url), bodies.map((body) => ({ body, recorded })), ({ lesson, champion }, { body }) => {
-    champions[body.id] = champion;
-    const text = JSON.stringify(lesson); writeFileSync(join(o.to, 'lessons', `${body.id}.json`), `${text}\n`);
-    console.log(`${body.id.padEnd(8)} half the swarm walked at generation ${lesson.reached}. The champion goes ${champion.lengths} body lengths, and ${champion.lengthsIn8Bits} in 8 bits. The lesson has ${(text.length / 1000).toFixed(0)} KB.`);
+  await onEveryCore<Job, Kept>(new URL(import.meta.url), KINDS.filter((kind) => o.kinds.split(',').includes(kind)).flatMap((kind) => bodies.filter((b) => kind !== 'lame' || b.id === LAME.id).map((body) => ({ body, kind, recorded }))), ({ lesson, champion }, { body, kind }) => {
+    const name = lessonId(body.id, kind); if (kind !== 'lame') champions[name] = champion;
+    const text = JSON.stringify(lesson); writeFileSync(join(o.to, 'lessons', `${name}.json`), `${text}\n`);
+    console.log(`${name.padEnd(14)} half the swarm walked at generation ${lesson.reached}. The champion goes ${champion.lengths} body lengths, and ${champion.lengthsIn8Bits} in 8 bits. The lesson has ${(text.length / 1000).toFixed(0)} KB.`);
     writeFileSync(file, `{\n${Object.entries(champions).sort().map(([id, c]) => `  ${JSON.stringify(id)}: ${JSON.stringify(c)}`).join(',\n')}\n}\n`);
   });
+  const gaits = Object.entries(champions).sort().map(([name, { link }]) => { const gait = championGait(link); return `  ${JSON.stringify(name)}: ${JSON.stringify(gait)}`; });
+  writeFileSync(join(o.to, 'gaits.json'), `{\n${gaits.join(',\n')}\n}\n`);
 }

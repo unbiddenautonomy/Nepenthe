@@ -74,7 +74,9 @@ export const WordsFile = z
 export type Words = z.infer<typeof WordsFile>;
 
 /** What must not turn up anywhere while the site speaks as "we". The build reads every file it made for it. */
-export const PERSONAL = /nachi|consult|unbidden/i;
+export const OWNER = /nachi|unbidden/i;
+/** On the site's own pages, talk of consulting too. A project may need the word: a market lists Tata Consultancy Services. */
+export const PERSONAL = new RegExp(`${OWNER.source}|consult`, 'i');
 
 const LATER = ['project', 'visitor', 'email'];
 const capital = (s: string) => s.replace(/^./, (c) => c.toUpperCase());

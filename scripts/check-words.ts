@@ -6,14 +6,15 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadAll } from '../src/lib/load.ts';
-import { PERSONAL } from '../src/lib/words.ts';
+import { OWNER, PERSONAL } from '../src/lib/words.ts';
 
 const { words, site, projects } = loadAll();
 const problems: string[] = [];
 const files = readdirSync('dist', { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name));
 if (words.voice === 'we')
   for (const file of [...files, 'worker/index.ts', 'wrangler.jsonc']) {
-    const found = file.match(PERSONAL) ?? readFileSync(file, 'latin1').match(PERSONAL);
+    const never = file.startsWith(join('dist', 'play')) ? OWNER : PERSONAL;
+    const found = file.match(never) ?? readFileSync(file, 'latin1').match(never);
     if (found) problems.push(`${file} has "${found[0]}" in it, and the words are "${site.words}"`);
   }
 

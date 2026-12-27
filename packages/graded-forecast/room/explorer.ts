@@ -1,6 +1,6 @@
 /** One model opened up: what it is, what it says for a city, what moved that forecast, and what it would say if it had been told something else. */
 import { chance, explain, inputsOf, type Models, type Parts, type Topic, type Which } from '../core/explain.ts';
-import type { Judge, League, Place, Today } from '../core/pack.ts';
+import { headline, type Judge, type League, type Place, type Today } from '../core/pack.ts';
 import type { Trees } from '../core/trees.ts';
 import { about, CHANGES, lean, toldOf, type Any } from './about.ts';
 import { byId, html, say } from './make.ts';
@@ -99,7 +99,7 @@ export class Explorer {
 
   /** ECMWF's models are too large to open in a page, and the simple ones have nothing to open. Their record is what can be seen. */
   #record(): void {
-    const { topic, name, city, evening, judge } = this.#opens!, said = this.#said(), table = topic === 'temperature' ? this.#league.temperature.replayed[judge] : this.#league.rain.replayed, warm = topic === 'temperature', place = this.#places[city]!;
+    const { topic, name, city, evening, judge } = this.#opens!, said = this.#said(), table = topic === 'temperature' ? this.#league.temperature[headline(this.#league)][judge] : this.#league.rain[headline(this.#league)], warm = topic === 'temperature', place = this.#places[city]!;
     byId('model-says').replaceChildren(warm ? degrees(said, 1) : percent(said));
     const own = table.cities.average[(table.forecasters as readonly Any[]).indexOf(name)]?.map((of) => of[city] ?? null) ?? [], most = Math.max(...own.map((x) => x ?? 0), 1e-9), bars = html('ol', { class: 'stairs' });
     own.forEach((x, l) => { const bar = html('i'); bar.style.left = '0'; bar.style.width = `${((x ?? 0) / most) * 100}%`; bars.append(html('li', {}, html('span', {}, `${l + 1} ${l ? 'days' : 'day'} ahead`), html('div', {}, bar), html('b', {}, warm ? degrees(x, 2) : num(x, 3)))); });

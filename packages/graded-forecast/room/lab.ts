@@ -7,7 +7,7 @@ import type { City, Judge, League as Grades, Place, Today } from '../core/pack.t
 import type { Trees } from '../core/trees.ts';
 import { SHORT, type Any } from './about.ts';
 import { CorrectionBench } from './bench.ts';
-import { Explorer } from './explorer.ts';
+import { Explorer, type Opens } from './explorer.ts';
 import { League } from './league.ts';
 import { byId, choice, html, say } from './make.ts';
 import { Swarm } from './swarm.ts';
@@ -19,11 +19,13 @@ export interface Around {
   open: (city: number) => void;
   /** Whether a city's forecast may be on screen: the visitor has bet on it, or has asked to see it. */
   may: (city: number) => boolean; see: (city: number) => void;
+  /** Hears each time that something else is open. */
+  moved: () => void;
 }
 
 export class Lab {
   readonly #o: Around; readonly #league: League; readonly #explorer: Explorer; readonly #swarm = new Swarm(byId<HTMLCanvasElement>('swarm')); readonly #bench = new CorrectionBench(); readonly #everywhere: (where: 'all' | 'one') => void; readonly #days: (lead: number) => void;
-  #files: { models: Models; trees: Trees } | null = null; #inputs: readonly number[] | null = null; #inView = false;
+  #files: { models: Models; trees: Trees } | null = null; #reading: Promise<{ models: Models; trees: Trees }> | null = null; #inputs: readonly number[] | null = null; #inView = false;
   #topic: Topic = 'temperature'; #lead: number; #judge: Judge = 'airport'; #all = true; #evening = true; #name: Any = 'ours'; #city: number;
 
   constructor(o: Around) {
@@ -59,20 +61,29 @@ export class Lab {
   /** Draws the plot again, after the theme has changed. */
   recolour(): void { this.#swarm.draw(); }
 
+  /** Our own models, read once. After a failure they can be asked for again. */
+  models(): Promise<{ models: Models; trees: Trees }> {
+    this.#reading ??= Promise.all([this.#o.files.json<Models>('models.json'), this.#o.files.json<Trees>('trees.json')]).then(([models, trees]) => ({ models, trees }));
+    this.#reading.catch(() => { this.#reading = null; });
+    return this.#reading;
+  }
+
+  scene(): Opens { return { topic: this.#topic, name: this.#name, city: this.#city, lead: this.#lead, evening: this.#evening, judge: this.#judge, may: this.#o.may(this.#city) }; }
+
   async #read(): Promise<void> {
     try {
-      const [models, trees] = await Promise.all([this.#o.files.json<Models>('models.json'), this.#o.files.json<Trees>('trees.json')]);
-      this.#files = { models, trees };
+      this.#files = await this.models();
       this.#explorer.give(this.#files);
     } catch { say(byId('swarm-says'), 'The models could not be loaded, so they cannot be opened. The league still works.'); }
   }
 
   #show(): void {
-    const topic = this.#topic, may = this.#o.may(this.#city);
+    const topic = this.#topic;
     byId('judge').hidden = topic === 'rain'; byId('hour-of').hidden = topic === 'rain';
     this.#league.show({ topic, lead: this.#lead, judge: this.#judge, city: this.#all ? null : this.#city, name: this.#name });
-    this.#explorer.show({ topic, name: this.#name, city: this.#city, lead: this.#lead, evening: this.#evening, judge: this.#judge, may });
+    this.#explorer.show(this.scene());
     void this.#showBench();
+    this.#o.moved();
   }
 
   #drawSwarm(): void {

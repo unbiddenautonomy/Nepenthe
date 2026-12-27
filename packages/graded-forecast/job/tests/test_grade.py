@@ -161,6 +161,26 @@ def test_the_league_is_plain_json():
     assert json.loads(json.dumps(grade.league(world()), allow_nan=False))["v"] == 1 and monthly.plain(np.array([np.nan, 1.0])) == [None, 1.0]
 
 
+# --- The gallery of failures --------------------------------------------------------------------------------------------
+def test_the_worst_misses_are_the_worst_there_are():
+    t = world()
+    n, d = 7, t.index(date(2025, 9, 14))
+    t.truth[n, d, 1], t.truth[n, d - 1:d + 2:2, 1], t.analysis[n, d, 1], t.wet[n, d] = 60, 21, 22.04, 0
+    t.live[-20:] = True
+    got = grade.failures(t)
+    for name in grade.TEMPERATURE:
+        rows = got["replayed"][name]
+        assert (len(rows), len(got["live"][name])) == (10, 10)
+        if name != "same":
+            assert rows[0][:3] == [PLACES[n].id, "2025-09-14", 1] and rows[0][4:] == [60, 22.0, 21, 21, 0]
+        misses = [abs(said - read) for _, _, _, said, read, *_ in rows]
+        assert all(a >= b - 0.11 for a, b in zip(misses, misses[1:]))
+        assert not {(r[0], r[1]) for r in rows} & {(r[0], r[1]) for r in got["live"][name]}
+    first = t.index(grade.REPLAYED_FROM)
+    worst = np.sort(np.nan_to_num(np.abs(t.ai - correct.at_target(t, t.truth))[:, first:-20, 0], nan=-1), axis=None)[-10:]
+    assert sorted(abs(r[3] - r[4]) for r in got["replayed"]["ai"]) == pytest.approx(worst, abs=0.11)
+
+
 # --- The crowd ----------------------------------------------------------------------------------------------------------
 def test_the_crowd_meets_every_forecaster_on_the_days_it_bet():
     t = world()

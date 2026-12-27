@@ -1,5 +1,6 @@
 """The watchdog, on a made-up history of two winters."""
 import json
+from datetime import date, datetime, timezone
 
 import pandas as pd
 import pytest
@@ -51,3 +52,18 @@ def test_the_status_reads_as_words(archive):
     words = watch.in_words(status, [])
     assert "Nothing was missing" in words and "Google lacks a field" in words
     assert watch.status(archive, datetime(2026, 12, 21, 13, 47, tzinfo=timezone.utc), [], [])["faults"]
+
+
+def test_the_ledger_counts_from_the_first_run_that_came_in_time(archive):
+    now = datetime(2026, 12, 31, 14, tzinfo=timezone.utc)
+    assert watch.status(archive, now, [], [])["ledger"] is None
+    hole = {"physics": [[None] * 5] * 30, "ai": [[None] * 5] * 30}
+    for day, late in ((26, True), (28, False), (30, True), (31, False)):
+        archive.save_run(date(2026, 12, day), {"v": 1, "late": late, "am": hole, "pm": hole, "rain": {"ensemble": [[None] * 5] * 30, "same": [[None] * 5] * 30}, "sources": {}})
+    archive.save_day(date(2026, 12, 29), {"v": 1, "state": "early", "am": [None] * 30, "pm": [None] * 30, "rain": [None] * 30, "crowd": {"n": [3] * 30, "temp": [None] * 30, "rain": [None] * 30}})
+    archive.spend(date(2026, 12, 26), 9, 900)
+    archive.spend(date(2026, 12, 30), 1.26, 12)
+    archive.spend(date(2026, 12, 30), 2, 0.52)
+    archive.spend(date(2026, 12, 31), 3, 800)
+    assert archive.spent()["2026-12-30"] == [2, 3.3, 12.5]
+    assert watch.status(archive, now, [], [])["ledger"] == {"since": "2026-12-28", "days": 4, "missing": 1, "late": 1, "runs": 3, "minutes": 6, "megabytes": 812, "bets": 90, "dollars": 0}

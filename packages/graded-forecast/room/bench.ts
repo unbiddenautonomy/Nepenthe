@@ -35,7 +35,7 @@ export class CorrectionBench {
     if (!this.#sums || !this.#city || !this.#place || !this.#points.length) return;
     const s = this.#sums, now = days === OURS ? s.thirty : s.miss(days), best = this.#points.reduce((a, b) => (b.miss < a.miss ? b : a)), where = this.#place.name;
     say(byId('bench-says'), Number.isNaN(now) ? `${where} has too few readings for a memory of ${text}.`
-      : `With ${text} of memory, the fix misses by ${degrees(now, 2)} in ${where}, ${this.#lead} ${this.#lead > 1 ? 'days' : 'day'} ahead, over ${s.n.toLocaleString('en-GB')} forecasts. ${now - best.miss < 0.01 ? 'Nothing on the dial does clearly better here.' : `The best here is about ${best.days} days, at ${degrees(best.miss, 2)}.`} ${days < best.days / 1.6 ? 'A memory this short chases the noise of single days.' : days > best.days * 2.5 ? 'A memory this long learns from a season, or a model, that has gone.' : ''}`);
+      : `With ${text} of memory, the fix misses by ${degrees(now, 2)} in ${where}, ${this.#lead} ${this.#lead > 1 ? 'days' : 'day'} ahead, over ${s.n.toLocaleString('en-GB')} replayed forecasts. ${now - best.miss < 0.01 ? 'Nothing on the dial does clearly better here.' : `The best here is about ${best.days} days, at ${degrees(best.miss, 2)}.`} ${days < best.days / 1.6 ? 'A memory this short chases the noise of single days.' : days > best.days * 2.5 ? 'A memory this long learns from a season, or a model, that has gone.' : ''}`);
     this.#drawCurve(days, now);
     this.#drawChase(days);
   }

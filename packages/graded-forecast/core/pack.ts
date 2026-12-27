@@ -44,6 +44,10 @@ export interface League {
   crowd?: { bets: number; temperature: CrowdGrade; rain: CrowdGrade };
 }
 
+/** The live record is what the room shows first, once it holds this many days. Until then it is the replays. */
+export const HEADLINE = 60;
+export const headline = (grades: League): Period => ((grades.temperature.live.airport.days[0] ?? 0) >= HEADLINE ? 'live' : 'replayed');
+
 export interface Columns { v: 1; first: string; days: number; missing: number; columns: [name: string, by: number][] }
 /** One city's whole history. A forecast stands in the row of the day it was made, and a reading in the row of its own day. */
 export interface City { first: number; days: number; column: (name: string) => Float64Array }

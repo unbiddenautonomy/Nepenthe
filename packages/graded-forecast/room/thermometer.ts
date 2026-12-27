@@ -13,7 +13,7 @@ const REACH = 12, STEP = 0.5, HEIGHT = 124, ROW = 66;
 /** Marks closer together than this, in pixels, stand above each other. */
 const CLOSE = 17, RISE = 16;
 /** Each forecaster has a shape of its own. */
-const SHAPES: Record<Rival | 'you', (x: number, y: number) => string> = {
+export const SHAPES: Record<Rival | 'you', (x: number, y: number) => string> = {
   you: (x, y) => `M${x} ${y - 9}l9 9l-9 9l-9 -9z`,
   ai: (x, y) => `M${x - 6.5} ${y}a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0z`,
   physics: (x, y) => `M${x - 6} ${y - 6}h12v12h-12z`,

@@ -49,6 +49,16 @@ class Archive:
             raise FileExistsError(f"{day} is already graded as {before['state']}")
         self._write(self.path("days", day), data)
 
+    def spent(self) -> dict[str, list]:
+        """What the job has used, by day: how many times it ran, its minutes on GitHub's machines, and the megabytes it read."""
+        path = self.root / "ledger.json"
+        return json.loads(path.read_text()) if path.exists() else {}
+
+    def spend(self, day: date, minutes: float, megabytes: float) -> None:
+        runs, before, read = self.spent().get(str(day), [0, 0, 0])
+        self._write(self.root / "ledger.json", self.spent() | {str(day): [runs + 1, round(before + minutes, 1), round(read + megabytes, 1)]})
+        self.commit("What the job used")
+
     def _write(self, path: Path, data: dict) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_suffix(".part")

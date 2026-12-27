@@ -33,6 +33,7 @@ A room where a visitor bets on tomorrow's weather in an Indian city against ECMW
 | `explorer.ts`, `swarm.ts`, `about.ts` | A model opened up: what it is, what moved its forecast, what it would have said if told something else, and 500 past forecasts at once |
 | `bench.ts` | One dial for how many days the fix remembers |
 | `past.ts`, `scores.ts` | Ten old days, and the bars of everyone's average miss |
+| `panels.ts` | What stands behind the room, each loaded when it is opened. `card.ts` says what our correction is and is not for. `board.ts` has every average, how honest the chances are, and the worst misses. `trace.ts` makes one forecast again, tree by tree, and holds it to the saved one. `ledger.ts` says what the live record has cost |
 | `keep.ts` | What the visitor's device remembers |
 | `crowd.ts` | Sends a bet to the crowd, and says how the crowd has done |
 
@@ -63,6 +64,10 @@ python -m job.backfill --to 2026-12-27 --cache CACHE --into ARCHIVE
 The workflow `forecast-job` runs the job three times a day from main and pushes each file as it is saved. From any other branch it writes to `forecast-archive-test`. It fails, and GitHub sends an email, when there is no new run for 36 hours, a field comes in an unknown unit, a temperature is outside −30 to 55 °C, or a part of the job breaks. The forecasts are saved before anything else is tried, and a part that breaks does not stop the others.
 
 **What is live.** A run counts as live when it was saved before 00:00 UTC of the day after it, which is 5:30 in the morning in India, the first hour that it is graded on. One saved later is marked `late` and counts as replayed. A run with a part missing is left alone until it is twelve hours old, and is then saved with `null` for what no host has.
+
+**Replays and live days are never mixed.** The room shows the replays first, and says so, until the live record holds 60 days. Then that comes first. The Board has both, one at a time.
+
+**What it costs.** At the end of each run the job adds a line to `ledger.json` in the archive: its runs that day, their minutes on GitHub's machines, and the megabytes it read. The page's Ledger adds them up from the first live run on.
 
 **Two grades.** The morning after, a day is graded from live airport reports and marked `early`. When NOAA's station files cover the whole day it is graded again and marked `final`. NOAA cuts its files in the middle of a day, so a file covers a day only when it has a report from a later one. A reading that the station file lacks keeps its live value.
 

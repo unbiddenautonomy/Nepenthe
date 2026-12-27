@@ -39,7 +39,7 @@ def read(site: Path, name: str) -> dict:
 
 def test_every_file_is_there_and_small(packed):
     _, site, names, _ = packed
-    assert set(names) == {"today.json", "league.json", "night.json", "columns.json", "trees.json", "models.json", *(f"city/{p.id}.bin" for p in PLACES)}
+    assert set(names) == {"today.json", "league.json", "failures.json", "night.json", "columns.json", "trees.json", "models.json", *(f"city/{p.id}.bin" for p in PLACES)}
     assert (site / "today.json").stat().st_size < 60_000 and (site / "league.json").stat().st_size < 120_000
 
 

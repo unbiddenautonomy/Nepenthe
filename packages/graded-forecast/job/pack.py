@@ -2,7 +2,7 @@
 
     python -m job.pack --archive ARCHIVE --site SITE
 
-`today.json` holds the newest run and the last graded day, `league.json` the Board, `trees.json` this month's trees, `models.json`
+`today.json` holds the newest run and the last graded day, `league.json` the Board, `failures.json` the worst misses, `trees.json` this month's trees, `models.json`
 what went into our own models for the newest run, and `city/delhi.bin` everything about one city, from which the page can work
 out any row of the Board again.
 """
@@ -182,7 +182,7 @@ def pack(archive: Archive, site: Path, now: datetime) -> list[str]:
     t = newest(archive)
     made = {"made_at": f"{now:%Y-%m-%dT%H:%M:%SZ}"}
     new = today(archive, t)
-    files = {"today.json": new | made, "league.json": grade.league(t) | made}
+    files = {"today.json": new | made, "league.json": grade.league(t) | made, "failures.json": {"v": 1} | grade.failures(t)}
     if (line := night(new)) is not None:
         files["night.json"] = line
     files["columns.json"], tables = cities(t)

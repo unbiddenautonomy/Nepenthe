@@ -3,7 +3,7 @@ import placesFile from '../places.json' with { type: 'json' };
 import { lastOutcome, outcomeOf, spoken, tally, type Bet, type Outcome } from '../core/bets.ts';
 import { cityOfDay, closesAt, dayOf, indiaDay, openDay } from '../core/days.ts';
 import { openFiles, type Files } from '../core/files.ts';
-import { readCity, type City, type Columns, type League, type Place, type Today } from '../core/pack.ts';
+import { headline, readCity, type City, type Columns, type League, type Place, type Today } from '../core/pack.ts';
 import { HOUR, hourAt, LAST, readLayer, startOf, wettest, widest, type Forecast, type Model } from '../core/weather.ts';
 import { Charts, type Ours } from './charts.ts';
 import { allBets, betOn, hasSeen, keepBet, sawForecast } from './keep.ts';
@@ -11,6 +11,7 @@ import { sendBets } from './crowd.ts';
 import { Lab } from './lab.ts';
 import { byId, choice, html, say } from './make.ts';
 import { WeatherMap, type Colour } from './map.ts';
+import { Panels } from './panels.ts';
 import { PastDays } from './past.ts';
 import { scores } from './scores.ts';
 import { Thermometer } from './thermometer.ts';
@@ -31,7 +32,7 @@ async function open(): Promise<void> {
 
 class Room {
   readonly #files: Files; readonly #today: Today; readonly #forecast: Forecast; readonly #map: WeatherMap; readonly #charts: Charts; readonly #past: PastDays; readonly #histories = new Map<string, Promise<City>>();
-  #league: League | null = null; #lab: Lab | null = null; #city: number; #hour: number; #days = 5; #playing = false; #last = 0;
+  #league: League | null = null; #lab: Lab | null = null; #panels: Panels | null = null; #city: number; #hour: number; #days = 5; #playing = false; #last = 0;
 
   constructor(files: Files, today: Today, forecast: Forecast) {
     this.#files = files; this.#today = today; this.#forecast = forecast;
@@ -61,7 +62,9 @@ class Room {
     void files.json<League>('league.json').then((grades) => {
       this.#league = grades;
       this.#trust();
-      this.#lab = new Lab({ files, today, grades, places, city: this.#city, now, still: () => still.matches, history: (id) => this.#history(id), open: (n) => { this.#open(n); this.#map.near(n); }, may: (n) => this.#may(n), see: (n) => { sawForecast(openDay(now()), places[n]!.id); this.#open(n); } });
+      this.#lab = new Lab({ files, today, grades, places, city: this.#city, now, still: () => still.matches, history: (id) => this.#history(id), open: (n) => { this.#open(n); this.#map.near(n); }, may: (n) => this.#may(n), see: (n) => { sawForecast(openDay(now()), places[n]!.id); this.#open(n); }, moved: () => { this.#panels?.moved(); } });
+      const lab = this.#lab;
+      this.#panels = new Panels({ files, today, grades, places, still: () => still.matches, scene: () => lab.scene(), see: (n) => { sawForecast(openDay(now()), places[n]!.id); this.#open(n); }, models: () => lab.models() });
     }).catch((error: unknown) => { console.warn('The league could not be shown.', error); });
     void this.#record();
     void sendBets(now());
@@ -175,7 +178,7 @@ class Room {
     meter.ask(null, bet.temp);
     meter.reveal({ said: said.said, half: said.half });
     const wet = bet.rain === null ? '' : ` You put the chance of rain at ${percent(bet.rain)}, and ECMWF’s ensemble at ${percent(this.#today.rain.ensemble[this.#city]?.[said.ahead - 1])}.`;
-    byId('bet').replaceChildren(html('h2', { tabindex: -1 }, `Locked: ${degrees(bet.temp, 1)} in ${this.#place.name}`), html('p', { class: 'soft' }, `${near ? `You are closest to the ${NAMES[near]}.` : ''}${wet} The airport grades it on ${dayText(bet.day + 1)}, from about ${GRADED}.`), meter.root);
+    byId('bet').replaceChildren(html('h2', { tabindex: -1 }, `Locked: ${degrees(bet.temp, 1)} in ${this.#place.name}`), html('p', { class: 'soft' }, `${near ? `You are closest to the ${NAMES[near]}.` : ''}${wet} Their forecasts started at 5:30 AM on ${dayText(bet.day - said.ahead)}, so you knew more than they did. The airport grades it on ${dayText(bet.day + 1)}, from about ${GRADED}.`), meter.root);
   }
 
   // --- The city's forecast ----------------------------------------------------------------------------------------------
@@ -192,10 +195,10 @@ class Room {
   }
 
   #trust(): void {
-    const t = this.#league?.temperature.replayed.airport;
-    if (!t) return;
+    if (!this.#league) return;
+    const period = headline(this.#league), t = this.#league.temperature[period].airport;
     const of = (name: 'physics' | 'ai' | 'ours', lead: number) => degrees(t.cities.average[t.forecasters.indexOf(name)]?.[lead - 1]?.[this.#city], 1);
-    say(byId('trust'), `How far to trust it in ${this.#place.name}: one day ahead, the physics model has missed the temperature by ${of('physics', 1)} on average, the AI model by ${of('ai', 1)} and our correction by ${of('ours', 1)}. Five days ahead it is ${of('physics', 5)}, ${of('ai', 5)} and ${of('ours', 5)}. Only temperature and rain are graded, up to five days ahead.`);
+    say(byId('trust'), `How far to trust it in ${this.#place.name}, by ${period === 'live' ? 'the live record' : 'replays since June 2025'}: one day ahead, the physics model has missed the temperature by ${of('physics', 1)} on average, the AI model by ${of('ai', 1)} and our correction by ${of('ours', 1)}. Five days ahead it is ${of('physics', 5)}, ${of('ai', 5)} and ${of('ours', 5)}. Only temperature and rain are graded, up to five days ahead.`);
   }
 
   // --- The visitor's own record -------------------------------------------------------------------------------------------
@@ -213,7 +216,7 @@ class Room {
     const line = ({ bet, outcome }: (typeof known)[number]) => {
       const n = places.findIndex((p) => p.id === bet.city), name = places[n]?.name ?? bet.city, crowd = bet.day === lasted ? this.#today.last?.crowd : null, middle = crowd?.temp[n] ?? null;
       const rain = bet.rain === null || !outcome || outcome.rain === null ? '' : ` You put rain at ${percent(bet.rain)}, and it ${outcome.rain ? 'rained' : 'stayed dry'}.`;
-      return html('li', {}, html('b', {}, `${dayText(bet.day)}, ${name}. `), outcome?.temp !== null && outcome?.temp !== undefined ? `You said ${degrees(bet.temp, 1)} and the airport read ${degrees(outcome.temp)}: off by ${degrees(Math.abs(bet.temp - outcome.temp), 1)}. The AI model was off by ${degrees(outcome.said.ai === null ? null : Math.abs(outcome.said.ai - outcome.temp), 1)}${middle === null ? '' : `, and the crowd of ${crowd!.n[n]} by ${degrees(Math.abs(middle - outcome.temp), 1)}`}.${rain}`
+      return html('li', {}, html('b', {}, `${dayText(bet.day)}, ${name}. `), outcome?.temp !== null && outcome?.temp !== undefined ? `You said ${degrees(bet.temp, 1)} and the airport read ${degrees(outcome.temp)}: off by ${degrees(Math.abs(bet.temp - outcome.temp), 1)}. The AI model was off by ${degrees(outcome.said.ai === null ? null : Math.abs(outcome.said.ai - outcome.temp), 1)}${middle === null ? '' : `, and the crowd of ${crowd!.n[n]} by ${degrees(Math.abs(middle - outcome.temp), 1)}`}.${rain}${bet.day === lasted && this.#today.last?.state === 'early' ? ' This is the early grade. The final one follows in two to four days.' : ''}`
         : bet.day <= lasted ? `You said ${degrees(bet.temp, 1)}. The airport sent no report for this hour, so nobody is graded.` : `You said ${degrees(bet.temp, 1)}. It is graded on ${dayText(bet.day + 1)}, from about ${GRADED}.`);
     };
     byId('mine-body').replaceChildren(html('ul', { class: 'bets' }, ...known.slice(0, 12).map(line)), ...(score ? [scores(score)] : []), html('p', { class: 'soft' }, 'This list is kept on your device only.'));

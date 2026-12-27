@@ -100,10 +100,10 @@ def versions(archive: Archive) -> dict[str, list[list]]:
     return out
 
 
-def missed(archive: Archive, now: datetime, first: date | None) -> list[dict]:
-    """Runs of the last 30 days that were never saved, saved too late to count as live, or saved with parts missing."""
+def missed(archive: Archive, now: datetime, first: date | None, days: int = 30) -> list[dict]:
+    """Runs of the last days that were never saved, saved too late to count as live, or saved with parts missing."""
     out, today = [], now.date()
-    for back in range(30, -1, -1):
+    for back in range(days, -1, -1):
         run = today - timedelta(days=back)
         if first is None or run < first or now - datetime(run.year, run.month, run.day, tzinfo=timezone.utc) < timedelta(hours=12):
             continue
@@ -116,6 +116,19 @@ def missed(archive: Archive, now: datetime, first: date | None) -> list[dict]:
                 or any(v is None for city in data["rain"]["ensemble"] for v in city):
             out.append({"run": str(run), "what": "parts missing"})
     return out
+
+
+def ledger(archive: Archive, now: datetime, since: date | None) -> dict | None:
+    """What the live record has cost since its first run that was saved in time. A forecast saved late is no part of it."""
+    if since is None:
+        return None
+    days, bets = (now.date() - since).days, 0
+    lost = [m["what"] for m in missed(archive, now, since, days)]
+    for day in archive.all("days"):
+        bets += sum((archive.read("days", day).get("crowd") or {"n": []})["n"])
+    spent = [row for day, row in archive.spent().items() if day >= str(since)]
+    runs, minutes, megabytes = (round(sum(column)) for column in zip(*spent)) if spent else (0, 0, 0)
+    return {"since": str(since), "days": days + 1, "missing": lost.count("missing"), "late": lost.count("late"), "runs": runs, "minutes": minutes, "megabytes": megabytes, "bets": bets, "dollars": 0}
 
 
 def status(archive: Archive, now: datetime, notes: list[str], faults: list[str]) -> dict:
@@ -136,12 +149,12 @@ def status(archive: Archive, now: datetime, notes: list[str], faults: list[str])
         graded = sum(newest["am"][n] is not None and newest["pm"][n] is not None for n in LIVE)
         if graded < ENOUGH_CITIES:
             notes.append(f"Only {graded} of the {len(LIVE)} live cities have both readings on {days[-1]}")
-    odd = strange(archive)
+    odd, since = strange(archive), next((r for r in runs if not archive.read("runs", r)["late"]), None)
     notes += [f"{o['name']} missed by {o['miss']} in the week to {o['week_to']}. Its usual range for the season is {o['usual'][0]} to {o['usual'][1]}" for o in odd]
     return {"v": 1, "updated": f"{now:%Y-%m-%dT%H:%M:%SZ}",
             "newest": {"run": str(last_run) if last_run else None, "run_hours": hours(last_run),
                        "graded": str(days[-1]) if days else ends.get("last_day"), "final": str(last_final) if last_final else None},
-            "live_since": next((str(r) for r in runs if not archive.read("runs", r)["late"]), None),
+            "live_since": str(since) if since else None, "ledger": ledger(archive, now, since),
             "missed": missed(archive, now, first), "versions": versions(archive), "strange": odd, "notes": notes, "faults": faults}
 
 

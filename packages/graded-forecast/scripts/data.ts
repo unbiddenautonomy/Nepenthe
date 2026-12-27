@@ -20,7 +20,7 @@ try {
     git('fetch', '-q', '--depth', '1', 'origin', BRANCH);
     execFileSync('tar', ['-x', '-C', spare], { input: git('archive', '--format=tar', 'FETCH_HEAD') });
   }
-  for (const name of ['today.json', 'league.json', 'columns.json', 'trees.json', 'models.json', 'forecast.json', 'map/ai-temperature.bin', 'city/delhi.bin']) {
+  for (const name of ['today.json', 'league.json', 'failures.json', 'status.json', 'columns.json', 'trees.json', 'models.json', 'forecast.json', 'map/ai-temperature.bin', 'city/delhi.bin']) {
     if (!existsSync(join(spare, name))) throw new Error(`${name} is not in the snapshot.`);
   }
   // All of it is there, so the old copy can go.

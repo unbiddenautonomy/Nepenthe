@@ -24,6 +24,7 @@ REPLAYED_FROM = date(2025, 6, 1)
 BLOCK, RESAMPLES = 20, 2000
 FEWEST_DAYS = 60                        # below this no interval is given, and no test is made
 FALSE_FINDS = 0.10                      # of the cities called different, the share that may be so by chance
+WORST = 10                              # misses of each forecaster, in the gallery of failures
 WET_MM = 1                              # a model says rain when it has this much
 CITY_PAIRS = (("physics", "ai"), ("ai", "ours"), ("running", "ours"))
 CURVES = ("usual", "ensemble", "ours", "trees")
@@ -205,6 +206,24 @@ def band_of(t: Table, given: np.ndarray, truth: np.ndarray, runs: np.ndarray) ->
     return out
 
 
+def failures(t: Table) -> dict:
+    """The ten evenings and mornings on which each forecaster missed by most, a day ahead by airport thermometers. Nobody picks
+    them. A row is the city, day and hour (1 for the evening), what was said, what the airport read, what ECMWF's own analysis
+    had, what the airport read at that hour a day before and a day after, and whether it reported rain. The last four are there
+    because the worst misses of all are now and then the thermometer's."""
+    temperature, _ = said(t)
+    miss, out = fair(np.abs(temperature - correct.at_target(t, t.truth)))[:, :, :, 0], {}
+    for period, runs in periods(t):
+        out[period] = {}
+        for name, a, says in zip(TEMPERATURE, miss, temperature[:, :, :, 0]):
+            a = np.where(runs[None, :, None] & ~np.isnan(a), a, -1)
+            rows = [tuple(map(int, np.unravel_index(i, a.shape))) for i in np.argsort(-a, axis=None, kind="stable")[:WORST]]
+            near = lambda n, d, s: None if d >= t.truth.shape[1] else t.truth[n, d, s]
+            out[period][name] = [[PLACES[n].id, str(t.day(r + 1)), s, *tidy([says[n, r, s], t.truth[n, r + 1, s], t.analysis[n, r + 1, s], near(n, r, s), near(n, r + 2, s), t.wet[n, r + 1]], 1)]
+                                 for n, r, s in rows if a[n, r, s] >= 0]
+    return out
+
+
 def crowd_of(loss: np.ndarray, names: tuple, places: int) -> dict:
     """The visitors' middle bet against every forecaster, on the city-days that all of them have. `loss` is [forecaster,
     place, run], and the crowd is the last. Each gap is the crowd's average less the other's, with its interval."""
@@ -226,11 +245,16 @@ def crowd(t: Table, temperature: np.ndarray, rain: np.ndarray) -> dict:
     return {"bets": int(np.nansum(t.bets[:, :, 0])), "temperature": crowd_of(evening[:, :, t.live], TEMPERATURE, 4), "rain": crowd_of(wet[:, :, t.live], RAIN, 5)}
 
 
+def periods(t: Table) -> tuple[tuple[str, np.ndarray], ...]:
+    """Which runs were replayed, and which were live."""
+    return ("replayed", ~t.live & (np.arange(t.runs) >= t.index(REPLAYED_FROM))), ("live", t.live)
+
+
 def league(t: Table) -> dict:
     """Everything the Board shows, for both periods, and the crowd's own small table."""
     temperature, rain = said(t)
-    first, out = t.index(REPLAYED_FROM), {"v": 1, "temperature": {}, "rain": {}, "band": {}}
-    for period, runs in (("replayed", ~t.live & (np.arange(t.runs) >= first)), ("live", t.live)):
+    out = {"v": 1, "temperature": {}, "rain": {}, "band": {}}
+    for period, runs in periods(t):
         out["temperature"][period] = {}
         for judge, truth in (("airport", t.truth), ("analysis", t.analysis)):
             happened = correct.at_target(t, truth)

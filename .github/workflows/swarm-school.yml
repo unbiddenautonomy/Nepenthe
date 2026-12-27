@@ -2,7 +2,7 @@ name: Swarm school
 # The room's own rules and tests. They run only when this room's files change, and are held under eight minutes.
 on:
   push:
-    paths: ["packages/swarm-school/**", "tools/swarm/**", "src/lib/messages.ts", "rooms/swarm-school.yaml", ".github/workflows/swarm-school.yml"]
+    paths: ["packages/swarm-school/**", "tools/swarm/**", "tools/contrast.ts", "src/lib/messages.ts", "rooms/swarm-school.yaml", ".github/workflows/swarm-school.yml"]
   workflow_dispatch:
 concurrency: { group: "swarm-school-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }

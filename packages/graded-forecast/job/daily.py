@@ -417,6 +417,9 @@ def main() -> int:
     log = run(archive, asked.site, world, asked.days)
     if asked.snapshot:
         part(log, "Keeping a snapshot of the page's files", lambda: keep_snapshot(archive, asked.site, asked.snapshot, world.now(), log))
+    if asked.push:
+        began, read = float(os.environ.get("BEGAN") or world.now().timestamp()), sum(h.bytes for h in (*world.hosts, world.noaa)) + wide.bytes_read
+        part(log, "Writing down what the job used", lambda: archive.spend(world.now().date(), (world.now().timestamp() - began) / 60, read / 1e6))
     for host in (*world.hosts, world.noaa):
         print(f"{host.name}: {host.reads} reads, {host.bytes / 1e6:.1f} MB, {host.refusals} refusals")
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):

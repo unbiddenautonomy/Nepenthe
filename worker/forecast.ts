@@ -6,7 +6,7 @@ export interface Store { get(name: string, kind: 'stream'): Promise<ReadableStre
 const LAYERS = ['temperature', 'east', 'north', 'rain'].flatMap((layer) => ['ai', 'physics'].map((model) => `map/${model}-${layer}.bin`));
 /** Nothing else can be asked for, so the store never answers for a name that somebody made up. */
 export const FILES: ReadonlySet<string> = new Set([
-  ...['status', 'today', 'league', 'night', 'columns', 'trees', 'models', 'forecast'].map((name) => `${name}.json`), ...LAYERS, ...places.map((p) => `city/${p.id}.bin`)]);
+  ...['status', 'today', 'league', 'failures', 'night', 'columns', 'trees', 'models', 'forecast'].map((name) => `${name}.json`), ...LAYERS, ...places.map((p) => `city/${p.id}.bin`)]);
 
 const PATH = '/api/forecast/file/';
 

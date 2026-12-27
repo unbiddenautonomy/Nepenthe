@@ -80,6 +80,7 @@ def read_part(host: sources.Host, day: date, part: Part) -> dict[tuple[str, str,
 
 
 _host: sources.Host | None = None
+bytes_read = 0           # by all the workers, for the Ledger
 
 
 def _start() -> None:
@@ -87,14 +88,18 @@ def _start() -> None:
     _host = sources.google(at_once=AT_ONCE // WORKERS, patience=120)
 
 
-def _work(task: tuple[date, Part]) -> dict:
-    return read_part(_host, *task)
+def _work(task: tuple[date, Part]) -> tuple[dict, int]:
+    before = _host.bytes
+    return read_part(_host, *task), _host.bytes - before
 
 
 def with_workers(day: date, wanted: list[Part]) -> list[dict]:
     """Every part, read side by side and opened on several processors, which is most of the work."""
+    global bytes_read
     with ProcessPoolExecutor(WORKERS, initializer=_start) as pool:
-        return list(pool.map(_work, [(day, p) for p in wanted]))
+        done = list(pool.map(_work, [(day, p) for p in wanted]))
+    bytes_read += sum(n for _, n in done)
+    return [got for got, _ in done]
 
 
 # --- From fields to what the page shows -----------------------------------------------------------------------------------

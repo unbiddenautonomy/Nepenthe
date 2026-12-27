@@ -1,9 +1,10 @@
 /**
  * Opens the built room the way a visitor does, with a few of one real night's files behind it. The first three visits bet
  * by mouse, by touch on a phone, and by keys alone. The fourth comes back two days after a bet and finds it graded. The
- * fifth goes through the league, the models and the bench. The last ones come when a file is missing, when nothing can be loaded, and when the newest run is too old.
+ * fifth goes through the league, the models and the bench, and the sixth through the four panels behind the room. The seventh reads
+ * every colour of text by day and by night. The last ones come when a file is missing, when nothing can be loaded, and when the newest run is too old.
  *   npm run build -w @nepenthe/graded-forecast && npm run acceptance -w @nepenthe/graded-forecast
- *   --shots <folder> keeps pictures of what it saw, and --visits mouse,touch,keys,graded,models,trouble picks what to run
+ *   --shots <folder> keeps pictures of what it saw, and --visits mouse,touch,keys,graded,models,panels,looks,trouble picks what to run
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -15,8 +16,10 @@ import { dayOf, textOf } from '../../packages/graded-forecast/core/days.ts';
 import type { League, Today } from '../../packages/graded-forecast/core/pack.ts';
 import type { Forecast } from '../../packages/graded-forecast/core/weather.ts';
 import places from '../../packages/graded-forecast/places.json' with { type: 'json' };
+import { contrast, MIN_TEXT } from '../../src/lib/paint.ts';
+import { words } from '../contrast.ts';
 
-const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'mouse,touch,keys,graded,models,trouble' } } });
+const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'mouse,touch,keys,graded,models,panels,looks,trouble' } } });
 if (shots) mkdirSync(shots, { recursive: true });
 const PATH = '/play/graded-forecast/', DATA = `${PATH}data/`, room = process.env['OUT_DIR'] ?? join(import.meta.dirname, '../../public', PATH), night = join(import.meta.dirname, '../../packages/graded-forecast/tests/fixture');
 const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2' };
@@ -241,6 +244,69 @@ const VISITS: Record<string, () => Promise<void>> = {
     say((await bench()).includes('Mumbai') && (await page.isVisible('#gate')), 'another city moves the whole page, and its forecast is closed again');
     await picture(page, 'laptop-4-models');
     say(!wrong.length, wrong.length ? wrong.join(' | ') : 'nothing went wrong');
+  },
+
+  async panels() {
+    const say = says('Behind the room'), { page, wrong } = await open({ viewport: { width: 1280, height: 900 } }, at(run, '21:30')), panel = (name: string) => page.innerText(name);
+    const league = JSON.parse(readFileSync(join(night, 'league.json'), 'utf8')) as League, table = league.temperature.replayed.airport;
+    const show = async (name: string) => { await page.click(`#${name}-open`); await page.waitForSelector('#panel .inside'); };
+    await show('card');
+    const card = await panel('#panel'), miss = (who: 'ours' | 'ai') => table.average[0]![table.forecasters.indexOf(who)]!.toFixed(2);
+    say(card.includes(`it misses by ${miss('ours')}°`) && card.includes(`the AI model by ${miss('ai')}°`) && card.includes('Not for'), `the Card has the league's own numbers: ${miss('ours')}° for ours and ${miss('ai')}° for the AI model`);
+    await show('board');
+    const cells = await page.$$eval('#panel .all tbody tr:not(.count-of) td', (all) => all.map((c) => parseFloat(c.firstChild!.textContent!)));
+    say(cells.length === 30 && table.average.every((of) => of!.every((x) => cells.includes(Number(x.toFixed(2))))), 'the Board has all thirty averages');
+    const first = await panel('#panel .worst li');
+    await page.selectOption('#panel select', 'ai');
+    say((await page.locator('#panel .worst li').count()) === 10 && (await panel('#panel .worst li')) !== first, `ten worst misses for each forecaster, the first of them ${first.split('\n')[0]}`);
+    await page.click('#panel button:text-is("Rain")'); say((await page.locator('#panel figure').count()) === 4, 'four forecasters show how honest their chances of rain are');
+    await page.click('#panel button:text-is("Live")'); say((await panel('.board')).includes('No live day has been graded yet'), 'the live record is a table of its own, and empty on its first day');
+    await show('trace');
+    const closed = await panel('#panel');
+    say(!(await page.locator('#votes').count()) && spoken().every((n) => !closed.includes(n)), 'the Trace stays closed before the bet');
+    await page.click('#panel .btn:text("Open its forecast")');
+    for (const place of ['Delhi', 'Mumbai']) {
+      await page.selectOption('#lab-city', { label: place });
+      if (await page.locator('#panel .btn:text("Open its forecast")').count()) await page.click('#panel .btn:text("Open its forecast")');
+      for (const hour of ['5:30 AM', '5:30 PM']) for (let ahead = 1; ahead <= 5; ahead++) {
+        await page.click(`#hour-of button:text-is("${hour}")`); await page.click(`#lead-of button:nth-child(${ahead})`);
+        if (!(await panel('#sum')).includes('It is the same forecast.')) say(false, `${place}, ${hour}, ${ahead} ahead: ${await panel('#sum')}`);
+      }
+    }
+    say(true, `the trees' votes come to what the job saved, in two cities, at both hours and for five days. ${await panel('#sum')}`);
+    await page.focus('#panel input[type=range]'); await page.keyboard.press('Home'); for (let n = 0; n < 3; n++) await page.keyboard.press('ArrowRight');
+    say((await panel('#panel .inside h3')).startsWith('Tree 3 asks') && (await page.locator('#panel .path li').count()) > 0, `any tree can be read: ${await panel('#panel .inside h3')}`);
+    await page.click('#panel .btn.fill'); await page.waitForTimeout(600); await page.click('#panel .btn.fill');
+    say(Number(await page.inputValue('#panel input[type=range]')) > 3, 'and they can be watched as they vote');
+    await page.click('#topic button:text-is("Rain")');
+    say((await panel('#sum')).includes('It is the same forecast.'), `for rain too. ${await panel('#sum')}`);
+    await show('ledger');
+    say((await panel('#panel')).includes('$0') && (await page.locator('#panel .mornings i').count()) === 30, 'the Ledger counts');
+    await page.click('#ledger-open'); say(!(await page.isVisible('#panel')), 'and a second press closes it');
+    say(!wrong.length, wrong.length ? wrong.join(' | ') : 'nothing went wrong');
+  },
+
+  async looks() {
+    const say = says('To the eye');
+    for (const [name, viewport] of [['a laptop', { width: 1280, height: 900 }], ['a phone', { width: 360, height: 740 }]] as const) {
+      const { page } = await open({ viewport, reducedMotion: 'reduce' }, at(run, '21:30')), low = { ratio: Infinity, says: '' }, faint = new Set<string>(), wide = new Set<string>();
+      let read = 0;
+      const look = async (where: string) => {
+        if ((await sideways(page)) > 0) wide.add(where);
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate((t) => { document.documentElement.dataset['theme'] = t; }, theme);
+          const { count, pairs } = await words(page);
+          read += count;
+          for (const { text, on, says } of pairs) { const ratio = contrast(text, on); if (ratio < MIN_TEXT) faint.add(`"${says}" ${text} on ${on}, ${theme}, ${ratio.toFixed(2)}`); if (ratio < low.ratio) Object.assign(low, { ratio, says: `"${says}", ${theme}` }); }
+        }
+      };
+      await arrive(page); await look('before the bet');
+      await page.click('text=Lock my bet'); await page.click('text=Play ten days in Delhi'); await page.waitForSelector('#past .thermometer'); await page.click('text=Lock it'); await look('after the bet');
+      for (const id of ['card', 'board', 'trace', 'ledger']) { await page.click(`#${id}-open`); await page.waitForSelector('#panel .inside'); await look(id); if (id === 'board') { await page.click('#panel button:text-is("Rain")'); await look('board, rain'); } await picture(page, `${name.split(' ')[1]!}-5-${id}`); }
+      say(!faint.size, faint.size ? `on ${name}, below ${MIN_TEXT} to 1: ${[...faint].slice(0, 12).join(' | ')}` : `on ${name}, ${read} pieces of text by day and by night all reach ${MIN_TEXT} to 1. The faintest is ${low.says} at ${low.ratio.toFixed(2)}`);
+      say(!wide.size, wide.size ? `on ${name}, the page is too wide: ${[...wide].join(', ')}` : `on ${name}, nothing runs off the side`);
+      await page.close();
+    }
   },
 
   async trouble() {

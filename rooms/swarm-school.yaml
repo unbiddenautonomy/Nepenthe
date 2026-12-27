@@ -24,8 +24,8 @@ back:
   monthly_cost_usd: 0
   tests: 60
   notes: >-
-    Every creature is worked out twice, once to learn and once to be watched, and both must score the same to the last bit.
-    The Board holds 720 recorded runs, 20 seeds to a line. It says that simple random search goes further than the method the room teaches with.
+    Each generation on screen is worked out twice, once to learn from and once to be watched, and both must score the same to the last bit.
+    Its Board holds 720 recorded runs, 20 for every result. They say that simple random search goes further than the method the room teaches with.
     The GPU program has been checked on a software GPU, and not yet on a range of real ones.
   flow:
     nodes:
@@ -33,6 +33,6 @@ back:
       - { id: brain, label: Brain, note: one small network }
       - { id: swarm, label: Swarm, note: noisy copies of it }
       - { id: world, label: World, note: 250 steps a second }
-      - { id: learner, label: Learner, note: moves the brain }
+      - { id: learner, label: Learner, note: keeps what worked }
       - { id: replay, label: Replay, note: at watching speed }
-    links: [[body, swarm], [brain, swarm], [swarm, world], [world, learner, scores], [world, replay]]
+    links: [[body, swarm], [brain, swarm], [swarm, world], [world, learner], [world, replay]]

@@ -144,9 +144,12 @@ def ask_live(codes: list[str], since: datetime, until: datetime | None = None, t
     raise Refused(f"The live airport service did not answer for {params['ids']}. The last answer was {why}")
 
 
-def live(places: list[Place], since: datetime, together: int = 4) -> dict[str, list[Report]]:
+def live(places: list[Place], since: datetime) -> dict[str, list[Report]]:
     """Every live city's reports since a moment. A city that sent none has an empty list."""
     asked = [p for p in places if p.live]
+    # An airport sends two reports an hour, and now and then one more. As many airports a call as fit under the limit.
+    expected = 2.2 * ((datetime.now(timezone.utc) - since) / timedelta(hours=1))
+    together = max(1, int(MOST // expected))
     rows = [row for i in range(0, len(asked), together) for row in ask_live([p.icao for p in asked[i:i + together]], since)]
     return {p.id: from_live([row for row in rows if row["icaoId"] == p.icao]) for p in asked}
 

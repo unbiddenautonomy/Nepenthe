@@ -14,7 +14,7 @@ on:
     # For trying the job before it is on main. This trigger goes away with the first merge.
     branches: [claude/project-thread-cik5lc]
     paths: ["packages/graded-forecast/job/*.py", "packages/graded-forecast/job/requirements.txt", ".github/workflows/forecast-job.yml"]
-concurrency: { group: forecast-job, cancel-in-progress: false }
+concurrency: { group: "forecast-job-${{ github.ref }}", cancel-in-progress: false }
 permissions: { contents: write }
 jobs:
   daily:

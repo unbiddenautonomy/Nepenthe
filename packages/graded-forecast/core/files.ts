@@ -1,6 +1,6 @@
 /**
  * Where the page gets its files: the site's store, which the daily job fills, or else the copy that was built into the site.
- * One file decides for all of them, so that the page never puts a new forecast beside an old league.
+ * The room's setting can ask for the copy at once. One file decides for all of them, so that the page never puts a new forecast beside an old league.
  */
 export type From = 'store' | 'copy';
 export const PLACES_TO_LOOK: Record<From, string> = { store: '/api/forecast/file/', /** Beside the page. */ copy: 'data/' };
@@ -15,8 +15,8 @@ export interface Files {
 
 type Get = (path: string) => Promise<Response>;
 
-export async function openFiles(get: Get = (path) => fetch(path)): Promise<Files> {
-  const there = await get(PLACES_TO_LOOK.store + DECIDES).then((r) => (r.ok && r.headers.get('content-type')?.includes('json') ? r : null), () => null);
+export async function openFiles(first: From = 'store', get: Get = (path) => fetch(path)): Promise<Files> {
+  const there = first === 'copy' ? null : await get(PLACES_TO_LOOK.store + DECIDES).then((r) => (r.ok && r.headers.get('content-type')?.includes('json') ? r : null), () => null);
   const from: From = there ? 'store' : 'copy';
   // What decided is not asked for twice.
   const kept = new Map<string, Promise<Response>>(there ? [[DECIDES, Promise.resolve(there)]] : []);

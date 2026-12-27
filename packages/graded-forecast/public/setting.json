@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "level": "live",
+  "bets": "on",
+  "open_on_truth": "airport",
+  "hide_until_bet": true,
+  "own_ai_run": "off"
+}

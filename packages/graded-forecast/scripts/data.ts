@@ -1,12 +1,14 @@
 /**
  * Puts the last snapshot of the page's files into the site: `node scripts/data.ts TO [FROM]`.
- * The daily job leaves one a week on the branch `forecast-site`. FROM is a folder to copy instead.
+ * The daily job leaves one a week on the branch `forecast-site`. FROM is a folder to copy instead. While the branch is not
+ * there, or is older than this page and lacks a file, the page gets the few files that the tests use, and it says so.
  */
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import type { Today } from '../core/pack.ts';
+import places from '../places.json' with { type: 'json' };
 
 const BRANCH = 'forecast-site', root = join(import.meta.dirname, '../../..');
 const [to, given] = process.argv.slice(2);
@@ -16,12 +18,19 @@ const git = (...words: string[]) => execFileSync('git', ['-C', root, ...words], 
 const spare = mkdtempSync(join(tmpdir(), 'forecast-'));
 try {
   if (given) cpSync(given, spare, { recursive: true });
-  else {
+  else if (git('ls-remote', '--heads', 'origin', BRANCH).length) {
     git('fetch', '-q', '--depth', '1', 'origin', BRANCH);
     execFileSync('tar', ['-x', '-C', spare], { input: git('archive', '--format=tar', 'FETCH_HEAD') });
   }
-  for (const name of ['today.json', 'league.json', 'failures.json', 'status.json', 'columns.json', 'trees.json', 'models.json', 'forecast.json', 'map/ai-temperature.bin', 'city/delhi.bin']) {
-    if (!existsSync(join(spare, name))) throw new Error(`${name} is not in the snapshot.`);
+  const lacks = ['today.json', 'league.json', 'failures.json', 'status.json', 'columns.json', 'trees.json', 'models.json', 'forecast.json', ...['ai', 'physics'].flatMap((model) => ['temperature', 'east', 'north', 'rain'].map((layer) => `map/${model}-${layer}.bin`)), ...places.map((p) => `city/${p.id}.bin`)].filter((name) => !existsSync(join(spare, name)));
+  if (lacks.length && given) throw new Error(`${given} lacks ${lacks.join(', ')}.`);
+  if (lacks.length) {
+    // The line that GitHub shows above a build.
+    console.log(`::warning::The branch ${BRANCH} lacks ${lacks.length} of the page's files, such as ${lacks[0]}. The page gets the sample that its tests use.`);
+    rmSync(spare, { recursive: true, force: true });
+    cpSync(join(import.meta.dirname, '../tests/fixture'), spare, { recursive: true });
+    const today = join(spare, 'today.json');
+    writeFileSync(today, JSON.stringify({ ...(JSON.parse(readFileSync(today, 'utf8')) as Today), sample: true } satisfies Today));
   }
   // All of it is there, so the old copy can go.
   rmSync(to, { recursive: true, force: true });

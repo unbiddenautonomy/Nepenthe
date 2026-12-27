@@ -191,7 +191,9 @@ export class WeatherMap {
 
   /** The chosen city's number first, and then the others' wherever there is room. */
   #showPins(): void {
-    const { colour, model, hour, city } = this.#look, names = this.#view.zoom > 1.6, taken: [number, number, number, number][] = [];
+    const { colour, model, hour, city } = this.#look, names = this.#view.zoom > 1.6;
+    // The scale and the button that leads back stand on the map too.
+    const taken: [number, number, number, number][] = [[this.#width - 172, 0, this.#width, 62], ...(this.#out.hidden ? [] : [[0, 0, 152, 62] as [number, number, number, number]])];
     for (const n of [...(city === null ? [] : [city]), ...this.#order.filter((n) => n !== city)]) {
       const p = this.#places[n]!, { button, name, value } = this.#pins[n]!, [x, y] = this.#place(p), of = (m: Model) => valueAt(this.#forecast, m, colour, n, hour), ai = model === 'physics' ? null : of('ai'), physics = model === 'ai' ? null : of('physics');
       const shown = model === 'gap' ? (ai === null || physics === null ? null : ai - physics) : (ai ?? physics), full = names || n === city;
@@ -201,7 +203,7 @@ export class WeatherMap {
       button.hidden = x < -20 || y < -20 || x > this.#width + 20 || y > this.#height + 20;
       button.setAttribute('aria-pressed', String(n === city));
       const wide = (full ? p.name.length * 7.6 + 8 : 0) + value.textContent!.length * 8.6 + 22, flip = x + wide + 12 > this.#width, box: [number, number, number, number] = flip ? [x - wide - 10, y - 15, x, y + 15] : [x, y - 15, x + wide + 10, y + 15];
-      const crowded = n !== city && (box[0] < 2 || (y < 64 && x > this.#width - 190) || (!this.#out.hidden && y < 70 && x < 150) || taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]));
+      const crowded = n !== city && (box[0] < 2 || taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]));
       button.classList.toggle('left', flip);
       button.classList.toggle('bare', crowded);
       taken.push(crowded ? [x - 6, y - 6, x + 6, y + 6] : box);

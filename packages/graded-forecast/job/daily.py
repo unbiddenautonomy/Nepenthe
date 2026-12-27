@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pyarrow.parquet as parquet
 
-from . import airports, correct, grib, monthly, pack, sources, table, watch, wide
+from . import airports, correct, grib, monthly, pack, sources, store, table, watch, wide
 from .airports import Outcome
 from .archive import Archive
 from .places import PLACES
@@ -417,6 +417,8 @@ def main() -> int:
     log = run(archive, asked.site, world, asked.days)
     if asked.snapshot:
         part(log, "Keeping a snapshot of the page's files", lambda: keep_snapshot(archive, asked.site, asked.snapshot, world.now(), log))
+    if there := store.from_environment():
+        part(log, "Filling the site's store", lambda: log.say("done", store.fill(there, archive, asked.site)))
     if asked.push:
         began, read = float(os.environ.get("BEGAN") or world.now().timestamp()), sum(h.bytes for h in (*world.hosts, world.noaa)) + wide.bytes_read
         part(log, "Writing down what the job used", lambda: archive.spend(world.now().date(), (world.now().timestamp() - began) / 60, read / 1e6))

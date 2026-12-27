@@ -18,6 +18,8 @@ export interface Place { id: string; name: string; lat: number; lon: number; rai
 type Said = Record<Name | 'half', Maybe[][]> & { recent?: Record<string, Maybe[][]> };
 export interface Today {
   v: 1; made_at: string; run: string; saved_at: string | null; late: boolean | null; models: string | null;
+  /** The site was built with the few files that the tests use, because it had no others. */
+  sample?: true;
   am: Said; pm: Said; rain: Record<RainName | 'physics_mm' | 'ai_mm', Maybe[][]>;
   /** The last graded day: the morning's thirty readings and the evening's, and what was said of them the day before. */
   last?: { day: string; state: 'early' | 'final'; airport: [Maybe[], Maybe[]]; analysis: [Maybe[], Maybe[]]; rain: Maybe[]; said: Record<Name, [Maybe[], Maybe[]]>; said_rain: Record<RainName, Maybe[]>; crowd?: Crowd | null };

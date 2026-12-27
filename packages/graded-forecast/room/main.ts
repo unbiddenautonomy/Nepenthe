@@ -1,9 +1,10 @@
 /** The room: a map and a city's forecast that share one time, a bet on tomorrow, ten old days, and the visitor's own record. */
+import type { ToProject } from '../../../src/lib/messages.ts';
 import placesFile from '../places.json' with { type: 'json' };
 import { lastOutcome, outcomeOf, spoken, tally, type Bet, type Outcome } from '../core/bets.ts';
-import { cityOfDay, closesAt, dayOf, indiaDay, openDay } from '../core/days.ts';
+import { cityOfDay, closesAt, dayOf, indiaDay, openDay, textOf } from '../core/days.ts';
 import { openFiles, type Files } from '../core/files.ts';
-import { headline, readCity, type City, type Columns, type League, type Place, type Today } from '../core/pack.ts';
+import { headline, readCity, type City, type Columns, type Judge, type League, type Place, type Today } from '../core/pack.ts';
 import { HOUR, hourAt, LAST, readLayer, startOf, wettest, widest, type Forecast, type Model } from '../core/weather.ts';
 import { Charts, type Ours } from './charts.ts';
 import { allBets, betOn, hasSeen, keepBet, sawForecast } from './keep.ts';
@@ -14,10 +15,15 @@ import { WeatherMap, type Colour } from './map.ts';
 import { Panels } from './panels.ts';
 import { PastDays } from './past.ts';
 import { scores } from './scores.ts';
+import { fetchSetting, type Setting } from './setting.ts';
+import { closest, joined, type Tell } from './site.ts';
 import { Thermometer } from './thermometer.ts';
 import { dayText, degrees, moment, NAMES, percent } from './words.ts';
 
-const places: readonly Place[] = placesFile, still = matchMedia('(prefers-reduced-motion: reduce)');
+const places: readonly Place[] = placesFile, still = matchMedia('(prefers-reduced-motion: reduce)'), root = document.documentElement;
+/** The site passes on that the visitor asked for less motion. */
+let calm = false;
+const quiet = (): boolean => calm || still.matches;
 /** On the builder's own machine the time can be set, so that a test can come back the next day. */
 const set = ['localhost', '127.0.0.1'].includes(location.hostname) ? new URLSearchParams(location.search).get('now') : null, began = Date.now();
 const now = (): number => (set ? Date.parse(set) + Date.now() - began : Date.now());
@@ -26,20 +32,30 @@ const STALE = 36 * HOUR, EVENING = 12;
 const GRADED = '7 AM';
 
 async function open(): Promise<void> {
-  const files = await openFiles(), [today, forecast] = await Promise.all([files.json<Today>('today.json'), files.json<Forecast>('forecast.json')]);
-  new Room(files, today, forecast);
+  // The site greets the room as soon as the page has loaded. Its look is taken up at once, and the rest waits until the room is ready.
+  const waiting: ToProject[] = [];
+  let room: Room | null = null;
+  const tell = joined((message) => {
+    if (message.type === 'hello') { calm = message.reducedMotion; root.dataset['theme'] = message.theme; } else if (room) room.obey(message); else waiting.push(message);
+  });
+  addEventListener('storage', ({ key, newValue }) => { if ((key === 'theme' || key === 'accent') && newValue) root.dataset[key] = newValue; });
+  const setting = await fetchSetting(), files = await openFiles(setting.level === 'recorded' ? 'copy' : 'store'), [today, forecast] = await Promise.all([files.json<Today>('today.json'), files.json<Forecast>('forecast.json')]);
+  room = new Room(files, today, forecast, setting, tell);
+  waiting.forEach((message) => { room!.obey(message); });
 }
 
 class Room {
   readonly #files: Files; readonly #today: Today; readonly #forecast: Forecast; readonly #map: WeatherMap; readonly #charts: Charts; readonly #past: PastDays; readonly #histories = new Map<string, Promise<City>>();
+  readonly #setting: Setting; readonly #tell: Tell; #judge: Judge; #resting = false;
   #league: League | null = null; #lab: Lab | null = null; #panels: Panels | null = null; #city: number; #hour: number; #days = 5; #playing = false; #last = 0;
 
-  constructor(files: Files, today: Today, forecast: Forecast) {
+  constructor(files: Files, today: Today, forecast: Forecast, setting: Setting, tell: Tell) {
+    this.#setting = setting; this.#tell = tell; this.#judge = setting.judge;
     this.#files = files; this.#today = today; this.#forecast = forecast;
     const asked = places.findIndex((p) => p.id === new URLSearchParams(location.search).get('city'));
     this.#city = asked < 0 ? cityOfDay(openDay(now()), places.length) : asked;
     this.#hour = Math.round(hourAt(forecast, now()));
-    this.#map = new WeatherMap(byId('map'), { places, forecast, still: () => still.matches, open: (n) => { this.#open(n); this.#map.near(n); }, layer: async (model, layer) => readLayer(forecast, await files.bytes(`map/${model}-${layer}.bin`)) });
+    this.#map = new WeatherMap(byId('map'), { places, forecast, still: quiet, open: this.#visit, layer: async (model, layer) => readLayer(forecast, await files.bytes(`map/${model}-${layer}.bin`)) });
     this.#charts = new Charts(byId('strips'), forecast, (hour) => { this.#stop(); this.#at(hour); });
     this.#past = new PastDays(byId('past-body'), this.#place, (id) => this.#history(id), Math.random);
 
@@ -48,11 +64,11 @@ class Room {
     choice<number>(byId('ahead'), [2, 5, 10, 15].map((d) => [d, `${d} days`] as const), this.#days, (days) => { this.#days = days; const [from, to] = this.#window(); if (this.#hour < from || this.#hour > to) this.#at(from); this.#showForecast(); });
     const pick = byId<HTMLSelectElement>('pick'), hour = byId<HTMLInputElement>('hour');
     pick.append(...places.map((p, n) => [p.name, n] as const).sort(([a], [b]) => a.localeCompare(b)).map(([name, n]) => html('option', { value: n }, name)));
-    pick.addEventListener('change', () => { this.#open(Number(pick.value)); this.#map.near(this.#city); });
+    pick.addEventListener('change', () => { this.#visit(Number(pick.value)); });
     hour.addEventListener('input', () => { this.#stop(); this.#at(Number(hour.value), true); });
     byId('play').addEventListener('click', () => { if (this.#playing) this.#stop(); else { this.#playing = true; say(byId('play'), 'Pause'); if (this.#hour >= LAST - 1) this.#at(this.#now()); } });
-    byId('go').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); const city = byId('city'); city.focus({ preventScroll: true }); city.scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' }); });
-    new MutationObserver(() => { this.#map.recolour(); this.#lab?.recolour(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    byId('go').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); const city = byId('city'); city.focus({ preventScroll: true }); city.scrollIntoView({ behavior: quiet() ? 'auto' : 'smooth' }); });
+    new MutationObserver(() => { this.#map.recolour(); this.#lab?.recolour(); }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
     this.#welcome();
     this.#open(this.#city);
@@ -62,16 +78,28 @@ class Room {
     void files.json<League>('league.json').then((grades) => {
       this.#league = grades;
       this.#trust();
-      this.#lab = new Lab({ files, today, grades, places, city: this.#city, now, still: () => still.matches, history: (id) => this.#history(id), open: (n) => { this.#open(n); this.#map.near(n); }, may: (n) => this.#may(n), see: (n) => { sawForecast(openDay(now()), places[n]!.id); this.#open(n); }, moved: () => { this.#panels?.moved(); } });
+      this.#lab = new Lab({ files, today, grades, places, city: this.#city, judge: this.#judge, now, still: quiet, history: (id) => this.#history(id), open: this.#visit, may: (n) => this.#may(n), see: (n) => { sawForecast(openDay(now()), places[n]!.id); this.#open(n); }, moved: () => { this.#panels?.moved(); } });
       const lab = this.#lab;
-      this.#panels = new Panels({ files, today, grades, places, still: () => still.matches, scene: () => lab.scene(), see: (n) => { sawForecast(openDay(now()), places[n]!.id); this.#open(n); }, models: () => lab.models() });
+      byId('crowd').hidden = !this.#setting.crowd;
+      this.#panels = new Panels({ files, today, grades, places, still: quiet, scene: () => lab.scene(), see: (n) => { sawForecast(openDay(now()), places[n]!.id); this.#open(n); }, models: () => lab.models() });
     }).catch((error: unknown) => { console.warn('The league could not be shown.', error); });
     void this.#record();
-    void sendBets(now());
-    document.documentElement.dataset['ready'] = '';
+    this.#send();
+    root.dataset['ready'] = '';
+  }
+
+  /** What the site may ask for. */
+  obey(message: ToProject): void {
+    if (message.type === 'pause') this.#resting = true;
+    if (message.type === 'resume' && this.#resting) { this.#resting = false; requestAnimationFrame((time) => { this.#last = time; this.#tick(time); }); }
+    if (message.type !== 'control') return;
+    const { name, value } = message, city = places.findIndex((p) => p.id === value);
+    if (name === 'city' && city >= 0) this.#visit(city);
+    if (name === 'truth' && (value === 'airport' || value === 'analysis')) { this.#judge = value; this.#lab?.setJudge(value); }
   }
 
   get #place(): Place { return places[this.#city]!; }
+  readonly #visit = (n: number): void => { this.#open(n); this.#map.near(n); };
   readonly #now = (): number => hourAt(this.#forecast, now());
   #window(): [number, number] { const from = Math.max(0, Math.min(this.#now(), LAST - this.#days * 24)); return [from, from + this.#days * 24]; }
   #history(id: string): Promise<City> {
@@ -83,24 +111,26 @@ class Room {
 
   /** Who was right on the last graded evening, in the city that opens. */
   #welcome(): void {
-    const last = lastOutcome(this.#today, this.#city), old = now() - Date.parse(this.#today.saved_at ?? this.#forecast.run) > STALE;
+    const last = lastOutcome(this.#today, this.#city), saved = Date.parse(this.#today.saved_at ?? this.#today.made_at), recorded = this.#setting.level === 'recorded', old = now() - Date.parse(this.#today.saved_at ?? this.#forecast.run) > STALE;
     if (last?.temp !== null && last?.temp !== undefined && last.said.ai !== null && last.said.physics !== null) {
       const when = last.day === indiaDay(now()) - 1 ? 'Yesterday' : `On ${dayText(last.day)}`;
       say(byId('lead'), `${when} at 5:30 PM, ${this.#place.name} airport read ${degrees(last.temp)}. The AI model had said ${degrees(last.said.ai, 1)}, and the physics model ${degrees(last.said.physics, 1)}. What will tomorrow bring?`);
     }
-    byId('notice').hidden = !old;
-    if (old) say(byId('notice'), `Last updated on ${moment(Date.parse(this.#today.saved_at ?? this.#today.made_at))}. Newer forecasts have not arrived yet.`);
+    byId('notice').hidden = !old && !recorded && !this.#today.sample;
+    say(byId('notice'), this.#today.sample ? `A small sample from ${moment(saved)}, kept for tests. Only Delhi and Mumbai have their old days here.` : recorded ? `Recorded on ${moment(saved)}. New forecasts are switched off for now.` : `Last updated on ${moment(saved)}. Newer forecasts have not arrived yet.`);
   }
 
   #open(n: number): void {
     this.#city = n;
     byId<HTMLSelectElement>('pick').value = String(n);
-    say(byId('go'), betOn(openDay(now()), this.#place.id) || hasSeen(openDay(now()), this.#place.id) ? `${this.#place.name}’s forecast` : `Bet on ${this.#place.name}`);
+    say(byId('go'), betOn(openDay(now()), this.#place.id) || this.#seen(openDay(now())) ? `${this.#place.name}’s forecast` : `Bet on ${this.#place.name}`);
     this.#map.set({ city: n });
     this.#past.move(this.#place);
     this.#showBet();
     this.#lab?.move(n);
     this.#trust();
+    const last = lastOutcome(this.#today, n), best = last && closest(last);
+    if (best) { this.#tell('closest', best); this.#tell('reading', last.temp!); }
   }
 
   #at(hour: number, typed = false): void {
@@ -123,20 +153,24 @@ class Room {
     this.#last = time;
     if (this.#playing) this.#at(this.#hour >= LAST ? this.#now() : this.#hour + (Math.min(60, passed) / 1000) * 7);
     this.#map.frame(passed);
-    requestAnimationFrame(this.#tick);
+    if (!this.#resting) requestAnimationFrame(this.#tick);
   };
 
+  /** Whether the visitor has the forecast of a day, in the city that is open, or may have it without asking. */
+  #seen(day: number): boolean { return !this.#setting.hide || hasSeen(day, this.#place.id); }
+  #send(): void { if (this.#setting.crowd) void sendBets(now()); }
+
   /** Whether what is said of a city's tomorrow may be on screen. With no bet to place there is nothing to keep back. */
-  #may(n: number): boolean { const day = openDay(now()), id = places[n]!.id; return hasSeen(day, id) || !!betOn(day, id) || !spoken(this.#today, n, now()); }
+  #may(n: number): boolean { const day = openDay(now()), id = places[n]!.id; return !this.#setting.hide || hasSeen(day, id) || !!betOn(day, id) || !spoken(this.#today, n, now()); }
 
   // --- The bet on tomorrow -----------------------------------------------------------------------------------------------
   #showBet(): void {
     const day = openDay(now()), place = this.#place, bet = betOn(day, place.id), said = spoken(this.#today, this.#city, now()), at = byId('bet');
-    byId('look').hidden = !bet && !!said && !hasSeen(day, place.id);
+    byId('look').hidden = !bet && !!said && !this.#seen(day);
     if (!byId('look').hidden) { sawForecast(day, place.id); this.#showForecast(); }
     if (!said) { at.replaceChildren(html('p', { class: 'soft' }, 'The newest forecast here is too old to bet against. The old days below still work.')); return; }
     if (bet) { this.#showLocked(bet); return; }
-    if (hasSeen(day, place.id)) {
+    if (this.#seen(day)) {
       const more = html('button', { type: 'button', class: 'btn' }, `Bet on ${place.name} tomorrow`);
       more.addEventListener('click', () => { this.#ask(true); });
       at.replaceChildren(html('div', { class: 'row' }, more));
@@ -157,14 +191,15 @@ class Room {
       meter.root,
       ...(place.rain ? [html('div', { class: 'rain-bet' }, html('label', { for: 'chance' }, 'How likely is rain?'), told, chance)] : []),
       html('div', { class: 'row' }, lock, ...(saw ? [] : [skip])),
-      html('p', { class: 'soft' }, saw ? 'You have seen the forecast, so this bet counts for you and not for the crowd.' : 'Your bet joins the crowd’s, with a random number and nothing about you.'));
+      html('p', { class: 'soft' }, !this.#setting.crowd ? 'Your bet stays on this device.' : saw ? 'You have seen the forecast, so this bet counts for you and not for the crowd.' : 'Your bet joins the crowd’s, with a random number and nothing about you.'));
     skip.addEventListener('click', () => { sawForecast(day, place.id); this.#showBet(); this.#lab?.move(city); });
     lock.addEventListener('click', () => {
       // Midnight may have passed while the page stood open.
       if (openDay(now()) !== day) { this.#showBet(); return; }
-      const bet: Bet = { day, city: place.id, temp: meter.temp, rain: place.rain ? Number(chance.value) / 100 : null, saw: saw || hasSeen(day, place.id) };
+      const bet: Bet = { day, city: place.id, temp: meter.temp, rain: place.rain ? Number(chance.value) / 100 : null, saw: saw || this.#seen(day) };
       keepBet(bet);
-      void sendBets(now());
+      this.#send();
+      this.#tell('bet', textOf(day));
       this.#showBet();
       this.#lab?.move(city);
       byId('bet').querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });

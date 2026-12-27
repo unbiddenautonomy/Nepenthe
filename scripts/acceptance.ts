@@ -212,6 +212,25 @@ try {
       await p.locator('[data-power]').click();
       assert.equal(await p.locator('iframe').count(), 0);
     }),
+    check('Graded forecast opens on a graded evening, tells the site who was closest, does what the site asks, rests, and closes', {}, async (p) => {
+      await p.goto('/p/graded-forecast');
+      await p.evaluate(() => { const told: Record<string, unknown[]> = {}; Object.assign(window, { told }); document.addEventListener('project', (e) => { const m = (e as CustomEvent).detail; (told[m.name ?? m.type] ??= []).push(m.value); }); });
+      await p.locator('[data-power]').click();
+      const f = p.frameLocator('iframe'), told = () => p.evaluate(() => (window as unknown as { told: Record<string, unknown[]> }).told);
+      const ask = (m: object) => p.evaluate((message) => document.querySelector('iframe')!.contentWindow!.postMessage({ v: 1, ...message }, location.origin), m);
+      await f.locator('html[data-ready]').waitFor();
+      await p.waitForFunction(() => 'reading' in (window as unknown as { told: object }).told);
+      const first = await told();
+      assert.ok(['ai', 'physics', 'ours'].includes(String(first.closest![0])) && typeof first.reading![0] === 'number', JSON.stringify(first));
+      assert.equal(await f.locator('html').getAttribute('data-theme'), await p.evaluate(() => document.documentElement.dataset.theme), 'it wears what the site wears');
+      await ask({ type: 'control', name: 'city', value: 'mumbai' }); await f.locator('[data-city=mumbai][aria-pressed=true]').waitFor();
+      await ask({ type: 'control', name: 'truth', value: 'analysis' }); await f.locator('#rank').getByText('by ECMWF’s own analysis').waitFor();
+      await f.locator('#play').click(); await ask({ type: 'pause' }); await p.waitForTimeout(300);
+      const at = await f.locator('#when').innerText(); await p.waitForTimeout(1200); assert.equal(await f.locator('#when').innerText(), at, 'it rests while the site asks for it');
+      await ask({ type: 'resume' }); await f.locator('#when').getByText(at, { exact: true }).waitFor({ state: 'detached' });
+      await p.locator('[data-power]').click();
+      assert.equal(await p.locator('iframe').count(), 0);
+    }),
     check('Rangrez: a guest joins inside the frame, reloads, and still holds the seat', {}, async (p) => {
       const open = async () => { await p.goto('/p/rangrez'); await p.locator('[data-power]').focus(); await p.keyboard.press('Enter'); return p.frameLocator('iframe'); };
       let f = await open();
@@ -309,7 +328,7 @@ try {
       const home = await (await get('/')).text();
       assert.equal(JSON.parse(home.match(/<script type="application\/ld\+json">([^<]+)/)![1]!).name, words.name);
       for (const u of ['/sent', '/not-a-page']) assert.match(await (await get(u)).text(), /<meta name="robots" content="noindex"/);
-      for (const u of ['/play/slipstream/', '/play/swarm-school/', '/test/messages']) assert.equal((await get(u)).headers()['x-robots-tag'], 'noindex', u);
+      for (const u of ['/play/slipstream/', '/play/swarm-school/', '/play/graded-forecast/', '/test/messages']) assert.equal((await get(u)).headers()['x-robots-tag'], 'noindex', u);
     }),
     check('no page shows the House switch while its flag is off', {}, async (p) => {
       for (const u of pages) { await p.goto(u); assert.equal(await p.locator('a[href^="/house"]').count(), 0); }

@@ -14,7 +14,7 @@ import { Swarm } from './swarm.ts';
 import { dayText } from './words.ts';
 
 export interface Around {
-  files: Files; today: Today; grades: Grades; places: readonly Place[]; city: number; now: () => number; still: () => boolean; history: (id: string) => Promise<City>;
+  files: Files; today: Today; grades: Grades; places: readonly Place[]; city: number; judge: Judge; now: () => number; still: () => boolean; history: (id: string) => Promise<City>;
   /** Opens a city everywhere on the page. */
   open: (city: number) => void;
   /** Whether a city's forecast may be on screen: the visitor has bet on it, or has asked to see it. */
@@ -24,12 +24,12 @@ export interface Around {
 }
 
 export class Lab {
-  readonly #o: Around; readonly #league: League; readonly #explorer: Explorer; readonly #swarm = new Swarm(byId<HTMLCanvasElement>('swarm')); readonly #bench = new CorrectionBench(); readonly #everywhere: (where: 'all' | 'one') => void; readonly #days: (lead: number) => void;
+  readonly #o: Around; readonly #league: League; readonly #explorer: Explorer; readonly #swarm = new Swarm(byId<HTMLCanvasElement>('swarm')); readonly #bench = new CorrectionBench(); readonly #everywhere: (where: 'all' | 'one') => void; readonly #days: (lead: number) => void; readonly #judges: (judge: Judge) => void;
   #files: { models: Models; trees: Trees } | null = null; #reading: Promise<{ models: Models; trees: Trees }> | null = null; #inputs: readonly number[] | null = null; #inView = false;
-  #topic: Topic = 'temperature'; #lead: number; #judge: Judge = 'airport'; #all = true; #evening = true; #name: Any = 'ours'; #city: number;
+  #topic: Topic = 'temperature'; #lead: number; #judge: Judge; #all = true; #evening = true; #name: Any = 'ours'; #city: number;
 
   constructor(o: Around) {
-    this.#o = o; this.#city = o.city;
+    this.#o = o; this.#city = o.city; this.#judge = o.judge;
     // It opens on the evening that can be bet on.
     const ahead = openDay(o.now()) - dayOf(o.today.run);
     this.#lead = ahead >= 1 && ahead <= 5 ? ahead : 1;
@@ -37,7 +37,7 @@ export class Lab {
     this.#explorer = new Explorer({ places: o.places, today: o.today, league: o.grades, see: () => { o.see(this.#city); byId('model-name').focus({ preventScroll: true }); }, changed: (inputs) => { this.#inputs = inputs; this.#drawSwarm(); } });
     choice<Topic>(byId('topic'), [['temperature', 'Temperature'], ['rain', 'Rain']], this.#topic, (topic) => { this.#topic = topic; if (!SHORT[topic][this.#name] || topic === 'rain') this.#name = 'ours'; this.#show(); });
     this.#days = choice<number>(byId('lead-of'), ALL_LEADS.map((l) => [l, dayText(dayOf(o.today.run) + l).replace(/ \w+$/, '')] as const), this.#lead, (lead) => { this.#lead = lead; this.#show(); });
-    choice<Judge>(byId('judge'), [['airport', 'Airport thermometers'], ['analysis', 'ECMWF’s analysis']], this.#judge, (judge) => { this.#judge = judge; this.#show(); });
+    this.#judges = choice<Judge>(byId('judge'), [['airport', 'Airport thermometers'], ['analysis', 'ECMWF’s analysis']], this.#judge, (judge) => { this.#judge = judge; this.#show(); });
     this.#everywhere = choice<'all' | 'one'>(byId('where-of'), [['all', 'All cities'], ['one', o.places[o.city]!.name]], 'all', (where) => { this.#all = where === 'all'; this.#show(); });
     choice<number>(byId('hour-of'), [[0, '5:30 AM'], [1, '5:30 PM']], 1, (hour) => { this.#evening = hour === 1; this.#show(); });
     const pick = byId<HTMLSelectElement>('lab-city');
@@ -57,6 +57,8 @@ export class Lab {
     this.#everywhere(this.#all ? 'all' : 'one'); this.#days(this.#lead);
     this.#show();
   }
+
+  setJudge(judge: Judge): void { this.#judge = judge; this.#judges(judge); this.#show(); }
 
   /** Draws the plot again, after the theme has changed. */
   recolour(): void { this.#swarm.draw(); }

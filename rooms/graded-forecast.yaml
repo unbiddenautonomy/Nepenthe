@@ -1,0 +1,42 @@
+id: graded-forecast
+title: Graded forecast
+plain: Bet on tomorrow's weather against two ECMWF models
+about: A map of India's weather, fifteen days ahead. Bet on a city, and see who gets it right.
+room: Lab
+floor: lab
+theme: ai
+skills: [Machine learning, Data analytics]
+size: m
+status: live
+level: 3
+way: native
+package: packages/graded-forecast
+entry: /play/graded-forecast/
+poster: graded-forecast.webp
+loop: graded-forecast.mp4
+paint: [racing-blue, vermilion]
+face: [100, 500]
+try: Bet on tomorrow, then change the judge.
+why: Every forecast is saved before the weather happens, and its misses stay on the page.
+client_line: A model you can open up, with a public record of every time it was wrong.
+signals: [closest, bet, reading]
+controls: [city, truth]
+back:
+  runs_on: Free automation each day, and your browser
+  monthly_cost_usd: 0
+  proof: Any average can be worked out again in your browser, and has to match
+  notes: >-
+    Three times a day a job saves what Europe's weather centre says about thirty Indian cities, and grades yesterday.
+    Our own correction is 400 small trees, and the page shows what moved each of its forecasts.
+    A forecast is never edited once it is saved. Until the live record holds 60 days, the league shows replays of the
+    past, and says so.
+  flow:
+    nodes:
+      - { id: models, label: Two models, note: physics and AI }
+      - { id: job, label: Daily job, note: three runs a day }
+      - { id: archive, label: Archive, note: never edited }
+      - { id: airports, label: Airports, note: what they read }
+      - { id: trees, label: Our trees, note: refitted monthly }
+      - { id: page, label: Your browser, note: does the sums again }
+      - { id: crowd, label: The crowd, note: "visitors' bets" }
+    links: [[models, job], [airports, job], [job, archive], [archive, trees], [trees, job], [archive, page], [page, crowd], [crowd, job]]

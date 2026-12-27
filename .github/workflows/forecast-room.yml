@@ -2,7 +2,7 @@ name: Graded forecast
 # The room's own tests. They run only when its files change.
 on:
   push:
-    paths: ["packages/graded-forecast/**", "tools/forecast/**", "tools/contrast.ts", ".github/workflows/forecast-room.yml"]
+    paths: ["packages/graded-forecast/**", "tools/forecast/**", "tools/contrast.ts", "rooms/graded-forecast.yaml", "src/lib/messages.ts", ".github/workflows/forecast-room.yml"]
   workflow_dispatch:
 concurrency: { group: "forecast-room-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }

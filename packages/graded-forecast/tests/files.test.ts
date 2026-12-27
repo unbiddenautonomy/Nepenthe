@@ -20,7 +20,7 @@ function site(store: Record<string, unknown> | 'broken', copy: Record<string, un
 const copy = { 'today.json': { run: 'old' }, 'league.json': { n: 1 }, 'city/delhi.bin': new Uint8Array(gzipSync(new Uint8Array([1, 2, 3, 250]))) };
 
 test('the store is used when the job has filled it, and the first file is not asked for twice', async () => {
-  const { get, asked } = site({ ...copy, 'today.json': { run: 'new' } }, copy), files = await openFiles(get);
+  const { get, asked } = site({ ...copy, 'today.json': { run: 'new' } }, copy), files = await openFiles('store', get);
   assert.equal(files.from, 'store');
   assert.deepEqual(await files.json('today.json'), { run: 'new' });
   assert.deepEqual([...new Uint8Array(await files.bytes('city/delhi.bin'))], [1, 2, 3, 250]);
@@ -30,20 +30,26 @@ test('the store is used when the job has filled it, and the first file is not as
 
 test('with the store empty or out of reach, everything comes from the copy', async () => {
   for (const store of [{}, 'broken', { 'league.json': { n: 2 } }] as const) {
-    const files = await openFiles(site(store, copy).get);
+    const files = await openFiles('store', site(store, copy).get);
     assert.equal(files.from, 'copy');
     assert.deepEqual([await files.json('today.json'), await files.json('league.json')], [{ run: 'old' }, { n: 1 }]);
     assert.deepEqual([...new Uint8Array(await files.bytes('city/delhi.bin'))], [1, 2, 3, 250]);
   }
 });
 
+test('a room that is set to its copy never asks for the store', async () => {
+  const { get, asked } = site({ 'today.json': { run: 'new' } }, copy), files = await openFiles('copy', get);
+  assert.deepEqual([files.from, await files.json('today.json')], ['copy', { run: 'old' }]);
+  assert.ok(asked.every((p) => !p.startsWith(PLACES_TO_LOOK.store)));
+});
+
 test('a page that answers for a missing route is not taken for the store', async () => {
   const { get } = site({}, copy);
-  const files = await openFiles(async (path) => (path.startsWith(PLACES_TO_LOOK.store) ? new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } }) : get(path)));
+  const files = await openFiles('store', async (path) => (path.startsWith(PLACES_TO_LOOK.store) ? new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } }) : get(path)));
   assert.equal(files.from, 'copy');
 });
 
 test('a file that is missing says so, and is never taken from the other place', async () => {
-  const files = await openFiles(site({ 'today.json': { run: 'new' } }, copy).get);
+  const files = await openFiles('store', site({ 'today.json': { run: 'new' } }, copy).get);
   await assert.rejects(files.json('league.json'), /league\.json could not be loaded/);
 });

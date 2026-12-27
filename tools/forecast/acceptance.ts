@@ -2,9 +2,10 @@
  * Opens the built room the way a visitor does, with a few of one real night's files behind it. The first three visits bet
  * by mouse, by touch on a phone, and by keys alone. The fourth comes back two days after a bet and finds it graded. The
  * fifth goes through the league, the models and the bench, and the sixth through the four panels behind the room. The seventh reads
- * every colour of text by day and by night. The last ones come when a file is missing, when nothing can be loaded, and when the newest run is too old.
+ * every colour of text by day and by night. The eighth opens the room inside the site's window, and the ninth with other
+ * settings beside the page. The last ones come when a file is missing, when nothing can be loaded, and when the newest run is too old.
  *   npm run build -w @nepenthe/graded-forecast && npm run acceptance -w @nepenthe/graded-forecast
- *   --shots <folder> keeps pictures of what it saw, and --visits mouse,touch,keys,graded,models,panels,looks,trouble picks what to run
+ *   --shots <folder> keeps pictures of what it saw, and --visits mouse,touch,keys,graded,models,panels,looks,site,setting,trouble picks what to run
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -19,7 +20,7 @@ import places from '../../packages/graded-forecast/places.json' with { type: 'js
 import { contrast, MIN_TEXT } from '../../src/lib/paint.ts';
 import { words } from '../contrast.ts';
 
-const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'mouse,touch,keys,graded,models,panels,looks,trouble' } } });
+const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'mouse,touch,keys,graded,models,panels,looks,site,setting,trouble' } } });
 if (shots) mkdirSync(shots, { recursive: true });
 const PATH = '/play/graded-forecast/', DATA = `${PATH}data/`, room = process.env['OUT_DIR'] ?? join(import.meta.dirname, '../../public', PATH), night = join(import.meta.dirname, '../../packages/graded-forecast/tests/fixture');
 const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2' };
@@ -36,6 +37,13 @@ let files: Files = packed;
 const asks: string[] = [];
 /** The bets that were sent to the crowd, as they came, and whether the site is too busy to take one. */
 let sent: string[] = [], busy = false;
+/** What `setting.json` says instead of what was built, and a page around the room that writes down what it is told, as the site's window does. */
+let setting: object | null = null;
+const WINDOW = `<!doctype html><title>Window</title><body style="margin:0"><script>
+const told = []; addEventListener('message', (e) => told.push(e.data));
+const frame = document.body.appendChild(Object.assign(document.createElement('iframe'), { src: '${PATH}' + location.search, style: 'width:100%;height:98vh;border:0' })), ask = (m) => frame.contentWindow.postMessage({ v: 1, ...m }, location.origin);
+frame.onload = () => ask({ type: 'hello', theme: 'dark', muted: false, reducedMotion: true });
+</script>`;
 
 const says = (who: string) => (ok: boolean, text: string): void => { if (!ok) process.exitCode = 1; console.log(`${ok ? 'pass' : 'FAIL'}  ${who}: ${text}`); };
 /** An hour of a day in India, as the page's test clock takes it. */
@@ -49,10 +57,10 @@ const server = createServer((asked, answer) => {
     asked.on('data', (part: Buffer) => { text += part.toString(); }).on('end', () => { if (!busy) sent.push(text); answer.statusCode = busy ? 429 : 204; answer.end(); });
     return;
   }
-  const body = path.startsWith(DATA) ? files(path.slice(DATA.length)) : path.startsWith(PATH) && existsSync(file) ? readFileSync(file) : null;
+  const body = path === '/window' ? WINDOW : path === `${PATH}setting.json` && setting ? JSON.stringify(setting) : path.startsWith(DATA) ? files(path.slice(DATA.length)) : path.startsWith(PATH) && existsSync(file) ? readFileSync(file) : null;
   // A browser asks for the icon by itself.
   answer.statusCode = path === '/favicon.ico' ? 204 : body === null ? 404 : 200;
-  if (body !== null) answer.setHeader('content-type', TYPES[path.endsWith('/') ? 'html' : path.split('.').at(-1)!] ?? 'application/octet-stream');
+  if (body !== null) answer.setHeader('content-type', TYPES[path.endsWith('/') || path === '/window' ? 'html' : path.split('.').at(-1)!] ?? 'application/octet-stream');
   answer.end(body);
 });
 await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
@@ -309,6 +317,56 @@ const VISITS: Record<string, () => Promise<void>> = {
     }
   },
 
+  async site() {
+    const say = says('In the site'), { page, wrong } = await open({ viewport: { width: 960, height: 700 } }, at(run, '21:30'));
+    type Told = { type: string; name?: string; value?: unknown };
+    await page.goto(`${address}/window?now=${at(run, '21:30')}&city=delhi`);
+    const frame = page.frameLocator('iframe'), told = (): Promise<Told[]> => page.evaluate('told'), ask = (m: object) => page.evaluate((message) => (window as unknown as { ask: (m: object) => void }).ask(message), m);
+    // A constant of the page's own script is no property of its window.
+    await page.evaluate('window.ask = ask');
+    await frame.locator('html[data-ready]').waitFor();
+    const { temp, said } = { temp: today.last!.airport[1][delhi]!, said: today.last!.said }, best = (['ai', 'physics', 'ours'] as const).map((who) => ({ who, off: Math.abs(said[who][1][delhi]! - temp) })).sort((a, b) => a.off - b.off)[0]!.who;
+    const first = await told();
+    say(JSON.stringify(first) === JSON.stringify([{ v: 1, type: 'ready', id: 'graded-forecast' }, { v: 1, type: 'signal', id: 'graded-forecast', name: 'closest', value: best }, { v: 1, type: 'signal', id: 'graded-forecast', name: 'reading', value: temp }]), `it says that it is ready, that the closest was ${best}, and that the airport read ${temp}`);
+    say((await frame.locator('html').getAttribute('data-theme')) === 'dark' && !(await frame.locator('h1').evaluate((e) => e.getBoundingClientRect().width > 1)), 'it takes up the site’s night, and leaves the title to the site');
+    await ask({ type: 'control', name: 'city', value: 'mumbai' }); await ask({ type: 'control', name: 'city', value: 'atlantis' }); await ask({ type: 'control', name: 'truth', value: 'analysis' });
+    await frame.locator('#judge [aria-pressed=true]:text-is("ECMWF’s analysis")').waitFor();
+    say((await frame.locator('#bet h2').innerText()).includes('Mumbai') && (await frame.locator('#rank').innerText()).includes('by ECMWF’s own analysis'), 'it opens the city and the judge that the site asks for, and no city that there is not');
+    await frame.locator('text=Lock my bet').click();
+    say((await told()).some((m) => m.name === 'bet' && m.value === textOf(run + 1)), 'and it says when a bet is locked');
+    await frame.locator('#play').click();
+    const hour = () => frame.locator('#when').innerText(), a = await hour();
+    await page.waitForTimeout(900); const b = await hour();
+    await ask({ type: 'pause' }); await page.waitForTimeout(200); const c = await hour(); await page.waitForTimeout(900); const d = await hour();
+    await ask({ type: 'resume' }); await page.waitForTimeout(900); const e = await hour();
+    say(a !== b && c === d && d !== e, `it rests while the site asks for it: ${[a, b, c, d, e].join(' | ')}`);
+    await picture(page, 'laptop-6-window');
+    say(!wrong.length, wrong.length ? wrong.join(' | ') : 'nothing went wrong');
+  },
+
+  async setting() {
+    const say = says('Another setting'), usual = { v: 1, level: 'live', bets: 'on', open_on_truth: 'airport', hide_until_bet: true, own_ai_run: 'off' };
+    setting = { ...usual, level: 'recorded', open_on_truth: 'analysis' };
+    asks.length = 0;
+    const still = await open({ viewport: { width: 1280, height: 900 } }, at(run, '21:30'));
+    await arrive(still.page);
+    say((await still.page.innerText('#notice')).startsWith('Recorded on') && (await still.page.innerText('#rank')).includes('by ECMWF’s own analysis'), `it says so: ${await still.page.innerText('#notice')}`);
+    await still.page.click('text=Lock my bet'); await still.page.waitForTimeout(300);
+    say(!sent.length && !asks.some((path) => path.startsWith('/api/')), 'a recorded room takes a bet, and asks the site’s server for nothing at all');
+    say(!still.wrong.length, still.wrong.length ? still.wrong.join(' | ') : 'nothing went wrong');
+    await still.page.close();
+    setting = { ...usual, bets: 'off', hide_until_bet: false };
+    const plain = await open({ viewport: { width: 1280, height: 900 } }, at(run, '21:30'));
+    await arrive(plain.page);
+    const all = await told(plain.page);
+    say((await plain.page.isVisible('#strips path.line')) && all.includes(spoken()[2]!), 'the forecast can be open from the start');
+    await plain.page.click('text=Bet on Delhi tomorrow');
+    const promise = await plain.page.innerText('#bet');
+    await plain.page.click('text=Lock my bet'); await plain.page.waitForTimeout(300);
+    say(promise.includes('Your bet stays on this device.') && !sent.length && !(await plain.page.isVisible('#crowd')), 'and bets can stay on the device');
+    await plain.page.close();
+  },
+
   async trouble() {
     const say = says('In trouble');
     files = (name) => (name.startsWith('map/') || name === 'league.json' ? null : packed(name));
@@ -331,5 +389,5 @@ const VISITS: Record<string, () => Promise<void>> = {
 };
 
 try {
-  for (const name of visits!.split(',')) { const visit = VISITS[name]; if (!visit) throw new Error(`There is no visit called ${name}.`); files = packed; sent = []; busy = false; await visit(); }
+  for (const name of visits!.split(',')) { const visit = VISITS[name]; if (!visit) throw new Error(`There is no visit called ${name}.`); files = packed; sent = []; busy = false; setting = null; await visit(); }
 } finally { await browser.close(); server.close(); }

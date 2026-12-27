@@ -1,6 +1,6 @@
 # Graded forecast
 
-A room where a visitor bets on tomorrow's weather in an Indian city against ECMWF's physics model, its AI model and a correction trained here, and every forecast is graded in public. The page is not in the site's list of projects yet.
+A room where a visitor bets on tomorrow's weather in an Indian city against ECMWF's physics model, its AI model and a correction trained here, and every forecast is graded in public. The site opens the page from `rooms/graded-forecast.yaml`.
 
 | File in `job` | Does |
 | --- | --- |
@@ -15,6 +15,7 @@ A room where a visitor bets on tomorrow's weather in an Indian city against ECMW
 | `grade.py` | The league: averages, intervals, ranks, each city's own test, and how honest the chances of rain are |
 | `pack.py` | The small files that the page reads, with this month's trees and what went into them |
 | `wide.py` | The whole forecast for the map and the cities, every field fifteen days ahead. Only looked at, and not kept in the archive |
+| `store.py` | Puts the same files in the site's own store after each run, so that the page is minutes old and not a week |
 | `watch.py` | The age of each source, the runs missed, and forecasters whose week was strange |
 | `backfill.py` | The history since 1 March 2024, once |
 
@@ -34,10 +35,14 @@ A room where a visitor bets on tomorrow's weather in an Indian city against ECMW
 | `bench.ts` | One dial for how many days the fix remembers |
 | `past.ts`, `scores.ts` | Ten old days, and the bars of everyone's average miss |
 | `panels.ts` | What stands behind the room, each loaded when it is opened. `card.ts` says what our correction is and is not for. `board.ts` has every average, how honest the chances are, and the worst misses. `trace.ts` makes one forecast again, tree by tree, and holds it to the saved one. `ledger.ts` says what the live record has cost |
+| `setting.ts` | Reads `public/setting.json` |
+| `site.ts` | What the room and the site around it tell each other |
 | `keep.ts` | What the visitor's device remembers |
 | `crowd.ts` | Sends a bet to the crowd, and says how the crowd has done |
 
-**How the files reach the page.** Once a week the job puts them on the branch `forecast-site`, as one commit that replaces the last, and `npm run data` copies them into the site. The site's Worker also answers at `/api/forecast/file/` from a store that the job will fill after every run. The page asks the store first. While it is empty or missing, everything comes from the copy.
+**How the files reach the page.** Once a week the job puts them on the branch `forecast-site`, as one commit that replaces the last, and `npm run data` copies them into the site. The site's Worker also answers at `/api/forecast/file/` from a store, Workers KV, that the job fills after every run on main. It writes `today.json` last, so nobody is sent to a file that is not there yet. The page asks the store first. While it is empty or missing, everything comes from the copy. While the branch is missing too, the page gets the sample that its tests use, and says so.
+
+**What the owner can turn** is in `public/setting.json`, and needs no change to the code. `level` is `live`, or `recorded` to show the last copy and ask the store nothing. `bets` lets visitors' bets reach the crowd. `open_on_truth` is the judge that the league opens on, `airport` or `analysis`. `hide_until_bet` keeps tomorrow closed until a bet is locked.
 
 **The crowd** is a forecaster made of the visitors. A bet goes to the site's Worker (`worker/crowd.ts`) with a random number that the page made up, and nothing else. A day takes bets until it begins in India, one for each device and city, and the first one stands. Once it has closed, `/api/forecast/crowd?day=2026-12-28` gives how many bets each city had, and the middle one where there were at least five, so that nobody can read one visitor's own. The daily job reads it like anyone else, at the address in the repository variable `SITE_URL`, and keeps it in the day's file. While that is not set, the day has no crowd. The league sets the crowd against every forecaster on its own city-days, apart from the rest. The Worker deletes bets after thirty days.
 
@@ -47,6 +52,7 @@ A room where a visitor bets on tomorrow's weather in an Indian city against ECMW
 npm run dev -w @nepenthe/graded-forecast                     # after `node scripts/data.ts public/data [SITE]`, which the page reads
 npm run build -w @nepenthe/graded-forecast                   # the page, its budget, and the last snapshot of its files
 npm run acceptance -w @nepenthe/graded-forecast              # visits by mouse, touch and keys. They bring their own files
+node tools/forecast/record-loop.ts SITE                      # from the root: the film and the picture on the project's card
 ```
 
 `?city=mumbai` opens a city. On your own machine `?now=2026-12-28T10:00:00Z` sets the page's clock.

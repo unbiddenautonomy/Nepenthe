@@ -1,0 +1,37 @@
+# Graded forecast's daily job: saves ECMWF's new forecasts for thirty Indian cities, and grades yesterday's.
+# Three short runs a day. Each asks what the archive lacks, does it and stops, so a run that GitHub drops is made up by the next.
+# From main it writes to the branch forecast-archive. From any other branch it writes to forecast-archive-test.
+name: forecast-job
+on:
+  schedule:
+    - cron: "17 1 * * *"    # 6:47 AM in India. Yesterday's grades
+    - cron: "17 9 * * *"    # 2:47 PM. The new forecasts
+    - cron: "47 13 * * *"   # 7:17 PM. Whatever the others missed
+  workflow_dispatch:
+    inputs:
+      days: { description: "How many days back to look for what is missing", default: "10" }
+  push:
+    # For trying the job before it is on main. This trigger goes away with the first merge.
+    branches: [claude/project-thread-cik5lc]
+    paths: ["packages/graded-forecast/job/*.py", "packages/graded-forecast/job/requirements.txt", ".github/workflows/forecast-job.yml"]
+concurrency: { group: forecast-job, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.ref == 'refs/heads/main' && 'forecast-archive' || 'forecast-archive-test' }}", path: archive }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: packages/graded-forecast/job/requirements.txt }
+      - run: pip install --quiet -r packages/graded-forecast/job/requirements.txt
+      - name: Save what is new and grade what is due
+        working-directory: packages/graded-forecast
+        run: |
+          git -C "$GITHUB_WORKSPACE/archive" config user.name "github-actions[bot]"
+          git -C "$GITHUB_WORKSPACE/archive" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python -m job.daily --archive "$GITHUB_WORKSPACE/archive" --site "$RUNNER_TEMP/site" --days "$DAYS" --push
+        env: { DAYS: "${{ inputs.days || '10' }}" }

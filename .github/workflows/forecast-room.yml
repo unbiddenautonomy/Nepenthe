@@ -1,0 +1,20 @@
+name: Graded forecast
+# The room's own tests. They run only when its files change.
+on:
+  push:
+    paths: ["packages/graded-forecast/**", ".github/workflows/forecast-room.yml"]
+  workflow_dispatch:
+concurrency: { group: "forecast-room-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: packages/graded-forecast/job/requirements.txt }
+      - run: pip install --quiet -r packages/graded-forecast/job/requirements.txt
+      - name: The daily job's tests
+        working-directory: packages/graded-forecast
+        run: python -m pytest -q job/tests

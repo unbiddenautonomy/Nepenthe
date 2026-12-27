@@ -40,6 +40,11 @@ test('there are six house creatures, each with a sound body, a champion and a le
   }
 });
 
+test('every house creature passed the learning check, in this world', () => {
+  const check = JSON.parse(readFileSync(new URL('../../../tools/swarm/results/learning-check.json', import.meta.url), 'utf8')) as { spec: string; bodies: { body: string; qualifies: boolean }[] };
+  assert.equal(check.spec, fingerprint(specText())); for (const { id } of house) assert.equal(check.bodies.find((b) => b.body === id)?.qualifies, true, id);
+});
+
 test('a recorded lesson walks as it was recorded, to the bit, on every kind of floor', async () => {
   for (const [i, body] of house.entries()) {
     const floor = ([{ kind: 'flat' }, { kind: 'steps' }, { kind: 'gap' }, { kind: 'ice' }, { kind: 'tilt', degrees: -7 }, { kind: 'tilt', degrees: 10 }] as const)[i]!, lesson = new Recording(new Quick(), stored(body.id), body, groundOf(floor));

@@ -17,7 +17,7 @@ const EXACT = new Set(['abs', 'ceil', 'floor', 'round', 'trunc', 'sign', 'min', 
 const BANNED = new Set(['Date', 'performance', 'crypto', 'Temporal', 'Intl', 'globalThis', 'window', 'self', 'document', 'navigator', 'process',
   'require', 'eval', 'Function', 'setTimeout', 'setInterval', 'requestAnimationFrame', 'fetch', 'console', 'postMessage']);
 /** Each pure folder, and the folders it may import from. */
-const MAY_IMPORT: Record<string, string[]> = { core: ['core'], twin: ['core', 'twin'], zoo: ['core'] };
+const MAY_IMPORT: Record<string, string[]> = { core: ['core'], twin: ['core', 'twin'], zoo: ['core', 'zoo'] };
 /** The worker's own file, which has to speak to the page. */
 const MAY_SPEAK = new Set(['twin/worker.ts']);
 

@@ -1,7 +1,8 @@
 /**
  * Opens the built room the way a visitor does, once with a software GPU and once with WebGPU switched off.
+ * A third visit draws a creature, races it and opens its link.
  *   npm run build -w @nepenthe/swarm-school && npm run acceptance -w @nepenthe/swarm-school
- *   --shots <folder> keeps pictures of what it saw
+ *   --shots <folder> keeps pictures of what it saw, and --visits gpu,cpu,draw picks what to run
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +16,7 @@ declare const room: Room;
 /** Counted before the page's own code runs: work given to the GPU, threads started, and messages to them. */
 declare const sent: { gpu: number; threads: number; messages: number };
 
-const { values: { shots } } = parseArgs({ options: { shots: { type: 'string' } } });
+const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'gpu,cpu,draw' } } });
 if (shots) mkdirSync(shots, { recursive: true });
 const home = fileURLToPath(new URL('../../public', import.meta.url)), PATH = '/play/swarm-school/', TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css' };
 const serve: Serve = (path) => { const file = join(home, path.endsWith('/') ? `${path}index.html` : path); return path.startsWith(PATH) && existsSync(file) ? { type: TYPES[file.split('.').at(-1)!] ?? 'application/octet-stream', body: readFileSync(file) } : path === '/favicon.ico' ? { type: 'image/x-icon', body: '' } : null; };
@@ -94,7 +95,7 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<string[]> {
     const sloped = await page.locator('#tilt').isVisible();
     await page.keyboard.press('ArrowRight');
     const from = await page.evaluate(() => room.lesson!.floors.at(-1)!.from);
-    await page.waitForFunction((g) => room.lesson!.showing!.generation >= g && room.lesson!.showing!.at > 500 && room.lesson!.showing!.at < 800, from, { timeout: 60_000 });
+    await page.waitForFunction((g) => room.lesson!.curve.length >= g && room.lesson!.showing!.generation >= g && room.lesson!.showing!.at > 500 && room.lesson!.showing!.at < 800, from, { timeout: 60_000 });
     const [last, first] = await page.evaluate((g) => [room.lesson!.curve[g - 2]!.walking, room.lesson!.curve[g - 1]!.walking], from), marked = (await page.textContent('#curve'))!.includes('Steps');
     say(sloped && marked && first! < last!, `steps are laid from generation ${from}, and the share that walks goes from ${Math.round(100 * last!)}% to ${Math.round(100 * first!)}%. The curve marks the change`);
     await look(page, `${kind}-4-steps`, false);
@@ -135,6 +136,64 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<string[]> {
   return lines;
 }
 
-const began = performance.now(), lines = (await Promise.all([visit('gpu'), visit('cpu')])).flat();
+/** Draws a creature with a finger, teaches it, races it, and opens its link somewhere else. Then the same sheet by keyboard alone. */
+async function draws(): Promise<string[]> {
+  const lines: string[] = [], say = (ok: boolean, text: string) => lines.push(`${ok ? 'pass' : 'FAIL'}  Drawing: ${text}`);
+  await withBrowser(serve, async (browser, address) => {
+    const open = async (options: Parameters<typeof browser.newPage>[0], hash = '') => {
+      const page = await browser.newPage(options); page.on('pageerror', (e) => say(false, e.message));
+      await page.goto(address + PATH + hash); await page.waitForFunction(() => document.querySelector('#play')?.textContent === 'Play');
+      return page;
+    };
+    const race = async (page: Page) => { await page.click('#race'); await page.waitForFunction(() => room.race?.race.over, undefined, { timeout: 30_000 }); return { says: (await page.textContent('#showing'))!, exactly: await page.evaluate(() => room.race!.race.distances()) }; };
+    const phone = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await phone.tap('#draw');
+    const box = (await phone.locator('#grid').boundingBox())!, at = (x: number, y: number) => [box.x + ((x + 0.9) / 16.8) * box.width, box.y + ((15.9 - y) / 16.8) * box.height] as const;
+    // Taps a little off the mark, as a thumb's are.
+    for (const [x, y] of [[2.3, 2.2], [1.8, 7.3], [7.2, 6.8], [6.8, 2.3], [11.3, 7.2], [10.8, 1.8]] as const) await phone.touchscreen.tap(...at(x, y));
+    const six = await phone.textContent('#draft-needs');
+    await phone.touchscreen.tap(...at(4.5, 2)); const switched = await phone.textContent('#draft-says'); await phone.tap('#undo');
+    if (shots) await phone.screenshot({ path: join(shots, 'draw-phone.png') });
+    say(/^6 points/.test(six!) && six!.includes('Ready') && /plain spring/.test(switched!) && (await phone.textContent('#draft-needs')) === six, `six taps on a phone give a body: "${six}" A tap on a spring says "${switched}", and Undo takes it back`);
+    await phone.tap('#teach'); await phone.waitForFunction(() => room.lesson!.curve.length >= 12, undefined, { timeout: 60_000 });
+    // A floor of its own, so that the link has to carry the floor as well.
+    await phone.check('input[name=floor][value=steps]');
+    const sent = await race(phone); await phone.tap('#share'); const link = await phone.inputValue('#link');
+    await phone.check('#short'); const short = await phone.inputValue('#link');
+    if (shots) await phone.screenshot({ path: join(shots, 'draw-race.png'), fullPage: true });
+    const friend = await open({ viewport: { width: 1280, height: 800 } }, new URL(link).hash), quietly = await friend.evaluate(() => room.lesson === null), got = await race(friend);
+    say(quietly && got.says === sent.says && got.exactly.every((d, i) => d === sent.exactly[i]), `its link, ${link.length} characters long, opens at rest and runs the same race to the bit: "${got.says}"`);
+    const body = await open({ reducedMotion: 'reduce' }, new URL(short).hash), taught = await body.evaluate(() => (document.querySelector('#race') as HTMLButtonElement).disabled);
+    await body.click('#play'); await body.waitForSelector('#race:enabled');
+    // With reduced motion a race is one picture, of its end.
+    const pictures = await body.evaluate(async () => {
+      const seen = new Set<string>(), canvas = document.querySelector<HTMLCanvasElement>('#plain')!; document.querySelector<HTMLButtonElement>('#race')!.click();
+      while (!room.race) await new Promise(requestAnimationFrame);
+      while (!room.race!.race.over) { seen.add(canvas.toDataURL()); await new Promise(requestAnimationFrame); }
+      return seen.size;
+    });
+    say(short.length < 120 && taught && pictures <= 2, `the short link, ${short.length} characters long, brings the body alone, and it is taught again. With reduced motion its race shows ${pictures} still${pictures === 1 ? '' : 's'} before its end`);
+    const broken = await open({}, `${new URL(link).hash.slice(0, -9)}`), told = (await broken.textContent('#counters'))!;
+    say(told.startsWith('This link was cut short.') && await broken.evaluate(() => room.lesson === null), `a damaged link is refused: "${told}"`);
+
+    // By keyboard alone, on a wide screen where the sheet lies beside the field.
+    const wide = await open({ viewport: { width: 1280, height: 800 } }), press = async (...keys: string[]) => { for (const key of keys) await wide.keyboard.press(key); };
+    await press('Tab', 'Tab', 'Enter');
+    await press('Enter', ...Array<string>(5).fill('ArrowRight'), 'Enter', ...Array<string>(5).fill('ArrowUp'), 'Enter');
+    // Pick the first point again, then the second: their muscle becomes a plain spring.
+    await press(...Array<string>(5).fill('ArrowDown'), 'Enter', ...Array<string>(5).fill('ArrowLeft'), 'Enter');
+    const joined = await wide.textContent('#draft-says'), needs = await wide.textContent('#draft-needs');
+    if (shots) await wide.screenshot({ path: join(shots, 'draw-wide.png') });
+    for (let i = 0; i < 8 && !(await wide.evaluate(() => document.activeElement?.id === 'teach')); i++) await press('Tab');
+    await press('Enter'); await wide.waitForFunction(() => room.lesson?.curve.length, undefined, { timeout: 30_000 });
+    say(/plain spring/.test(joined!) && needs!.startsWith('3 points and 3 springs, 2'), `a triangle is drawn and taught by keyboard: "${joined}" "${needs}"`);
+  }, false);
+  return lines;
+}
+
+const began = performance.now(), asked = visits.split(',');
+/** The software GPU takes most of a processor to itself, so the two visits without one share the rest, one after the other. */
+const inTurn = async (...names: string[]) => { const lines: string[] = []; for (const name of names) if (asked.includes(name)) lines.push(...(name === 'draw' ? await draws() : await visit(name as 'gpu' | 'cpu'))); return lines; };
+const lines = (await Promise.all([inTurn('gpu'), inTurn('cpu', 'draw')])).flat();
 console.log([...lines, `${((performance.now() - began) / 1000).toFixed(0)} seconds`].join('\n'));
 process.exitCode = lines.some((l) => l.startsWith('FAIL')) ? 1 : 0;

@@ -3,13 +3,15 @@
  * slice 11, and nothing else in the room may hold one.
  */
 import type { FloorKind } from '../core/ground.ts';
-import type { Ink } from '../gpu/field.ts';
+import type { Colour, Ink } from '../gpu/field.ts';
 
-export interface Theme { page: string; text: string; soft: string; line: string; press: string; onPress: string; field: string; ink: Ink }
-const ink = (of: Pick<Ink, 'crowd' | 'champion' | 'floor' | 'ice'>): Ink => ({ thick: 1, thickChampion: 3, ...of });
+export interface Theme { page: string; text: string; soft: string; line: string; press: string; onPress: string; field: string; ink: RoomInk }
+/** The field's inks, and the house creature's in a race. */
+export type RoomInk = Ink & { rival: Colour; thickRival: number };
+const ink = (of: Pick<RoomInk, 'crowd' | 'champion' | 'rival' | 'floor' | 'ice'>): RoomInk => ({ thick: 1, thickChampion: 3, thickRival: 1.5, ...of });
 export const THEMES: Record<'light' | 'dark', Theme> = {
-  light: { page: '#ffffff', text: '#14181d', soft: '#4d5865', line: '#cfd6de', press: '#0b57c2', onPress: '#ffffff', field: '#eef2f6', ink: ink({ crowd: [0.42, 0.47, 0.54, 0.1], champion: [0.043, 0.341, 0.761, 1], floor: [0.72, 0.76, 0.81, 1], ice: [0.55, 0.78, 0.92, 1] }) },
-  dark: { page: '#101418', text: '#eef1f4', soft: '#a9b4c0', line: '#323b45', press: '#7db4ff', onPress: '#08111d', field: '#171d23', ink: ink({ crowd: [0.5, 0.55, 0.62, 0.1], champion: [0.49, 0.706, 1, 1], floor: [0.24, 0.28, 0.33, 1], ice: [0.24, 0.46, 0.6, 1] }) },
+  light: { page: '#ffffff', text: '#14181d', soft: '#4d5865', line: '#cfd6de', press: '#0b57c2', onPress: '#ffffff', field: '#eef2f6', ink: ink({ crowd: [0.42, 0.47, 0.54, 0.1], champion: [0.043, 0.341, 0.761, 1], rival: [0.3, 0.34, 0.4, 1], floor: [0.72, 0.76, 0.81, 1], ice: [0.55, 0.78, 0.92, 1] }) },
+  dark: { page: '#101418', text: '#eef1f4', soft: '#a9b4c0', line: '#323b45', press: '#7db4ff', onPress: '#08111d', field: '#171d23', ink: ink({ crowd: [0.5, 0.55, 0.62, 0.1], champion: [0.49, 0.706, 1, 1], rival: [0.66, 0.71, 0.75, 1], floor: [0.24, 0.28, 0.33, 1], ice: [0.24, 0.46, 0.6, 1] }) },
 };
 export const SIZE = {
   /** Body lengths across the field, on a narrow screen and on a wide one. */
@@ -28,7 +30,16 @@ export const TIME = {
   follow: 0.08,
   /** Milliseconds between two writes of the counters, so that they can be read. */
   counters: 250,
+  /** Milliseconds that the button says a link was copied. */
+  copied: 2000,
 } as const;
+/** The racers' names: their size in pixels, and how far over its creature each one stands. */
+export const NAME = { size: 14, mine: 10, house: 28 } as const;
+/**
+ * The drawing sheet. How far off a finger and a mouse may be, in pixels, and the least and the most of that in squares.
+ * Then how far a press has to travel before it is a drag, in squares.
+ */
+export const TOUCH = { finger: 22, mouse: 10, least: 0.45, most: 0.9, drag: 0.6 } as const;
 /** What the floors are called on the page. */
 export const FLOOR_NAMES: Record<FloorKind, string> = { flat: 'Flat', tilt: 'Tilt', steps: 'Steps', gap: 'A gap', ice: 'Ice' };
 /** The swarms on the dial. The twin always takes the first. */

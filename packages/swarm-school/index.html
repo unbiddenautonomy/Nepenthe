@@ -11,20 +11,36 @@
 <main>
 <h1>Swarm school</h1>
 <p id="counters">A swarm that has never moved. Press Play and it learns to walk, on your own device.</p>
+<div id="stage">
 <div id="field">
 <canvas id="gpu" hidden></canvas>
 <canvas id="plain" role="img" aria-label="The swarm on its floor"></canvas>
 <div id="mark" hidden><span>5 body lengths</span></div>
 </div>
+<dialog id="editor" aria-labelledby="editor-title">
+<div class="row"><h2 id="editor-title">Draw a creature</h2><button id="editor-close" type="button" class="quiet">Close</button></div>
+<svg id="grid" tabindex="0" role="application" aria-label="Drawing grid of 16 by 16 squares" aria-describedby="editor-keys"></svg>
+<p id="draft-says" role="status">Tap a square to place a point. It joins its nearest neighbours by itself.</p>
+<p id="draft-needs"></p>
+<div class="row"><button id="undo" type="button" class="quiet">Undo</button><button id="remove" type="button" class="quiet">Remove</button><button id="clear" type="button" class="quiet">Start again</button><button id="teach" type="button">Teach it to walk</button></div>
+<ul id="editor-help"><li>Drag a point to move it.</li><li>Tap two points to join them. Tap them again for a plain spring, and once more for none.</li><li>Tap a spring to switch it between a muscle, drawn thick, and a plain spring.</li></ul>
+<p id="editor-keys" class="unseen">Arrow keys move. Enter places a point, picks one, or joins the picked one to another. Shift and an arrow key moves the picked point. Delete removes it.</p>
+</dialog>
+</div>
 <p id="showing">Nothing is running.</p>
 <p id="key"><span class="champion">The champion, which is what the swarm has learned so far</span> <span class="middle">The rest of the swarm</span> <span class="walk">5 body lengths, which counts as walking</span></p>
 <div id="controls">
 <button id="play" type="button" disabled>Getting ready</button>
+<button id="draw" type="button" class="quiet">Draw a creature</button>
+<button id="race" type="button" class="quiet" disabled>Race the dog</button>
+<button id="back" type="button" class="quiet" hidden>Back to the swarm</button>
+<button id="share" type="button" class="quiet" disabled>Copy link</button>
 <fieldset id="floors"><legend>Floor</legend></fieldset>
 <p id="slope" hidden><label for="tilt">Tilt</label> <span id="tilt-now"></span><input id="tilt" type="range" step="1" value="5"></p>
 <fieldset id="dial" hidden><legend>Creatures in the swarm</legend></fieldset>
 <button id="again" type="button" hidden>Try the GPU again</button>
 </div>
+<div id="shared" hidden><label for="link">A link to this creature</label><input id="link" type="text" readonly><label id="light"><input id="short" type="checkbox"> Shorter, without its brain. It learns again where it is opened</label></div>
 <p id="notice" hidden></p>
 <section aria-labelledby="bar-title">
 <h2 id="bar-title">How far the creatures on screen have got, in body lengths</h2>

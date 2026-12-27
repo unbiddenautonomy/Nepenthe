@@ -110,6 +110,12 @@ export class Lesson {
   /** How many creatures the replay has. The first pairs of the learner's swarm, champion included. */
   get shown(): number { return this.#shown; }
 
+  /** What the swarm has learned so far, and after how many generations. Nothing before the first one is over. */
+  async champion(): Promise<{ generation: number; brain: Float32Array } | null> {
+    const generation = this.curve.length;
+    return generation && this.#pair ? { generation, brain: await this.#pair.learner.middle() } : null;
+  }
+
   async start(): Promise<void> { await this.#begin(); this.play(); }
   play(): void { this.playing = true; this.#last = 0; }
   pause(): void { this.playing = false; }

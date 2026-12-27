@@ -42,11 +42,11 @@ export function score(frame: Frame, state: Float32Array, creature: number): numb
 
 /** Runs one creature from one brain tick to a later one. `steps` is a multiple of 5. */
 export type Runner = (brains: Float32Array, state: Float32Array, creature: number, from: number, steps: number) => void;
-export interface Watch { /** Called after every step, for tests and traces. */ after?: (step: number, signals: Float32Array) => void }
+export interface Watch { /** Called after every step, for tests and traces. */ after?: (step: number, signals: Float32Array) => void; /** Sets the muscles' signals at each tick in place of the brain, for the wobble test. */ drive?: (step: number, signals: Float32Array) => void }
 
 export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: Watch = {}, { drag: DRAG, answer: ANSWER }: Rules = STEP): Runner {
   const { points: P, springs: S, muscles: M, inputs: I, a: A, b: B, rest: REST, reach: REACH, muscle: MUSCLE, length: LENGTH } = frame, D = brainSize(kind, frame), beat = metronome(kind);
-  const { height, rise, normalX, normalY, slide } = ground, { after } = watch, deep = kind !== 'one-layer';
+  const { height, rise, normalX, normalY, slide } = ground, { after, drive } = watch, deep = kind !== 'one-layer';
   const x = new Float32Array(P), y = new Float32Array(P), vx = new Float32Array(P), vy = new Float32Array(P), dx = new Float32Array(P), dy = new Float32Array(P);
   const input = new Float32Array(I), middle = new Float32Array(HIDDEN), signals = new Float32Array(M), pull = new Float32Array(M), target = Float32Array.from(REST);
   const strung = Uint8Array.from(MUSCLE.keys()).filter((s) => MUSCLE[s]! >= 0), STRIDE = stride(frame);
@@ -90,7 +90,7 @@ export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: 
     for (let p = 0, o = home; p < P; p++, o += PLACE) { x[p] = state[o]!; y[p] = state[o + 1]!; vx[p] = state[o + 2]!; vy[p] = state[o + 3]!; }
     for (let m = 0; m < M; m++) pull[m] = state[slack + m]!;
     for (let step = from; step < from + steps; step++) {
-      if (step % TICK === 0) think(brains, at, step);
+      if (step % TICK === 0) { if (drive) drive(step, signals); else think(brains, at, step); }
       for (let m = 0; m < M; m++) {
         const s = strung[m]!, now = f32(pull[m]! + f32(ANSWER * f32(signals[m]! - pull[m]!)));
         pull[m] = now; target[s] = f32(REST[s]! + f32(REACH[s]! * now));

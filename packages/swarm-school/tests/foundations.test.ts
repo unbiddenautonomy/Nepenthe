@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BEAT, brainSize, firstBrain, metronome, packBrain, unpackBrain } from '../core/brain.ts';
 import { frameOf, problemsWith, type Body, type Problem } from '../core/body.ts';
-import { FLOORS, floorHeight, groundOf } from '../core/ground.ts';
+import { FLOORS, floorHeight, groundOf, type Floor } from '../core/ground.ts';
 import { readLink, REFUSALS, writeLink, type Refusal } from '../core/link.ts';
 import { cosineOfTurn, f32, logOfPart, smallTangent, tanh } from '../core/maths.ts';
 import { noise, noiseAt, pairKey, pcg, stream } from '../core/rng.ts';
@@ -99,10 +99,11 @@ test('every floor has a flat start, flat ends, and normals that point up and out
 });
 
 test('a thousand random bodies, each with an 8-bit brain, survive a link and back', () => {
+  const floors: Floor[] = [...FLOORS.filter((kind) => kind !== 'tilt').map((kind) => ({ kind })), ...[-10, -1, 0, 7, 10].map((degrees) => ({ kind: 'tilt', degrees }) as const)];
   let longest = 0;
   for (let i = 0; i < 1000; i++) {
     const body = randomBody(i), frame = frameOf(body), kind = i % 2 ? 'network' : 'one-layer', brain = Float32Array.from({ length: brainSize(kind, frame) }, (_, j) => noise(i, 1, 1, j));
-    const shared = { points: body.points, springs: body.springs, brain: i % 5 ? { kind, ...packBrain(brain) } as const : null }, link = writeLink(shared), read = readLink(link);
+    const shared = { floor: floors[i % floors.length]!, points: body.points, springs: body.springs, brain: i % 5 ? { kind, ...packBrain(brain) } as const : null }, link = writeLink(shared), read = readLink(link);
     assert.ok(read.ok, read.ok ? '' : read.says);
     assert.deepEqual(read.shared, shared);
     longest = Math.max(longest, link.length);
@@ -113,15 +114,15 @@ test('a thousand random bodies, each with an 8-bit brain, survive a link and bac
 });
 
 test('each kind of broken link is refused by name', () => {
-  const brain = packBrain(firstBrain('network', frameOf(square), 3)), good = { points: square.points, springs: square.springs, brain: { kind: 'network', ...brain } } as const;
+  const brain = packBrain(firstBrain('network', frameOf(square), 3)), good = { floor: { kind: 'flat' }, points: square.points, springs: square.springs, brain: { kind: 'network', ...brain } } as const;
   const bytes = [...Buffer.from(writeLink(good).slice(3), 'base64url')], bare = [...Buffer.from(writeLink({ ...good, brain: null }).slice(3), 'base64url')];
   const text = (b: readonly number[]) => `#s=${Buffer.from(b).toString('base64url')}`, put = (from: readonly number[], at: number, n: number) => from.map((old, i) => (i === at ? n : old));
-  // In a square: 1 version, 1 count, 4 points from byte 2, 1 count at byte 6, 6 springs from byte 7, 1 byte of muscles at 13, the brain at 14, its scale from 15.
+  // In a square: 1 version, 1 floor, 1 count, 4 points from byte 3, 1 count at byte 7, 6 springs from byte 8, 1 byte of muscles at 14, the brain at 15, its scale from 16.
   const broken: [string, Refusal][] = [
-    ['#s=', 'empty'], ['#s=AQ!!', 'letters'], [text(put(bytes, 0, 2)), 'version'], [text(bytes.slice(0, 40)), 'short'], [text(bytes.slice(0, 9)), 'short'], [text([1]), 'short'],
-    [text([...bytes, 0]), 'long'], [text([...bare, 7]), 'long'], [text(put(bytes, 14, 3)), 'brain'], [text(bytes.map((n, i) => (i === 17 ? 0xc0 : i === 18 ? 0x7f : n))), 'scale'], [text(put(bytes, 25, 128)), 'value'],
-    [text(put(bytes, 13, 0b11000000)), 'spare-bits'], [text(put(bytes, 1, 2)), 'points'], [text(put(bytes, 1, 200)), 'points'], [text(put(bytes, 6, 41)), 'springs'],
-    [text(put(bare, 5, bare[2]!)), 'shared-cell'], [text(put(bare, 7, 0x14)), 'loose-spring'], [text(put(bare, 8, 0x10)), 'twin-spring'], [text(put(bare, 13, 0)), 'no-muscle'],
+    ['#s=', 'empty'], ['#s=AQ!!', 'letters'], [text(put(bytes, 0, 2)), 'version'], [text(bytes.slice(0, 40)), 'short'], [text(bytes.slice(0, 9)), 'short'], [text([1]), 'short'], ...[1, 2, 3, 4].map((cut): [string, Refusal] => [writeLink(good).slice(0, -cut), 'short']), [text(put(bytes, 1, 4)), 'floor'], [text(put(bytes, 1, 43)), 'floor'],
+    [text([...bytes, 0]), 'long'], [text([...bare, 7]), 'long'], [text(put(bytes, 15, 3)), 'brain'], [text(bytes.map((n, i) => (i === 18 ? 0xc0 : i === 19 ? 0x7f : n))), 'scale'], [text(put(bytes, 26, 128)), 'value'],
+    [text(put(bytes, 14, 0b11000000)), 'spare-bits'], [text(put(bytes, 2, 2)), 'points'], [text(put(bytes, 2, 200)), 'points'], [text(put(bytes, 7, 41)), 'springs'],
+    [text(put(bare, 6, bare[3]!)), 'shared-cell'], [text(put(bare, 8, 0x14)), 'loose-spring'], [text(put(bare, 9, 0x10)), 'twin-spring'], [text(put(bare, 14, 0)), 'no-muscle'],
   ];
   for (const [link, why] of broken) { const read = readLink(link); assert.ok(!read.ok, why); assert.equal(read.why, why); assert.equal(read.says, REFUSALS[why]); }
   assert.ok(new Set(broken.map(([, why]) => why)).size >= 12);

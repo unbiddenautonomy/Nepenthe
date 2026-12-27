@@ -1,0 +1,78 @@
+"""The archive: one file a run and one file a graded day, on a branch of its own. It is the only source of truth.
+
+A run file is written once and never again, because the date of its commit is what proves that a forecast came before the
+weather. A day file is written when the day is first graded, and once more when NOAA's station files settle it.
+"""
+import json
+import subprocess
+import time
+from datetime import date
+from pathlib import Path
+
+
+def lines(data: dict, depth: int = 0) -> str:
+    """JSON with one line for each forecaster, so that a change can be read as a change."""
+    pad, rows = " " * (depth + 1), []
+    for key, value in data.items():
+        nested = isinstance(value, dict) and any(isinstance(v, list) for v in value.values())
+        rows.append(f"{pad}{json.dumps(key)}: {lines(value, depth + 1) if nested else json.dumps(value, ensure_ascii=False, allow_nan=False)}")
+    return "{\n" + ",\n".join(rows) + "\n" + " " * depth + "}"
+
+
+class Archive:
+    def __init__(self, root: Path, push: bool = False):
+        self.root, self.push = Path(root), push
+
+    def path(self, kind: str, day: date) -> Path:
+        return self.root / kind / f"{day.year}" / f"{day}.json"
+
+    def has(self, kind: str, day: date) -> bool:
+        return self.path(kind, day).exists()
+
+    def read(self, kind: str, day: date) -> dict | None:
+        path = self.path(kind, day)
+        return json.loads(path.read_text()) if path.exists() else None
+
+    def all(self, kind: str) -> list[date]:
+        return sorted(date.fromisoformat(p.stem) for p in (self.root / kind).glob("*/????-??-??.json"))
+
+    def save_run(self, day: date, data: dict) -> None:
+        if self.has("runs", day):
+            raise FileExistsError(f"The run of {day} is already saved, and a saved run is never edited")
+        self._write(self.path("runs", day), data)
+
+    def save_day(self, day: date, data: dict) -> None:
+        before = self.read("days", day)
+        if before and not (before["state"] == "early" and data["state"] == "final"):
+            raise FileExistsError(f"{day} is already graded as {before['state']}")
+        self._write(self.path("days", day), data)
+
+    def _write(self, path: Path, data: dict) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part = path.with_suffix(".part")
+        part.write_text(lines(data) + "\n")
+        part.rename(path)
+
+    def git(self, *words: str) -> str:
+        done = subprocess.run(["git", "-C", str(self.root), *words], capture_output=True, text=True)
+        if done.returncode:
+            raise RuntimeError(f"git {words[0]}: {done.stderr.strip()}")
+        return done.stdout
+
+    def commit(self, message: str) -> None:
+        """Commits what was just saved and sends it at once. It only ever adds to the branch."""
+        if not self.push:
+            return
+        self.git("add", "-A")
+        if not self.git("status", "--porcelain"):
+            return
+        self.git("commit", "-q", "-m", message)
+        for wait in (2, 5, 15, None):
+            try:
+                self.git("push", "-q", "origin", "HEAD")
+                return
+            except RuntimeError:
+                if wait is None:
+                    raise
+                time.sleep(wait)
+                self.git("pull", "-q", "--rebase")

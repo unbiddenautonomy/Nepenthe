@@ -26,15 +26,15 @@ export const drawn: readonly Body[] = [
     '0-1 1-2 2-3 3-4 5-6 6-7 7-8 0-5 1-5 1-6 2-6 2-7 3-7 3-8 4-8'),
 ];
 
-/** Four legs, each with a knee. Points 0 to 7 are the hip, the shoulder, the rump, the back, the withers, the belly, and two for the neck and the head. */
-const BONES = '0-2 2-3 0-3 0-5 3-5 3-4 4-5 1-5 1-4 4-6 1-6 6-7 0-8 8-9 0-10 10-11 1-12 12-13 1-14 14-15', MUSCLES = '3-8 0-9 3-10 0-11 4-12 1-13 4-14 1-15';
+/** Four legs, each with a knee. Points 0 to 7 are the hip, the shoulder, the rump, the back, the withers, the belly, and two for the neck and the head. Every part of the trunk and the neck is braced twice, because a hard step can turn a single triangle inside out for good. */
+const BONES = '0-2 2-3 0-3 0-5 3-5 3-4 4-5 1-5 1-4 4-6 1-6 6-7 1-7 4-7 3-6 2-5 0-4 0-8 8-9 0-10 10-11 1-12 12-13 1-14 14-15', MUSCLES = '3-8 0-9 3-10 0-11 4-12 1-13 4-14 1-15';
 /** The six in the room, in the order it offers them. Three are drawn after animals, and those have bones. The other three are muscle all through. */
 export const house: readonly Body[] = [
-  boned('hound', 'Dog', [[3, 8], [10, 8], [1, 9], [3, 11], [9, 11], [6, 7], [11, 12], [13, 11], [5, 4], [1, 0], [6, 4], [2, 0], [8, 4], [12, 0], [7, 4], [11, 0]], `${BONES} 1-7`, MUSCLES),
-  boned('dromedary', 'Camel', [[3, 9], [11, 9], [1, 10], [5, 14], [10, 12], [7, 8], [13, 10], [15, 13], [5, 5], [1, 0], [6, 5], [2, 0], [9, 5], [13, 0], [8, 5], [12, 0]], `${BONES} 4-7`, MUSCLES),
+  boned('hound', 'Dog', [[3, 8], [10, 8], [1, 9], [3, 11], [9, 11], [6, 7], [11, 12], [13, 11], [5, 4], [1, 0], [6, 4], [2, 0], [8, 4], [12, 0], [7, 4], [11, 0]], BONES, MUSCLES),
+  boned('dromedary', 'Camel', [[3, 9], [11, 9], [1, 10], [5, 14], [10, 12], [7, 8], [13, 10], [15, 13], [5, 5], [1, 0], [6, 5], [2, 0], [9, 5], [13, 0], [8, 5], [12, 0]], BONES, MUSCLES),
   // The hip, the rump, the back, the belly, the shoulder, the head and the tail. Then a knee, a heel and a toe for each leg.
   boned('kangaroo', 'Kangaroo', [[4, 6], [2, 8], [5, 10], [7, 7], [8, 11], [11, 12], [0, 5], [8, 4], [4, 0], [9, 0], [7, 3], [3, 0], [8, 0]],
-    '0-1 1-2 0-2 0-3 2-3 2-4 3-4 4-5 3-5 1-6 0-6 0-7 7-8 8-9 0-10 10-11 11-12', '2-7 0-8 7-9 2-10 0-11 10-12'),
+    '0-1 1-2 0-2 0-3 2-3 2-4 3-4 4-5 3-5 1-6 0-6 1-3 2-5 2-6 0-7 7-8 8-9 0-10 10-11 11-12', '2-7 0-8 7-9 2-10 0-11 10-12'),
   ...drawn.slice(3),
 ];
 /** Whether some of its springs are bones. Those creatures live like an animal from the start, because the thick air of the room as built holds a leg back that has to swing. */

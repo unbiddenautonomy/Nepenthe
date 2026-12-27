@@ -6,9 +6,9 @@
   "kangaroo": {"distance":4.445,"air":0.219,"dragged":0,"steps":1000,"ended":null},
   "kangaroo_animal": {"distance":4.767,"air":0.162,"dragged":0,"steps":1000,"ended":null},
   "stool": {"distance":6.724,"air":0.879,"dragged":0,"steps":1000,"ended":null},
-  "stool_animal": {"distance":3.596,"air":0.099,"dragged":0,"steps":1000,"ended":null},
+  "stool_animal": {"distance":6.168,"air":0.268,"dragged":0,"steps":1000,"ended":null},
   "tent": {"distance":9.913,"air":0.734,"dragged":0,"steps":1000,"ended":null},
-  "tent_animal": {"distance":8.474,"air":0.25,"dragged":0,"steps":1000,"ended":null},
+  "tent_animal": {"distance":6.278,"air":0.176,"dragged":0,"steps":1000,"ended":null},
   "worm": {"distance":6.475,"air":0.444,"dragged":0,"steps":1000,"ended":null},
   "worm_animal": {"distance":6.85,"air":0.295,"dragged":0,"steps":1000,"ended":null}
 }

@@ -30,7 +30,7 @@ export class Walker {
   track!: Track; brain: Float32Array | null = null; world: World | null = null;
   /** How many body lengths its brain makes in a test, or 0 while that is not known. */
   due = 0;
-  #kind: BrainKind; #run!: Runner; #feet: number[]; #seed: number; #since = 0; #from = 0; #fell = 0;
+  #kind: BrainKind; #run!: Runner; #feet: number[]; #seed: number; #since = 0; #from = 0; #fell = 0; #zero = 0;
 
   constructor(frame: Frame, kind: BrainKind, seed: number) {
     this.frame = frame; this.#kind = kind; this.#seed = seed; this.state = new Float32Array(stateSize(frame, 1)); rest(frame, this.state, 0);
@@ -59,7 +59,7 @@ export class Walker {
   /** Another brain, in mid-stride. */
   learn(brain: Float32Array): void { if (this.at - this.#since >= episode / 2) this.#check(); this.brain = brain; this.#again(); }
   /** Goes on as a creature of a swarm, from where that one is in its test. Its floor lies `gone` and `climbed` away. */
-  become(state: Float32Array, at: number, gone: number, climbed: number): void { this.state.set(state); this.#was.set(state); this.at = at; this.gone = gone; this.climbed = climbed; this.#wrap(); this.#again(); }
+  become(state: Float32Array, at: number, gone: number, climbed: number): void { this.state.set(state); this.#was.set(state); this.at = at; this.#zero = 0; this.gone = gone; this.climbed = climbed; this.#wrap(); this.#again(); }
   shove(push: number): void { shove(this.frame, this.state, 0, push); }
 
   /** A multiple of 5 steps. */
@@ -67,26 +67,26 @@ export class Walker {
     if (!this.brain) return;
     for (const end = this.at + steps; this.at < end; ) {
       if (this.world!.limits.shoves) { const { at, push } = shovesOf(this.#seed, 1 + Math.floor(this.at / episode)); at.forEach((step, i) => { if (step === this.at % episode) this.shove(push[i]!); }); }
-      this.#was.set(this.state); this.#run(this.brain, this.state, 0, this.at, tick); this.at += tick;
+      this.#was.set(this.state); this.#run(this.brain, this.state, 0, this.at - this.#zero, tick); this.at += tick;
       if (this.#down) { this.#fell ||= this.at; if (this.at - this.#fell >= RISE.after) this.#stand(); }
       else if (this.at - this.#since >= episode) this.#check();
       this.#wrap();
     }
   }
 
-  #feel(step: number): void { this.#feet.forEach((p, row) => { this.falls[row]![step % episode] = Number(this.state[p * PLACE + 1]! - floorHeight(this.track.ground, this.state[p * PLACE]!) < GAIT.near); }); }
+  #feel(step: number): void { this.#feet.forEach((p, row) => { this.falls[row]![(step + this.#zero) % episode] = Number(this.state[p * PLACE + 1]! - floorHeight(this.track.ground, this.state[p * PLACE]!) < GAIT.near); }); }
   /** A brain that got further in its test than this has lost its feet, or its way. */
   #check(): void { const share = (this.at - this.#since) / episode; if (this.due > 0 && this.lengths - this.#from < RISE.share * this.#rested * share * this.due) this.#stand(); else this.#again(); }
   /** In its test a creature starts with a full store of energy. This is the share of all that energy that it has when it walks on for good. */
   get #rested(): number { const { energy } = this.world!.limits, back = (energy ?? 0) * episode * dt; return energy === null ? 1 : back / (back + STORE.lasts); }
   #again(): void { this.#since = this.at; this.#from = this.lengths; this.#fell = 0; }
-  /** On its feet and at rest where it is, or just past the pit or the ice that it stood on. */
+  /** On its feet and at rest where it is, or just past the pit or the ice that it stood on. Its brain's clock starts again too, so that it sets out as it does in a test. */
   #stand(): void {
     const { frame, state } = this, { ground } = this.track, under = (p: number, x: number) => floorHeight(ground, x + frame.x[p]!), bad = (x: number) => { const i = Math.floor((x - start) / cell); return ground.slide[i]! > 0.5 || ground.height[i]! < ground.height[i - DEEP]! - PIT; };
     let x = this.x - frame.startX; while (this.#feet.some((p) => bad(x + frame.x[p]!))) x += cell;
     const y = Math.max(...frame.x.map((_, p) => under(p, x) - frame.y[p]!)); rest(frame, state, 0); this.rose++;
     for (let p = 0; p < frame.points; p++) { state[p * PLACE] = state[p * PLACE]! + x; state[p * PLACE + 1] = state[p * PLACE + 1]! + y; }
-    this.#was.set(state); this.#again();
+    this.#was.set(state); this.#zero = this.at; this.#again();
   }
   /** Leaves a stretch of the floor behind, or goes back over one. */
   #wrap(): void { const { long, climb } = this.track, x = this.x; if (x > long + EDGE) this.#move(long, climb); else if (x < -2 * EDGE) this.#move(-long, -climb); }

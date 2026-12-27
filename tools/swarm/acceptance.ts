@@ -195,7 +195,7 @@ async function draws(): Promise<void> {
     };
     const race = async (page: Page) => { await page.click('#race'); await page.waitForFunction(() => room.race?.race.over, undefined, { timeout: 30_000 }); return { says: (await page.textContent('#showing'))!, exactly: await page.evaluate(() => room.race!.race.distances()) }; };
     const phone = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-    await phone.tap('#draw');
+    await phone.tap('#draw'); await phone.waitForSelector('#grid', { state: 'visible' });
     const box = (await phone.locator('#grid').boundingBox())!, at = (x: number, y: number) => [box.x + ((x + 0.9) / 16.8) * box.width, box.y + ((15.9 - y) / 16.8) * box.height] as const;
     // Taps a little off the mark, as a thumb's are.
     for (const [x, y] of [[2.3, 2.2], [1.8, 7.3], [7.2, 6.8], [6.8, 2.3], [11.3, 7.2], [10.8, 1.8]] as const) await phone.touchscreen.tap(...at(x, y));

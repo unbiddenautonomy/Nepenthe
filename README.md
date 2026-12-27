@@ -59,4 +59,6 @@ Approved on 24 Dec 2026. `src/styles/lab.css` holds it. `src/client/wall.ts` dra
 2. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as Actions secrets. A push to `main` then deploys. The deploy stops if the key opens any other account.
 3. Set the desk password: `npx wrangler secret put DESK_KEY`. Notes are read at `/desk`; until the password exists that page does not.
 
+Search engines and shared links are given whole addresses only. They come from `workers_dev`, or from `address` once there is a domain, and until one is set the pages carry none. `scripts/cards.ts` draws the picture for each shared link. After going live, add the site to Google Search Console and hand it `/sitemap.xml`.
+
 A note is stored but nobody is notified yet. That needs a decision on how.

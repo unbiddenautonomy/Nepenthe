@@ -12,3 +12,5 @@ packages/robot-school/.board/
 # Only the words that are on belong in a public repository.
 words/*.yaml
 !words/plaiground.yaml
+__pycache__
+.pytest_cache

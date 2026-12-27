@@ -4,22 +4,42 @@ import '../styles/lab.css';
 import Droid from './Droid.astro';
 import Name from './Name.astro';
 import { data } from '../lib/data.ts';
-/** `alone`: a project page on its own address. It is one big plate, without the wall, the header or the portal's landing page. */
-interface Props { title: string; description?: string; noindex?: boolean; here?: string; alone?: boolean; contact?: string }
+import { siteName } from '../lib/listing.ts';
+/** `alone`: a project page on its own address. It is one big plate, without the wall, the header or the portal's landing page.
+ *  `here`: the page's own address, which search engines and shared links are given. `card`: whose picture a shared link shows. */
+interface Props { title: string; description?: string; noindex?: boolean; here?: string; alone?: boolean; contact?: string; card?: string }
 const { site, words } = data;
 const { nav, settings } = words;
-const { title, description = words.description, noindex, here, alone, contact = '#contact' } = Astro.props;
+const { title, description = words.description, noindex, here, alone, contact = '#contact', card = 'home' } = Astro.props;
 const accents = [['blue', '#2f9bff'], ['cyan', '#22cdea'], ['violet', '#8f7bff'], ['mint', '#2fd6a0'], ['amber', '#ffa62f'], ['coral', '#ff5f7e'], ['lime', '#9bd42a']] as const;
 const home = here === '/';
+const { address } = data;
+const url = here && address ? `${address}${here}` : undefined;
 ---
 <!doctype html>
 <html lang="en" data-theme={settings.theme} data-accent={settings.accent}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>{title}</title>
+    <title>{home || title.includes(words.name) ? title : `${title} · ${words.name}`}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
+    {url && <link rel="canonical" href={url} />}
+    {here && <>
+      <meta property="og:type" content="website" />
+      <meta property="og:site_name" content={words.name} />
+      <meta property="og:title" content={title} />
+      <meta property="og:description" content={description} />
+    </>}
+    {url && <>
+      <meta property="og:url" content={url} />
+      <meta property="og:image" content={`${address}/media/cards/${card}.jpg`} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:image:alt" content={title} />
+      <meta name="twitter:card" content="summary_large_image" />
+    </>}
+    {url && home && <script is:inline type="application/ld+json" set:html={siteName(data)} />}
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
     <script is:inline define:vars={{ theme: settings.theme, accent: settings.accent }}>

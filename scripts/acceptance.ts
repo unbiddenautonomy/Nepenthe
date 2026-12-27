@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadAll } from '../src/lib/load.ts';
 import { say } from '../src/lib/fill.ts';
+import sharp from 'sharp';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright-core';
 
 const PORT = Number(process.env.PORT ?? 4310), SITE = `http://localhost:${PORT}`, GAME = `http://localhost:${PORT + 1}`;
@@ -52,7 +53,7 @@ try {
   if (!existsSync('.scratch/rangrez/node_modules')) execFileSync('node', ['scripts/deploy-demos.ts', '--prepare'], { stdio: 'inherit' });
   if (!existsSync('public/play/slipstream')) execFileSync('node', ['scripts/copy-static.ts'], { stdio: 'inherit' });
   execFileSync('npm', ['run', '-s', 'rooms'], { stdio: ['ignore', 'ignore', 'inherit'] });
-  execFileSync('npm', ['run', '-s', 'build'], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, COPY_RANGREZ: `${GAME}/`, EXTRA_ROOMS: extra } });
+  execFileSync('npm', ['run', '-s', 'build'], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, COPY_RANGREZ: `${GAME}/`, EXTRA_ROOMS: extra, SITE_ADDRESS: SITE } });
   await Promise.all([
     serve(['--port', `${PORT}`, '--inspector-port', `${PORT + 5200}`, '--var', 'DESK_KEY:acceptance'], `${SITE}/`),
     serve(['--config', '.scratch/rangrez/wrangler.jsonc', '--port', `${PORT + 1}`, '--inspector-port', `${PORT + 5201}`], `${GAME}/`),
@@ -289,6 +290,26 @@ try {
       await p.goto('/sent');
       await p.getByText(words.contact.sent_page).waitFor();
       assert.equal(await p.locator('.top .btn.fill').getAttribute('href'), '/#contact');
+    }),
+    check('the site map lists pages that open, and each one names itself and has a picture for shared links', {}, async (p) => {
+      const get = (u: string) => p.request.get(u);
+      assert.match(await (await get('/robots.txt')).text(), new RegExp(`Sitemap: ${SITE}/sitemap.xml`));
+      const urls = [...(await (await get('/sitemap.xml')).text()).matchAll(/<loc>([^<]+)/g)].map((m) => m[1]!);
+      assert.equal(urls.includes(`${SITE}/with-me`), words.settings.pages.with_me);
+      for (const u of ['/', '/work', '/p/ninth', '/p/old']) assert.ok(urls.includes(`${SITE}${u}`), u);
+      for (const u of urls) {
+        const r = await get(u), html = await r.text(), tag = (name: string) => html.match(new RegExp(`(?:property|name|rel)="${name}" (?:content|href)="([^"]*)"`))?.[1];
+        assert.equal(r.status(), 200, u);
+        assert.equal(r.headers()['x-robots-tag'], undefined, u);
+        assert.deepEqual([tag('canonical'), tag('og:url'), tag('og:site_name')], [u, u, words.name]);
+        assert.ok(tag('og:title') && tag('og:description') && tag('twitter:card'), u);
+        const picture = await sharp(await (await get(tag('og:image')!)).body()).metadata();
+        assert.deepEqual([picture.format, picture.width, picture.height], ['jpeg', 1200, 630], u);
+      }
+      const home = await (await get('/')).text();
+      assert.equal(JSON.parse(home.match(/<script type="application\/ld\+json">([^<]+)/)![1]!).name, words.name);
+      for (const u of ['/sent', '/not-a-page']) assert.match(await (await get(u)).text(), /<meta name="robots" content="noindex"/);
+      for (const u of ['/play/slipstream/', '/play/swarm-school/', '/test/messages']) assert.equal((await get(u)).headers()['x-robots-tag'], 'noindex', u);
     }),
     check('no page shows the House switch while its flag is off', {}, async (p) => {
       for (const u of pages) { await p.goto(u); assert.equal(await p.locator('a[href^="/house"]').count(), 0); }

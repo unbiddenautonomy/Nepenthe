@@ -39,7 +39,7 @@ def tomorrow(archive: Archive) -> pd.DataFrame:
     rows = []
     for run in archive.all("runs"):
         data = archive.read("runs", run)
-        for name, rain in (("same", "same"), ("physics", None), ("ai", None), ("ensemble", "ensemble")):
+        for name, rain in (("same", "same"), ("physics", None), ("ai", None), ("line", None), ("running", None), ("ours", None), ("ensemble", "ensemble")):
             for n, p in enumerate(PLACES):
                 am, pm = (data[slot][name][n][0] if name in data[slot] else None for slot in ("am", "pm"))
                 rows.append((pd.Timestamp(run), p.id, name, am, pm, data["rain"][rain][n][0] if rain else None))
@@ -52,7 +52,11 @@ def tomorrow(archive: Archive) -> pd.DataFrame:
     f["name"] = f["name"].map({"ifs": "physics", "aifs": "ai"})
     c = pd.read_parquet(history / "rain-chance.parquet", filters=[("lead", "==", 1)])
     c = c.assign(name="ensemble", rain=c.chance_over_1mm / 100)[["run", "id", "name", "rain"]]
-    return pd.concat([f, c, saved], ignore_index=True)
+    if not (history / "corrections.parquet").exists():
+        return pd.concat([f, c, saved], ignore_index=True)
+    g = pd.read_parquet(history / "corrections.parquet", filters=[("lead", "==", 1)])
+    g = g.melt(["run", "id", "slot"], ["line", "running", "ours"], "name").pivot(index=["run", "id", "name"], columns="slot", values="value").reset_index()
+    return pd.concat([f, c, g, saved], ignore_index=True)
 
 
 def strange(archive: Archive) -> list[dict]:

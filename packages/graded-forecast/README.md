@@ -9,6 +9,9 @@ A room where a visitor bets on tomorrow's weather in an Indian city against ECMW
 | `grib.py` | One message to thirty values, in °C, millimetres or a share, at the grid point nearest each city |
 | `airports.py` | NOAA's station files and live airport reports, as temperatures and rain |
 | `archive.py` | The files on the branch `forecast-archive`. A run is written once and never edited |
+| `table.py` | The whole archive as arrays: what was forecast, and what then happened |
+| `correct.py` | Our corrections of temperature and rain, and the band around them |
+| `monthly.py` | Fits the corrections once a month, and replayed them once over the history |
 | `watch.py` | The age of each source, the runs missed, and forecasters whose week was strange |
 | `backfill.py` | The history since 1 March 2024, once |
 
@@ -19,6 +22,7 @@ python3.12 -m venv .venv && . .venv/bin/activate
 pip install -r job/requirements.txt
 python -m pytest -q job/tests
 python -m job.daily --archive ARCHIVE --site SITE            # ARCHIVE is a checkout of forecast-archive. Nothing is pushed
+python -m job.monthly --archive ARCHIVE                      # this month's fits, if they are not there yet
 python -m job.backfill --to 2026-12-27 --cache CACHE --into ARCHIVE
 ```
 
@@ -29,5 +33,7 @@ The workflow `forecast-job` runs the job three times a day from main and pushes 
 **Two grades.** The morning after, a day is graded from live airport reports and marked `early`. When NOAA's station files cover the whole day it is graded again and marked `final`. NOAA cuts its files in the middle of a day, so a file covers a day only when it has a report from a later one. A reading that the station file lacks keeps its live value.
 
 **Rain** is read from the text of each airport report: rain, drizzle, snow or hail now or in the past hour. NOAA's own weather columns also count the forecast that ends many reports, such as `TEMPO 3000 TSRA`, so they are not used.
+
+**Our corrections** learn from the two models' own misses. `running` is the AI model plus its average miss over the last 30 known days. `line` is a straight-line fit on both models for each city, hour and lead. `ours` is one set of boosted trees for all cities, on both models, their recent misses and the season. `half_band` is half the width of a band around `ours` that should hold four outcomes in five. For rain, `usual` is how often it rains there at that time of year, `ours` a logistic fit for each city, and `trees` one set of trees for all. They are fitted again in the first run of each month, on what was known before the month began, and saved under `models`. A test shuffles every later outcome and expects the same answers. If the corrections break, the run is saved without them.
 
 Forecasts are based on data and products of the European Centre for Medium-Range Weather Forecasts (ECMWF), [www.ecmwf.int](https://www.ecmwf.int), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). They are reduced to thirty points and converted to °C and millimetres.

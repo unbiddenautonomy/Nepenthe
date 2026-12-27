@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pyarrow.parquet as parquet
 
-from . import airports, grib, sources, watch
+from . import airports, correct, grib, monthly, sources, table, watch
 from .airports import Outcome
 from .archive import Archive
 from .places import PLACES
@@ -168,6 +168,34 @@ def build_run(world: World, known: Known, day: date, log: Log) -> tuple[dict | N
     return data, whole
 
 
+def add_corrections(archive: Archive, known: Known, day: date, data: dict) -> None:
+    """Our corrections, put into a run's file before it is saved. They come from the newest month's fits, and from what was
+    known when the run came out. Without any fits the file has only the models' own numbers."""
+    found = monthly.load(archive, day)
+    if found is None:
+        return
+    month, fits = found
+    t = table.read(archive, day)
+    table.add_run(t, day, data)
+    for back in range(10):    # this run of the job has read reports that no day file holds yet
+        for n in range(len(PLACES)):
+            for into, what in ((t.truth[n, :, 0], "am"), (t.truth[n, :, 1], "pm"), (t.wet[n], "rain")):
+                if (value := known.value(n, what, day - timedelta(days=back))) is not None:
+                    into[t.index(day) - back] = value
+    run = t.index(day)
+    got = {name: a[:, 0] for name, a in monthly.apply(t, month, fits, range(run, run + 1)).items()}
+    for s, slot in enumerate(SLOTS):
+        data[slot] |= {name: monthly.plain(got[name][..., s], 2) for name in ("line", "running", "ours", "half_band")}
+    rain = data["rain"]
+    data["rain"] = {"same": rain["same"], "usual": monthly.plain(got["rain_usual"], 4), "physics_mm": rain["physics_mm"], "ai_mm": rain["ai_mm"],
+                    "ensemble": rain["ensemble"], "ours": monthly.plain(got["rain_ours"], 4), "trees": monthly.plain(got["rain_trees"], 4)}
+    # The models' recent misses are the one part of what the trees were told that is nowhere else in the archive.
+    told = correct.tree_inputs(t)[:, run]
+    for s, slot in enumerate(SLOTS):
+        data[f"recent_{slot}"] = {name: monthly.plain(told[:, :, s, correct.NAMES.index(name)], 3) for name in correct.RECENT}
+    data["models"] = str(month)
+
+
 def save_runs(world: World, archive: Archive, known: Known, days: list[date], log: Log) -> None:
     for day in days:
         age = world.now() - midnight(day)
@@ -180,6 +208,7 @@ def save_runs(world: World, archive: Archive, known: Known, days: list[date], lo
         if not whole and age < WAIT_FOR_ALL:
             log.say("notes", f"The run of {day} is not all there yet. The next look will save it")
             continue
+        part(log, f"Correcting the run of {day}", lambda: add_corrections(archive, known, day, data))
         saved = world.now()
         data["saved_at"], data["late"] = stamp(saved), saved >= midnight(day + timedelta(days=1))
         archive.save_run(day, data)

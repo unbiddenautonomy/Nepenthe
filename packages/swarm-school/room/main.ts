@@ -17,7 +17,7 @@ import { FREE, isFree, SHOVE, shovesOf, worldOf, type World } from '../core/worl
 import type { View } from '../gpu/field.ts';
 import { GpuEngine } from '../gpu/engine.ts';
 import { BUDGET, TWIN_BUDGET } from '../gpu/budget.ts';
-import { Lesson, Pace, WATCH, type Pair, type Showing } from '../gpu/scheduler.ts';
+import { Lesson, Pace, WATCH, type Pair, type Showing, type LessonOptions } from '../gpu/scheduler.ts';
 import type { RemoteSwarm } from '../twin/remote.ts';
 import type { Generation } from '../core/run.ts';
 import { house, likeAnAnimal } from '../zoo/house.ts';
@@ -48,7 +48,7 @@ import { Wall } from './wall.ts';
 import { changes, floorWords, settingOf } from './words.ts';
 import { WorldPanel, type Lives } from './world.ts';
 
-export interface Room { readonly lesson: Lesson | Recording | null; readonly stage: Stage; readonly race: RaceView | null; readonly board: OpenBoard | null; /** The wall of bodies that evolve. */ readonly evolved: OpenWall | null; /** The creature that is followed alone. */ readonly solo: number | null; /** The one that walks on. */ readonly walker: Walker; readonly gait: GaitPanel }
+export interface Room { readonly lesson: Lesson | Recording | null; readonly stage: Stage; readonly race: RaceView | null; readonly board: OpenBoard | null; /** The wall of bodies that evolve. */ readonly evolved: OpenWall | null; /** The creature that is followed alone. */ readonly solo: number | null; /** The one that walks on. */ readonly walker: Walker; /** Teaches from the middle of another lesson, so that a check need not wait for its beginning. */ goOn(from: NonNullable<LessonOptions['from']>): Promise<void>; readonly gait: GaitPanel }
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T, button = (id: string) => $<HTMLButtonElement>(id);
 const play = button('play'), again = button('again'), racing = button('race'), back = button('back'), share = button('share'), watch = button('watch'), follow = button('follow'), another = button('another'), restart = button('restart'), shoving = button('shove'), short = $<HTMLInputElement>('short'), dial = $<HTMLFieldSetElement>('dial'), floors = $<HTMLFieldSetElement>('floors'), zoo = $<HTMLFieldSetElement>('zoo');
 const field = $('field'), strip = $('swarm'), plain = $<HTMLCanvasElement>('plain'), crowd = $<HTMLCanvasElement>('crowd'), time = $<HTMLInputElement>('time'), tilt = $<HTMLInputElement>('tilt');
@@ -275,10 +275,10 @@ function open(): (losses: number) => Promise<Pair> {
 }
 function forget(): void { lesson?.dispose(); lesson = null; before = []; turn++; curveDrawn = ''; told = 0; wrote = 0; solo = null; test = { of: null, gone: 0, climbed: 0 }; stand(); wall.reached(0); signals.again(); passed = { at: 0, work: 0 }; looking = drawing = false; }
 /** `was` is the curve of the lesson before, which stays as a pale line. */
-async function teach(n: number, was: readonly Generation[] = []): Promise<void> {
+async function teach(n: number, was: readonly Generation[] = [], from?: LessonOptions['from']): Promise<void> {
   board?.stop(); forget(); swarm = n; before = was;
   const setup: Setup = { body, ...chosen(), brain: 'network', method: METHOD, n, seed: SEED, ...sensesFor(task) };
-  const { examine, tries } = examinerFor({ body, kind: 'network', ...sensesFor(task) }); lesson = new Lesson(open(), setup, { examine: (brain, world) => examine(brain, world), tries });
+  const { examine, tries } = examinerFor({ body, kind: 'network', ...sensesFor(task) }); lesson = new Lesson(open(), setup, { examine: (brain, world) => examine(brain, world), tries, ...(from ? { from } : {}) });
   await lesson.start(); rest();
 }
 /** This creature's recorded lesson, from its first generation. */
@@ -523,7 +523,7 @@ addEventListener('pagehide', () => note.write(false));
 addEventListener('hashchange', () => location.reload());
 
 /** For the acceptance run, which looks at the lesson and not only at the words about it. */
-(globalThis as unknown as { room: Room }).room = { get lesson() { return lesson; }, get stage() { return stage; }, get race() { return race?.view ?? null; }, get board() { return board; }, get evolved() { return evolved; }, get solo() { return solo?.creature ?? null; }, get walker() { return walker; }, gait };
+(globalThis as unknown as { room: Room }).room = { get lesson() { return lesson; }, get stage() { return stage; }, get race() { return race?.view ?? null; }, get board() { return board; }, get evolved() { return evolved; }, get solo() { return solo?.creature ?? null; }, get walker() { return walker; }, gait, goOn: (from) => teach(swarm, [], from) };
 const wear = dress($('dress'), () => { ink = readInk(narrow.matches); fit(); });
 
 /** What the site may ask. None of it starts a lesson: only the visitor's Play does. */

@@ -18,11 +18,11 @@ export const FOOD = {
   nearest: 0.6, within: 0.6, reach: 0.25,
   /** The ticks from a meal to the next piece, and those after which a piece that nobody takes is gone. */
   next: ticks(2), stays: ticks(6),
-  /** The goal is the way toward food, minus this many body lengths a second times the square of how empty the store is. */
+  /** The goal is the way toward food and the pieces, minus this many body lengths a second times the square of how empty the store is. */
   hunger: 2,
   /** A lesson in life, in generations and in steps to a run. */
   lesson: { generations: 320, steps: 3000 },
-  /** Its first generations are practice: a full store, this much that comes back in a second, and food at once. What counts is the way toward the food, and this much for each piece. */
+  /** Its first generations are practice: a full store, this much that comes back in a second, and food at once. What counts is the way toward the food, and this much for each piece, here and in life. */
   practice: { generations: 80, steps: SPEC.world.episode, back: 1.5, next: ticks(0.2), piece: 0.5 },
   /** The steps in its exam, which a champion passes if it eats this share of the food behind it, and of the food ahead. */
   exam: { steps: 12_000, share: 0.5 },
@@ -48,5 +48,5 @@ export function mealsOf({ points, length }: Frame, weight: number, practice: boo
   const one = points * weight * length, { store, starts, meal, alive, next } = FOOD;
   return { store: f32(store * one), back: f32(((practice ? FOOD.practice.back : 0) - alive) * dt * one), meal: f32(meal * one), gone: practice ? 0 : f32((1 - starts) * store * one), next: practice ? FOOD.practice.next : next };
 }
-/** What a tick of an empty store costs, and what a piece counts for in practice, in body lengths. */
+/** What a tick of an empty store costs, and what a piece counts for, in body lengths. */
 export const PRICE = { tick: f32(FOOD.hunger * dt * tick), piece: FOOD.practice.piece, reach: FOOD.reach } as const;

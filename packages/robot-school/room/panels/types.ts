@@ -9,6 +9,8 @@ export interface Row extends Bar { method: Method; tipped: number; placement: Ba
 export interface Recorded { ends: string; moves: string; prints: string }
 export interface Kept { link: string; layout: number; says: string }
 
+/** The methods that were taught, as against the planner. */
+export type Learned = Exclude<Method, 'planner'>;
 export interface BoardFile {
   v: 1; spec: string; recorded: string; layouts: number; seeds: number;
   success: Record<Lesson, Row[]>;
@@ -21,16 +23,16 @@ export interface BoardFile {
   dropped: { move: number; rows: Row[] };
   steps: { method: 'flow' | 'diffusion'; steps: number; bar: Bar }[];
   teaching: { demos: number; bar: Bar }[];
-  /** How many moves of a plan are carried out before the next, for the policy that picks a way and the one that averages them. */
-  commits: { carries: number; flow: Bar; regression: Bar }[];
+  /** How many moves of a plan are carried out before the next. */
+  commits: { carries: number; method: Learned; bar: Bar }[];
   /** The same two rules, asked for the finished plan or for what their papers ask for. */
   naming: { method: 'flow' | 'diffusion'; names: 'the plan' | 'the direction' | 'the noise'; steps: number; bar: Bar }[];
   shrink: { method: Method; small: number; full: number; layouts: number }[];
   pusht: { rows: { method: Method; steps: number; success: Bar; coverage: Bar }[]; episodes: number; training: number; minutes: number; networks: number } | null;
   replay: Partial<Record<Method, Partial<Record<Lesson, Recorded>>>>;
   misses: { method: Method; kept: Kept[] }[];
-  /** `tipped` is for each commitment, and the galleries are of episodes at the one in `carries`. */
-  forks: { layouts: number; carries: number; tipped: { carries: number; flow: number; regression: number }[]; split: number; flowPasses: Kept[]; regressionPasses: Kept[] };
+  /** A tumbler stands exactly in the way. `kept` are layouts where the three end differently, at the longer commitment. */
+  forks: { layouts: number; split: number; tipped: { method: Learned; often: number; long: number }[]; carries: number; kept: Kept[] };
 }
 
 export interface CardFile {

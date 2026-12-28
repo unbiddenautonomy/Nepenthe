@@ -42,7 +42,8 @@ export const SEEDS = 5, COUNTS = [50, 100, 200, 400, 800, 1600, 3200] as const;
 const ask = (some: Partial<Question> = {}): Question => ({ set: 'test', lesson: 'D', ...OPENING, shove: 0, ...some }), seeds = (many: number) => Array.from({ length: many }, (_, i) => i);
 const success = LESSONS.map((lesson) => ask({ lesson })), shoves = SPEC.shove.far.map((shove) => ask({ shove })), drop = ask({ lesson: 'C', drop: DROP }), others = <T,>(all: readonly T[], but: T) => all.filter((x) => x !== but);
 
-const TWIN = { flow: [...others(STEPS.flow, OPENING.steps).map((steps) => ask({ steps })), ...others(COMMITS, OPENING.carries).map((carries) => ask({ carries }))], diffusion: others(STEPS.diffusion, OPENING.steps).map((steps) => ask({ steps })), regression: others(COMMITS, OPENING.carries).map((carries) => ask({ carries })), planner: [] } as const satisfies Record<Method, readonly Question[]>;
+const commits = others(COMMITS, OPENING.carries).map((carries) => ask({ carries })), dial = (method: 'flow' | 'diffusion') => others(STEPS[method], OPENING.steps).map((steps) => ask({ steps }));
+const TWIN = { flow: [...dial('flow'), ...commits], diffusion: [...dial('diffusion'), ...commits], regression: commits, planner: [] } as const satisfies Record<Method, readonly Question[]>;
 const checking = LESSONS.map((lesson) => ask({ set: 'checking', lesson }));
 
 export const RUNS: readonly Run[] = [

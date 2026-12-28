@@ -137,9 +137,9 @@ const VISITS: Record<string, (browser: Browser, address: string) => Promise<void
       await open('Run it here'); await page.waitForFunction(() => /Here:|not play/.test(document.querySelector('.ran')!.textContent!), null, { timeout: 90000 });
       assert.match((await page.locator('.ran').textContent())!, /They agree to the last bit/, `${method} on layout ${layout} of lesson ${lesson}`);
     }
-    // The first tray that plain regression tips, played from its link.
+    // The first layout where the three end differently, played from its link.
     const told = (await page.locator('.kept li').first().textContent())!, tips = Number(/tips the tumbler at move (\d+)/.exec(told)![1]); await page.locator('.kept button').first().click();
-    await page.waitForFunction(() => { const r = (globalThis as unknown as { robotSchool: RoomProbe }).robotSchool; return r.phase === 'over' && r.method === 'regression'; }, null, { timeout: 90000 });
+    await page.waitForFunction(() => { const r = (globalThis as unknown as { robotSchool: RoomProbe }).robotSchool; return r.phase === 'over' && r.carries === 8; }, null, { timeout: 90000 });
     const { last } = await page.evaluate(() => { const { last } = (globalThis as unknown as { robotSchool: RoomProbe }).robotSchool; return { last }; }); assert.ok(last!.tipped); assert.equal(last!.moves, tips);
     for (const name of ['Card', 'Trace', 'Ledger']) { await open(name); await page.locator('#panel h2', { hasText: name }).waitFor(); if (flag('shots')) await page.screenshot({ path: `${flag('shots')}/${name.toLowerCase()}.png` }); }
     assert.deepEqual(wrong, []);

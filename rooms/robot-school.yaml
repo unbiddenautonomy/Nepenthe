@@ -16,8 +16,8 @@ poster: robot-school.webp
 loop: robot-school.mp4
 paint: [racing-blue, ivory]
 face: [100, 400]
-try: Move the tumbler into its way and watch the plans split.
-why: A policy trained here by flow matching, with its rivals and its failures on the same page.
+try: Put a tumbler in its way, then hand the same moment to another method.
+why: Four methods to pick from on one table, with their scores and their failures on the same page.
 client_line: The method behind current robot learning, trained on a laptop and running on your phone.
 signals: [method, outcome, plan_ms]
 controls: [method, steps, lesson]

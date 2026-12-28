@@ -4,6 +4,7 @@
  */
 import type { Frame } from './body.ts';
 import type { Ground } from './ground.ts';
+import type { Level } from './hurdles.ts';
 import { f32 } from './maths.ts';
 import { pairKey, stream } from './rng.ts';
 import { SPEC } from './spec.ts';
@@ -49,8 +50,10 @@ export interface World {
   ground: Ground; limits: Limits;
   /** One strength for each muscle, from 0, slack, to 1, whole. Null when all of them are whole. */
   pull: Float32Array | null;
+  /** How hard the hurdles and the bars are, which stand in place of the floor then. Null without any. */
+  level?: Level | null;
 }
-export const worldOf = (ground: Ground, limits: Limits = FREE, pull: Float32Array | null = null): World => ({ ground, limits, pull });
+export const worldOf = (ground: Ground, limits: Limits = FREE, pull: Float32Array | null = null, level: Level | null = null): World => ({ ground, limits, pull, level });
 /** A world, and the first generation that lived in it. */
 export interface Laid extends World { from: number }
 export const worldAt = (worlds: readonly Laid[], generation: number): Laid | undefined => worlds.findLast((w) => w.from <= generation);

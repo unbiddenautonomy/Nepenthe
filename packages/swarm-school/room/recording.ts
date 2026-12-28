@@ -5,8 +5,7 @@
  */
 import type { Body } from '../core/body.ts';
 import { floatsFromText } from '../core/bytes.ts';
-import type { Swarm } from '../core/engine.ts';
-import { stepsIn } from '../core/food.ts';
+import { stepsIn, type Swarm } from '../core/engine.ts';
 import type { Generation } from '../core/run.ts';
 import { SPEC } from '../core/spec.ts';
 import type { Ground } from '../core/ground.ts';
@@ -72,7 +71,7 @@ export class Recording {
   #begin(at: number): void {
     const swarm = this.#swarm, generation = this.#shows[at]!;
     if (!swarm) return;
-    this.#at = at; this.#rested = 0; this.showing = { generation, at: 0, long: stepsIn(this.eats, generation) }; this.#pace.again();
+    this.#at = at; this.#rested = 0; this.showing = { generation, at: 0, long: stepsIn(this, generation) }; this.#pace.again();
     swarm.setWorld(this.worldAt(generation)); swarm.setMiddle(this.#middles[at]!); swarm.perturb(generation); swarm.reset();
   }
   /** The creatures scored what the recording says they did, to the bit, or they did not. */

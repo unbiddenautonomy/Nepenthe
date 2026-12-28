@@ -19,11 +19,11 @@ import { packBrain, unpackBrain } from '../../packages/swarm-school/core/brain.t
 import { floatsToText } from '../../packages/swarm-school/core/bytes.ts';
 import { groundOf } from '../../packages/swarm-school/core/ground.ts';
 import { writeLink } from '../../packages/swarm-school/core/link.ts';
-import { stepsIn } from '../../packages/swarm-school/core/food.ts';
 import { EXAM, passes, type Exam } from '../../packages/swarm-school/core/exam.ts';
 import { train } from '../../packages/swarm-school/core/run.ts';
 import { worldAt } from '../../packages/swarm-school/core/world.ts';
 import { compiled } from '../../packages/swarm-school/scripts/lanes.ts';
+import { stepsIn } from '../../packages/swarm-school/core/engine.ts';
 import { CpuEngine } from '../../packages/swarm-school/twin/engine.ts';
 import { examiner } from '../../packages/swarm-school/twin/examiner.ts';
 import { BARS } from '../../packages/swarm-school/board/bars.ts';
@@ -45,7 +45,7 @@ async function teach({ body, kind, recorded }: Job): Promise<Kept> {
   while (!passes(run.generations[judged]!.exam!)) { if (seed === BARS.seeds) throw new Error(`No swarm of the ${body.name.toLowerCase()} passes its exam.`); run = await learn(++seed); }
   const middles = shows.map((g) => kept.get(g - 1)!), engine = twin(), proofs: Record<string, string[]> = {};
   await engine.setup(setup(seed));
-  const play = async (middle: Float32Array, g: number) => { engine.setMiddle(middle); engine.perturb(g); engine.reset(); engine.step(stepsIn(eats, g)); return engine.scores(); };
+  const play = async (middle: Float32Array, g: number) => { engine.setMiddle(middle); engine.perturb(g); engine.reset(); engine.step(stepsIn({ eats }, g)); return engine.scores(); };
   for (const floor of EVERY_FLOOR) {
     const here = laid(stored, groundOf(floor)); proofs[floorName(floor)] = [];
     for (const [i, g] of shows.entries()) { engine.setWorld(worldAt(here, g)!); proofs[floorName(floor)]!.push(proofOf(await play(middles[i]!, g))); }

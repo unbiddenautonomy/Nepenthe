@@ -1,7 +1,8 @@
 /** One training run, against either engine. The recorder, the tests, the tools and the page all call this. */
-import { worldIn, type Engine, type Setup } from './engine.ts';
+import { frameOf } from './body.ts';
+import { stepsIn, worldIn, type Engine, type Setup } from './engine.ts';
 import { passes, type Exam } from './exam.ts';
-import { stepsIn } from './food.ts';
+import { eyesShut, HURDLES, isDue, nextLevel, type Level, type Tries } from './hurdles.ts';
 import { noMemory, weighPairs } from './learners.ts';
 import { SPEC } from './spec.ts';
 import { worldAt, type Laid, type World } from './world.ts';
@@ -16,6 +17,8 @@ export interface Generation {
   walking: number;
   /** What the middle brain came to in the exam once this generation had moved it, if anybody held one. */
   exam?: Exam;
+  /** How hard the course was that it learned on, if there was one. */
+  level?: Level;
 }
 
 export function sumUp(scores: Float32Array, generation: number, champion: number): Generation {
@@ -32,6 +35,8 @@ export interface Options {
   generations: number;
   /** Holds the exam for the champion after each generation. */
   examine?: (brain: Float32Array, world: World) => Exam;
+  /** Walks the champion over a few courses that nobody practised, at the level of the world. A lesson with hurdles needs it. */
+  tries?: (brain: Float32Array, world: World, seed: number, generation: number) => Tries;
   /** Stop at the first generation that leaves a good walker. */
   untilPassed?: boolean;
   /** Steps to a call. The twin has no need of it, and a GPU must never be given a whole episode at once. */
@@ -53,21 +58,25 @@ export interface Result {
   middle: Float32Array;
 }
 
-export async function train(engine: Engine, setup: Setup, { generations, examine, untilPassed, slice = Infinity, from, changes = [], each, checkpoint, keeps = keepsCheckpoint }: Options): Promise<Result> {
+export async function train(engine: Engine, setup: Setup, { generations, examine, tries, untilPassed, slice = Infinity, from, changes = [], each, checkpoint, keeps = keepsCheckpoint }: Options): Promise<Result> {
   const memory = noMemory(), done: Generation[] = [];
-  let reached: number | null = null;
+  let reached: number | null = null, level = setup.level ?? null;
   await engine.setup(setup);
   if (from) engine.setMiddle(from.middle); else checkpoint?.(0, await engine.middle());
   for (let g = (from?.generation ?? 0) + 1; g <= generations; g++) {
-    const world = worldAt(changes, g);
-    if (world && (world.from === g || g === (from?.generation ?? 0) + 1)) engine.setWorld(world);
+    const first = g === (from?.generation ?? 0) + 1, laid = worldAt(changes, g), world = { ...(laid ?? worldIn(setup)), level };
+    if ((laid && (laid.from === g || first)) || (setup.sees && (first || isDue(g - 1)))) engine.setWorld(world);
     engine.perturb(g); engine.reset();
-    for (let left = stepsIn(setup.eats, g); left > 0; left -= slice) engine.step(Math.min(slice, left));
+    for (let left = stepsIn(setup, g); left > 0; left -= slice) engine.step(Math.min(slice, left));
     const scores = await engine.scores(), weights = weighPairs(setup.method, scores, memory);
     engine.update(weights);
-    const now = sumUp(scores, g, setup.method === 'random' ? memory.best : scores[0]!);
+    const now = sumUp(scores, g, setup.method === 'random' ? memory.best : scores[0]!); if (level) now.level = level;
+    if (setup.sees && isDue(g)) {
+      const brain = await engine.middle();
+      if (g === HURDLES.lesson.walks) { engine.setMiddle(eyesShut(brain, setup.brain, frameOf(setup.body, [], setup.eats, true))); level = HURDLES.begins; } else if (level) level = nextLevel(level, tries!(brain, world, setup.seed, g));
+    }
     done.push(now);
-    if (examine) { now.exam = examine(await engine.middle(), world ?? worldIn(setup)); if (reached === null && passes(now.exam)) reached = g; }
+    if (examine) { now.exam = examine(await engine.middle(), world); if (reached === null && passes(now.exam)) reached = g; }
     if (checkpoint && keeps(g)) checkpoint(g, await engine.middle());
     if (each?.(now) === false || (untilPassed && reached !== null)) break;
   }

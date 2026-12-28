@@ -29,13 +29,14 @@ static inline V squash(V value) {
 }
 
 // One body in one world, as twin/lanes.ts writes it: whole numbers first, then the others.
-static int points, springs, muscles, inputs, size, weights, layered, limited, hungry, level, shoves, eats, next;
+static int points, springs, muscles, inputs, size, weights, layered, limited, hungry, level, shoves, eats, next, sees, way, own;
 static int a[MOST_SPRINGS], b[MOST_SPRINGS], muscle[MOST_SPRINGS], strung[MOST_SPRINGS], foot[MOST_POINTS], shove_at[SHOVES];
 static float length, start_x, top, fall, air, answer, store, back, weak, meal, begun;
 static float rest[MOST_SPRINGS], reach[MOST_SPRINGS], rub[MOST_SPRINGS], push[SHOVES], beat[BEAT * METRONOME];
 static float height[FLOOR_CELLS], rise[FLOOR_CELLS], normal_x[FLOOR_CELLS], normal_y[FLOOR_CELLS], slide[FLOOR_CELLS];
-static int wholes[16 + 4 * MOST_SPRINGS + MOST_POINTS + SHOVES];
-static float reals[16 + 3 * MOST_SPRINGS + SHOVES + BEAT * METRONOME + 5 * FLOOR_CELLS];
+static float over_[FLOOR_CELLS], over_rise[FLOOR_CELLS], over_x[FLOOR_CELLS], over_y[FLOOR_CELLS], front[FLOOR_CELLS], ups[FLOOR_CELLS], low[FLOOR_CELLS]; static int loosely[FLOOR_CELLS];
+static int wholes[20 + 4 * MOST_SPRINGS + MOST_POINTS + SHOVES];
+static float reals[16 + 3 * MOST_SPRINGS + SHOVES + BEAT * METRONOME + 13 * FLOOR_CELLS];
 extern char __heap_base;
 char *OUT(heap)(void) { return &__heap_base; }
 int *OUT(whole)(void) { return wholes; }
@@ -43,7 +44,7 @@ float *OUT(real)(void) { return reals; }
 
 void OUT(live)(void) {
   const int *i = wholes; const float *f = reals;
-  points = *i++; springs = *i++; muscles = *i++; inputs = *i++; size = *i++; weights = *i++; layered = *i++; limited = *i++; hungry = *i++; level = *i++; shoves = *i++; eats = *i++; next = *i++;
+  points = *i++; springs = *i++; muscles = *i++; inputs = *i++; size = *i++; weights = *i++; layered = *i++; limited = *i++; hungry = *i++; level = *i++; shoves = *i++; eats = *i++; next = *i++; sees = *i++; way = *i++; own = *i++;
   for (int s = 0; s < springs; s++) { a[s] = *i++; b[s] = *i++; muscle[s] = *i++; if (muscle[s] >= 0) strung[muscle[s]] = s; }
   for (int p = 0; p < points; p++) foot[p] = *i++;
   for (int k = 0; k < shoves; k++) shove_at[k] = *i++;
@@ -51,7 +52,9 @@ void OUT(live)(void) {
   for (int s = 0; s < springs; s++) { rest[s] = *f++; reach[s] = *f++; rub[s] = *f++; }
   for (int k = 0; k < shoves; k++) push[k] = *f++;
   for (int k = 0; k < BEAT * METRONOME; k++) beat[k] = *f++;
-  for (int c = 0; c < FLOOR_CELLS; c++) { height[c] = *f++; rise[c] = *f++; normal_x[c] = *f++; normal_y[c] = *f++; slide[c] = *f++; }
+  for (int c = 0; c < FLOOR_CELLS; c++) { height[c] = *f++; rise[c] = *f++; normal_x[c] = *f++; normal_y[c] = *f++; slide[c] = *f++;
+    if (way) { over_[c] = *f++; over_rise[c] = *f++; over_x[c] = *f++; over_y[c] = *f++; loosely[c] = *f++ > 0 ? -1 : 0; front[c] = *f++; ups[c] = *f++; low[c] = *f++; }
+  }
 }
 
 // The floor under sixteen places. On a level floor every cell is the first one.
@@ -63,6 +66,17 @@ static inline Spot spot_of(V x) {
   I c = __builtin_convertvector(cell, I);
   for (int l = 0; l < W; l++) { h[l] = height[c[l]]; r[l] = rise[c[l]]; at.x[l] = normal_x[c[l]]; at.y[l] = normal_y[c[l]]; at.slide[l] = slide[c[l]]; }
   at.surface = h + r * (along - cell); return at;
+}
+
+static inline I cell_of(V along) { V cell = __builtin_elementwise_floor(along); return __builtin_convertvector(pick(cell < all(0), all(0), pick(cell > all(LAST_CELL), all(LAST_CELL), cell)), I); }
+// Where any point may touch: on a hurdle and under a bar.
+static __attribute__((noinline, minsize)) I loose_at(V x) { I c = cell_of((x - all(FLOOR_START)) * all(CELLS_A_UNIT)), is; for (int l = 0; l < W; l++) is[l] = loosely[c[l]]; return is; }
+// What hangs over sixteen places.
+typedef struct { V under, x, y; } Beam;
+static __attribute__((noinline, minsize)) Beam beam_of(V x) {
+  V along = (x - all(FLOOR_START)) * all(CELLS_A_UNIT), h, r; I c = cell_of(along); Beam at;
+  for (int l = 0; l < W; l++) { h[l] = over_[c[l]]; r[l] = over_rise[c[l]]; at.x[l] = over_x[c[l]]; at.y[l] = over_y[c[l]]; }
+  at.under = h + r * (along - __builtin_convertvector(c, V)); return at;
 }
 
 static V mind[MOST_NUMBERS];
@@ -100,6 +114,15 @@ static __attribute__((noinline, minsize)) void eat(lane *m, float *gone, const f
   }
 }
 
+/* Follows look() there: what each creature sees of the next thing in its way. */
+static __attribute__((noinline, minsize)) void look(V cx, V *in) {
+  const V none = all(0); if (!way) { in[0] = in[1] = in[2] = none; return; }
+  I c = cell_of(((cx - all(EYES_BACK * length)) - all(FLOOR_START)) * all(CELLS_A_UNIT)); V begins, up, down;
+  for (int l = 0; l < W; l++) { begins[l] = front[c[l]]; up[l] = ups[c[l]]; down[l] = low[c[l]]; }
+  V far = (begins - cx) / all(EYES_FAR * length); I seen = far < all(1);
+  in[0] = pick(seen, all(EYES_LOUD) * (all(1) - pick(far < all(-1), all(-1), far)), none); in[1] = pick(seen, up, none); in[2] = pick(seen, down, none);
+}
+
 /* Follows runnerFor() for the creatures from `first` on, `count` of them and at most sixteen. `phase` is how many ticks each one's metronome is ahead, and `keys` says where its food falls. With `brief`, a group whose runs are all over is left where it is. */
 static void group(const float *brains, float *states, float *felt, const int *phase, const uint32_t *keys, int first, int count, int from, int steps, int brief) {
   const int slack = 4 * points, larder = 4 * (points + (muscles + 3) / 4), marks = larder + (eats ? MEAL_ALL : 0), stride = marks + 4, senses = inputs - METRONOME;
@@ -126,7 +149,8 @@ static void group(const float *brains, float *states, float *felt, const int *ph
       cx /= all(points); cy /= all(points);
       for (int l = 0; l < W; l++) { const float *now = beat + ((step / TICK + phase[first + (l < count ? l : 0)]) % BEAT) * METRONOME; for (int k = 0; k < METRONOME; k++) in[k][l] = now[k]; }
       for (int p = 0, k = METRONOME; p < points; p++, k += 4) { in[k] = (x[p] - cx) / long_; in[k + 1] = (y[p] - cy) / long_; in[k + 2] = vx[p] * all(FEEL); in[k + 3] = vy[p] * all(FEEL); }
-      if (eats) eat((lane *)meals, (float *)&gone, (float *)&cx, key, (int *)&over, (lane *)(in + inputs - FOOD_SENSES));
+      if (eats) eat((lane *)meals, (float *)&gone, (float *)&cx, key, (int *)&over, (lane *)(in + inputs - own));
+      if (sees) look(cx, in + inputs - EYES);
       const int champion = first == 0 && !over[0];
       for (int k = 0; k < senses; k++) { V off = in[METRONOME + k] - mind[weights + k]; if (champion) { const float d = off[0]; felt[2 * k] += d; felt[2 * k + 1] += d * d; } in[METRONOME + k] = off * mind[weights + senses + k]; }
       if (champion) felt[2 * senses] += 1;
@@ -158,12 +182,22 @@ static void group(const float *brains, float *states, float *felt, const int *ph
       V u = clamp(all(air) * vx[p] + dx[p], all(TOP_SPEED)), v = clamp((all(air) * vy[p] + dy[p]) - all(fall), all(TOP_SPEED)), nx = x[p] + DTs * u, ny = y[p] + DTs * v;
       Spot at = spot_of(nx); I hit = ny < at.surface;
       if (any(hit)) {
-        if (!foot[p]) broken |= hit;
+        if (!foot[p]) broken |= way ? hit & ~loose_at(nx) : hit;
         I into = hit & ((u * at.x + v * at.y) < none); V along = (u * at.y - v * at.x) * at.slide;
         u = pick(into, along * at.y, u); v = pick(into, -along * at.x, v);
         nx = pick(into, x[p] + DTs * u, nx); ny = pick(into, y[p] + DTs * v, ny); at = spot_of(nx);
         V under = at.surface - ny, out = under * at.y; I sunk = hit & (under > none);
         nx = pick(sunk, nx + out * at.x, nx); ny = pick(sunk, ny + out * at.y, ny);
+      }
+      if (way) {
+        Beam bar = beam_of(nx); I knock = ny > bar.under;
+        if (any(knock)) {
+          I into = knock & ((u * bar.x + v * bar.y) > none); V along = (u * bar.y - v * bar.x) * all(BAR_KEEPS);
+          u = pick(into, along * bar.y, u); v = pick(into, -along * bar.x, v);
+          nx = pick(into, x[p] + DTs * u, nx); ny = pick(into, y[p] + DTs * v, ny); bar = beam_of(nx);
+          V above = ny - bar.under, out = above * bar.y; I sunk = knock & (above > none);
+          nx = pick(sunk, nx - out * bar.x, nx); ny = pick(sunk, ny - out * bar.y, ny);
+        }
       }
       x[p] = nx; y[p] = ny; vx[p] = u; vy[p] = v;
     }

@@ -40,15 +40,15 @@ export class Lanes {
 
   /** The world from here on. Follows what `runnerFor` works out before its first step. */
   live(ground: Ground, { drag, answer, limits = FREE, pull = null, shoves = null, course = null, blind = false }: Rules): void {
-    const f = this.#frame, kernel = this.#kernel, eats = f.eats && course !== null, limited = eats || !isFree(limits), ends = endsOf(f, limits), { foot } = ends, meals = mealsOf(f, limits.weight, course?.practice ?? false), { store, back } = eats ? meals : ends, hungry = eats || limits.energy !== null, rub = rubOf(f, limits.joints), slide = slideOf(ground, limits.grip), gusts = limited && shoves ? shoves : { at: [], push: [] };
+    const f = this.#frame, kernel = this.#kernel, eats = f.eats && course !== null, way = ground.hurdles, limited = eats || way !== undefined || !isFree(limits), ends = endsOf(f, limits), { foot } = ends, meals = mealsOf(f, limits.weight, course?.practice ?? false), { store, back } = eats ? meals : ends, hungry = eats || limits.energy !== null, rub = rubOf(f, limits.joints), slide = slideOf(ground, limits.grip), gusts = limited && shoves ? shoves : { at: [], push: [] };
     const same = (row: Float32Array) => row.every((n) => n === row[0]), level = [ground.height, ground.rise, ground.normalX, ground.normalY, slide].every(same);
-    const wholes = [f.points, f.springs, f.muscles, f.inputs, brainSize(this.#kind, f), weightsIn(this.#kind, f), Number(this.#kind !== 'one-layer'), Number(limited), Number(hungry), Number(level), gusts.at.length, eats ? 1 + Number(blind) : 0, meals.next];
+    const wholes = [f.points, f.springs, f.muscles, f.inputs, brainSize(this.#kind, f), weightsIn(this.#kind, f), Number(this.#kind !== 'one-layer'), Number(limited), Number(hungry), Number(level), gusts.at.length, eats ? 1 + Number(blind) : 0, meals.next, Number(f.sees), Number(way !== undefined), f.own];
     for (let s = 0; s < f.springs; s++) wholes.push(f.a[s]!, f.b[s]!, f.muscle[s]!);
     wholes.push(...foot, ...gusts.at);
     const reals = [f.length, f.startX, Math.max(...f.y), f32(SPEC.world.dt * limits.weight), limits.air === FREE.air ? drag : f32(limits.air), answer, hungry ? store : 0, hungry ? back : 0, hungry ? f32(store * STORE.weak) : 0, meals.meal, meals.gone];
     for (let s = 0; s < f.springs; s++) { const m = f.muscle[s]!; reals.push(f.rest[s]!, pull && m >= 0 ? f32(f.reach[s]! * pull[m]!) : f.reach[s]!, limited ? rub[s]! : 0); }
     reals.push(...gusts.push, ...metronome(this.#kind));
-    for (let c = 0; c < slide.length; c++) reals.push(ground.height[c]!, ground.rise[c]!, ground.normalX[c]!, ground.normalY[c]!, slide[c]!);
+    for (let c = 0; c < slide.length; c++) { reals.push(ground.height[c]!, ground.rise[c]!, ground.normalX[c]!, ground.normalY[c]!, slide[c]!); if (way) reals.push(way.over[c]!, way.overRise[c]!, way.overX[c]!, way.overY[c]!, way.loose[c]!, way.front[c]!, way.up[c]!, way.low[c]!); }
     new Int32Array(kernel.memory.buffer, kernel.whole(), wholes.length).set(wholes); this.keys.fill(course?.key ?? 0); new Float32Array(kernel.memory.buffer, kernel.real(), reals.length).set(reals); kernel.live();
   }
   /** Walks the whole swarm. With `brief`, creatures whose runs are all over are left where they are, which no score can tell. */

@@ -4,6 +4,7 @@
  * can rest across a corner.
  */
 import { f32, smallTangent } from './maths.ts';
+import type { Hurdles } from './hurdles.ts';
 import { SPEC } from './spec.ts';
 
 export type FloorKind = 'flat' | 'tilt' | 'steps' | 'gap' | 'ice';
@@ -16,6 +17,8 @@ export interface Ground {
   height: Float32Array; grip: Float32Array;
   /** Worked out once for each cell, so that both engines use the same numbers: how far it rises, its normal, and 1 - grip. */
   rise: Float32Array; normalX: Float32Array; normalY: Float32Array; slide: Float32Array;
+  /** What stands on it and what hangs over it, on a course. See hurdles.ts. */
+  hurdles?: Hurdles;
 }
 
 const { cell, cells, start, pad, grip, steepest, riser, tread, gapAt, gapCells, gapDeep, iceFrom, iceTo, iceGrip } = SPEC.floor;

@@ -4,6 +4,7 @@
  */
 import { BEAT, brainSize, metronome, sensesOf, weightsIn, type BrainKind } from './brain.ts';
 import type { Frame } from './body.ts';
+import { HURDLES } from './hurdles.ts';
 import { mealsOf, pieceOf, PRICE, FOOD, type Course } from './food.ts';
 import { slideOf, type Ground } from './ground.ts';
 import { f32, tanh } from './maths.ts';
@@ -85,7 +86,8 @@ export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: 
   const input = new Float32Array(I), middle = new Float32Array(HIDDEN), signals = new Float32Array(M), pull = new Float32Array(M), target = Float32Array.from(REST);
   const strung = Uint8Array.from(MUSCLE.keys()).filter((s) => MUSCLE[s]! >= 0), STRIDE = stride(frame), MARKS = marksAt(frame);
   // Every line that only a limited run needs stands behind LIMITED, so that a free run goes through the sums it always did.
-  const EATS = frame.eats && course !== null, MEALS = mealsOf(frame, limits.weight, course?.practice ?? false), LIMITED = EATS || !isFree(limits), FALL = f32(dt * limits.weight), ENDS = endsOf(frame, limits), { store: STORED, back: BACK } = EATS ? MEALS : ENDS, { foot: FOOT } = ENDS, HUNGRY = EATS || (limits.energy !== null && !frame.eats), WEAK = f32(STORED * STORE.weak), DRAG = limits.air === FREE.air ? drag : f32(limits.air), RUB = rubOf(frame, limits.joints), slide = slideOf(ground, limits.grip), TOP_Y = Math.max(...frame.y), REACH = strength ? frame.reach.map((r, s) => (MUSCLE[s]! < 0 ? r : f32(r * strength[MUSCLE[s]!]!))) : frame.reach, was = Float32Array.from(REST), meals = new Float32Array(MEAL.all), LARDER = mealsAt(frame);
+  const EATS = frame.eats && course !== null, MEALS = mealsOf(frame, limits.weight, course?.practice ?? false), WAY = ground.hurdles ?? null, LIMITED = EATS || WAY !== null || !isFree(limits), FALL = f32(dt * limits.weight), ENDS = endsOf(frame, limits), { store: STORED, back: BACK } = EATS ? MEALS : ENDS, { foot: FOOT } = ENDS, HUNGRY = EATS || (limits.energy !== null && !frame.eats), WEAK = f32(STORED * STORE.weak), DRAG = limits.air === FREE.air ? drag : f32(limits.air), RUB = rubOf(frame, limits.joints), slide = slideOf(ground, limits.grip), TOP_Y = Math.max(...frame.y), REACH = strength ? frame.reach.map((r, s) => (MUSCLE[s]! < 0 ? r : f32(r * strength[MUSCLE[s]!]!))) : frame.reach, was = Float32Array.from(REST), meals = new Float32Array(MEAL.all), LARDER = mealsAt(frame);
+  const BEHIND = f32(HURDLES.eyes.back * LENGTH), SIGHT = f32(HURDLES.eyes.far * LENGTH), LOUD = HURDLES.eyes.loud, KEEPS = HURDLES.keeps;
   let gone = 0;
 
   /** rows x columns of weights at `at`, then one bias a row. Four rows go side by side, which changes the speed and not the sums. */
@@ -125,15 +127,23 @@ export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: 
     }
     meals[MEAL.side] = side; meals[MEAL.clock] = clock; meals[MEAL.count] = count;
     // How full it is, and where the food lies, held between one body length behind and one ahead.
-    const to = f32(f32(meals[MEAL.place]! - cx) / LENGTH), last = I - FOOD.senses;
+    const to = f32(f32(meals[MEAL.place]! - cx) / LENGTH), last = I - frame.own;
     input[last] = f32(1 - f32(2 * f32(gone / STORED))); input[last + 1] = side === 0 || blind ? 0 : to > 1 ? 1 : to < -1 ? -1 : to;
+  };
+
+  /** What a creature whose middle is at `cx` sees of the next thing in its way: nothing at all until it is near. */
+  const look = (cx: number) => {
+    const first = I - HURDLES.senses; let c = Math.floor(f32(f32(f32(cx - BEHIND) - START) * PER)); c = c < 0 ? 0 : c > LAST ? LAST : c;
+    const far = WAY ? f32(f32(WAY.front[c]! - cx) / SIGHT) : 1;
+    if (far < 1) { input[first] = f32(LOUD * f32(1 - (far < -1 ? -1 : far))); input[first + 1] = WAY!.up[c]!; input[first + 2] = WAY!.low[c]!; } else input.fill(0, first);
   };
 
   const think = (brains: Float32Array, at: number, step: number) => {
     let cx = 0, cy = 0;
     for (let p = 0; p < P; p++) { cx = f32(cx + x[p]!); cy = f32(cy + y[p]!); }
     cx = f32(cx / P); cy = f32(cy / P);
-    if (EATS) eat(cx); else if (frame.eats) input.fill(1, I - FOOD.senses);
+    if (EATS) eat(cx); else if (frame.eats) input.fill(1, I - frame.own, I - frame.own + FOOD.senses);
+    if (frame.sees) look(cx);
     const now = ((step / TICK) % BEAT) * METRONOME;
     for (let k = 0; k < METRONOME; k++) input[k] = beat[now + k]!;
     for (let p = 0, k = METRONOME; p < P; p++, k += INPUTS_A_POINT) {
@@ -192,7 +202,7 @@ export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: 
         c = c < 0 ? 0 : c > LAST ? LAST : c;
         if (ny < f32(height[c]! + f32(rise[c]! * f32(place - c)))) {
           // A fall is a point on the floor that is no foot.
-          if (LIMITED && !FOOT[p]) broken = true;
+          if (LIMITED && !FOOT[p] && !WAY?.loose[c]) broken = true;
           const into = f32(f32(u * normalX[c]!) + f32(v * normalY[c]!));
           if (into < 0) {
             const along = f32(f32(f32(u * normalY[c]!) - f32(v * normalX[c]!)) * slide[c]!);
@@ -203,6 +213,18 @@ export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: 
           // Still under the ground after the move: out along the cell's normal to the surface.
           const under = f32(f32(height[c]! + f32(rise[c]! * f32(place - c))) - ny);
           if (under > 0) { const out = f32(under * normalY[c]!); nx = f32(nx + f32(out * normalX[c]!)); ny = f32(ny + f32(out * normalY[c]!)); }
+        }
+        if (WAY) {
+          // The underside of a bar is the floor's rule upside down, and it never ends a run.
+          place = f32(f32(nx - START) * PER); c = Math.floor(place); c = c < 0 ? 0 : c > LAST ? LAST : c;
+          if (ny > f32(WAY.over[c]! + f32(WAY.overRise[c]! * f32(place - c)))) {
+            if (f32(f32(u * WAY.overX[c]!) + f32(v * WAY.overY[c]!)) > 0) {
+              const along = f32(f32(f32(u * WAY.overY[c]!) - f32(v * WAY.overX[c]!)) * KEEPS); u = f32(along * WAY.overY[c]!); v = f32(-along * WAY.overX[c]!);
+              nx = f32(x[p]! + f32(DT * u)); ny = f32(y[p]! + f32(DT * v)); place = f32(f32(nx - START) * PER); c = Math.floor(place); c = c < 0 ? 0 : c > LAST ? LAST : c;
+            }
+            const above = f32(ny - f32(WAY.over[c]! + f32(WAY.overRise[c]! * f32(place - c))));
+            if (above > 0) { const out = f32(above * WAY.overY[c]!); nx = f32(nx - f32(out * WAY.overX[c]!)); ny = f32(ny - f32(out * WAY.overY[c]!)); }
+          }
         }
         x[p] = nx; y[p] = ny; vx[p] = u; vy[p] = v;
       }

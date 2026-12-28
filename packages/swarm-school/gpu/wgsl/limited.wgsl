@@ -16,6 +16,7 @@ struct Limits {
   next: f32,       // the ticks from a meal to the next piece
   meal: f32,       // the work that a piece pays for
   begun: f32,      // what is gone from the store at the start
+  way: u32,        // 1 on a course with hurdles and bars, whose rows then stand behind the floor's
 }
 @group(0) @binding(8) var<uniform> limits: Limits;
 var<private> before: array<f32, MOST_SPRINGS>;    // how far each muscle had got in the step before
@@ -47,6 +48,7 @@ var<private> meals: array<vec4f, 3>;               // what a creature that eats 
           if (limits.at[k >> 2u][k & 3u] == step) { shove(limits.push[k >> 2u][k & 3u]); }
         }
         if (limits.eats > 0u) { eat(); }
+        if (shape.sees == 1u) { look(); }
         think(creature * shape.size, step);
       }
       if (limits.weak > 0f && limits.store - gone < limits.weak) {
@@ -85,7 +87,7 @@ var<private> meals: array<vec4f, 3>;               // what a creature that eats 
       var cell = ground[spot.cell];
       if (next.y < cell.x + cell.y * spot.into) {
         // A fall is a point on the floor that is no foot.
-        if (((limits.feet >> p) & 1u) == 0u) { broken = true; }
+        if (((limits.feet >> p) & 1u) == 0u && (limits.way == 0u || ground[EYE_ROWS + spot.cell].w == 0f)) { broken = true; }
         let into = v.x * cell.z + v.y * cell.w;
         if (into < 0f) {
           let along = (v.x * cell.w - v.y * cell.z) * slide_of(spot.cell);
@@ -97,6 +99,23 @@ var<private> meals: array<vec4f, 3>;               // what a creature that eats 
         // Still under the ground after the move: out along the cell's normal to the surface.
         let under = (cell.x + cell.y * spot.into) - next.y;
         if (under > 0f) { next = next + (under * cell.w) * cell.zw; }
+      }
+      if (limits.way == 1u) {
+        // The underside of a bar is the floor's rule upside down, and it never ends a run.
+        spot = spot_of(next.x);
+        var bar = ground[BAR_ROWS + spot.cell];
+        if (next.y > bar.x + bar.y * spot.into) {
+          let into = v.x * bar.z + v.y * bar.w;
+          if (into > 0f) {
+            let along = (v.x * bar.w - v.y * bar.z) * BAR_KEEPS;
+            v = vec2f(along * bar.w, -along * bar.z);
+            next = place[p] + DT * v;
+            spot = spot_of(next.x);
+            bar = ground[BAR_ROWS + spot.cell];
+          }
+          let above = next.y - (bar.x + bar.y * spot.into);
+          if (above > 0f) { next = next - (above * bar.w) * bar.zw; }
+        }
       }
       place[p] = next;
       speed[p] = v;
@@ -157,8 +176,21 @@ fn eat() {
   meals[0].y = side;
   meals[0].z = clock;
   // How full it is, and where the food lies, held between one body length behind and one ahead.
-  input[shape.inputs - 2u] = 1f - 2f * (gone / limits.store);
-  input[shape.inputs - 1u] = select(clamp((meals[0].x - x) / shape.long, -1f, 1f), 0f, side == 0f);
+  input[shape.inputs - shape.own] = 1f - 2f * (gone / limits.store);
+  input[shape.inputs - shape.own + 1u] = select(clamp((meals[0].x - x) / shape.long, -1f, 1f), 0f, side == 0f);
+}
+
+// Follows look() in core/sim.ts: what a creature sees of the next thing in its way, and nothing at all until it is near.
+fn look() {
+  let first = shape.inputs - 3u;
+  input[first] = 0f; input[first + 1u] = 0f; input[first + 2u] = 0f;
+  if (limits.way == 0u) { return; }
+  var x = 0f;
+  for (var p = 0u; p < shape.points; p++) { x = x + place[p].x; }
+  x = x / f32(shape.points);
+  let next = ground[EYE_ROWS + spot_of(x - EYES_BACK * shape.long).cell];
+  let far = (next.x - x) / (EYES_FAR * shape.long);
+  if (far < 1f) { input[first] = EYES_LOUD * (1f - max(far, -1f)); input[first + 1u] = next.y; input[first + 2u] = next.z; }
 }
 
 // It tips the top more than the bottom.

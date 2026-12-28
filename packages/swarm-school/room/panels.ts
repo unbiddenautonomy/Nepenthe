@@ -6,7 +6,8 @@ import ledger from '../board/ledger.json';
 import { frameOf, type Body } from '../core/body.ts';
 import { sensesOf, weightsIn } from '../core/brain.ts';
 import { EXAM_IS, FOOD_EXAM_IS } from '../core/exam.ts';
-import { FOOD, ownOf, stepsIn } from '../core/food.ts';
+import { stepsIn } from '../core/engine.ts';
+import { FOOD } from '../core/food.ts';
 import { METRONOME, SPEC } from '../core/spec.ts';
 import type { Lesson } from '../gpu/scheduler.ts';
 import { html } from './make.ts';
@@ -38,7 +39,7 @@ const card: Panel = { id: 'card', title: 'The Card', open(into, scene) {
     shown = body; ate = eats; const frame = frameOf(body, [], eats);
     into.replaceChildren(
       facts(
-        [`The ${body.name.toLowerCase()}'s brain`, `A small network of ${count(weightsIn('network', frame))} weights. It takes in ${frame.inputs}: ${METRONOME} from a metronome, ${eats ? '' : 'and '}the place and speed of each of its ${frame.points} points${eats ? ', how full it is and where its food lies' : ''}. It keeps a mean and a spread for each ${eats ? 'number about its points' : 'of those'}, ${count((sensesOf(frame) - ownOf(frame)) * 2)} numbers in all, so that a fast foot and a slow back count alike. They pass through ${SPEC.brain.hidden} cells, and ${frame.muscles} numbers come out, one for each muscle.`],
+        [`The ${body.name.toLowerCase()}'s brain`, `A small network of ${count(weightsIn('network', frame))} weights. It takes in ${frame.inputs}: ${METRONOME} from a metronome, ${eats ? '' : 'and '}the place and speed of each of its ${frame.points} points${eats ? ', how full it is and where its food lies' : ''}. It keeps a mean and a spread for each ${eats ? 'number about its points' : 'of those'}, ${count((sensesOf(frame) - frame.own) * 2)} numbers in all, so that a fast foot and a slow back count alike. They pass through ${SPEC.brain.hidden} cells, and ${frame.muscles} numbers come out, one for each muscle.`],
         ['Data', 'None. It learns from its own falls, here, after you press Play.'],
         ['How it learns', `Each generation makes a swarm of slightly different copies of one brain. ${eats ? `For ${practice.generations} generations they practise for ${seconds(practice.steps)} seconds each, with a full store and food at once, and the brain moves toward the copies that came nearer to their food. Then each copy lives for ${seconds(life.steps)} seconds on what it finds. What counts is how far ahead it gets, less up to ${hunger} body lengths a second for an empty store. Nobody tells it to go to the food.` : `Every copy walks for ${seconds(episode)} seconds, and the brain moves toward the copies that got further. Nobody tells it how to walk.`}`],
         ['How it is judged', eats ? FOOD_EXAM_IS : EXAM_IS],
@@ -56,7 +57,7 @@ const trace: Panel = { id: 'trace', title: 'The Trace', open(into, scene) {
   const paint = () => {
     const { lesson, engine, rate } = scene(), live = lesson && !lesson.recorded ? lesson : null, idle = lesson ? 'Nothing learns. This is a recorded lesson.' : 'Nothing is running.', proven = lesson?.proven, measured = (text: () => string) => (live ? (live.playing ? text() : 'Paused') : idle);
     [
-      live ? count(live.generation) : idle, lesson?.showing ? count(lesson.showing.generation) : idle, live ? `${count(live.planner.length)} of ${count(stepsIn(live.eats, live.generation))}` : idle,
+      live ? count(live.generation) : idle, lesson?.showing ? count(lesson.showing.generation) : idle, live ? `${count(live.planner.length)} of ${count(stepsIn(live, live.generation))}` : idle,
       measured(() => `${live!.planner.perFrame().toFixed(1)} ms on the ${engine}`), measured(() => `${(rate / 1e6).toPrecision(2)} million creature-steps a second`),
       proven ? `${proven.same ? 'Yes' : 'No'}. In generation ${count(proven.generation)} the creatures on screen scored ${proven.same ? 'exactly what' : 'something other than'} ${lesson!.recorded ? 'the record says' : 'the learner had scored'}${proven.same ? ', to the last bit' : ''}.` : lesson ? 'Known when a replay ends.' : idle,
     ].forEach((words, i) => { if (cells[i]!.textContent !== words) cells[i]!.textContent = words; });

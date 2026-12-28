@@ -4,9 +4,9 @@ import { test } from 'node:test';
 import { EATERS, endOf, finds, FOOD_GROUPS, foodGroup, FOOD_SEEDS, settleEater, type FoodRecord } from '../board/food.ts';
 import { frameOf, type Body } from '../core/body.ts';
 import { brainSize, sensesOf } from '../core/brain.ts';
-import type { Setup } from '../core/engine.ts';
+import { stepsIn, type Setup } from '../core/engine.ts';
 import { courseIn, EXAM, passes } from '../core/exam.ts';
-import { courseOf, FOOD, foodText, mealsOf, pieceOf, PRICE, stepsIn } from '../core/food.ts';
+import { courseOf, FOOD, foodText, mealsOf, pieceOf, PRICE } from '../core/food.ts';
 import { gaitOf } from '../core/gait.ts';
 import { groundOf } from '../core/ground.ts';
 import { Race, RACE_STEPS } from '../core/race.ts';
@@ -37,7 +37,7 @@ test('a piece falls ahead or behind with an even chance, within reach of a short
   assert.ok(Math.abs(behind - 2000) < 150, `${behind} of 4,000 fell behind`); assert.ok(pieces.every((p) => p.far >= FOOD.nearest && p.far < FOOD.nearest + FOOD.within + 1e-6 && p.far > FOOD.reach));
   assert.deepEqual(pieceOf(key, 7), pieces[7]); assert.equal(new Set([...Array.from({ length: 200 }, (_, g) => courseOf(1, g + 1).key), ...Array.from({ length: EXAM.starts }, (_, i) => courseIn(i).key)]).size, 200 + EXAM.starts, 'no two runs have the same food');
   assert.equal(courseOf(1, FOOD.practice.generations).practice, true); assert.equal(courseOf(1, FOOD.practice.generations + 1).practice, false); assert.equal(courseIn(0).practice, false);
-  assert.equal(stepsIn(false, 1), SPEC.world.episode); assert.equal(stepsIn(true, FOOD.practice.generations), FOOD.practice.steps); assert.equal(stepsIn(true, FOOD.practice.generations + 1), FOOD.lesson.steps);
+  assert.equal(stepsIn({}, 1), SPEC.world.episode); assert.equal(stepsIn({ eats: true }, FOOD.practice.generations), FOOD.practice.steps); assert.equal(stepsIn({ eats: true }, FOOD.practice.generations + 1), FOOD.lesson.steps);
 });
 
 test('in life nothing fills a store but food, and in practice it fills by itself', () => {

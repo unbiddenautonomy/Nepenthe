@@ -28,13 +28,6 @@ export const FOOD = {
   exam: { steps: 12_000, share: 0.5 },
 } as const;
 
-/**
- * The senses that keep a scale of their own. How full a store is and where food lies are between -1 and 1 already. On
- * the scale of what a champion has felt so far, a store that was full all through practice is a sense that never moved,
- * and the first hungry creature would feel it blown up a hundred times.
- */
-export const ownOf = ({ eats }: Pick<Frame, 'eats'>): number => (eats ? FOOD.senses : 0);
-
 /** The spec with all of this added, for the fingerprint of a record of creatures that eat. */
 export const foodText = (): string => specText() + JSON.stringify(FOOD);
 
@@ -42,8 +35,6 @@ export const foodText = (): string => specText() + JSON.stringify(FOOD);
 export interface Course { key: number; practice: boolean }
 /** The key of a pair that no swarm has, and that the shoves do not have either. */
 export const courseOf = (seed: number, generation: number): Course => ({ key: pairKey(seed, generation, 0xfffffffe), practice: generation <= FOOD.practice.generations });
-/** The steps in a run of this generation. */
-export const stepsIn = (eats: boolean | undefined, generation: number): number => (!eats ? SPEC.world.episode : generation <= FOOD.practice.generations ? FOOD.practice.steps : FOOD.lesson.steps);
 
 /** On which side of the creature piece `n` falls, and how many body lengths from its middle. */
 export function pieceOf(key: number, n: number): { side: 1 | -1; far: number } {

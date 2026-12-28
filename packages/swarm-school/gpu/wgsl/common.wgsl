@@ -12,6 +12,7 @@ struct Shape {
   seed: u32,
   weights: u32,     // the first numbers of a brain, which a swarm varies. The scale of its senses is behind them
   own: u32,         // how many of the last senses have a scale of their own
+  sees: u32,        // 1 for a creature that sees what stands in its way
 }
 
 struct Body {

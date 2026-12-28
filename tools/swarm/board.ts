@@ -27,9 +27,8 @@ import { ateIn, FOOD_GROUPS, FOOD_SEEDS, foodGroup, settleEater, type FoodRecord
 import { BOARD, GROUPS, SEEDS, type BoardRecord, type Group } from '../../packages/swarm-school/board/plan.ts';
 import { frameOf } from '../../packages/swarm-school/core/body.ts';
 import { packBrain, unpackBrain } from '../../packages/swarm-school/core/brain.ts';
-import type { Setup } from '../../packages/swarm-school/core/engine.ts';
+import { stepsIn, type Setup } from '../../packages/swarm-school/core/engine.ts';
 import { EXAM, examSteps, type Exam } from '../../packages/swarm-school/core/exam.ts';
-import { stepsIn } from '../../packages/swarm-school/core/food.ts';
 import { gaitOf } from '../../packages/swarm-school/core/gait.ts';
 import { groundOf } from '../../packages/swarm-school/core/ground.ts';
 import { fingerprint } from '../../packages/swarm-school/core/rng.ts';
@@ -52,7 +51,7 @@ interface Job { group: Group; seed: number; bars: boolean }
 type Kept = BoardRecord | BarRecord | FoodRecord;
 const short = (n: number) => Number(n.toFixed(3));
 /** Creature-steps, at most, those of the exams with them. */
-const cost = ({ group: g }: Job) => (g.n * stepsIn(g.eats, g.generations) + EXAM.starts * examSteps({ eats: g.eats ?? false })) * (g.generations + (g.floors ? BOARD.floors.length * (BOARD.relearn + 1) : 0)) * (g.untilPassed ? 0.4 : 1);
+const cost = ({ group: g }: Job) => (g.n * stepsIn(g, g.generations) + EXAM.starts * examSteps({ eats: g.eats ?? false })) * (g.generations + (g.floors ? BOARD.floors.length * (BOARD.relearn + 1) : 0)) * (g.untilPassed ? 0.4 : 1);
 
 /** The share of a creature's points that the world's speed limit holds, over one test. */
 function clamped({ group: g }: Job, brain: Float32Array): number {

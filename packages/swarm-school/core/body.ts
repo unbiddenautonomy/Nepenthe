@@ -1,5 +1,6 @@
 /** Bodies: points on a small grid, springs between them, and the springs that are muscles. */
 import { FOOD } from './food.ts';
+import { HURDLES } from './hurdles.ts';
 import { f32 } from './maths.ts';
 import { INPUTS_A_POINT, METRONOME, SPEC } from './spec.ts';
 
@@ -56,6 +57,10 @@ export interface Frame {
   points: number; springs: number; muscles: number; inputs: number;
   /** Whether it has to eat, which takes two more senses. See food.ts. */
   eats: boolean;
+  /** Whether it can see what stands in its way, which takes three more. See hurdles.ts. */
+  sees: boolean;
+  /** How many of the last senses have a scale of their own: those two kinds. They are of the right size as they come, and some of them never move for a whole part of a lesson. On the scale of what a champion has felt so far, the first time that such a sense moved it would be blown up a hundred times. */
+  own: number;
   /** Body length, and the centre's x at rest. A creature that never moved scores exactly zero. */
   length: number; startX: number;
   x: Float32Array; y: Float32Array;
@@ -67,13 +72,13 @@ export interface Frame {
 }
 
 /** `allowed` lets a body break a rule, for the exploit gallery and for nothing else. */
-export function frameOf(body: Body, allowed: readonly Problem[] = [], eats = false): Frame {
+export function frameOf(body: Body, allowed: readonly Problem[] = [], eats = false, sees = false): Frame {
   const problems = problemsWith(body).filter((p) => !allowed.includes(p));
   if (problems.length) throw new Error(`${body.name}: ${problems.map((p) => PROBLEMS[p]).join(' ')}`);
   const cell = SPEC.floor.cell, points = body.points.length, springs = body.springs.length;
   const middle = body.points.reduce((n, p) => n + p[0], 0) / points, lowest = Math.min(...body.points.map((p) => p[1]));
   const x = Float32Array.from(body.points, (p) => (p[0] - middle) * cell), y = Float32Array.from(body.points, (p) => (p[1] - lowest) * cell);
-  let muscles = 0, sum = 0;
+  let muscles = 0, sum = 0; const own = (eats ? FOOD.senses : 0) + (sees ? HURDLES.senses : 0);
   const muscle = Int8Array.from(body.springs, (s) => (s[2] ? muscles++ : -1));
   for (const px of x) sum = f32(sum + px);
   const rest = Float32Array.from(body.springs, ([a, b]) => {
@@ -81,7 +86,7 @@ export function frameOf(body: Body, allowed: readonly Problem[] = [], eats = fal
     return Math.sqrt(dx * dx + dy * dy);
   });
   return {
-    body, points, springs, muscles, eats, inputs: METRONOME + INPUTS_A_POINT * points + (eats ? FOOD.senses : 0),
+    body, points, springs, muscles, eats, sees, own, inputs: METRONOME + INPUTS_A_POINT * points + own,
     length: f32(spanOf(body.points) * cell), startX: f32(sum / points), x, y, muscle,
     a: Uint8Array.from(body.springs, (s) => s[0]), b: Uint8Array.from(body.springs, (s) => s[1]),
     rest, reach: Float32Array.from(rest, (long) => long * f32(SPEC.world.stroke)),

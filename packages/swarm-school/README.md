@@ -34,7 +34,7 @@ npm run board -w @nepenthe/swarm-school -- --plan food            # and for the 
 npm run board -w @nepenthe/swarm-school -- --plan course          # and for the runs on a course. With --settle it writes down what each creature comes to
 npm run breed -w @nepenthe/swarm-school            # three runs of 2,000 bodies that evolve. Stop it and start it as you like
 npm run breed -w @nepenthe/swarm-school -- --random   # three more with as many bodies that are all random tangles
-npm run breed -w @nepenthe/swarm-school -- --wall 2     # write one of those runs into the wall that the room opens with
+npm run breed -w @nepenthe/swarm-school -- --wall     # write the middle one of the three into the wall that the room opens with
 npm run board-results -w @nepenthe/swarm-school    # work out what the page shows from the records
 npm run ledger -w @nepenthe/swarm-school -- --repo owner/name  # count the runs, GitHub's minutes and the days of work again, for the Ledger
 npm run fuzz -w @nepenthe/swarm-school              # over 10,000 random bodies through the wobble test and the twin, timed

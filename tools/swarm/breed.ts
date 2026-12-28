@@ -3,7 +3,7 @@
  * came to, because the bodies follow from that. Stop it and start it as you like.
  *   npm run breed -w @nepenthe/swarm-school                    # three runs of 2,000 bodies. The best of each kind is taught again
  *   npm run breed -w @nepenthe/swarm-school -- --random        # three more with as many bodies that are all random tangles, to see what evolution adds
- *   npm run breed -w @nepenthe/swarm-school -- --wall 2        # writes the second one into `zoo/wall.json`, which the room opens with
+ *   npm run breed -w @nepenthe/swarm-school -- --wall          # writes the middle one of the three into `zoo/wall.json`, which the room opens with
  *   npm run breed -w @nepenthe/swarm-school -- --check 6       # teaches six recorded bodies again and compares
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -31,6 +31,10 @@ function sizesOf(record: BreedRecord): Map<string, number> {
   const run = Breeding.from(record); return new Map([...run.places].map(([kind, at]) => { const { lengths } = record.again.find((a) => a.at === at)!; return [kind, worthOf(run.made[at]!, { upright: 0, lengths: middleOf(lengths) })]; }));
 }
 const middleOf = (all: readonly number[]) => { const some = [...all].sort((a, b) => a - b), half = some.length >> 1; return some.length % 2 ? some[half]! : (some[half - 1]! + some[half]!) / 2; };
+/** The recorded run whose wall is neither the best nor the worst of the three, by how far its bodies go for their size. */
+export function middleRun(): number {
+  const all = RUNS.seeds.map((seed) => { const run = Breeding.from(readRun(seed)!); return { seed, sum: [...run.places.values()].reduce((sum, at) => sum + worthOf(run.made[at]!, run.grades[at]!), 0) }; }); return all.sort((a, b) => a.sum - b.sum)[all.length >> 1]!.seed;
+}
 /** What evolution adds: each recorded run against as many random bodies with the same seed, place by place. */
 export function added(): Against {
   const each = RUNS.seeds.flatMap((seed) => { const grown = sizesOf(readRun(seed)!), found = sizesOf(readRun(seed, true)!); return KINDS.map((kind) => ({ grown: grown.get(kind) ?? 0, found: found.get(kind) ?? 0 })); });
@@ -70,9 +74,9 @@ async function record(seed: number, bodies: number, threads: Threads, cores: num
   }
   save(now());
   for (let left = [...run.places.values()]; left.length; ) {
-    // Of each kind the best is taught again, and where it only had luck the next best has its turn. Where nothing evolves, a kind may have no good walker at all, and then its best stays.
+    // Of each kind the best is taught again, and where it only had luck the next best has its turn. A kind that has no good walker at all keeps its best, and the wall says that it falls over.
     await Promise.all(left.filter((at) => !again.some((a) => a.at === at)).map(async (at) => { const all = await Promise.all(Array.from({ length: BREED.again.lessons }, (_, k) => threads.teach(lessonFor(run.made[at]!, seedAgain(seed, at, k))))); again.push({ at, upright: all.map(({ exam }) => exam.upright), lengths: all.map(({ exam }) => Math.round(1000 * exam.lengths) / 1000) }); }));
-    const poor = left.filter((at) => goodAgain(again.find((a) => a.at === at)!) < BREED.again.good && (!random || passes(run.grades[at]!))); for (const at of poor) { struck.push(at); run.strike(at); }
+    const poor = left.filter((at) => goodAgain(again.find((a) => a.at === at)!) < BREED.again.good && passes(run.grades[at]!)); for (const at of poor) { struck.push(at); run.strike(at); }
     left = poor.map((at) => run.places.get(run.made[at]!.kind)).filter((at) => at !== undefined); again.sort((a, b) => a.at - b.at); save(now());
   }
   say(run, from); console.log(`${random ? 'Random run' : 'Run'} ${seed}: ${again.length} bodies were taught again. ${struck.length} of them only had luck.`);
@@ -80,11 +84,11 @@ async function record(seed: number, bodies: number, threads: Threads, cores: num
 
 if (!isMainThread) { const lanes = compiled().module; parentPort!.on('message', async (setup: Setup) => parentPort!.postMessage(await raise(setup, BREED.lesson.generations, lanes))); }
 else if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { values: o } = parseArgs({ options: { seeds: { type: 'string', default: RUNS.seeds.join(',') }, bodies: { type: 'string', default: String(RUNS.bodies) }, cores: { type: 'string', default: String(availableParallelism()) }, random: { type: 'boolean', default: false }, wall: { type: 'string' }, check: { type: 'string' } } });
+  const { values: o } = parseArgs({ options: { seeds: { type: 'string', default: RUNS.seeds.join(',') }, bodies: { type: 'string', default: String(RUNS.bodies) }, cores: { type: 'string', default: String(availableParallelism()) }, random: { type: 'boolean', default: false }, wall: { type: 'boolean', default: false }, check: { type: 'string' } } });
   const threads = new Threads(Number(o.cores)); mkdirSync(home, { recursive: true });
   try {
     if (o.wall) {
-      const { seed, upright, lengths, struck } = readRun(Number(o.wall))!, run = Breeding.from({ seed, upright, lengths, struck });
+      const { seed, upright, lengths, struck } = readRun(middleRun())!, run = Breeding.from({ seed, upright, lengths, struck });
       const places = await Promise.all([...run.places.values()].sort((a, b) => a - b).map(async (at) => {
         const setup = lessonFor(run.made[at]!, seedOf(seed, at)), { exam, brain } = await threads.teach(setup), frame = frameOf(setup.body), { limits } = setup; if (exam.upright !== upright[at] || Math.round(1000 * exam.lengths) / 1000 !== lengths[at] || !passes(exam)) throw new Error(`Body ${at} came to something else than its record says.`);
         return { at, link: writeLink({ floor: { kind: 'flat' }, points: setup.body.points, springs: setup.body.springs, brain: { kind: 'network', ...packBrain(brain!, frame) }, ...(limits ? { limits } : {}) }) };

@@ -7,7 +7,7 @@ import type { World } from '../core/world.ts';
 
 type Go =
   | { go: 'setup'; setup: Setup } | { go: 'world'; world: World } | { go: 'perturb'; generation: number } | { go: 'step'; steps: number }
-  | { go: 'examine'; body: Body; kind: BrainKind; eats: boolean; brain: Float32Array; world: World }
+  | { go: 'examine'; body: Body; kind: BrainKind; eats: boolean; brain: Float32Array; world: World; blind: boolean }
   | { go: 'update'; weights: Float32Array } | { go: 'put'; brain: Float32Array } | { go: 'reset' | 'take' | 'scores' | 'middle' | 'state' };
 export type Asked = Go & { swarm: 0 | 1; id: number; timed: boolean };
 export interface Told { id: number; numbers?: Float32Array; ms?: number; exam?: Exam }
@@ -50,9 +50,10 @@ function asker(thread: Thread): (swarm: 0 | 1) => (go: Go, answer?: (told: Told)
 }
 /** The learner and the replay in one thread. */
 export function twinPair(thread: Thread): { learner: RemoteSwarm; replay: RemoteSwarm } { const ask = asker(thread); return { learner: new RemoteSwarm(ask(0)), replay: new RemoteSwarm(ask(1)) }; }
-export type Examine = (brain: Float32Array, world: World) => Promise<Exam>;
+/** Holds the exam for one brain. `blind` hides from a creature that eats where its food lies. */
+export type Examine = (brain: Float32Array, world: World, blind?: boolean) => Promise<Exam>;
 /** An examiner in a thread of its own, for one body and one kind of brain at a time. */
 export function remoteExaminer(thread: Thread): (body: Body, kind: BrainKind, eats?: boolean) => Examine {
   const ask = asker(thread)(0);
-  return (body, kind, eats = false) => (brain, world) => new Promise((done) => ask({ go: 'examine', body, kind, eats, brain, world }, ({ exam }) => done(exam!)));
+  return (body, kind, eats = false) => (brain, world, blind = false) => new Promise((done) => ask({ go: 'examine', body, kind, eats, brain, world, blind }, ({ exam }) => done(exam!)));
 }

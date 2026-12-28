@@ -13,11 +13,11 @@ import type { Examine } from '../twin/remote.ts';
 import { likeAnAnimal } from '../zoo/house.ts';
 
 /** As many places as a record keeps. */
-const short = (n: number) => Number(n.toFixed(3)), flat = groundOf({ kind: 'flat' }), round = ({ upright, lengths }: Exam): Exam => ({ upright, lengths: short(lengths) });
+const short = (n: number) => Number(n.toFixed(3)), flat = groundOf({ kind: 'flat' }), round = ({ upright, lengths, ate }: Exam): Exam => ({ upright, lengths: short(lengths), ...(ate ? { ate } : {}) });
 
 export interface Trial { open: (losses: number) => Promise<Pair>; examine: Examine; body: Body; choice: Choice; seed: number; stop: AbortSignal; each: (so: { done: number; of: number; curve: readonly Generation[] }) => void }
 export async function tryRun({ open, examine, body, choice, seed, stop, each }: Trial): Promise<Ran> {
-  const { method, brain, n, floor, untilPassed: until } = choice, limits = likeAnAnimal(body.id), setup: Setup = { body, ground: flat, limits, brain, method, n, seed }, whole = choice.generations + (floor ? BOARD.relearn : 0);
+  const { method, brain, n, floor, untilPassed: until } = choice, eats = choice.eats ?? false, limits = likeAnAnimal(body.id), setup: Setup = { body, ground: flat, limits, brain, method, n, seed, eats }, whole = choice.generations + (floor ? BOARD.relearn : 0);
   let engine: Ran['engine'] = 'cpu', spent = 0, last = 0, untilPassed = 0;
   const good = (g: Generation) => g.exam !== undefined && passes(g.exam);
   /** Learns until the generation `to` has had its exam, or until one before it has passed. */
@@ -47,8 +47,9 @@ export async function tryRun({ open, examine, body, choice, seed, stop, each }: 
     const ground = groundOf(floor), at = await examine(first.middle, worldOf(ground, limits)), on = await learn({ ...setup, ground }, whole, first);
     after.push(short(at.lengths), ...on.curve.slice(choice.generations).map((g) => short(g.exam!.lengths)));
   }
+  const exams = first.curve.map((g) => g.exam!), shares = ({ ate }: Exam): [number, number] => [short(ate!.ahead), short(ate!.behind)], food = eats ? { ahead: exams.map((e) => shares(e)[0]), behind: exams.map((e) => shares(e)[1]), blind: shares(await examine(first.middle, worldOf(flat, limits), true)) } : null;
   return {
     engine, seed, seconds: spent / 1000, untilPassed, champion: first.curve.map((g) => short(g.champion)), median: first.curve.map((g) => short(g.median)), lengths: first.curve.map((g) => short(g.exam!.lengths)), reached: first.curve.find(good)?.generation ?? null,
-    last: round(first.curve.at(-1)!.exam!), eight: round(await examine(unpackBrain(packBrain(first.middle, frameOf(body))), worldOf(flat, limits))), after,
+    last: round(first.curve.at(-1)!.exam!), eight: round(await examine(unpackBrain(packBrain(first.middle, frameOf(body, [], eats))), worldOf(flat, limits))), after, ...(food ? { food } : {}),
   };
 }

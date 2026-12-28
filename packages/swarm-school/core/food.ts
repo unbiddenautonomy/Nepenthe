@@ -6,7 +6,7 @@
 import type { Frame } from './body.ts';
 import { f32 } from './maths.ts';
 import { pairKey, pcg } from './rng.ts';
-import { SPEC } from './spec.ts';
+import { SPEC, specText } from './spec.ts';
 
 const { dt, tick } = SPEC.world, ticks = (seconds: number) => Math.round(seconds / (dt * tick));
 export const FOOD = {
@@ -27,6 +27,9 @@ export const FOOD = {
   /** The steps in its exam, which a champion passes if it eats this share of the food behind it, and of the food ahead. */
   exam: { steps: 12_000, share: 0.5 },
 } as const;
+
+/** The spec with all of this added, for the fingerprint of a record of creatures that eat. */
+export const foodText = (): string => specText() + JSON.stringify(FOOD);
 
 /** The food of one run. Everybody in a generation gets the same, so that a replay is exact. */
 export interface Course { key: number; practice: boolean }

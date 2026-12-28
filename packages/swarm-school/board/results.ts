@@ -13,6 +13,9 @@ export interface Two { values: [number[], number[]]; middles: [Middle, Middle] }
 /** How long swarms took to make a good walker. `reached` has one generation a seed, or null for a run that never got there. */
 export interface Reached { reached: (number | null)[]; generations: Middle }
 
+/** The share of some food that each run's champion took, in %, and how many of them took enough of it. */
+export interface Fed { values: number[]; middle: Middle; good: number }
+
 export interface Results {
   v: number; spec: string;
   /** A fingerprint of the records that this was worked out from. */
@@ -36,6 +39,8 @@ export interface Results {
   champion: { champion: Middle; median: Middle; each: Record<string, Two & { bands: [Band, Band] }> };
   /** The last champion's exam with its brain in 32 bits and in 8. */
   shrink: { full: Middle; eight: Middle; change: Middle; each: Record<string, Two> };
+  /** Creatures that eat, by their last champion's exam. `good` counts the runs that found their food, and `blind` those that still did with a blindfold on. */
+  food: { generations: number; practice: number; good: number; blind: number; each: Record<string, { good: number; blind: number; reached: (number | null)[]; bands: [ahead: Band, behind: Band]; lines: [ahead: Fed, behind: Fed, aheadBlind: Fed, behindBlind: Fed] }> };
   /** The most that any champion of any run touched the world's speed limit, as a share of its points and steps. */
   mostClamped: { share: number; group: string; seed: number };
 }

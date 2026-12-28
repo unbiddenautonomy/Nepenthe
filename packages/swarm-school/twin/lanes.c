@@ -96,7 +96,7 @@ static __attribute__((noinline, minsize)) void eat(lane *m, float *gone, const f
       m[0][l] = x + side * (length * (FOOD_NEAREST + FOOD_WITHIN * ((float)(dice >> 8) / 16777216.f))); m[4][l] = __builtin_fabsf(m[0][l] - x) / length;
     }
     const float to = (m[0][l] - x) / length;
-    m[1][l] = side; m[2][l] = clock; gone[l] = left; in[0][l] = 1 - 2 * (left / store); in[1][l] = side == 0 ? 0 : to > 1 ? 1 : to < -1 ? -1 : to;
+    m[1][l] = side; m[2][l] = clock; gone[l] = left; in[0][l] = 1 - 2 * (left / store); in[1][l] = side == 0 || eats > 1 ? 0 : to > 1 ? 1 : to < -1 ? -1 : to;
   }
 }
 

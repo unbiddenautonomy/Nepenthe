@@ -265,7 +265,7 @@ function forget(): void { lesson?.dispose(); lesson = null; before = []; turn++;
 async function teach(n: number, was: readonly Generation[] = []): Promise<void> {
   board?.stop(); forget(); swarm = n; before = was;
   const setup: Setup = { body, ...chosen(), brain: 'network', method: METHOD, n, seed: SEED, eats };
-  lesson = new Lesson(open(), setup, { examine: examinerFor(body, 'network', eats) });
+  const examine = examinerFor(body, 'network', eats); lesson = new Lesson(open(), setup, { examine: (brain, world) => examine(brain, world) });
   await lesson.start(); rest();
 }
 /** This creature's recorded lesson, from its first generation. */

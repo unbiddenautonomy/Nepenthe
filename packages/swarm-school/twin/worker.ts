@@ -16,7 +16,7 @@ function answer(data: Asked): void {
   const { id } = data, from = performance.now();
   if (data.go === 'examine') {
     const key = JSON.stringify([data.body, data.kind, data.eats]); if (exam?.key !== key) exam = { key, hold: examiner(frameOf(data.body, [], data.eats), data.kind, lanes) };
-    tell({ id, exam: exam.hold(data.brain, data.world) }); return;
+    tell({ id, exam: exam.hold(data.brain, data.world, data.blind) }); return;
   }
   const swarm = swarms[data.swarm];
   switch (data.go) {

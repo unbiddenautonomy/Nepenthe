@@ -1,9 +1,10 @@
-/** The Board: eight questions, what recorded runs answer, and a button that makes one of those runs here. It is fetched when somebody opens it. */
+/** The Board: nine questions, what recorded runs answer, and a button that makes one of those runs here. It is fetched when somebody opens it. */
 import results from '../board/results.json';
 import type { Results } from '../board/results.ts';
 import { num, rowsOf, type Choice, type Ran, type Row } from '../board/rows.ts';
 import type { Body } from '../core/body.ts';
 import type { BrainKind } from '../core/brain.ts';
+import type { Exam } from '../core/exam.ts';
 import type { Pair } from '../gpu/scheduler.ts';
 import type { Examine } from '../twin/remote.ts';
 import { house } from '../zoo/house.ts';
@@ -17,7 +18,7 @@ export interface Host {
   /** Both swarms on this device's engine, and again after a device was lost. */
   open: (losses: number) => Promise<Pair>;
   /** The exam for a champion of this body. */
-  examiner: (body: Body, kind: BrainKind) => Examine;
+  examiner: (body: Body, kind: BrainKind, eats?: boolean) => Examine;
   /** The swarms that this device can train, for this body. */
   carried: (body: Body) => Promise<readonly number[]>;
   /** Creature-steps a second of the GPU, or null without one, and of the twin. */
@@ -29,7 +30,10 @@ export interface Host {
 export interface OpenBoard { /** Gives the engine back to the room. */ stop(): void; readonly running: boolean; readonly ran: readonly Ran[] }
 
 const told = results as unknown as Results, count = (n: number) => n.toLocaleString('en-GB'), million = (n: number) => (n / 1e6).toPrecision(2);
-const keyOf = ({ body, method, brain, n, generations, floor, untilPassed }: Choice) => [body, method, brain, n, generations, untilPassed, floor?.kind, floor?.degrees].join(' ');
+const keyOf = ({ body, method, brain, n, generations, floor, untilPassed, eats }: Choice) => [body, method, brain, n, generations, untilPassed, eats, floor?.kind, floor?.degrees].join(' ');
+
+/** How the last champion did, while a run is on its way. */
+const so = (exam?: Exam) => (exam?.ate ? `In the exam the champion takes ${num(100 * exam.ate.ahead, 0)}% of the food ahead and ${num(100 * exam.ate.behind, 0)}% of the food behind.` : `In the exam the champion goes ${num(exam?.lengths ?? 0)} body lengths.`);
 
 export function openBoard(into: HTMLElement, host: Host): OpenBoard {
   const rows = rowsOf(told), ran = new Map<string, Ran>(), made: Ran[] = []; let creature = host.creature, going: AbortController | null = null, seed = 0;
@@ -57,7 +61,7 @@ export function openBoard(into: HTMLElement, host: Host): OpenBoard {
       void take(async (stop) => {
         const most = Math.max(...(await host.carried(body))); stop.throwIfAborted();
         if (choice.n > most) { said.textContent = `${count(choice.n)} creatures are too many for this device. It can take ${count(most)}.`; return true; }
-        const one = await tryRun({ open: host.open, examine: host.examiner(body, choice.brain), body, choice, seed: number, stop, each: ({ done, of, curve }) => { said.textContent = `Seed ${count(number)}, generation ${done} of ${choice.untilPassed ? 'at most ' : ''}${of}. In the exam the champion goes ${num(curve.findLast((g) => g.exam)?.exam!.lengths ?? 0)} body lengths.`; } });
+        const one = await tryRun({ open: host.open, examine: host.examiner(body, choice.brain, choice.eats), body, choice, seed: number, stop, each: ({ done, of, curve }) => { said.textContent = `Seed ${count(number)}, generation ${done} of ${choice.untilPassed ? 'at most ' : ''}${of}. ${so(curve.findLast((g) => g.exam)?.exam)}`; } });
         // The same run answers every row that asks for it, but one that stopped early cannot answer for a whole one.
         ran.set(keyOf(choice), one); made.push(one); return true;
       }).then((ended) => { if (!ended) said.textContent = 'Stopped.'; return ended; }, (e) => { said.textContent = failed(e); return false; }).then((ended) => { const words = said.textContent!; delete run.dataset['going']; run.textContent = 'Run it here'; if (ended) { for (const { draw: again } of shown) again(); if (!said.textContent) said.textContent = words; } });

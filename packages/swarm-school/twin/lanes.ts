@@ -39,10 +39,10 @@ export class Lanes {
   }
 
   /** The world from here on. Follows what `runnerFor` works out before its first step. */
-  live(ground: Ground, { drag, answer, limits = FREE, pull = null, shoves = null, course = null }: Rules): void {
+  live(ground: Ground, { drag, answer, limits = FREE, pull = null, shoves = null, course = null, blind = false }: Rules): void {
     const f = this.#frame, kernel = this.#kernel, eats = f.eats && course !== null, limited = eats || !isFree(limits), ends = endsOf(f, limits), { foot } = ends, meals = mealsOf(f, limits.weight, course?.practice ?? false), { store, back } = eats ? meals : ends, hungry = eats || limits.energy !== null, rub = rubOf(f, limits.joints), slide = slideOf(ground, limits.grip), gusts = limited && shoves ? shoves : { at: [], push: [] };
     const same = (row: Float32Array) => row.every((n) => n === row[0]), level = [ground.height, ground.rise, ground.normalX, ground.normalY, slide].every(same);
-    const wholes = [f.points, f.springs, f.muscles, f.inputs, brainSize(this.#kind, f), weightsIn(this.#kind, f), Number(this.#kind !== 'one-layer'), Number(limited), Number(hungry), Number(level), gusts.at.length, Number(eats), meals.next];
+    const wholes = [f.points, f.springs, f.muscles, f.inputs, brainSize(this.#kind, f), weightsIn(this.#kind, f), Number(this.#kind !== 'one-layer'), Number(limited), Number(hungry), Number(level), gusts.at.length, eats ? 1 + Number(blind) : 0, meals.next];
     for (let s = 0; s < f.springs; s++) wholes.push(f.a[s]!, f.b[s]!, f.muscle[s]!);
     wholes.push(...foot, ...gusts.at);
     const reals = [f.length, f.startX, Math.max(...f.y), f32(SPEC.world.dt * limits.weight), limits.air === FREE.air ? drag : f32(limits.air), answer, hungry ? store : 0, hungry ? back : 0, hungry ? f32(store * STORE.weak) : 0, meals.meal, meals.gone];

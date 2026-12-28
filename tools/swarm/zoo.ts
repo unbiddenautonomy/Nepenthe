@@ -4,7 +4,7 @@
  *   npm run zoo -w @nepenthe/swarm-school -- --bodies dog
  *
  * --bodies house | all | ids. `house` is the six in the zoo, and `all` is every body ever drawn for it
- * --kinds free,animal,lame. What the creatures live under. Only the dog has a lame one
+ * --kinds free,animal,lame,food. What the creatures live under. Only the dog has a lame one, and one with food
  * --to a folder to write to instead of the zoo
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -19,16 +19,16 @@ import { packBrain, unpackBrain } from '../../packages/swarm-school/core/brain.t
 import { floatsToText } from '../../packages/swarm-school/core/bytes.ts';
 import { groundOf } from '../../packages/swarm-school/core/ground.ts';
 import { writeLink } from '../../packages/swarm-school/core/link.ts';
+import { stepsIn } from '../../packages/swarm-school/core/food.ts';
 import { EXAM, passes, type Exam } from '../../packages/swarm-school/core/exam.ts';
 import { train } from '../../packages/swarm-school/core/run.ts';
-import { SPEC } from '../../packages/swarm-school/core/spec.ts';
 import { worldAt } from '../../packages/swarm-school/core/world.ts';
 import { compiled } from '../../packages/swarm-school/scripts/lanes.ts';
 import { CpuEngine } from '../../packages/swarm-school/twin/engine.ts';
 import { examiner } from '../../packages/swarm-school/twin/examiner.ts';
 import { BARS } from '../../packages/swarm-school/board/bars.ts';
 import type { Champion } from '../../packages/swarm-school/zoo/champions.ts';
-import { EVERY_FLOOR, floorName, KINDS, laid, LAME, LESSON, lessonId, recordedOf, proofOf, setupOf, worldsOf, type Kind, type StoredLesson } from '../../packages/swarm-school/zoo/lesson.ts';
+import { EVERY_FLOOR, floorName, HUNGRY, KINDS, laid, LAME, LESSON, lessonId, recordedOf, proofOf, setupOf, worldsOf, type Kind, type StoredLesson } from '../../packages/swarm-school/zoo/lesson.ts';
 import { candidates } from './candidates.ts';
 import { onEveryCore } from './pool.ts';
 import { spec } from './record.ts';
@@ -38,24 +38,24 @@ interface Kept { lesson: StoredLesson; champion: Champion }
 const short = (n: number) => Number(n.toFixed(4)), lanes = compiled().module, twin = () => new CpuEngine({ lanes, brief: true });
 
 async function teach({ body, kind, recorded }: Job): Promise<Kept> {
-  const { n } = LESSON, { generations, shows } = kind === 'lame' ? LAME : LESSON, kept = new Map<number, Float32Array>(), stored = worldsOf(body, kind), worlds = laid(stored, groundOf({ kind: 'flat' })), examine = examiner(frameOf(body), 'network', lanes);
+  const { n } = LESSON, eats = kind === 'food', { generations, shows } = kind === 'lame' ? LAME : eats ? HUNGRY : LESSON, frame = frameOf(body, [], eats), setup = (seed: number) => ({ ...setupOf(body, seed), eats, ...worlds[0]! }), kept = new Map<number, Float32Array>(), stored = worldsOf(body, kind), worlds = laid(stored, groundOf({ kind: 'flat' })), examine = examiner(frame, 'network', lanes);
   // The lame one is judged before its foot goes, so its lesson is the sound one's, and then goes on.
-  const learn = (seed: number) => train(twin(), { ...setupOf(body, seed), ...worlds[0]!, n }, { generations, examine, changes: worlds, keeps: (g) => shows.some((s) => s === g + 1), checkpoint: (g, middle) => kept.set(g, middle) });
-  let seed = 1, run = await learn(seed);
-  while (!passes(run.generations[LESSON.generations - 1]!.exam!)) { if (seed === BARS.seeds) throw new Error(`No swarm of the ${body.name.toLowerCase()} ends with a good walker.`); run = await learn(++seed); }
+  const learn = (seed: number) => train(twin(), { ...setup(seed), n }, { generations, examine, changes: worlds, keeps: (g) => shows.some((s) => s === g + 1), checkpoint: (g, middle) => kept.set(g, middle) });
+  let seed = 1, run = await learn(seed); const judged = (kind === 'lame' ? LESSON.generations : generations) - 1;
+  while (!passes(run.generations[judged]!.exam!)) { if (seed === BARS.seeds) throw new Error(`No swarm of the ${body.name.toLowerCase()} passes its exam.`); run = await learn(++seed); }
   const middles = shows.map((g) => kept.get(g - 1)!), engine = twin(), proofs: Record<string, string[]> = {};
-  await engine.setup({ ...setupOf(body, seed), ...worlds[0]! });
-  const play = async (middle: Float32Array, g: number) => { engine.setMiddle(middle); engine.perturb(g); engine.reset(); engine.step(SPEC.world.episode); return engine.scores(); };
+  await engine.setup(setup(seed));
+  const play = async (middle: Float32Array, g: number) => { engine.setMiddle(middle); engine.perturb(g); engine.reset(); engine.step(stepsIn(eats, g)); return engine.scores(); };
   for (const floor of EVERY_FLOOR) {
     const here = laid(stored, groundOf(floor)); proofs[floorName(floor)] = [];
     for (const [i, g] of shows.entries()) { engine.setWorld(worldAt(here, g)!); proofs[floorName(floor)]!.push(proofOf(await play(middles[i]!, g))); }
   }
   const { limits, pull } = worlds.at(-1)!; engine.setWorld(worlds.at(-1)!);
   // Creature 0 of a swarm is its middle brain, unchanged.
-  const small = packBrain(run.middle, frameOf(body)), exam = (e: Exam): Exam => ({ upright: e.upright, lengths: short(e.lengths) }), walks = async (brain: Float32Array) => Number((await play(brain, 1))[0]!.toFixed(2)), list = (k: 'champion' | 'median' | 'best' | 'walking') => run.generations.map((g) => short(g[k]));
+  const small = packBrain(run.middle, frame), exam = (e: Exam): Exam => ({ upright: e.upright, lengths: short(e.lengths), ...(e.ate ? { ate: e.ate } : {}) }), walks = async (brain: Float32Array) => Number((await play(brain, 1))[0]!.toFixed(2)), list = (k: 'champion' | 'median' | 'best' | 'walking') => run.generations.map((g) => short(g[k]));
   return {
-    lesson: { v: 2, spec: spec(), recorded, body: body.id, n, seed, champion: list('champion'), median: list('median'), best: list('best'), walking: list('walking'), lengths: run.generations.map((g) => short(g.exam!.lengths)), upright: run.generations.map((g) => g.exam!.upright), reached: run.reached, ...(kind === 'free' ? {} : { worlds: stored, shows: [...shows] }), middles: middles.map(floatsToText), proofs },
-    champion: { spec: spec(), n, generations, seed, lengths: await walks(run.middle), lengthsIn8Bits: await walks(unpackBrain(small)), exam: exam(examine(unpackBrain(small), worlds.at(-1)!)), link: writeLink({ floor: { kind: 'flat' }, points: body.points, springs: body.springs, brain: { kind: 'network', ...small }, limits, pull }) },
+    lesson: { v: 2, spec: spec(eats), recorded, body: body.id, n, seed, champion: list('champion'), median: list('median'), best: list('best'), walking: list('walking'), lengths: run.generations.map((g) => short(g.exam!.lengths)), upright: run.generations.map((g) => g.exam!.upright), ...(eats ? { ahead: run.generations.map((g) => short(g.exam!.ate!.ahead)), behind: run.generations.map((g) => short(g.exam!.ate!.behind)) } : {}), reached: run.reached, ...(kind === 'free' ? {} : { worlds: stored, shows: [...shows] }), middles: middles.map(floatsToText), proofs },
+    champion: { spec: spec(), n, generations, seed, lengths: await walks(run.middle), lengthsIn8Bits: await walks(unpackBrain(small)), exam: exam(examine(unpackBrain(small), worlds.at(-1)!)), link: writeLink({ floor: { kind: 'flat' }, points: body.points, springs: body.springs, brain: { kind: 'network', ...small }, limits, pull, eats }) },
   };
 }
 
@@ -65,11 +65,11 @@ else {
   const { house } = await import('../../packages/swarm-school/zoo/house.ts'), bodies = o.bodies === 'house' ? house : o.bodies === 'all' ? candidates : candidates.filter((b) => o.bodies.split(',').includes(b.id));
   const file = join(o.to, 'champions.json'), champions: Record<string, Champion> = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}, recorded = new Date().toISOString().slice(0, 10);
   mkdirSync(join(o.to, 'lessons'), { recursive: true });
-  await onEveryCore<Job, Kept>(new URL(import.meta.url), KINDS.filter((kind) => o.kinds.split(',').includes(kind)).flatMap((kind) => bodies.filter((b) => kind !== 'lame' || b.id === LAME.id).map((body) => ({ body, kind, recorded }))), ({ lesson, champion }, { body, kind }) => {
-    const name = lessonId(body.id, kind); if (kind !== 'lame') champions[name] = champion;
+  await onEveryCore<Job, Kept>(new URL(import.meta.url), KINDS.filter((kind) => o.kinds.split(',').includes(kind)).flatMap((kind) => bodies.filter((b) => kind === 'lame' ? b.id === LAME.id : kind !== 'food' || b.id === HUNGRY.id).map((body) => ({ body, kind, recorded }))), ({ lesson, champion }, { body, kind }) => {
+    const name = lessonId(body.id, kind); if (kind !== 'lame' && kind !== 'food') champions[name] = champion;
     // One with bones has a champion of the room as built, for a race there, and no lesson of it.
     const text = JSON.stringify(lesson); if (recordedOf(body.id).includes(kind)) writeFileSync(join(o.to, 'lessons', `${name}.json`), `${text}\n`);
-    console.log(`${name.padEnd(14)} seed ${lesson.seed}, a good walker at generation ${lesson.reached}. The champion goes ${champion.lengths} body lengths in the test, and ${champion.lengthsIn8Bits} in 8 bits. In the exam it stays up on ${champion.exam.upright} of ${EXAM.starts} starts and goes ${champion.exam.lengths.toFixed(1)}. The lesson has ${(text.length / 1000).toFixed(0)} KB.`);
+    console.log(`${name.padEnd(14)} seed ${lesson.seed}, it passes at generation ${lesson.reached}. The champion goes ${champion.lengths} body lengths in the test, and ${champion.lengthsIn8Bits} in 8 bits. In the exam it stays up on ${champion.exam.upright} of ${EXAM.starts} starts and goes ${champion.exam.lengths.toFixed(1)}.${champion.exam.ate ? ` It takes ${(100 * champion.exam.ate.ahead).toFixed(0)}% of the food ahead and ${(100 * champion.exam.ate.behind).toFixed(0)}% of that behind.` : ''} The lesson has ${(text.length / 1000).toFixed(0)} KB.`);
     writeFileSync(file, `{\n${Object.entries(champions).sort().map(([id, c]) => `  ${JSON.stringify(id)}: ${JSON.stringify(c)}`).join(',\n')}\n}\n`);
   });
   const gaits = Object.entries(champions).sort().map(([name, { link }]) => { const gait = championGait(link); return `  ${JSON.stringify(name)}: ${JSON.stringify(gait)}`; });

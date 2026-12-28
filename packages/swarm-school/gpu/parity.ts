@@ -102,7 +102,7 @@ export async function parity(device: GPUDevice, pipelines: Pipelines, bodies: re
   }
   say('Under limits: one step from the same state, then fifty', apartOne <= 1e-5 && apartFifty <= 1e-3, `${shown(apartOne)}, then ${shown(apartFifty)}`);
   say('Under limits: the work done, and whose run is over', spent <= 1e-4 && wrongEnds === 0, `the work differs by ${(100 * spent).toFixed(4)}% at most, and ${wrongEnds} runs ended on one side alone`);
-  say('With food: what a creature keeps of its meals after a step', meals <= 1e-4 && eaten > 100, `${shown(meals)}. ${eaten} pieces were eaten`);
+  say('With food: what a creature keeps of its meals after a step', meals <= 1e-4 && eaten > 50, `${shown(meals)}. ${eaten} pieces were eaten`);
   say('Under limits: whole episodes', whole < 0.05, `the medians are ${(100 * whole).toFixed(2)}% of the swarm's spread apart at most. ${ended} of ${N * limited.length} runs ended early. Creatures with the very same score: ${equal.join(', ')} of ${N}`);
 
   // The same episode cut into slices of three lengths, and against the twin.

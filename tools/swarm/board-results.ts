@@ -1,27 +1,30 @@
 /**
  * Works out what the Board shows, from its records.
  *   npm run board-results -w @nepenthe/swarm-school
- * --from folder    reads the records there, in place of the Board's own
+ * --from folder    reads the Board's records there, in place of its own
  * --check          writes nothing, and fails if the page's numbers are not what the records say
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { endOf, finds, FOOD_GROUPS, foodGroup, type FoodRecord } from '../../packages/swarm-school/board/food.ts';
 import { BOARD, groupId, GROUPS, SEEDS, type BoardRecord } from '../../packages/swarm-school/board/plan.ts';
-import type { Band, Middle, Reached, Results, Runs, Side, Two } from '../../packages/swarm-school/board/results.ts';
+import type { Band, Fed, Middle, Reached, Results, Runs, Side, Two } from '../../packages/swarm-school/board/results.ts';
 import { estimate, TIMES } from '../../packages/swarm-school/board/stats.ts';
 import type { BrainKind } from '../../packages/swarm-school/core/brain.ts';
 import { MAIN, type Method } from '../../packages/swarm-school/core/engine.ts';
 import { EXAM, passes } from '../../packages/swarm-school/core/exam.ts';
+import { FOOD } from '../../packages/swarm-school/core/food.ts';
 import { fingerprint } from '../../packages/swarm-school/core/rng.ts';
 import { SPEC } from '../../packages/swarm-school/core/spec.ts';
 import { floorName } from '../../packages/swarm-school/zoo/lesson.ts';
 import { house } from '../../packages/swarm-school/zoo/house.ts';
-import { readRecords } from './board.ts';
+import { PLANS, readRecords } from './board.ts';
 import { spec } from './record.ts';
 
 const { values: o } = parseArgs({ options: { from: { type: 'string' }, check: { type: 'boolean', default: false }, seeds: { type: 'string', default: String(BOARD.seeds) } } });
 const records = readRecords(o.from).filter((r) => r.spec === spec()), seeds = SEEDS.slice(0, Number(o.seeds)), by = new Map(records.map((r) => [`${r.group} ${r.seed}`, r]));
-const missing = GROUPS.flatMap((g) => seeds.filter((s) => !by.has(`${g.id} ${s}`)).map((s) => `${g.id} ${s}`));
+const fed = readRecords<FoodRecord>(PLANS['food']!.home).filter((r) => r.spec === spec(true)), eater = new Map(fed.map((r) => [`${r.group} ${r.seed}`, r]));
+const lacks = (of: ReadonlyMap<string, unknown>, groups: readonly { id: string }[]) => groups.flatMap((g) => seeds.map((s) => `${g.id} ${s}`).filter((k) => !of.has(k))), missing = [...lacks(by, GROUPS), ...lacks(eater, FOOD_GROUPS)];
 if (missing.length) { console.error(`${missing.length} runs have no record yet, such as ${missing[0]}. A Board with holes in it is not shown.`); process.exit(1); }
 
 const runsOf = (id: string): BoardRecord[] => seeds.map((s) => by.get(`${id} ${s}`)!), group = (body: string, method?: Method, brain?: BrainKind, n?: number) => runsOf(groupId(body, method, brain, n)), ended = (r: BoardRecord) => ({ upright: last(r.upright), lengths: last(r.lengths) }), good = (runs: readonly BoardRecord[]) => runs.filter((r) => passes(ended(r))).length;
@@ -38,9 +41,13 @@ const two = (runs: readonly BoardRecord[], a: (r: BoardRecord) => number, b: (r:
 /** The exam of each run's champion at every generation, and of the one it ended with. */
 const compare = (method?: Method, brain?: BrainKind): Side => { const runs = each((id) => group(id, method, brain)), ends = (of: readonly BoardRecord[]) => of.map((r) => last(r.lengths)); return { all: middle(...house.map(({ id }) => ends(runs[id]!))), good: good(Object.values(runs).flat()), each: each((id): Runs => ({ band: band(runs[id]!.map((r) => r.lengths)), ends: ends(runs[id]!), middle: middle(ends(runs[id]!)), good: good(runs[id]!) })) }; };
 
+/** What the champions took of one kind of food. */
+const took = (runs: readonly FoodRecord[], of: (r: FoodRecord) => number): Fed => { const values = runs.map((r) => short(100 * of(r), 1)); return { values, middle: middle(values), good: runs.filter((r) => of(r) >= FOOD.exam.share).length }; };
+const eaters = each((id) => { const runs = seeds.map((s) => eater.get(`${foodGroup(id)} ${s}`)!); return { good: runs.filter((r) => finds(endOf(r))).length, blind: runs.filter((r) => finds(r.blind)).length, reached: runs.map((r) => r.reached), bands: [band(runs.map((r) => r.ahead.map((n) => 100 * n))), band(runs.map((r) => r.behind.map((n) => 100 * n)))], lines: [took(runs, (r) => endOf(r)[0]), took(runs, (r) => endOf(r)[1]), took(runs, (r) => r.blind[0]), took(runs, (r) => r.blind[1])] } satisfies Results['food']['each'][string]; });
+const everyRun = [...records, ...fed], total = (k: 'good' | 'blind') => Object.values(eaters).reduce((sum, e) => sum + e[k], 0);
 const own = compare(), main = each((id) => group(id)), pooled = (of: (r: BoardRecord) => number) => middle(...house.map(({ id }) => main[id]!.map(of))), worst = records.reduce((a, b) => (b.clamped > a.clamped ? b : a));
 const results: Results = {
-  v: 2, spec: spec(), from: fingerprint(records.map((r) => r.hash).join(' ')), recorded: new Date().toISOString().slice(0, 10), runs: records.length, onGithub: records.filter((r) => r.on === 'github').length, hours: short(records.reduce((sum, r) => sum + r.seconds, 0) / 3600, 1), node: [...new Set(records.map((r) => r.node))].sort(),
+  v: 2, spec: spec(), from: fingerprint(everyRun.map((r) => r.hash).join(' ')), recorded: new Date().toISOString().slice(0, 10), runs: everyRun.length, onGithub: everyRun.filter((r) => r.on === 'github').length, hours: short(everyRun.reduce((sum, r) => sum + r.seconds, 0) / 3600, 1), node: [...new Set(everyRun.map((r) => r.node))].sort(),
   twin: each((id) => { const made = main[id]!.filter((r) => r.on === 'github'), steps = (BOARD.n * SPEC.world.episode + EXAM.starts * EXAM.steps) * (BOARD.generations + BOARD.floors.length * BOARD.relearn); return made.length ? Math.round((made.length * steps) / made.reduce((sum, r) => sum + r.seconds, 0)) : null; }),
   seeds: [...seeds], n: BOARD.n, generations: BOARD.generations, relearn: BOARD.relearn, creatures: house.map(({ id, name }) => ({ id, name })),
   learning: each((id) => reached(main[id]!)),
@@ -50,6 +57,7 @@ const results: Results = {
   floors: { flat: pooled((r) => last(r.lengths)), each: Object.fromEntries(BOARD.floors.map((floor) => { const f = floorName(floor), before = (r: BoardRecord) => r.floors![f]![0]!, after = (r: BoardRecord) => last(r.floors![f]!); return [f, { before: pooled(before), after: pooled(after), each: each((id) => ({ ...two(main[id]!, before, after), band: band(main[id]!.map((r) => r.floors![f]!)) })) }]; })) },
   champion: { champion: pooled((r) => last(r.champion)), median: pooled((r) => last(r.median)), each: each((id) => ({ ...two(main[id]!, (r) => last(r.champion), (r) => last(r.median)), bands: [band(main[id]!.map((r) => r.champion)), band(main[id]!.map((r) => r.median))] })) },
   shrink: { full: pooled((r) => last(r.lengths)), eight: pooled((r) => r.eight!.lengths), change: pooled((r) => r.eight!.lengths - last(r.lengths)), each: each((id) => two(main[id]!, (r) => last(r.lengths), (r) => r.eight!.lengths)) },
+  food: { generations: FOOD.lesson.generations, practice: FOOD.practice.generations, good: total('good'), blind: total('blind'), each: eaters },
   mostClamped: { share: worst.clamped, group: worst.group, seed: worst.seed },
 };
 const file = new URL('../../packages/swarm-school/board/results.json', import.meta.url), text = (r: Results) => `${JSON.stringify(r)}\n`;
@@ -66,4 +74,5 @@ for (const [k, v] of Object.entries(results.brains)) console.log(`${k}: ${say(v.
 for (const [id, of] of Object.entries(results.sizes)) for (const [n, v] of Object.entries(of)) console.log(`${id}, ${n} creatures: ${say(v.steps)} million creature-steps, generation ${say(v.generations)}`);
 console.log(`flat: ${say(results.floors.flat)}`); for (const [k, v] of Object.entries(results.floors.each)) console.log(`${k}: ${say(v.before)}, then ${say(v.after)}`);
 console.log(`champion ${say(results.champion.champion)}, middle of the swarm ${say(results.champion.median)}`); console.log(`8 bits: ${say(results.shrink.eight)} against ${say(results.shrink.full)}, a change of ${say(results.shrink.change)}`);
+for (const { id, name } of results.creatures) { const { good, blind, lines: [ahead, behind] } = results.food.each[id]!; console.log(`${name}, with food: ${good} of ${seeds.length} find it, and ${blind} with a blindfold on. Ahead ${say(ahead.middle)}%, behind ${say(behind.middle)}%`); }
 console.log(`The most at the speed limit: ${(100 * worst.clamped).toFixed(2)}%, ${worst.group} ${worst.seed}`);

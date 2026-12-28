@@ -7,11 +7,11 @@ import { SPEC } from '../core/spec.ts';
 import type { World } from '../core/world.ts';
 import { Lanes } from './lanes.ts';
 
-/** `lanes` are the compiled fast ones. The mark is the same without them, and takes twenty times as long. */
-export function examiner(frame: Frame, kind: BrainKind, lanes: WebAssembly.Module | null = null): (brain: Float32Array, world: World) => Exam {
+/** `blind` hides from a creature that eats where its food lies. `lanes` are the compiled fast ones. The mark is the same without them, and takes twenty times as long. */
+export function examiner(frame: Frame, kind: BrainKind, lanes: WebAssembly.Module | null = null): (brain: Float32Array, world: World, blind?: boolean) => Exam {
   const fast = lanes && new Lanes(lanes, frame, kind, EXAM.starts), state = fast?.state ?? new Float32Array(stateSize(frame, EXAM.starts)), steps = examSteps(frame);
-  return (brain, world) => {
-    const { ground, limits, pull } = examWorld(world), rules = { ...STEP, limits, pull, course: frame.eats ? courseIn(0) : null }, ahead = Array.from({ length: EXAM.starts }, (_, i) => begin(frame, state, i));
+  return (brain, world, blind = false) => {
+    const { ground, limits, pull } = examWorld(world), rules = { ...STEP, limits, pull, course: frame.eats ? courseIn(0) : null, blind }, ahead = Array.from({ length: EXAM.starts }, (_, i) => begin(frame, state, i));
     if (fast) {
       for (let i = 0; i < EXAM.starts; i++) fast.brains.set(brain, i * brain.length);
       fast.phase.set(ahead); fast.live(ground, rules); if (frame.eats) fast.keys.set(ahead.map((_, i) => courseIn(i).key)); fast.walk(0, steps, true);

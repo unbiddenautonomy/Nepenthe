@@ -1,10 +1,12 @@
 /** What the Board asks, says and shows, row by row. Every number and every verdict is worked out from the results, and nothing here touches the page. */
 import type { BrainKind } from '../core/brain.ts';
 import { MAIN, type Method } from '../core/engine.ts';
-import { EXAM, EXAM_IS, passes, type Exam } from '../core/exam.ts';
+import { EXAM, EXAM_IS, FOOD_EXAM_IS, passes, type Exam } from '../core/exam.ts';
+import { FOOD } from '../core/food.ts';
 import type { Floor } from '../core/ground.ts';
 import { SPEC } from '../core/spec.ts';
 import { floorName } from '../zoo/lesson.ts';
+import { finds, type Ate } from './food.ts';
 import { BOARD } from './plan.ts';
 import type { Band, Middle, Results, Side, Two } from './results.ts';
 
@@ -14,7 +16,7 @@ export interface Strips { title: string; unit: string; places: number; log?: boo
 /** Bands over the generations. The first value belongs to generation `from`. The dashed line stands at the mark that a champion has to reach. */
 export interface Curve { title: string; from: number; mark: { at: number; says: string }; lines: { name: string; series: number; band: Band }[] }
 /** A run that the visitor's device can make: one line of the plan, of which a seed is still to be picked. */
-export interface Choice { name: string; body: string; method: Method; brain: BrainKind; n: number; generations: number; untilPassed: boolean; floor?: Floor }
+export interface Choice { name: string; body: string; method: Method; brain: BrainKind; n: number; generations: number; untilPassed: boolean; floor?: Floor; /** It has to eat. */ eats?: boolean }
 /** What such a run came to. */
 export interface Ran {
   engine: 'gpu' | 'cpu'; seed: number;
@@ -24,6 +26,8 @@ export interface Ran {
   champion: number[]; median: number[]; lengths: number[]; reached: number | null;
   /** The last champion's exam, the same with 8 bits a number, and on the other floor how far it came: before, and after each generation there. */
   last: Exam; eight: Exam; after: number[];
+  /** For creatures that eat: the shares of the food ahead and behind that each champion took in its exam, and the last one with a blindfold on. */
+  food?: { ahead: number[]; behind: number[]; blind: Ate };
 }
 /** The visitor's run in the row's own terms: curves over the bands, a dot on some of the strips, and what came of it. */
 export interface Mine { curves: { name: string; values: readonly number[] }[]; dots: { line: number; value: number | null }[]; says: string }
@@ -87,7 +91,7 @@ export function rowsOf(results: Results): Row[] {
   const quick = creatures.map(({ id }) => ({ id, ...results.learning[id]! })).sort((a, b) => at(a.generations) - at(b.generations)), never = quick.reduce((n, c) => n + c.reached.filter((g) => g === null).length, 0), own = results.rivals[MAIN]!;
   const sized = (creature: string) => (results.sizes[creature] ? creature : Object.keys(results.sizes)[0]!), swarms = Object.keys(results.sizes[sized('')]!).map(Number).sort((a, b) => a - b);
   const cheapest = Object.entries(results.sizes).map(([id, of]) => { const by = (k: 'steps' | 'generations') => swarms.toSorted((a, b) => at(of[a]![k]) - at(of[b]![k]))[0]!, cheap = by('steps'), fast = by('generations'); return `For ${named(id)}, a swarm of ${count(cheap)} needs the fewest creature-steps to make a good walker, ${num(at(of[cheap]!.steps))} million, and a swarm of ${count(fast)} the fewest generations, ${num(at(of[fast]!.generations), 0)}.`; });
-  const { floors, champion, shrink } = results, hardest = Object.entries(floors.each).sort(([, a], [, b]) => at(a.before) - at(b.before)), kept = at(champion.median) / at(champion.champion), sure = Number(num(shrink.change.low ?? 0, 2).replace('−', '-')) > 0 || Number(num(shrink.change.high ?? 0, 2).replace('−', '-')) < 0;
+  const { floors, champion, shrink, food } = results, percent = (n: number) => `${num(n, 0)}%`, both = ([ahead, behind]: Ate) => `${percent(100 * ahead)} of the food ahead and ${percent(100 * behind)} of the food behind`, short = creatures.filter(({ id }) => food.each[id]!.good < seeds.length).map(({ id }) => `${named(id)} in ${food.each[id]!.good}`), hardest = Object.entries(floors.each).sort(([, a], [, b]) => at(a.before) - at(b.before)), kept = at(champion.median) / at(champion.champion), sure = Number(num(shrink.change.low ?? 0, 2).replace('−', '-')) > 0 || Number(num(shrink.change.high ?? 0, 2).replace('−', '-')) < 0;
   return [
     {
       id: 'learning', question: 'How soon does it walk well?',
@@ -114,6 +118,15 @@ export function rowsOf(results: Results): Row[] {
       curve: (creature, { floor }) => ({ title: `${start(named(creature))}'s champion on ${FLOORS[floorName(floor!)]}, as it learns on there`, from: BOARD.generations, mark: GOOD, lines: [{ name: 'The champion', series: 0, band: floors.each[floorName(floor!)]!.each[creature]!.band }] }),
       choices: (body) => BOARD.floors.map((floor) => ({ ...usual, name: start(FLOORS[floorName(floor)]!), body, floor })),
       mine: (ran, { body, floor }) => { const f = floorName(floor!), line = 2 * BOARD.floors.findIndex((one) => floorName(one) === f), end = ran.after.at(-1)!; return { curves: [{ name: 'This device', values: ran.after }], dots: [{ line, value: ran.after[0]! }, { line: line + 1, value: end }], says: `${on(ran)}, a champion of the flat went ${num(ran.after[0]!)} body lengths on ${FLOORS[f]}, and ${num(end)} after ${BOARD.relearn} more generations.${beside(end, seedsAt(ran, floors.each[f]!.each[body]!.values[1]), ran, 'ended at %', 3)}` }; },
+    },
+    {
+      id: 'food', question: 'Does it find its food?',
+      says: `After ${food.generations} generations with food, the champion finds it in ${food.good} of ${all} runs: it takes at least ${percent(100 * FOOD.exam.share)} of what falls ahead of it, and of what falls behind.${short.length ? ` Of ${seeds.length} runs each, ${list(short)}, and every other creature in all of them.` : ''} With a blindfold on, ${food.blind ? `${food.blind} of the same champions still do` : 'none of the same champions does'}.`,
+      note: `${FOOD_EXAM_IS} The blindfold hides where the food lies, and nothing else. A creature seen from the side cannot turn around, so for food behind it, it has to run backwards.`,
+      strips: (creature) => ({ title: `What ${named(creature)}'s last champion took in the exam`, unit: '%', places: 0, lines: ['Food ahead', 'Food behind', 'Ahead, blindfolded', 'Behind, blindfolded'].map((name, i) => { const { values, middle, good } = food.each[creature]!.lines[i]!; return { name, values, middle, good, series: i % 2 }; }) }),
+      curve: (creature) => ({ title: `${start(named(creature))}'s champion, generation by generation`, from: 1, mark: { at: 100 * FOOD.exam.share, says: `in the exam, in % of the food that it took. It practises until generation ${food.practice}, and ${percent(100 * FOOD.exam.share)} of both is enough` }, lines: ['Food ahead', 'Food behind'].map((name, i) => ({ name, series: i, band: food.each[creature]!.bands[i]! })) }),
+      choices: (body) => [{ ...usual, name: start(named(body)), body, generations: food.generations, eats: true }],
+      mine: (ran, { body }) => { const { ahead, behind, blind } = ran.food!, end: Ate = [ahead.at(-1)!, behind.at(-1)!], here = (n: number) => Number((100 * n).toFixed(1)); return { curves: [{ name: 'Ahead, here', values: ahead.map(here) }, { name: 'Behind, here', values: behind.map(here) }], dots: [...end, ...blind].map((n, line) => ({ line, value: here(n) })), says: `${on(ran)}, the champion took ${both(end)}${finds(end) ? ', so it finds its food' : ''}. With a blindfold on, it took ${both(blind)}.${beside(here(end[1]), seedsAt(ran, food.each[body]!.lines[1].values), ran, 'took %% of the food behind', 1)}` }; },
     },
     {
       id: 'champion', question: 'Is the champion only a lucky one?', says: `In the test of the last generation the champion goes ${said(champion.champion)} body lengths and the middle of its swarm ${said(champion.median)}. ${kept >= 0.5 ? `So a brain with noise on every number keeps ${Math.round(100 * kept)}% of the distance.` : `So noise on every number costs a brain ${Math.round(100 * (1 - kept))}% of the distance.`}`,

@@ -114,8 +114,8 @@ export interface LessonOptions {
   examine?: (brain: Float32Array, world: World, generation: number) => Promise<Exam>;
   /** Walks the champion over a few courses that nobody practised. A lesson with hurdles waits for it, because the next course depends on it. */
   tries?: (brain: Float32Array, world: World, seed: number, generation: number) => Promise<Tries>;
-  /** The champion of every generation takes it, however many of them wait. */
-  thorough?: boolean;
+  /** The champion of every generation that this picks takes it, however many of them wait, and no other does. */
+  thorough?: (generation: number) => boolean;
 }
 
 export class Lesson {
@@ -138,10 +138,10 @@ export class Lesson {
   readonly brains = new Map<number, Float32Array>();
   /** The learner's scores for each generation that can be rebuilt, so that a rebuilt one is proven too. */
   #scored = new Map<number, Float32Array>(); #proof: Proof | null = null; #shown = 0;
-  #pace = new Pace(); #asked: number | null = null; #unwatched: boolean; #examine: LessonOptions['examine']; #tries: LessonOptions['tries']; #thorough: boolean; #examining = 0;
+  #pace = new Pace(); #asked: number | null = null; #unwatched: boolean; #examine: LessonOptions['examine']; #tries: LessonOptions['tries']; #thorough: LessonOptions['thorough']; #examining = 0;
 
   /** `open` makes both swarms on a new device. It is told how many were lost, and may answer with the twin. */
-  constructor(open: (losses: number) => Promise<Pair>, setup: Setup, { unwatched = false, from, examine, tries, thorough = false }: LessonOptions = {}) {
+  constructor(open: (losses: number) => Promise<Pair>, setup: Setup, { unwatched = false, from, examine, tries, thorough }: LessonOptions = {}) {
     this.#open = open; this.#setup = setup; this.#worlds = [{ from: 1, ...worldIn(setup) }]; this.#unwatched = unwatched; this.#examine = examine; this.#tries = tries; this.#thorough = thorough;
     if (from) { this.curve = [...from.curve]; this.#hold(from.curve.length, from.middle); }
   }
@@ -255,7 +255,7 @@ export class Lesson {
   /** The exam of the champion that the last generation left. */
   #test(): void {
     const now = this.curve.at(-1)!, life = this.#life;
-    if (!this.#examine || (this.#examining && !this.#thorough)) return;
+    if (!this.#examine || (this.#thorough ? !this.#thorough(now.generation) : this.#examining)) return;
     this.#examining++;
     void this.#pair!.learner.middle().then((brain) => this.#examine!(brain, this.worldAt(now.generation), now.generation)).then((exam) => { now.exam = exam; }).catch(() => {}).finally(() => {
       this.#examining--;

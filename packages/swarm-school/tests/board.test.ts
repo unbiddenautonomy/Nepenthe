@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { COURSE_GROUPS, courseGroup } from '../board/course.ts';
+import { COURSE_GROUPS, courseGroup, examinesOf } from '../board/course.ts';
 import { FOOD_GROUPS, foodGroup, type FoodRecord } from '../board/food.ts';
 import { BOARD, groupId, GROUPS, SEEDS, type BoardRecord } from '../board/plan.ts';
 import type { Middle, Results } from '../board/results.ts';
@@ -97,8 +97,8 @@ test('a run made on the page is the run that the recorder makes, to the bit', as
   const lanes = compiled().module, open = async () => ({ learner: new Quick({ lanes, brief: true }), replay: new Quick({ lanes }), lost: new Promise<void>(() => {}), stepsASecond: 1e8, budget: TWIN_BUDGET }), body = house.find((b) => b.id === 'tent')!, flat = groundOf({ kind: 'flat' }), limits = likeAnAnimal('tent'), short = (n: number) => Number(n.toFixed(3));
   const seen: number[] = [], one = (over: Partial<Choice> = {}): Choice => ({ name: '', body: 'tent', method: MAIN, brain: 'network', n: 32, generations: 6, untilPassed: false, ...over }), stop = new AbortController();
   for (const choice of [one({ floor: { kind: 'steps' } }), one({ method: 'random' }), one({ method: 'es' }), one({ brain: 'one-layer' }), one({ eats: true }), one({ sees: true, generations: 66 }), one({ n: 128, generations: 40, untilPassed: true })]) {
-    const eats = choice.eats ?? false, sees = choice.sees ?? false, frame = frameOf(body, [], eats, sees), examine = examiner(frame, choice.brain, lanes), course = sees ? crosser(frame, choice.brain, lanes) : null, setup = { body, ground: flat, limits, method: choice.method, brain: choice.brain, n: choice.n, seed: 1001, eats, sees }, theirs = await train(new CpuEngine({ lanes, brief: true }), setup, { generations: choice.generations, examine, untilPassed: choice.untilPassed, ...(course ? { tries: course.tries } : {}) });
-    const ours = await tryRun({ open, judge: { examine: async (brain, world, blind) => examine(brain, world, blind), tries: async (...of) => course!.tries(...of) }, body, choice, seed: 1001, stop: stop.signal, each: ({ done }) => seen.push(done) }), marks = theirs.generations.map((g) => g.exam!);
+    const eats = choice.eats ?? false, sees = choice.sees ?? false, frame = frameOf(body, [], eats, sees), examine = examiner(frame, choice.brain, lanes), course = sees ? crosser(frame, choice.brain, lanes) : null, setup = { body, ground: flat, limits, method: choice.method, brain: choice.brain, n: choice.n, seed: 1001, eats, sees }, theirs = await train(new CpuEngine({ lanes, brief: true }), setup, { generations: choice.generations, examine, untilPassed: choice.untilPassed, ...(course ? { tries: course.tries, examines: examinesOf(choice.generations) } : {}) });
+    const ours = await tryRun({ open, judge: { examine: async (brain, world, blind) => examine(brain, world, blind), tries: async (...of) => course!.tries(...of) }, body, choice, seed: 1001, stop: stop.signal, each: ({ done }) => seen.push(done) }), marks = theirs.generations.flatMap((g) => g.exam ?? []); assert.equal(marks.length, sees ? 14 : theirs.generations.length);
     assert.deepEqual(ours.champion, theirs.generations.map((g) => short(g.champion))); assert.deepEqual(ours.median, theirs.generations.map((g) => short(g.median))); assert.deepEqual(ours.lengths, marks.map((e) => short(e.lengths)));
     assert.equal(ours.reached, theirs.reached); assert.equal(ours.last.upright, marks.at(-1)!.upright); if (choice.untilPassed) assert.ok(ours.reached! > 1 && ours.reached! < 40);
     if (eats) { const blind = examine(theirs.middle, worldOf(flat, limits), true).ate!; assert.deepEqual(ours.food, { ahead: marks.map((e) => short(e.ate!.ahead)), behind: marks.map((e) => short(e.ate!.behind)), blind: [short(blind.ahead), short(blind.behind)] }); } else assert.equal(ours.food, undefined);

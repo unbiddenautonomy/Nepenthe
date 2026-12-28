@@ -24,7 +24,7 @@ import { parseArgs } from 'node:util';
 import { isMainThread, parentPort } from 'node:worker_threads';
 import { BAR_GROUPS, BAR_SEEDS, barGroup, BARS, good, settle, WEIGHT_GROUPS, type BarRecord } from '../../packages/swarm-school/board/bars.ts';
 import { ateIn, FOOD_GROUPS, FOOD_SEEDS, foodGroup, settleEater, type FoodRecord } from '../../packages/swarm-school/board/food.ts';
-import { COURSE_GROUPS, COURSE_SEEDS, courseGroup, pastIn, settleClimber, type CourseRecord } from '../../packages/swarm-school/board/course.ts';
+import { COURSE_EVERY, COURSE_GROUPS, COURSE_SEEDS, courseGroup, examinesOf, pastIn, settleClimber, type CourseRecord } from '../../packages/swarm-school/board/course.ts';
 import { BOARD, GROUPS, SEEDS, type BoardRecord, type Group } from '../../packages/swarm-school/board/plan.ts';
 import { frameOf } from '../../packages/swarm-school/core/body.ts';
 import { packBrain, unpackBrain } from '../../packages/swarm-school/core/brain.ts';
@@ -53,7 +53,7 @@ interface Job { group: Group; seed: number; bars: boolean }
 type Kept = BoardRecord | BarRecord | FoodRecord | CourseRecord;
 const short = (n: number) => Number(n.toFixed(3));
 /** Creature-steps, at most, those of the exams with them. A champion on a course walks about ten heights of each kind. */
-const cost = ({ group: g }: Job) => (g.n * stepsIn(g, g.generations) + (g.sees ? 20 * COURSES.exam * COURSES.starts * HURDLES.lesson.steps : EXAM.starts * examSteps({ eats: g.eats ?? false }))) * (g.generations * (g.sees ? 1.5 : 1) + (g.floors ? BOARD.floors.length * (BOARD.relearn + 1) : 0)) * (g.untilPassed ? 0.4 : 1);
+const cost = ({ group: g }: Job) => (g.n * stepsIn(g, g.generations) + (g.sees ? (20 * COURSES.exam * COURSES.starts * HURDLES.lesson.steps) / COURSE_EVERY : EXAM.starts * examSteps({ eats: g.eats ?? false }))) * (g.generations * (g.sees ? 1.5 : 1) + (g.floors ? BOARD.floors.length * (BOARD.relearn + 1) : 0)) * (g.untilPassed ? 0.4 : 1);
 
 /** The share of a creature's points that the world's speed limit holds, over one test. */
 function clamped({ group: g }: Job, brain: Float32Array): number {
@@ -81,7 +81,7 @@ async function withFood({ group: g, seed }: Job): Promise<FoodRecord> {
 async function onCourse({ group: g, seed }: Job): Promise<CourseRecord> {
   const from = performance.now(), frame = frameOf(g.body, [], false, true), { exam: examine, tries } = crosser(frame, g.brain, lanes), heights = (exam: Exam) => pastIn(exam).map(short) as CourseRecord['shut'];
   const setup: Setup = { body: g.body, ground: flat, brain: g.brain, method: g.method, n: g.n, seed, limits: g.limits, sees: true }, { walks } = HURDLES.lesson; let walker: Float32Array | null = null;
-  const { middle, reached, generations } = await train(twin(), setup, { generations: g.generations, examine, tries, keeps: (after) => after === walks, checkpoint: (after, brain) => { if (after === walks) walker = brain; } }), all = generations.map((one) => heights(one.exam!)), level = generations.at(-1)!.level!, world = worldOf(flat, g.limits, null, level);
+  const { middle, reached, generations } = await train(twin(), setup, { generations: g.generations, examine, examines: examinesOf(g.generations), tries, keeps: (after) => after === walks, checkpoint: (after, brain) => { if (after === walks) walker = brain; } }), all = generations.filter((one) => one.exam).map((one) => heights(one.exam!)), level = generations.at(-1)!.level!, world = worldOf(flat, g.limits, null, level);
   const numbers = { climbs: all.map(([climbs]) => climbs), ducks: all.map(([, ducks]) => ducks), reached, level: [level.up, level.under] as CourseRecord['level'], shut: heights(examine(middle, world, true)), eight: heights(examine(unpackBrain(packBrain(middle, frame)), world)), walked: heights(examine((await train(twin(), setup, { generations: g.generations, from: { generation: walks, middle: walker! } })).middle, worldOf(flat, g.limits))) };
   return { v: 2, spec: spec({ sees: true }), group: g.id, seed, ...numbers, hash: fingerprint(JSON.stringify(numbers) + fingerprint(middle)), ...stamp(from) };
 }

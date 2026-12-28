@@ -196,16 +196,16 @@ test('a generation that is held walks again and again, and learning goes on besi
   assert.ok(lesson.showing!.generation > generation, 'let go, the replay shows what is new');
 });
 
-test('the newest champion takes the exam whenever the examiner is free, or every one of them does', async () => {
-  for (const thorough of [false, true]) {
-    const bench = new Bench(1e-5), asked: number[] = [], waiting: (() => void)[] = [], lesson: Lesson = new Lesson(async () => bench.pair(), setup(), { thorough, examine: (_, world, g) => { assert.equal(world, lesson.worldAt(g)); asked.push(g); return new Promise((done) => waiting.push(() => done({ upright: g, lengths: g }))); } });
+test('the newest champion takes the exam whenever the examiner is free, or every one that was picked does', async () => {
+  for (const [thorough, at, after] of [[undefined, [1], [1, 5]], [() => true, [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]], [(g: number) => g % 2 === 0, [2, 4], [2, 4]]] as const) {
+    const bench = new Bench(1e-5), asked: number[] = [], waiting: (() => void)[] = [], lesson: Lesson = new Lesson(async () => bench.pair(), setup(), { ...(thorough ? { thorough } : {}), examine: (_, world, g) => { assert.equal(world, lesson.worldAt(g)); asked.push(g); return new Promise((done) => waiting.push(() => done({ upright: g, lengths: g }))); } });
     await lesson.start(); let now = 0;
     const until = async (g: number) => { while (lesson.curve.length < g) await bench.frame(lesson, (now += 16)); };
     // The first exam takes as long as five generations.
-    await until(5); assert.deepEqual(asked, thorough ? [1, 2, 3, 4, 5] : [1]);
+    await until(5); assert.deepEqual(asked, at);
     lesson.pause(); for (const done of waiting.splice(0)) done(); await settle(); await settle();
     // The swarm stands still now, and its last champion is asked for all the same.
-    assert.deepEqual(asked, thorough ? [1, 2, 3, 4, 5] : [1, 5]); for (const done of waiting.splice(0)) done(); await settle(); await settle();
+    assert.deepEqual(asked, after); for (const done of waiting.splice(0)) done(); await settle(); await settle();
     assert.deepEqual(lesson.curve.flatMap((g) => (g.exam ? [g.generation] : [])), asked); assert.ok(lesson.curve.every((g) => !g.exam || g.exam.lengths === g.generation)); assert.equal(waiting.length, 0); lesson.dispose();
   }
 });

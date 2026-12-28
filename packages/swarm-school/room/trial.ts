@@ -1,5 +1,5 @@
 /** One of the Board's runs, made on the visitor's device by the same learner as the room's own, and marked by the same exam. */
-import type { Past } from '../board/course.ts';
+import { examinesOf, type Past } from '../board/course.ts';
 import type { Choice, Ran } from '../board/rows.ts';
 import { BOARD } from '../board/plan.ts';
 import { frameOf, type Body } from '../core/body.ts';
@@ -23,10 +23,10 @@ export async function tryRun({ open, judge: { examine, tries }, body, choice, se
   const good = (g: Generation) => g.exam !== undefined && passes(g.exam);
   /** Learns until the generation `to` has had its exam, or until one before it has passed. */
   const learn = async (on: Setup, to: number, from?: NonNullable<LessonOptions['from']>): Promise<{ curve: Generation[]; middle: Float32Array }> => {
-    let middle: Float32Array | null = null;
+    let middle: Float32Array | null = null; const picks = sees ? examinesOf(to) : () => true, marks = Array.from({ length: to }, (_, i) => picks(i + 1)).filter(Boolean).length;
     // The brain that the last exam is about is the one that the run ends with. The learner may be further on by then.
     const held: LessonOptions['examine'] = async (champion, world, g) => { const exam = await examine(champion, world); if (g === to) middle = champion; return exam; };
-    const lesson = new Lesson(async (losses) => { const pair = await open(losses); engine = pair.learner.kind; return pair; }, on, { unwatched: true, thorough: true, examine: held, tries, ...(from ? { from } : {}) });
+    const lesson = new Lesson(async (losses) => { const pair = await open(losses); engine = pair.learner.kind; return pair; }, on, { unwatched: true, thorough: picks, examine: held, tries, ...(from ? { from } : {}) });
     try {
       await lesson.start(); let seen = -1;
       for (;;) {
@@ -39,7 +39,7 @@ export async function tryRun({ open, judge: { examine, tries }, body, choice, se
         if (marked !== seen) { seen = marked; each({ done: curve.length, of: whole, curve }); }
         // Exams come back in order, so when one has passed, every one before it has come.
         if (until && passed >= 0) { lesson.pause(); return { curve: curve.slice(0, passed + 1), middle: (await lesson.champion())!.brain }; }
-        if (marked === to) { lesson.pause(); return { curve: curve.slice(0, to), middle: middle! }; }
+        if (marked === marks) { lesson.pause(); return { curve: curve.slice(0, to), middle: middle! }; }
       }
     } finally { lesson.dispose(); }
   };
@@ -48,10 +48,10 @@ export async function tryRun({ open, judge: { examine, tries }, body, choice, se
     const ground = groundOf(floor), at = await examine(first.middle, worldOf(ground, limits)), on = await learn({ ...setup, ground }, whole, first);
     after.push(short(at.lengths), ...on.curve.slice(choice.generations).map((g) => short(g.exam!.lengths)));
   }
-  const exams = first.curve.map((g) => g.exam!), shares = ({ ate }: Exam): [number, number] => [short(ate!.ahead), short(ate!.behind)], food = eats ? { ahead: exams.map((e) => shares(e)[0]), behind: exams.map((e) => shares(e)[1]), blind: shares(await examine(first.middle, worldOf(flat, limits), true)) } : null;
+  const exams = first.curve.flatMap((g) => g.exam ?? []), shares = ({ ate }: Exam): [number, number] => [short(ate!.ahead), short(ate!.behind)], food = eats ? { ahead: exams.map((e) => shares(e)[0]), behind: exams.map((e) => shares(e)[1]), blind: shares(await examine(first.middle, worldOf(flat, limits), true)) } : null;
   const level = first.curve.at(-1)!.level ?? null, end = worldOf(flat, limits, null, level), heights = ({ past }: Exam): Past => [short(past!.climbs), short(past!.ducks)], course = sees ? { climbs: exams.map((e) => heights(e)[0]), ducks: exams.map((e) => heights(e)[1]), shut: heights(await examine(first.middle, end, true)) } : null;
   return {
-    engine, seed, seconds: spent / 1000, untilPassed, champion: first.curve.map((g) => short(g.champion)), median: first.curve.map((g) => short(g.median)), lengths: first.curve.map((g) => short(g.exam!.lengths)), reached: first.curve.find(good)?.generation ?? null,
+    engine, seed, seconds: spent / 1000, untilPassed, champion: first.curve.map((g) => short(g.champion)), median: first.curve.map((g) => short(g.median)), lengths: exams.map((e) => short(e.lengths)), reached: first.curve.find(good)?.generation ?? null,
     last: round(first.curve.at(-1)!.exam!), eight: round(await examine(unpackBrain(packBrain(first.middle, frameOf(body, [], eats, sees))), end)), after, ...(food ? { food } : {}), ...(course ? { course } : {}),
   };
 }

@@ -33,8 +33,9 @@ export const keepsCheckpoint = (g: number): boolean => g % 8 === 0 || g === 1 ||
 
 export interface Options {
   generations: number;
-  /** Holds the exam for the champion after each generation. */
+  /** Holds the exam for the champion after each generation, or after each that `examines` picks. */
   examine?: (brain: Float32Array, world: World) => Exam;
+  examines?: (g: number) => boolean;
   /** Walks the champion over a few courses that nobody practised, at the level of the world. A lesson with hurdles needs it. */
   tries?: (brain: Float32Array, world: World, seed: number, generation: number) => Tries;
   /** Stop at the first generation that leaves a good walker. */
@@ -58,7 +59,7 @@ export interface Result {
   middle: Float32Array;
 }
 
-export async function train(engine: Engine, setup: Setup, { generations, examine, tries, untilPassed, slice = Infinity, from, changes = [], each, checkpoint, keeps = keepsCheckpoint }: Options): Promise<Result> {
+export async function train(engine: Engine, setup: Setup, { generations, examine, examines = () => true, tries, untilPassed, slice = Infinity, from, changes = [], each, checkpoint, keeps = keepsCheckpoint }: Options): Promise<Result> {
   const memory = noMemory(), done: Generation[] = [];
   let reached: number | null = null, level = setup.level ?? null;
   await engine.setup(setup);
@@ -76,7 +77,7 @@ export async function train(engine: Engine, setup: Setup, { generations, examine
       if (g === HURDLES.lesson.walks) { engine.setMiddle(eyesShut(brain, setup.brain, frameOf(setup.body, [], setup.eats, true))); level = HURDLES.begins; } else if (level) level = nextLevel(level, tries!(brain, world, setup.seed, g));
     }
     done.push(now);
-    if (examine) { now.exam = examine(await engine.middle(), world); if (reached === null && passes(now.exam)) reached = g; }
+    if (examine && examines(g)) { now.exam = examine(await engine.middle(), world); if (reached === null && passes(now.exam)) reached = g; }
     if (checkpoint && keeps(g)) checkpoint(g, await engine.middle());
     if (each?.(now) === false || (untilPassed && reached !== null)) break;
   }

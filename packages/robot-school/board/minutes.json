@@ -1,9 +1,4 @@
 {
- "planner-0": 17.39,
- "planner-1": 18.53,
- "planner-2": 15.67,
- "planner-3": 18.33,
- "planner-4": 20.04,
  "flow-0": 8.74,
  "diffusion-0": 28.26,
  "regression-0": 1.95,
@@ -30,5 +25,10 @@
  "taught-3200-2": 0.87,
  "flow-0-full": 0.41,
  "diffusion-0-full": 0.41,
- "regression-0-full": 0.14
+ "regression-0-full": 0.14,
+ "planner-0": 5.35,
+ "planner-1": 5.65,
+ "planner-2": 5.15,
+ "planner-3": 5.39,
+ "planner-4": 5.13
 }

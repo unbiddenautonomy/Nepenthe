@@ -6,9 +6,9 @@ import { frameOf, type Body } from '../core/body.ts';
 import { brainSize, packBrain, sensesOf, unpackBrain } from '../core/brain.ts';
 import { floatsFromText } from '../core/bytes.ts';
 import { stepsIn, type Setup } from '../core/engine.ts';
-import { Followed, heightsOf, passes } from '../core/exam.ts';
-import { gaitOf } from '../core/gait.ts';
-import { groundOf } from '../core/ground.ts';
+import { begin, examCourse, Followed, heightsOf, passes } from '../core/exam.ts';
+import { GAIT, gaitOf } from '../core/gait.ts';
+import { floorHeight, groundOf } from '../core/ground.ts';
 import { courseKey, eyesShut, HURDLES, hurdlesText, isDue, layOut, nextLevel, type Level } from '../core/hurdles.ts';
 import { readLink, writeLink } from '../core/link.ts';
 import { Race, RACE_STEPS } from '../core/race.ts';
@@ -118,6 +118,19 @@ test('the dog of the recorded lesson climbs higher and ducks lower than when the
   // The last brain that can be played back is the one that made the last generation.
   assert.equal(Number(end.climbs.toFixed(4)), lesson.climbs!.at(-2)); assert.equal(Number(end.ducks.toFixed(4)), lesson.ducks!.at(-2));
   const fast = crosser(frame, 'network', lanes).tries(taught, hard, 1, 260), slow = crosser(frame, 'network').tries(taught, hard, 1, 260); assert.deepEqual(fast, slow); assert.ok(fast.hurdle[0] > 10 && fast.bar[0] > 10);
+});
+
+test('the dog climbs and does not leap: it is on nearly every hurdle that it gets past', () => {
+  let past = 0, touched = 0;
+  for (let i = 0; i < 16; i++) {
+    const ground = layOut(frame, examCourse(0), { up: 0.2, under: 0 }, 'hurdle'), { things } = ground.hurdles!, state = new Float32Array(stateSize(frame, 1)), ticks = begin(frame, state, 0, i), run = runnerFor(frame, ground, 'network', {}, { ...STEP, limits }), on = things.map(() => false), over = things.map(() => false);
+    for (let at = 0; at < HURDLES.lesson.steps && !state[marksAt(frame) + MARK.over]; at += 5) {
+      run(taught, state, 0, ticks * SPEC.world.tick + at, 5); const places = Array.from({ length: frame.points }, (_, p) => [state[p * PLACE]!, state[p * PLACE + 1]!] as const), x = places.reduce((sum, [px]) => sum + px, 0) / frame.points;
+      things.forEach(({ front, back }, k) => { on[k] ||= places.some(([px, py]) => px > front && px < back && py - floorHeight(ground, px) < GAIT.near); over[k] ||= x > back + HURDLES.tried.past * frame.length; });
+    }
+    things.forEach((_, k) => { if (over[k]) { past++; touched += Number(on[k]); } });
+  }
+  assert.ok(past > 10 && touched >= 0.9 * past, `${touched} of ${past}`);
 });
 
 test('the recorded lesson on a course is of these rules, and walks before anything stands in its way', () => {

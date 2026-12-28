@@ -31,8 +31,8 @@ export const SIZE = {
   floorAt: 0.22,
   /** Body lengths across a picture in the exploit gallery, and the shortest body that this is counted for, in the world's own units. */
   exploit: 8, exploitLeast: 0.15,
-  /** On the wall of bodies that evolve: how many squares of the drawing grid a place shows, how far up it the floor lies, and how thick a muscle is, in pixels. */
-  evolved: { cells: 20, floorAt: 0.14, thick: 2.2 },
+  /** On the wall of bodies that evolve: how many squares of the drawing grid a place shows, how far up it the floor lies, and how thick a muscle is, in pixels. Then the squares between two marks on the floor, and the steps in which the camera catches up. */
+  evolved: { cells: 20, floorAt: 0.14, thick: 2.2, marks: 5, follow: 25 },
   /** Body lengths between two lamps on the wall behind the field. */
   bay: 5,
   /** The swarm's strip: where it begins and how much it shows, in body lengths, how far up it the floor lies, and the room that a creature needs over its floor. The chart of how far they got has the same scale. */

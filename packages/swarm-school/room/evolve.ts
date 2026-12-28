@@ -12,7 +12,8 @@ import { SPEC } from '../core/spec.ts';
 import { Walker } from '../core/walker.ts';
 import { worldOf } from '../core/world.ts';
 import { Pace } from '../gpu/scheduler.ts';
-import { remoteRaiser, type Thread } from '../twin/remote.ts';
+import type { Raised } from '../twin/raise.ts';
+import type { Lesson } from '../twin/raiser.ts';
 import { BREED, Breeding, bodyOf, KINDS, lessonFor, seedOf, SHAPES, type Child, type StoredWall } from '../zoo/breed.ts';
 import { likeAnAnimal } from '../zoo/house.ts';
 import { html, svg } from './make.ts';
@@ -22,8 +23,8 @@ import { drawPlainly } from './plain-field.ts';
 export interface Host {
   /** Whether anything may learn here at all. The room's own lesson makes way for it. */
   live: boolean; begins: () => void; ends: () => void;
-  /** A thread that teaches, and how many of them this device can spare. */
-  thread: () => Thread & { terminate(): void }; threads: number;
+  /** How many threads this device can spare. */
+  threads: number;
   /** Puts a creature that a link holds on the room's own field. */
   take: (link: string) => void;
   ink: () => RoomInk; still: Still; resting: () => boolean;
@@ -31,7 +32,7 @@ export interface Host {
 export interface OpenWall { stop(): void; readonly running: boolean; readonly run: Breeding }
 
 const { episode, dt } = SPEC.world, limits = likeAnAnimal('evolved'), world = worldOf(groundOf({ kind: 'flat' }), limits), count = (n: number) => n.toLocaleString('en-GB'), { most } = BREED.feet;
-const SHAPE_NAMES: Record<(typeof SHAPES)[number], string> = { low: 'Low and long', long: 'Longer than tall', square: 'As tall as long', tall: 'Taller than long' }, feetIn = (n: number) => `${n}${n === most ? ' or more' : ''} feet`;
+const SHAPE_NAMES: Record<(typeof SHAPES)[number], string> = { low: 'Low and long', long: 'Longer than tall', square: 'As tall as long', tall: 'Taller than long' }, feetIn = (n: number) => `${n}${n === most ? '+' : ''} feet`;
 const plural = (n: number, one: string) => `${count(n)} ${one}${n === 1 ? '' : 's'}`;
 /** One place on the wall. */
 interface Place { at: number | null; button: HTMLButtonElement; canvas: HTMLCanvasElement; says: HTMLElement; walker: Walker | null; camera: number; brain: Float32Array | null }
@@ -44,7 +45,7 @@ function still({ points, springs }: Pick<Child, 'points' | 'springs'>): SVGSVGEl
 
 export async function openWall(into: HTMLElement, host: Host): Promise<OpenWall> {
   const stored = (await import('../zoo/wall.json')).default as unknown as StoredWall, day = new Date(`${stored.recorded}T12:00`).toLocaleDateString('en-GB', { dateStyle: 'long' });
-  let run = new Breeding(stored.seed), recorded = true, picked: string | null = null, crew: { thread: Thread & { terminate(): void }; raise: ReturnType<typeof remoteRaiser>; at: number | null }[] = [], spent = 0, since = 0, before = 0;
+  let run = new Breeding(stored.seed), recorded = true, picked: string | null = null, crew: { thread: Worker; at: number | null }[] = [], spent = 0, since = 0, before = 0;
   /** The champion of each body that has a place. */
   const brains = new Map<number, Float32Array>(), pace = new Pace();
   const says = html('p', { role: 'status' }), go = html('button', { type: 'button', class: 'btn' }, 'Go on from here'), fresh = html('button', { type: 'button', class: 'btn' }, 'Start again from nothing'), one = html('div', { id: 'evolved-one' });
@@ -59,10 +60,10 @@ export async function openWall(into: HTMLElement, host: Host): Promise<OpenWall>
     const place = places.get(kind)!, at = run.places.get(kind) ?? null, feet = Number(kind.split(' ')[1]); if (at !== null && !brains.has(at)) return;
     if (at === place.at && place.says.textContent) return;
     place.at = at; place.walker = null; place.button.disabled = at === null;
-    if (at === null) { place.says.textContent = `${feetIn(feet)}: none yet`; clear(place.canvas); return; }
+    if (at === null) { place.says.replaceChildren(html('b', {}, feetIn(feet)), ' none yet'); clear(place.canvas); return; }
     const child = run.made[at]!, grade = run.grades[at]!, frame = frameOf(bodyOf(child)), walker = new Walker(frame, 'network', stored.seed), brain = brains.get(at)!, good = passes(grade);
     walker.live(world); walker.learn(brain); walker.due = (grade.lengths * episode) / EXAM.steps; if (host.still.matches) walker.step(EXAM.steps / 5);
-    Object.assign(place, { walker, brain, camera: walker.gone + walker.x }); place.says.replaceChildren(html('b', {}, feetIn(feet)), ` ${count(Math.round(grade.lengths))} lengths${good ? '' : ', but it falls'}`); place.button.classList.toggle('falls', !good);
+    Object.assign(place, { walker, brain, camera: walker.gone + walker.x }); place.says.replaceChildren(html('b', {}, feetIn(feet)), good ? ` ${count(Math.round(grade.lengths))} lengths` : ' falls over'); place.button.classList.toggle('falls', !good);
     if (!recorded && running()) { place.button.classList.remove('new'); void place.button.offsetWidth; place.button.classList.add('new'); }
     if (picked === kind) show(); draw(place);
   }
@@ -73,6 +74,9 @@ export async function openWall(into: HTMLElement, host: Host): Promise<OpenWall>
     // All of them on one scale, so that a small one looks small.
     const wide = SIZE.evolved.cells * SPEC.floor.cell, ink = host.ink();
     drawPlainly(canvas, walker.frame, host.still.matches ? walker.state : walker.between(pace.part), { x: camera - walker.gone, y: -walker.climbed + (0.5 - SIZE.evolved.floorAt) * wide * (height / width), wide }, { ...ink, thickStar: SIZE.evolved.thick * sharp, line: ink.line * sharp }, walker.track, null, null);
+    // Marks on the floor show how it goes on.
+    const pen = canvas.getContext('2d')!, one = width / wide, apart = SIZE.evolved.marks * SPEC.floor.cell, floor = height * (1 - SIZE.evolved.floorAt); pen.fillStyle = getComputedStyle(canvas).color;
+    for (let at = Math.ceil((camera - wide / 2) / apart) * apart; at < camera + wide / 2; at += apart) pen.fillRect(width / 2 + (at - camera) * one, floor + 3 * sharp, sharp, 5 * sharp);
   }
 
   /** The body that was pressed: whose changed copy it is, back to a random tangle. */
@@ -82,7 +86,7 @@ export async function openWall(into: HTMLElement, host: Host): Promise<OpenWall>
     if (!run.made[at]) return;
     const line = run.lineOf(at), grade = run.grades[at]!, take = html('button', { type: 'button', class: 'btn' }, 'Put it in the room'), shape = run.made[at]!;
     take.addEventListener('click', () => host.take(linkOf(shape, brains.get(at)!)));
-    one.replaceChildren(html('h3', {}, `Body ${count(at + 1)}`), html('p', {}, `${line.length > 1 ? `It began as a random tangle, and changed ${plural(line.length - 1, 'time')} since.` : 'It is a random tangle.'} In the exam its champion went ${count(Math.round(grade.lengths))} body lengths, and stayed up from ${grade.upright} of ${EXAM.starts} starts.`),
+    one.replaceChildren(html('h3', {}, `Body ${count(at + 1)}`), html('p', {}, `${line.length > 1 ? `It began as a random tangle, and changed ${['once', 'twice'][line.length - 2] ?? `${count(line.length - 1)} times`} since.` : 'It is a random tangle.'} In the exam its champion went ${count(Math.round(grade.lengths))} body lengths, and stayed up from ${grade.upright} of ${EXAM.starts} starts.`),
       html('ol', { class: 'line', tabindex: 0, 'aria-label': 'The bodies it comes from' }, ...line.map((child) => { const { lengths } = run.grades[child.at]!; return html('li', {}, still(child), html('span', {}, `${count(Math.round(lengths))}`, html('span', { class: 'unseen' }, ' body lengths'))); })), html('div', { class: 'row' }, take));
   }
   const linkOf = (child: Child, brain: Float32Array): string => { const body: Body = bodyOf(child); return writeLink({ floor: { kind: 'flat' }, points: body.points, springs: body.springs, brain: { kind: 'network', ...packBrain(brain, frameOf(body)) }, limits }); };
@@ -99,16 +103,17 @@ export async function openWall(into: HTMLElement, host: Host): Promise<OpenWall>
   function feed(of: (typeof crew)[number]): void {
     if (of.at !== null || !crew.includes(of) || document.hidden || host.resting()) return;
     const mine = run, child = owed.shift() ?? mine.next(); if (!child) return; of.at = child.at;
-    void of.raise(lessonFor(child, seedOf(mine.seed, child.at)), BREED.lesson.generations).then(({ exam, brain }) => {
+    of.thread.postMessage({ setup: lessonFor(child, seedOf(mine.seed, child.at)), generations: BREED.lesson.generations } satisfies Lesson);
+    of.thread.onmessage = ({ data: { exam, brain } }: MessageEvent<Raised>) => {
       of.at = null; if (mine !== run || !crew.includes(of)) return;
       if (brain) brains.set(child.at, brain); if (mine.tell(child.at, exam)) set(child.kind);
       for (const at of brains.keys()) if (mine.places.get(mine.made[at]!.kind) !== at) brains.delete(at);
       tell(); crew.forEach(feed);
-    });
+    };
   }
   function start(): void {
     host.begins(); recorded = false; since = performance.now(); owed = run.made.filter(({ at }) => !run.grades[at]);
-    crew = Array.from({ length: host.threads }, () => { const thread = host.thread(); return { thread, raise: remoteRaiser(thread), at: null }; }); crew.forEach(feed); tell();
+    crew = Array.from({ length: host.threads }, () => ({ thread: new Worker(new URL('../twin/raiser.ts', import.meta.url), { type: 'module' }), at: null })); crew.forEach(feed); tell();
   }
   function stop(): void { if (!running()) return; spent += performance.now() - since; crew.forEach(({ thread }) => thread.terminate()); crew = []; host.ends(); tell(); }
 
@@ -131,7 +136,7 @@ export async function openWall(into: HTMLElement, host: Host): Promise<OpenWall>
     if (running() && now - wrote > TIME.counters) { wrote = now; tell(); crew.forEach(feed); }
     if (host.still.matches) return;
     const steps = pace.due(now, EXAM.steps), { top, bottom } = into.getBoundingClientRect(); if (bottom < 0 || top > innerHeight) return;
-    for (const place of places.values()) if (place.walker) { if (steps) place.walker.step(steps); place.camera += (place.walker.gone + place.walker.x - place.camera) * TIME.follow; draw(place); }
+    for (const place of places.values()) if (place.walker) { if (steps) place.walker.step(steps); place.camera += (place.walker.gone + place.walker.x - place.camera) * Math.min(1, steps / SIZE.evolved.follow); draw(place); }
   };
   requestAnimationFrame(tick); new ResizeObserver(() => { for (const place of places.values()) draw(place); }).observe(into);
   return { stop, get running() { return running(); }, get run() { return run; } };

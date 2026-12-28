@@ -33,7 +33,7 @@ export async function openGpu(canvas: HTMLCanvasElement): Promise<Stage | null> 
 }
 export type Swarms = Pick<Pair, 'learner' | 'replay' | 'lost'>;
 export const gpuPair = ({ device, pipelines }: Extract<Stage, { kind: 'gpu' }>): Swarms => ({ learner: new GpuEngine(device, pipelines), replay: new GpuEngine(device, pipelines), lost: device.lost });
-export const newThread = () => new Worker(new URL('../twin/worker.ts', import.meta.url), { type: 'module' });
+const newThread = () => new Worker(new URL('../twin/worker.ts', import.meta.url), { type: 'module' });
 const twin = () => { const thread = newThread(), pair = twinPair(thread); pair.learner.dispose = pair.replay.dispose = () => thread.terminate(); return { thread, ...pair }; };
 export function cpuPair(): Swarms { const { thread, learner, replay } = twin(); return { learner, replay, lost: new Promise((gone) => thread.addEventListener('error', gone)) }; }
 /** One swarm on the twin, to play a recorded lesson with. */

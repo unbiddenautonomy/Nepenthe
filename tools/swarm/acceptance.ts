@@ -2,10 +2,11 @@
  * Opens the built room the way a visitor does, once with a software GPU and once with WebGPU switched off.
  * A third visit draws a creature, races it and opens its link. A fourth finds the learner switched off. The next reads
  * every word on the page by day and by night, in every accent. Two open the Board and make one of its runs, on the twin
- * and on the software GPU. Two change the world while a swarm learns, on both engines, and two have creatures that eat. The last one frames the room, as
- * the site does, and speaks to it.
+ * and on the software GPU. Two change the world while a swarm learns, two have creatures that eat, and two put hurdles
+ * and bars in their way, each on both engines. One lets bodies evolve. The last one frames the room, as the site does,
+ * and speaks to it.
  *   npm run build -w @nepenthe/swarm-school && npm run acceptance -w @nepenthe/swarm-school
- *   --shots <folder> keeps pictures of what it saw, and --visits gpu,cpu,draw,recorded,look,board,board-gpu,world,world-gpu,food,food-gpu,course,course-gpu,site picks what to run
+ *   --shots <folder> keeps pictures of what it saw, and --visits gpu,cpu,draw,recorded,look,board,board-gpu,world,world-gpu,food,food-gpu,course,course-gpu,wall,site picks what to run
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,6 +22,9 @@ import { groundOf } from '../../packages/swarm-school/core/ground.ts';
 import { worldOf } from '../../packages/swarm-school/core/world.ts';
 import { ACCENTS, SIZE } from '../../packages/swarm-school/room/look.ts';
 import type { Room } from '../../packages/swarm-school/room/main.ts';
+import { compiled } from '../../packages/swarm-school/scripts/lanes.ts';
+import { raise } from '../../packages/swarm-school/twin/raise.ts';
+import { BREED, Breeding, KINDS, lessonFor, seedOf } from '../../packages/swarm-school/zoo/breed.ts';
 import { house, likeAnAnimal } from '../../packages/swarm-school/zoo/house.ts';
 import type { StoredLesson } from '../../packages/swarm-school/zoo/lesson.ts';
 import { contrast, MIN_TEXT } from '../../src/lib/paint.ts';
@@ -31,7 +35,7 @@ declare const room: Room;
 /** Counted before the page's own code runs: work given to the GPU, threads started, and messages to them. */
 declare const sent: { gpu: number; threads: number; messages: number };
 
-const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'gpu,cpu,draw,recorded,look,board,board-gpu,world,world-gpu,food,food-gpu,course,course-gpu,site' } } });
+const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'gpu,cpu,draw,recorded,look,board,board-gpu,world,world-gpu,food,food-gpu,course,course-gpu,wall,site' } } });
 if (shots) mkdirSync(shots, { recursive: true });
 const home = fileURLToPath(new URL('../../public', import.meta.url)), PATH = '/play/swarm-school/', TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2', wasm: 'application/wasm' };
 const serve: Serve = (path) => { const file = join(home, path.endsWith('/') ? `${path}index.html` : path); return path.startsWith(PATH) && existsSync(file) ? { type: TYPES[file.split('.').at(-1)!] ?? 'application/octet-stream', body: readFileSync(file) } : path === '/favicon.ico' ? { type: 'image/x-icon', body: '' } : null; };
@@ -471,6 +475,31 @@ async function course(kind: 'gpu' | 'cpu'): Promise<void> {
   }, kind === 'gpu');
 }
 
+/** The wall of bodies that evolve: a recorded run that goes on here, a body that is put in the room, and a run from nothing. */
+async function wall(): Promise<void> {
+  const say = says('The wall');
+  await withBrowser(serve, async (browser, address) => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); page.on('pageerror', (e) => say(false, e.message)); page.on('console', (m) => { if (m.type() === 'error') say(false, m.text()); });
+    await page.addInitScript(watch); await page.goto(address + PATH); await page.waitForFunction(() => document.querySelector('#play')?.textContent === 'Play'); const told = () => page.evaluate(() => document.querySelector('#evolved-body [role=status]')!.textContent!), bodies = () => page.evaluate(() => room.evolved!.run.told);
+    await page.focus('#evolved-open'); await page.keyboard.press('Enter'); await page.waitForFunction(() => room.evolved && !document.querySelector<HTMLButtonElement>('#evolved-body .btn')!.disabled, undefined, { timeout: PATIENCE });
+    const opened = await page.evaluate(() => ({ places: [...document.querySelectorAll<HTMLButtonElement>('#evolved-places button')].filter((b) => !b.disabled).map((b) => b.textContent!), wide: document.documentElement.scrollWidth <= innerWidth, threads: sent.threads, at: document.activeElement?.id, small: Math.min(...[...document.querySelectorAll('#evolved-places button')].map((b) => b.getBoundingClientRect().width)) }));
+    say(opened.places.length === KINDS.length && opened.wide && !opened.threads && opened.at === 'evolved-title' && opened.small >= 44, `it opens by keyboard on ${opened.places.length} bodies, fits a phone, and nothing is taught: "${await told()}"`);
+    const pictures = () => page.evaluate(() => [...document.querySelectorAll<HTMLCanvasElement>('#evolved-places canvas')].map((c) => c.toDataURL())); await page.locator('#evolved-places').scrollIntoViewIfNeeded(); await page.waitForTimeout(600); const first = await pictures(); await page.waitForTimeout(600); const then = await pictures(); say(first.every((p, i) => p !== then[i]), 'all of them walk');
+    if (shots) await page.screenshot({ path: join(shots, 'wall-phone.png'), fullPage: true });
+    await page.click('#evolved-places button >> nth=5'); const line = await page.locator('#evolved-one .line li').count(), one = (await page.textContent('#evolved-one p'))!; say(line > 1 && await page.getAttribute('#evolved-places button >> nth=5', 'aria-pressed') === 'true', `a press shows the ${line} bodies it comes from: "${one}"`);
+    const evolving = async (more: number) => { const from = await bodies(); await page.waitForFunction((n) => room.evolved!.run.told >= n, from + more, { timeout: 2 * PATIENCE }); return (await bodies()) - from; };
+    await page.click('text=Go on from here'); const went = await evolving(3), on = await told(); await page.click('#evolved-body >> text=Pause'); const held = await bodies(); await page.waitForTimeout(1500); say(went >= 3 && held === await bodies() && /2,00\d bodies have had their lesson, \d of them here/.test(on), `the recorded run goes on here, and Pause stops it: "${on}"`);
+    await page.click('#evolved-one >> text=Put it in the room'); const put = await page.evaluate(() => ({ says: document.querySelector('#counters')!.textContent!, race: document.querySelector<HTMLButtonElement>('#race')!.disabled, points: room.walker.frame.points })); say(put.says.startsWith('This body evolved.') && !put.race, `one of them stands in the room, ready to race: "${put.says}"`);
+    await page.click('#race'); await page.waitForFunction(() => room.race?.race.over, undefined, { timeout: PATIENCE }); say(await page.evaluate(() => room.race!.race.distances()[0]! > 100), `and it walks there as well: "${await page.textContent('#showing')}"`); await page.click('#back');
+    await page.click('text=Start again from nothing'); const empty = await page.evaluate(() => room.evolved!.run.places.size), fresh = await evolving(6); await page.click('#evolved-body >> text=Pause'); const made = await page.evaluate(() => { const { seed, made, grades } = room.evolved!.run; return { seed, bodies: made.map(({ points, springs }) => ({ points, springs })), grades }; });
+    const twin = new Breeding(made.seed); let same = 0; for (const [i, body] of made.bodies.entries()) { const { points, springs } = twin.next()!; if (JSON.stringify({ points, springs }) === JSON.stringify(body)) same++; if (made.grades[i]) twin.tell(i, made.grades[i]!); }
+    const at = made.grades.findIndex((g) => g !== null), { exam } = await raise(lessonFor(twin.made[at]!, seedOf(made.seed, at)), BREED.lesson.generations, compiled().module), mark = made.grades[at]!;
+    say(empty === 0 && fresh >= 6 && same === made.bodies.length && exam.upright === mark.upright && Math.abs(exam.lengths - mark.lengths) < 0.001, `a run from nothing empties the wall and fills it again. Its ${same} bodies are the ones that Node makes from the same seed, and body ${at + 1} came to the same ${mark.lengths} body lengths`);
+    if (shots) await page.screenshot({ path: join(shots, 'wall-fresh.png'), fullPage: true });
+    await page.focus('#evolved-open'); await page.keyboard.press('Enter'); say(!(await page.isVisible('#evolved')), 'the same button closes it');
+  }, false);
+}
+
 /** A page from the same address frames the room, as the site does, and speaks the site's own messages. */
 async function framed(): Promise<void> {
   const say = says('In the site\'s window'), HOST = '/play/host.html', host = `<!doctype html><meta charset="utf-8"><title>Host</title><style>body{margin:0}iframe{width:100%;height:100vh;border:0}</style><script>
@@ -493,7 +522,7 @@ async function framed(): Promise<void> {
   }, false);
 }
 
-const began = performance.now(), asked = visits.split(','), all: Record<string, () => Promise<void>> = { gpu: () => visit('gpu'), cpu: () => visit('cpu'), draw: draws, recorded, look: looks, board: () => board('cpu'), 'board-gpu': () => board('gpu'), world: () => world('cpu'), 'world-gpu': () => world('gpu'), food: () => food('cpu'), 'food-gpu': () => food('gpu'), course: () => course('cpu'), 'course-gpu': () => course('gpu'), site: framed };
+const began = performance.now(), asked = visits.split(','), all: Record<string, () => Promise<void>> = { gpu: () => visit('gpu'), cpu: () => visit('cpu'), draw: draws, recorded, look: looks, board: () => board('cpu'), 'board-gpu': () => board('gpu'), world: () => world('cpu'), 'world-gpu': () => world('gpu'), food: () => food('cpu'), 'food-gpu': () => food('gpu'), course: () => course('cpu'), 'course-gpu': () => course('gpu'), wall, site: framed };
 /** The software GPU takes most of a processor to itself, so the visits without one share the rest, one after the other. */
 const inTurn = async (...names: string[]) => { for (const name of names) if (asked.includes(name)) await all[name]!(); };
 await Promise.all([inTurn('gpu', 'board-gpu', 'world-gpu', 'food-gpu', 'course-gpu'), inTurn('cpu', 'draw', 'recorded', 'look', 'board', 'world', 'food', 'course', 'site')]);

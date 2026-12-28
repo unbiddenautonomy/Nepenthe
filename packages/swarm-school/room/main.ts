@@ -42,7 +42,7 @@ import { Recording } from './recording.ts';
 import { fetchSetting, readSetting } from './setting.ts';
 import { joined } from './site.ts';
 import { nearest, placeOf, Traces } from './solo.ts';
-import { cpuPair, examinerFor, gpuPair, measure, newThread, note, openGpu, player, swarmsFor, twinSpeed, type Stage, type Swarms } from './stage.ts';
+import { cpuPair, examinerFor, gpuPair, measure, note, openGpu, player, swarmsFor, twinSpeed, type Stage, type Swarms } from './stage.ts';
 import { canDo, sensesFor, WORDS, type Task } from './task.ts';
 import { Wall } from './wall.ts';
 import { changes, floorWords, settingOf } from './words.ts';
@@ -393,7 +393,7 @@ async function openEvolved(): Promise<void> {
   const at = $('evolved'), shut = !at.hidden; at.hidden = shut; button('evolved-open').setAttribute('aria-expanded', String(!shut)); if (shut) { evolved?.stop(); return; }
   $('evolved-title').scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' }); $('evolved-title').focus({ preventScroll: true });
   evolved ??= await (await import('./evolve.ts')).openWall($('evolved-body'), {
-    live: setting.runs === 'live', begins: () => { board?.stop(); lesson?.pause(); rest(); }, ends: show, thread: newThread, threads: Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1)), ink: () => ink, still, resting: () => resting,
+    live: setting.runs === 'live', begins: () => { board?.stop(); lesson?.pause(); rest(); }, ends: show, threads: Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1)), ink: () => ink, still, resting: () => resting,
     take: (link) => { evolved?.stop(); bring(link, 'Evolved creature', 'This body evolved.'); field.scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth', block: 'center' }); play.focus({ preventScroll: true }); },
   });
 }

@@ -6,7 +6,6 @@
 import { frameOf } from '../core/body.ts';
 import { CpuEngine } from './engine.ts';
 import { crosser, examiner } from './examiner.ts';
-import { raise } from './raise.ts';
 import type { Asked, Judged, Told } from './remote.ts';
 
 const tell = (told: Told) => postMessage(told);
@@ -23,7 +22,6 @@ function answer(data: Asked): void {
   const { id } = data, from = performance.now();
   if (data.go === 'examine') { tell({ id, exam: judgeOf(data.of).exam(data.brain, data.world, data.blind) }); return; }
   if (data.go === 'try') { tell({ id, tries: judgeOf(data.of).tries!(data.brain, data.world, data.seed, data.generation) }); return; }
-  if (data.go === 'raise') { void raise(data.setup, data.generations, lanes).then((raised) => tell({ id, raised })); return; }
   const swarm = swarms[data.swarm];
   switch (data.go) {
     case 'setup': void swarm.setup(data.setup).then(() => tell({ id })); break;

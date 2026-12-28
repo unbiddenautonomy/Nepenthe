@@ -113,9 +113,11 @@ export const seedOf = (run: number, at: number): number => pairKey(run, 1, at);
 export const seedAgain = (run: number, at: number, k: number): number => pairKey(run, 2 + k, at);
 
 /** What is kept of a run: the bodies follow from it. A length is kept to a thousandth, and that is all that the run itself goes by. */
-export interface Told { seed: number; upright: readonly number[]; lengths: readonly number[]; struck: readonly number[] }
+export interface Told { seed: number; upright: readonly number[]; lengths: readonly number[]; struck: readonly number[]; tangles?: number }
+/** What evolution adds, from the recorded runs against as many bodies that are all random tangles: in how many of the places the evolved body goes further for its size, how many times as far in the middle place, and which share of all bodies learned to walk well. */
+export interface Against { places: number; further: number; times: number; good: number; goodRandom: number }
 /** The recorded wall: one whole run, and the champion of each body that has a place, in a link that the room can open. */
-export interface StoredWall extends Told { v: 1; spec: string; recorded: string; places: readonly { at: number; link: string }[] }
+export interface StoredWall extends Told { v: 1; spec: string; recorded: string; against: Against; places: readonly { at: number; link: string }[] }
 /** What the lessons of one body came to when it was taught again. */
 export interface Again { at: number; upright: number[]; lengths: number[] }
 /** One recorded run: a line of `board/breeds/`. */
@@ -124,6 +126,8 @@ export const goodAgain = ({ upright, lengths }: Pick<Again, 'upright' | 'lengths
 
 export class Breeding {
   readonly seed: number;
+  /** How many bodies start as random tangles. If all of them do, nothing evolves, and that is what the recorded runs are held against. */
+  readonly tangles: number;
   /** Every body so far, in the order they were made, and what each came to. */
   readonly made: Child[] = []; readonly grades: (Grade | null)[] = [];
   /** The best body of each kind, as far as lessons have ended. */
@@ -131,16 +135,16 @@ export class Breeding {
   /** The same without the last few lessons, which is what the next body is made from. */
   #parents = new Map<string, number>(); #counted = 0; #told = 0; #struck = new Set<number>();
 
-  constructor(seed: number) { this.seed = seed; }
+  constructor(seed: number, tangles: number = BREED.tangles) { this.seed = seed; this.tangles = tangles; }
   /** A run as it was, from its seed and what every lesson came to. It can go on from there. */
-  static from({ seed, upright, lengths, struck }: Told): Breeding { const run = new Breeding(seed); upright.forEach((up, i) => { run.next(); run.tell(i, { upright: up, lengths: lengths[i]! }); }); struck.forEach((at) => run.strike(at)); return run; }
+  static from({ seed, upright, lengths, struck, tangles }: Told): Breeding { const run = new Breeding(seed, tangles); upright.forEach((up, i) => { run.next(); run.tell(i, { upright: up, lengths: lengths[i]! }); }); struck.forEach((at) => run.strike(at)); return run; }
   /** How many lessons have ended. */
   get told(): number { return this.#told; }
   /** The next body to teach, or null while it has to wait for a lesson that is still going on. */
   next(): Child | null {
-    const at = this.made.length, { tangles, behind } = BREED;
+    const at = this.made.length, { behind } = BREED;
     for (const ripe = at - behind; this.#counted < ripe; this.#counted++) { if (!this.grades[this.#counted]) return null; this.#keep(this.#parents, this.#counted); }
-    const luck = new Luck(pairKey(this.seed, 0, at)), known = [...this.#parents.entries()].sort(([a], [b]) => KINDS.indexOf(a) - KINDS.indexOf(b)), parent = at < tangles || !known.length ? null : luck.pick(known)[1], shape = parent === null ? tangle(luck) : changed(this.made[parent]!, luck), child = { ...shape, at, parent, kind: kindOf(shape)! };
+    const luck = new Luck(pairKey(this.seed, 0, at)), known = [...this.#parents.entries()].sort(([a], [b]) => KINDS.indexOf(a) - KINDS.indexOf(b)), parent = at < this.tangles || !known.length ? null : luck.pick(known)[1], shape = parent === null ? tangle(luck) : changed(this.made[parent]!, luck), child = { ...shape, at, parent, kind: kindOf(shape)! };
     this.made.push(child); this.grades.push(null); return child;
   }
   /** Tells what the lesson of a body came to. The answer is whether it has a place now. */

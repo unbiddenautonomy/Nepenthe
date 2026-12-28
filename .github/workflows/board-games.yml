@@ -1,0 +1,27 @@
+name: Board games
+# Plays the built page in three browsers. The rules, themes and budgets are checked by the Site workflow.
+on:
+  push:
+    paths: ["packages/board-core/**", "packages/board-games/**", "src/lib/messages.ts", ".github/workflows/board-games.yml"]
+  workflow_dispatch:
+concurrency: { group: "board-games-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { browser: [chromium, firefox, webkit] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build -w packages/board-games
+      - run: npx playwright-core install --with-deps ${{ matrix.browser }}
+      - if: matrix.browser == 'firefox'
+        run: sudo apt-get install -y xvfb libegl1 libgl1 libgl1-mesa-dri
+      - run: ${{ matrix.browser == 'firefox' && 'xvfb-run -a' || '' }} npm run check -w packages/board-games
+        # Firefox has a real window here, and stops drawing one that is behind another.
+        env: { BROWSER: "${{ matrix.browser }}", PAGES: "${{ matrix.browser == 'firefox' && 1 || 2 }}" }

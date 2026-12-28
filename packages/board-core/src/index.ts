@@ -1,0 +1,10 @@
+export * from './game.ts';
+export * from './rng.ts';
+export * from './search.ts';
+export * from './chess.ts';
+export * from './checkers.ts';
+export * from './backgammon.ts';
+export * from './net.ts';
+export { open, type Table } from './games.ts';
+export * from './link.ts';
+export * from './explain.ts';

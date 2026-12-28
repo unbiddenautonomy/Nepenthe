@@ -46,6 +46,27 @@ Add `rooms/<id>.yaml` and `posters/<poster>`. Nothing else. `src/lib/schema.ts` 
 
 Approved on 24 Dec 2026. `src/styles/lab.css` holds it. `src/client/wall.ts` draws the wall from the page's own layout, `instruments.ts` moves the dividers, and `portal.ts` opens a project over the page and changes the address. The name on Home is plain text in a block of fixed height, ready for a graphic. Page transitions stay solid: nothing fades, and the rings share one canvas.
 
+## Board games
+
+Chess, checkers and backgammon live in this repository and need no server. The page is at `/play/board-games/`.
+
+| Folder | Holds |
+| --- | --- |
+| `packages/board-core` | Rules, search, saved backgammon players, seeded dice and the link format. No screen |
+| `packages/board-games` | The page. `themes/README.md` says how to add a look or swap in finished pieces |
+| `tools/train-backgammon` | The programs that trained the backgammon players, and their results |
+
+```sh
+npm run dev -w packages/board-games              # the page alone, while working on it
+npm test -w packages/board-core -w packages/board-games  # rules, move counts, 10,000 random games of each, theme folders
+npm run check -w packages/board-games            # plays the built page in a browser; BROWSER=firefox or webkit
+node packages/board-core/scripts/levels.ts       # plays each level against the one below it, about an hour
+node tools/train-backgammon/train.ts             # trains the first three backgammon players again
+# master.cpp and seer.cpp in the same folder train the two strongest; their first lines say how
+```
+
+`?game=` picks the table, `?theme=` the material, `?stone=` the precious stone, and `?lift=1` replays a stored game with no bot. A shared link holds the game after the `#`. Raise `RULES` in `packages/board-core/src/link.ts` when a rule, a move order or a random stream changes, so that an old link says so.
+
 ## Rules
 
 - The eight project repositories are read at a pinned commit and never written to. Project source stays in `.scratch` and is never committed.
@@ -55,9 +76,12 @@ Approved on 24 Dec 2026. `src/styles/lab.css` holds it. `src/client/wall.ts` dra
 
 ## Go live
 
-1. Set `workers_dev` in `site.yaml` to the new account's workers.dev name. Visitors see it in every address, so the build refuses one with a personal name in it.
-2. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as Actions secrets. A push to `main` then deploys. The deploy stops if the key opens any other account.
-3. Set the desk password: `npx wrangler secret put DESK_KEY`. Notes are read at `/desk`; until the password exists that page does not.
+1. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as Actions secrets. The key needs Workers Scripts (edit), D1 (edit), Workers KV Storage (edit) and Account Settings (read). The first deploy makes the graded forecast's store, and its daily job fills it. `DESK_KEY` is optional: it is the password for `/desk`, where notes are read. Until it exists that page does not.
+2. Push to `main`, or run the Site workflow. Its "Check the account" step says which workers.dev name the key opens, and deploys nothing yet.
+3. Set `workers_dev` in `site.yaml` to that name. Visitors see it in every address, so the build refuses one with a personal name in it.
+4. Set the Actions variable `SITE_URL` to the site's address, such as `https://example.com`. The graded forecast's daily job then asks the site what its visitors bet. Without it, that room has no crowd.
+
+From then on every push to `main` deploys, and the deploy stops if the key opens any other account. `scripts/check-live.ts` then visits the real address: every page, every app that runs, the note form and the desk.
 
 Search engines and shared links are given whole addresses only. They come from `workers_dev`, or from `address` once there is a domain, and until one is set the pages carry none. `scripts/cards.ts` draws the picture for each shared link. After going live, add the site to Google Search Console and hand it `/sitemap.xml`.
 

@@ -151,3 +151,17 @@ def test_a_cut_answer_is_asked_again_in_parts_until_nothing_is_lost(monkeypatch)
         assert set(got) == {p.id for p in PLACES if p.live}
         assert all(len({r.at for r in reports}) >= 2 * hours for reports in got.values())
     assert service.calls < 150
+
+
+def test_an_answer_that_is_not_json_is_a_refusal_and_not_a_crash(monkeypatch):
+    page = airports.requests.Response()
+    page.status_code, page._content = 200, b"<html>Try later</html>"
+    monkeypatch.setattr(airports.time, "sleep", lambda s: None)
+    monkeypatch.setattr(airports.requests, "get", lambda *a, **k: page)
+    with pytest.raises(airports.Refused, match="JSONDecodeError"):
+        airports.ask_live(["VIDP"], datetime.now(timezone.utc) - timedelta(hours=36))
+
+
+def test_a_station_file_that_is_damaged_inside_is_refused():
+    with pytest.raises(airports.Refused):
+        airports.station_rows(Saved(b"PAR1" + b"x" * 400 + b"PAR1"), PLACE["delhi"], 2026)

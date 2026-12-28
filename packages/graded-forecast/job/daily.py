@@ -3,12 +3,14 @@
     python -m job.daily --archive ARCHIVE --site SITE --push
 
 It behaves the same on any machine. Run twice, it changes nothing the second time, and each run mends what earlier ones
-missed over the last ten days. It fails, so that GitHub sends an email, only for what `watch.py` calls a fault.
+missed over the last ten days. It fails, so that GitHub sends an email, for what `watch.py` calls a fault, and when a
+part of it breaks.
 """
 import argparse
 import json
 import os
 import sys
+import traceback
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
@@ -16,7 +18,7 @@ from pathlib import Path
 
 import pyarrow.parquet as parquet
 
-from . import airports, grib, sources, watch
+from . import airports, clever, correct, grib, monthly, pack, rivals, sources, store, table, watch, wide
 from .airports import Outcome
 from .archive import Archive
 from .places import PLACES
@@ -27,9 +29,11 @@ SLOTS = {"am": 0, "pm": 12}
 COLDEST, HOTTEST = -30, 55              # °C. Nothing outside this has been read at these cities, so it is a mistake
 PUBLISHED = timedelta(hours=6)          # a run is not looked for before this age. The first files come after about 6 hours
 WAIT_FOR_ALL = timedelta(hours=12)      # until this age a run with a part missing is left for the next look
+RIVALS_OUT = timedelta(hours=9)         # and the other weather models not before this one
 OFFICE_LAG = timedelta(days=4)          # how far behind the weather office's readings are, which come from station files only
 SETTLED = timedelta(days=8)             # after this a day is final even if a few stations have stopped sending
 ENOUGH = 24                             # of the thirty stations, for that
+LIVE_KEEPS = timedelta(days=29)         # the live service goes back thirty days
 
 
 def midnight(day: date) -> datetime:
@@ -44,9 +48,11 @@ def stamp(moment: datetime) -> str:
 class World:
     """Everything outside the archive, so that a test can put a small one in its place."""
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
-    hosts: list[sources.Host] = field(default_factory=lambda: [sources.google(), sources.amazon()])
+    hosts: list[sources.Host] = field(default_factory=lambda: [sources.google(patience=240), sources.amazon()])
     noaa: sources.Host = field(default_factory=airports.noaa)
     live: Callable = airports.live
+    crowd: Callable = sources.crowd
+    rivals: dict[str, sources.Host] = field(default_factory=rivals.hosts)
 
 
 @dataclass
@@ -165,6 +171,40 @@ def build_run(world: World, known: Known, day: date, log: Log) -> tuple[dict | N
     return data, whole
 
 
+def as_known(archive: Archive, known: Known, day: date) -> table.Table:
+    """The archive as arrays up to one run, with the reports that this run of the job has read and no day file holds yet."""
+    t = table.read(archive, day)
+    for back in range(10):
+        for n in range(len(PLACES)):
+            for into, what in ((t.truth[n, :, 0], "am"), (t.truth[n, :, 1], "pm"), (t.wet[n], "rain")):
+                if (value := known.value(n, what, day - timedelta(days=back))) is not None:
+                    into[t.index(day) - back] = value
+    return t
+
+
+def add_corrections(archive: Archive, known: Known, day: date, data: dict) -> None:
+    """Our corrections, put into a run's file before it is saved. They come from the newest month's fits, and from what was
+    known when the run came out. Without any fits the file has only the models' own numbers."""
+    found = monthly.load(archive, day)
+    if found is None:
+        return
+    month, fits = found
+    t = as_known(archive, known, day)
+    table.add_run(t, day, data)
+    run = t.index(day)
+    got = {name: a[:, 0] for name, a in monthly.apply(t, month, fits, range(run, run + 1)).items()}
+    for s, slot in enumerate(SLOTS):
+        data[slot] |= {name: monthly.plain(got[name][..., s], 2) for name in ("line", "running", "ours", "half_band")}
+    rain = data["rain"]
+    data["rain"] = {"same": rain["same"], "usual": monthly.plain(got["rain_usual"], 4), "physics_mm": rain["physics_mm"], "ai_mm": rain["ai_mm"],
+                    "ensemble": rain["ensemble"], "ours": monthly.plain(got["rain_ours"], 4), "trees": monthly.plain(got["rain_trees"], 4)}
+    # The models' recent misses are the one part of what the trees were told that is nowhere else in the archive.
+    told = correct.tree_inputs(t)[:, run]
+    for s, slot in enumerate(SLOTS):
+        data[f"recent_{slot}"] = {name: monthly.plain(told[:, :, s, correct.NAMES.index(name)], 3) for name in correct.RECENT}
+    data["models"] = str(month)
+
+
 def save_runs(world: World, archive: Archive, known: Known, days: list[date], log: Log) -> None:
     for day in days:
         age = world.now() - midnight(day)
@@ -177,11 +217,61 @@ def save_runs(world: World, archive: Archive, known: Known, days: list[date], lo
         if not whole and age < WAIT_FOR_ALL:
             log.say("notes", f"The run of {day} is not all there yet. The next look will save it")
             continue
+        part(log, f"Correcting the run of {day}", lambda: add_corrections(archive, known, day, data))
         saved = world.now()
         data["saved_at"], data["late"] = stamp(saved), saved >= midnight(day + timedelta(days=1))
         archive.save_run(day, data)
         archive.commit(f"Run of {day}{', late' if data['late'] else ''}")
         log.say("done", f"Saved the run of {day}{', late' if data['late'] else ''}{'' if whole else ', with parts missing'}")
+
+
+def save_rivals(world: World, archive: Archive, known: Known, days: list[date], log: Log) -> None:
+    """The other five weather models, and what our larger models make of all seven. They are out some hours after ECMWF's own
+    files, so they have a file of their own, which is saved in time when that is before the first hour that is graded."""
+    for day in days:
+        age = world.now() - midnight(day)
+        if archive.has("rivals", day) or not archive.has("runs", day) or age < RIVALS_OUT:
+            continue
+        got = {}
+        for name in rivals.RIVALS:
+            try:
+                got[name] = rivals.read(world.rivals, name, day)
+            except (Refused, rivals.Broken) as error:
+                log.say("notes", f"{name}, run of {day}: {error}")
+                got[name] = None
+            except (rivals.Unlike, grib.UnknownUnit, grib.WrongMessage) as error:
+                log.say("faults", f"{name}, run of {day}: {error}")
+                got[name] = None
+        lacks = [name for name, steps in got.items() if steps is None]
+        if len(lacks) == len(got) or (lacks and age < WAIT_FOR_ALL):
+            log.say("notes", f"The run of {day} still lacks {', '.join(lacks)}")
+            continue
+        slots = {name: rivals.by_slot(steps) for name, steps in got.items() if steps}
+        hole = [[None] * len(LEADS) for _ in PLACES]
+        data = {"v": 1, "run": str(day), "saved_at": None, "late": None, "models": None, **{slot: {name: slots[name][slot] if name in slots else hole for name in got} for slot in SLOTS}}
+        part(log, f"Our larger models for the run of {day}", lambda: add_larger(archive, known, day, data))
+        saved = world.now()
+        data["saved_at"], data["late"] = stamp(saved), saved >= midnight(day + timedelta(days=1))
+        archive.save_run(day, data, "rivals")
+        archive.commit(f"The other weather models for the run of {day}{', late' if data['late'] else ''}")
+        log.say("done", f"Saved the other weather models for the run of {day}{', late' if data['late'] else ''}{', without ' + ', '.join(lacks) if lacks else ''}")
+
+
+def add_larger(archive: Archive, known: Known, day: date, data: dict) -> None:
+    """What our larger models say, put into the file before it is saved."""
+    found = monthly.load(archive, day)
+    if found is None or "grove" not in found[1] or "net" not in found[1]:
+        return
+    t = as_known(archive, known, day)
+    table.add_rivals(t, day, data)
+    run = t.index(day)
+    told = clever.told(t, run)
+    got = monthly.apply_larger(t, told, found[1], range(run, run + 1))
+    for s, slot in enumerate(SLOTS):
+        # As with our trees, what was known of the airports is the one part that nothing else in the archive has.
+        data[f"told_{slot}"] = {name: monthly.plain(told.x[:, run, :, s, told.names.index(name)], 3) for name in clever.FROM_READINGS}
+        data[slot] |= {name if name != "team_half" else "half_band": monthly.plain(a[:, 0, :, s], 2) for name, a in got.items()}
+    data["models"] = str(found[0])
 
 
 # --- A day ------------------------------------------------------------------------------------------------------------
@@ -227,7 +317,7 @@ def read_stations(world: World, waiting: list[date], log: Log) -> Settled:
             settled.until[place.id] = max(airports.moment(row) for row in rows).date() - timedelta(days=1)
             near = [row for row in rows if airports.moment(row) >= midnight(waiting[0]) - timedelta(days=1)]
             settled.outcomes[place.id] = believable(place.id, airports.outcomes(airports.from_station(near, place), waiting), log)
-        if place is PLACES[0] and not settled.covers(place.id, waiting[0]):
+        if place is PLACES[0] and not settled.covers(place.id, waiting[0]) and world.now() - midnight(waiting[0]) < SETTLED:
             break
     return settled
 
@@ -243,7 +333,7 @@ def read_live(world: World, since: datetime, log: Log) -> dict[str, dict[date, O
     return {place: believable(place, airports.outcomes(got, days), log) for place, got in reports.items()}
 
 
-def build_day(day: date, before: dict | None, settled: Settled, live: dict[str, dict[date, Outcome]] | None, analysis: dict, now: datetime) -> dict | None:
+def build_day(day: date, before: dict | None, settled: Settled, live: dict[str, dict[date, Outcome]] | None, analysis: dict, now: datetime, crowd: dict | None = None) -> dict | None:
     """The day's file as it can be written now, or None when there is nothing better to write than what is there."""
     covered = [settled.covers(p.id, day) for p in PLACES]
     final = all(covered) or (now - midnight(day) >= SETTLED and sum(covered) >= ENOUGH)
@@ -262,13 +352,15 @@ def build_day(day: date, before: dict | None, settled: Settled, live: dict[str, 
             row = {"am": o.am, "pm": o.pm, "rain": o.rained(place), "hours": o.hours, "by": "station"}
             for what in ("am", "pm", "rain"):
                 a, b = early[what], row[what]
-                if a is not None and b is not None and abs(a - b) > (0 if what == "rain" else 1):
+                if b is None:
+                    row[what] = a    # the station file now and then lacks a report that the live service had
+                elif a is not None and abs(a - b) > (0 if what == "rain" else 1):
                     moved.append([place.id, what, a, b])
         for key in out:
             out[key].append(rounded(row[key]) if key in ("am", "pm") else row[key])
     return {"v": 1, "day": str(day), "state": "final" if final else "early", "graded_at": stamp(now),
             "am": out["am"], "pm": out["pm"], "analysis_am": analysis["analysis_am"], "analysis_pm": analysis["analysis_pm"],
-            "rain": out["rain"], "hours": out["hours"], "by": out["by"], "moved": moved}
+            "rain": out["rain"], "hours": out["hours"], "crowd": crowd, "by": out["by"], "moved": moved}
 
 
 def read_analysis(world: World, day: date, before: dict | None, log: Log) -> dict[str, list]:
@@ -283,6 +375,17 @@ def read_analysis(world: World, day: date, before: dict | None, log: Log) -> dic
     return out
 
 
+def ask_crowd(world: World, day: date, before: dict | None, log: Log) -> dict | None:
+    """What the site's visitors bet on the day. It closed before the day began, so what an earlier grade holds is kept."""
+    if before and before.get("crowd"):
+        return before["crowd"]
+    try:
+        return world.crowd(day)
+    except Refused as error:
+        log.say("notes", str(error))
+        return None
+
+
 def save_days(world: World, archive: Archive, settled: Settled, live, live_since: datetime, days: list[date], log: Log) -> None:
     for day in days:
         before = archive.read("days", day)
@@ -292,7 +395,7 @@ def save_days(world: World, archive: Archive, settled: Settled, live, live_since
         now = world.now()
         if build_day(day, before, settled, live if reaches else None, {"analysis_am": None, "analysis_pm": None}, now) is None:
             continue
-        data = build_day(day, before, settled, live if reaches else None, read_analysis(world, day, before, log), now)
+        data = build_day(day, before, settled, live if reaches else None, read_analysis(world, day, before, log), now, ask_crowd(world, day, before, log))
         archive.save_day(day, data)
         archive.commit(f"{day}, {data['state']} grade")
         graded = sum(a is not None and b is not None for a, b in zip(data["am"], data["pm"]))
@@ -302,6 +405,16 @@ def save_days(world: World, archive: Archive, settled: Settled, live, live_since
 
 
 # --- All of it --------------------------------------------------------------------------------------------------------
+def part(log: Log, name: str, work: Callable, otherwise=None):
+    """One part of the job. When it breaks in a way nobody foresaw, that is a fault, and the other parts still run."""
+    try:
+        return work()
+    except Exception as error:
+        traceback.print_exc()
+        log.say("faults", f"{name} broke. {type(error).__name__}: {error}")
+        return otherwise
+
+
 def run(archive: Archive, site: Path, world: World, look_back: int = 10) -> Log:
     log, now = Log(), world.now()
     today, yesterday = now.date(), now.date() - timedelta(days=1)
@@ -324,20 +437,29 @@ def run(archive: Archive, site: Path, world: World, look_back: int = 10) -> Log:
     missing = [d for n in range((yesterday - since("last_day")).days + 1) if not archive.has("days", d := since("last_day") + timedelta(days=n))]
     open_days = sorted({*graded, *missing})
 
-    settled = read_stations(world, open_days, log)
-    unsettled = [d for d in missing if not all(settled.covers(p.id, d) for p in PLACES)]
-    live_since = min([now - timedelta(hours=36), *(midnight(d) - timedelta(minutes=30) for d in unsettled)])
-    live = read_live(world, live_since, log)
+    # The forecasts come first, because only they are against the clock. The station files can always be read again.
+    live_since = max(now - LIVE_KEEPS, min([now - timedelta(hours=36), *(midnight(d) - timedelta(minutes=30) for d in missing)]))
+    live = part(log, "Reading the live reports", lambda: read_live(world, live_since, log))
+    part(log, "Saving the runs", lambda: save_runs(world, archive, Known(archive, live or {}), run_days, log))
+    part(log, "Saving the other weather models", lambda: save_rivals(world, archive, Known(archive, live or {}), run_days, log))
+    settled = part(log, "Reading the station files", lambda: read_stations(world, open_days, log), Settled())
+    part(log, "Grading the days", lambda: save_days(world, archive, settled, live, live_since, open_days, log))
 
-    save_runs(world, archive, Known(archive, live or {}), run_days, log)
-    save_days(world, archive, settled, live, live_since, open_days, log)
-
+    part(log, "Packing the page's files", lambda: pack.pack(archive, site, world.now()))
+    part(log, "Packing our models", lambda: pack.pack_models(archive, site))
     status = watch.status(archive, world.now(), log.notes, log.faults)
     for fault in status["faults"][len(log.faults):]:
         log.say("faults", fault)
-    site.mkdir(parents=True, exist_ok=True)
-    (site / "status.json").write_text(json.dumps(status, ensure_ascii=False, indent=1) + "\n")
+    pack.write(site / "status.json", status)
     return log
+
+
+def keep_snapshot(archive: Archive, site: Path, branch: str, now: datetime, log: Log, make: Callable[[date, Path], bool] = wide.make) -> None:
+    """Once a week, for the site's build. The whole forecast goes with it, so it waits for a run that is all out, and for a day
+    on which nothing broke."""
+    if not log.faults and archive.snapshot_due(branch, now) and make(archive.all("runs")[-1], site):
+        archive.snapshot(site, branch, now)
+        log.say("done", f"Put the page's files on {branch}")
 
 
 def main() -> int:
@@ -346,10 +468,19 @@ def main() -> int:
     ask.add_argument("--site", type=Path, required=True, help="where the small files that the page reads go")
     ask.add_argument("--days", type=int, default=10, help="how many days back to look for what is missing")
     ask.add_argument("--push", action="store_true", help="commit each file as it is saved, and send it at once")
+    ask.add_argument("--snapshot", metavar="BRANCH", help="once a week, also put the page's files on this branch, for the site's build")
     asked = ask.parse_args()
     world = World()
-    log = run(Archive(asked.archive, asked.push), asked.site, world, asked.days)
-    for host in (*world.hosts, world.noaa):
+    archive = Archive(asked.archive, asked.push)
+    log = run(archive, asked.site, world, asked.days)
+    if asked.snapshot:
+        part(log, "Keeping a snapshot of the page's files", lambda: keep_snapshot(archive, asked.site, asked.snapshot, world.now(), log))
+    if there := store.from_environment():
+        part(log, "Filling the site's store", lambda: log.say("done", store.fill(there, archive, asked.site)))
+    if asked.push:
+        began, read = float(os.environ.get("BEGAN") or world.now().timestamp()), sum(h.bytes for h in (*world.hosts, world.noaa, *world.rivals.values())) + wide.bytes_read
+        part(log, "Writing down what the job used", lambda: archive.spend(world.now().date(), (world.now().timestamp() - began) / 60, read / 1e6))
+    for host in (*world.hosts, world.noaa, *world.rivals.values()):
         print(f"{host.name}: {host.reads} reads, {host.bytes / 1e6:.1f} MB, {host.refusals} refusals")
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         Path(summary).open("a").write(watch.in_words(json.loads((asked.site / "status.json").read_text()), log.done))

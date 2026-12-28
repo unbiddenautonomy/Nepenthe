@@ -5,6 +5,7 @@ starts, so only its own bytes are asked for.
 """
 import json
 import math
+import os
 import random
 import threading
 import time
@@ -13,6 +14,8 @@ from dataclasses import dataclass, field
 from datetime import date
 
 import requests
+
+from .places import PLACES
 
 AGENT = "forecast-job/1"   # says what is asking, and names nobody
 
@@ -27,7 +30,7 @@ class Host:
     def __init__(self, name: str, base: str, at_once: int, tries: int, first_wait: float, longest_wait: float,
                  patience: float = math.inf):
         self.name, self.base, self.at_once = name, base, at_once
-        self.patience = patience    # seconds of waiting in all, after which it is asked for nothing more
+        self.patience = patience    # seconds lost to it in all, after which it is asked for nothing more
         self.tries, self.first_wait, self.longest_wait = tries, first_wait, longest_wait
         self.gate, self.session = threading.Semaphore(at_once), requests.Session()
         self.session.headers["User-Agent"] = AGENT
@@ -45,10 +48,12 @@ class Host:
                 wait = min(wait * 1.6, self.longest_wait)
             if self.patience <= 0:
                 break
+            began = time.monotonic()
             try:
                 with self.gate:
                     answer = self.session.get(self.base + path, headers=headers, timeout=(10, 60))
             except requests.RequestException as error:
+                self.patience -= time.monotonic() - began
                 why = type(error).__name__
                 continue
             if answer.status_code == 404:
@@ -63,15 +68,51 @@ class Host:
             why = f"{answer.status_code}, {len(answer.content)} bytes"
         raise Refused(f"{self.name} did not give {path}. " + (f"The last answer was {why}" if why else "It has refused too often today"))
 
+    def size(self, path: str) -> int | None:
+        """How long a file is, or None when the host has no such file."""
+        for attempt in range(3):
+            time.sleep(self.first_wait * attempt)
+            try:
+                with self.gate:
+                    answer = self.session.head(self.base + path, timeout=(10, 60))
+            except requests.RequestException:
+                continue
+            if answer.status_code in (200, 404):
+                return int(answer.headers["Content-Length"]) if answer.ok else None
+        raise Refused(f"{self.name} would not say how long {path} is")
 
-def google(at_once: int = 8) -> Host:
-    return Host("google", "https://storage.googleapis.com/ecmwf-open-data/", at_once, tries=6, first_wait=1, longest_wait=16)
+
+def google(at_once: int = 8, patience: float = math.inf) -> Host:
+    return Host("google", "https://storage.googleapis.com/ecmwf-open-data/", at_once, tries=6, first_wait=1, longest_wait=16, patience=patience)
 
 
 def amazon(patience: float = 240) -> Host:
     # Its bucket turns most readers away at busy times, whatever their pace, so it is asked one thing at a time and many
     # times. The daily job gives it four minutes of waiting in all.
     return Host("amazon", "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/", 1, tries=30, first_wait=0.5, longest_wait=5, patience=patience)
+
+
+def crowd(day: date) -> dict | None:
+    """What visitors bet on a day that has closed: how many in each city, and the middle bet where there are enough. The site
+    is asked like anyone else asks it, at the address in SITE_URL. None while there is no address, or no such page there."""
+    site = os.environ.get("SITE_URL", "").strip().rstrip("/")
+    if not site.startswith("https://"):
+        return None
+    answer = Host("the site", f"{site}/", 1, tries=3, first_wait=2, longest_wait=5).get(f"api/forecast/crowd?day={day}")
+    return answer and read_crowd(answer, day)
+
+
+def read_crowd(answer: bytes, day: date) -> dict:
+    """Only whole numbers of bets, temperatures and chances get into the archive, whatever the site sends."""
+    try:
+        got = json.loads(answer)
+        n, temp, rain = got["n"], got["temp"], got["rain"]
+        within = lambda values, low, high: len(values) == len(PLACES) and all(v is None or type(v) in (int, float) and low <= v <= high for v in values)
+        if got["day"] == str(day) and None not in n and all(type(v) is int for v in n) and within(n, 0, 1e9) and within(temp, -20, 55) and within(rain, 0, 1):
+            return {"n": n, "temp": temp, "rain": rain}
+    except (ValueError, KeyError, TypeError):
+        pass
+    raise Refused(f"The site's answer about the crowd of {day} is not one")
 
 
 # What is read from a midnight-UTC run, as (name in the file, step). A step is hours from the start of the run.
@@ -125,7 +166,10 @@ def fetch_from(host: Host, model: str, day: date) -> Fetched | None:
     def read(step: str) -> list[tuple[tuple[str, str], bytes | None]]:
         name = file_name(model, day, step)
         index = opening if step == first else host.get(name + ".index")
-        rows = [json.loads(line) for line in (index or b"").decode().splitlines() if line.strip()]
+        try:
+            rows = [json.loads(line) for line in (index or b"").decode().splitlines() if line.strip()]
+        except ValueError:
+            raise Refused(f"{host.name} gave a broken index for {name}")
         out = []
         for param, at in by_file[step]:
             row = next((r for r in rows if r["param"] == param and r["levtype"] == "sfc" and r["step"] == at), None)

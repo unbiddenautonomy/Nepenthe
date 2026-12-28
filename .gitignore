@@ -14,3 +14,4 @@ words/*.yaml
 !words/plaiground.yaml
 __pycache__
 .pytest_cache
+packages/graded-forecast/public/data

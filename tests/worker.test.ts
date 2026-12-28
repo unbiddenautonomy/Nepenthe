@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readNote } from '../worker/index.ts';
+import worker, { readNote } from '../worker/index.ts';
+import { FILES, type Store } from '../worker/forecast.ts';
 import { checkAccount } from '../scripts/account.ts';
 
 test('a note keeps what was typed, and an incomplete one says what is missing', () => {
@@ -23,4 +24,24 @@ test('a deploy stops when the key opens another account', async () => {
   await assert.rejects(checkAccount('studio', env, answer('live-games')), /Nothing was deployed/);
   await assert.rejects(checkAccount('', env, answer('studio')), /site\.yaml/);
   await checkAccount('studio', env, answer('studio'));
+  await assert.rejects(checkAccount('studio', env, (async () => Response.json({ result: null, errors: [{ code: 10000, message: 'Authentication error' }] })) as unknown as typeof fetch), /Authentication error \(10000\)/);
+});
+test('the forecast hands out its own files and nothing else', async () => {
+  const asked: string[] = [];
+  const store: Store = { async get(name) { asked.push(name); return name === 'today.json' || name === 'secret' ? new Response('{"v":1}').body : null; } };
+  const ask = (path: string, method = 'GET', FORECAST: Store | undefined = store) =>
+    worker.fetch(new Request(`https://example.com/api/forecast/file/${path}`, { method }), { FORECAST } as never);
+  const found = await ask('today.json');
+  assert.equal(found.status, 200);
+  assert.match(found.headers.get('content-type')!, /json/);
+  assert.match(found.headers.get('cache-control')!, /max-age=300/);
+  assert.deepEqual(await found.json(), { v: 1 });
+  // A name off the list is never even looked up.
+  for (const path of ['secret', 'city/atlantis.bin', 'city/../secret', '', 'today.json/', 'TODAY.JSON']) assert.equal((await ask(path)).status, 404, path);
+  assert.deepEqual(asked, ['today.json']);
+  // Not there yet, no store at all, and a method that is not for reading.
+  assert.equal((await ask('city/delhi.bin')).status, 404);
+  assert.equal((await ask('today.json', 'GET', null as never)).status, 404);
+  assert.equal((await ask('today.json', 'POST')).status, 405);
+  assert.equal(FILES.size, 9 + 5 + 8 + 2 * 30);
 });

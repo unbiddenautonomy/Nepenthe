@@ -134,9 +134,10 @@ var<private> meals: array<vec4f, 3>;               // what a creature that eats 
   scores[creature] = far;
   if (limits.eats > 0u) {
     for (var k = 0u; k < 3u; k++) { state[last - 3u + k] = meals[k]; }
-    // In practice a run is worth the way toward food and the pieces. In life it is the distance less the hunger, and one that fell went hungry from then on.
+    // A run is worth the way toward food and the pieces. In life the hunger is taken off that, and one that fell went hungry from then on.
     let ticks = f32((call.first + call.steps) / TICK);
-    scores[creature] = select(far - HUNGER * (meals[1].z + (ticks - meals[1].w)), meals[1].y + PIECE * (meals[2].y + meals[2].z), limits.eats == 2u);
+    let found = meals[1].y + PIECE * (meals[2].y + meals[2].z);
+    scores[creature] = select(found - HUNGER * (meals[1].z + (ticks - meals[1].w)), found, limits.eats == 2u);
   }
 }
 

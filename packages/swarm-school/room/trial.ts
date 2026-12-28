@@ -10,6 +10,7 @@ import { passes, type Exam } from '../core/exam.ts';
 import { gaitOf } from '../core/gait.ts';
 import { groundOf } from '../core/ground.ts';
 import type { Generation } from '../core/run.ts';
+import { priceOf, type Price } from '../core/way.ts';
 import { worldOf } from '../core/world.ts';
 import { Lesson, type LessonOptions, type Pair } from '../gpu/scheduler.ts';
 import type { remoteExaminer } from '../twin/remote.ts';
@@ -49,7 +50,7 @@ export async function tryRun({ open, judge: { examine, tries }, body, choice, se
     const ground = groundOf(floor), at = await examine(first.middle, worldOf(ground, limits)), on = await learn({ ...setup, ground }, whole, first);
     after.push(short(at.lengths), ...on.curve.slice(choice.generations).map((g) => short(g.exam!.lengths)));
   }
-  const exams = first.curve.flatMap((g) => g.exam ?? []), shares = ({ ate }: Exam): [number, number] => [short(ate!.ahead), short(ate!.behind)], food = eats ? { ahead: exams.map((e) => shares(e)[0]), behind: exams.map((e) => shares(e)[1]), blind: shares(await examine(first.middle, worldOf(flat, limits), true)) } : null;
+  const exams = first.curve.flatMap((g) => g.exam ?? []), shares = ({ ate }: Exam): [number, number] => [short(ate!.ahead), short(ate!.behind)], food = eats ? { ahead: exams.map((e) => shares(e)[0]), behind: exams.map((e) => shares(e)[1]), blind: shares(await examine(first.middle, worldOf(flat, limits), true)), price: priceOf(frameOf(body, [], true), worldOf(flat, limits), brain, first.middle).map((n) => (n === null ? null : short(n))) as Price } : null;
   const level = first.curve.at(-1)!.level ?? null, end = worldOf(flat, limits, null, level), heights = ({ past }: Exam): Past => [short(past!.climbs), short(past!.ducks)], course = sees ? { climbs: exams.map((e) => heights(e)[0]), ducks: exams.map((e) => heights(e)[1]), shut: heights(await examine(first.middle, end, true)) } : null;
   const { air, cost, jolt } = choice.life ? gaitOf(frameOf(body), worldOf(flat, limits), brain, first.middle) : { air: 0, cost: null, jolt: 0 };
   return {

@@ -17,6 +17,7 @@ import { Race } from '../core/race.ts';
 import { fingerprint } from '../core/rng.ts';
 import { train } from '../core/run.ts';
 import { SPEC, specText } from '../core/spec.ts';
+import { priceOf, type Price } from '../core/way.ts';
 import { worldOf } from '../core/world.ts';
 import { wobble } from '../core/wobble.ts';
 import { racersOf, type Exploit } from '../exploits/types.ts';
@@ -90,7 +91,7 @@ test('every row has twenty runs on every line, for every creature, and says so i
       for (const { band, name } of row.curve?.(id, choice).lines ?? []) { assert.ok(band.mean.length > 20, name); band.mean.forEach((v, i) => assert.ok(band.low[i]! <= v && v <= band.high[i]!, `${row.id}: ${name}`)); }
       const line = choice.eats ? FOOD_GROUPS.find((g) => g.id === foodGroup(choice.body)) : choice.sees ? COURSE_GROUPS.find((g) => g.id === courseGroup(choice.body)) : choice.life ? LIFE_GROUPS.find((g) => g.id === lifeGroup(choice.body, choice.life!)) : GROUPS.find((g) => g.id === groupId(choice.body, choice.method, choice.brain, choice.n)); assert.ok(line, 'a run here is a line of the plan'); assert.equal(choice.generations, line.generations); assert.equal(choice.untilPassed || !line.untilPassed, true);
       for (const reached of [7, null]) {
-        const ran: Ran = { engine: 'gpu', seed: 1001, seconds: 12, untilPassed: 5, champion: [1, 2], median: [0, 1], lengths: [2, 30], reached, last: { upright: 60, lengths: 30 }, eight: { upright: 59, lengths: 29 }, after: [1, 4], ...(choice.eats ? { food: { ahead: [0.2, 0.9], behind: [0, reached ? 0.8 : 0.1], blind: [0.9, 0] as [number, number] } } : {}), ...(choice.sees ? { course: { climbs: [0.05, 0.22], ducks: [1.1, reached ? 0.77 : 1.05], shut: [0.1, 0.9] as [number, number] } } : {}), ...(choice.life ? { gait: { air: 0.31, cost: reached ? 0.7 : null, jolt: 2.4 } } : {}) }, mine = row.mine(ran, choice); sound(mine.says);
+        const ran: Ran = { engine: 'gpu', seed: 1001, seconds: 12, untilPassed: 5, champion: [1, 2], median: [0, 1], lengths: [2, 30], reached, last: { upright: 60, lengths: 30 }, eight: { upright: 59, lengths: 29 }, after: [1, 4], ...(choice.eats ? { food: { ahead: [0.2, 0.9], behind: [0, reached ? 0.8 : 0.1], blind: [0.9, 0] as [number, number], price: [0.7, reached ? 0.8 : null] as Price } } : {}), ...(choice.sees ? { course: { climbs: [0.05, 0.22], ducks: [1.1, reached ? 0.77 : 1.05], shut: [0.1, 0.9] as [number, number] } } : {}), ...(choice.life ? { gait: { air: 0.31, cost: reached ? 0.7 : null, jolt: 2.4 } } : {}) }, mine = row.mine(ran, choice); sound(mine.says);
         assert.ok(mine.dots.length && mine.dots.every((d) => d.line >= 0 && d.line < row.strips(id).lines.length)); assert.equal(mine.more?.length, row.more?.(id).length);
       }
     }
@@ -107,7 +108,7 @@ test('a run made on the page is the run that the recorder makes, to the bit', as
     const ours = await tryRun({ open, judge: { examine: async (brain, world, blind) => examine(brain, world, blind), tries: async (...of) => course!.tries(...of) }, body, choice, seed: 1001, stop: stop.signal, each: ({ done }) => seen.push(done) }), marks = theirs.generations.flatMap((g) => g.exam ?? []); assert.equal(marks.length, sees ? 14 : theirs.generations.length);
     assert.deepEqual(ours.champion, theirs.generations.map((g) => short(g.champion))); assert.deepEqual(ours.median, theirs.generations.map((g) => short(g.median))); assert.deepEqual(ours.lengths, marks.map((e) => short(e.lengths)));
     assert.equal(ours.reached, theirs.reached); assert.equal(ours.last.upright, marks.at(-1)!.upright); if (choice.untilPassed) assert.ok(ours.reached! > 1 && ours.reached! < 40);
-    if (eats) { const blind = examine(theirs.middle, worldOf(flat, limits), true).ate!; assert.deepEqual(ours.food, { ahead: marks.map((e) => short(e.ate!.ahead)), behind: marks.map((e) => short(e.ate!.behind)), blind: [short(blind.ahead), short(blind.behind)] }); } else assert.equal(ours.food, undefined);
+    if (eats) { const blind = examine(theirs.middle, worldOf(flat, limits), true).ate!; assert.deepEqual(ours.food, { ahead: marks.map((e) => short(e.ate!.ahead)), behind: marks.map((e) => short(e.ate!.behind)), blind: [short(blind.ahead), short(blind.behind)], price: priceOf(frame, worldOf(flat, limits), choice.brain, theirs.middle).map((n) => (n === null ? null : short(n))) }); } else assert.equal(ours.food, undefined);
     if (sees) { const { climbs, ducks } = examine(theirs.middle, worldOf(flat, limits, null, theirs.generations.at(-1)!.level), true).past!; assert.deepEqual(ours.course, { climbs: marks.map((e) => short(e.past!.climbs)), ducks: marks.map((e) => short(e.past!.ducks)), shut: [short(climbs), short(ducks)] }); assert.ok(theirs.generations.at(-1)!.level); } else assert.equal(ours.course, undefined);
     if (choice.life) { const { air, cost, jolt } = gaitOf(frame, worldOf(flat, limits), 'network', theirs.middle); assert.deepEqual(ours.gait, { air: short(air), cost: cost === null ? null : short(cost), jolt: short(jolt) }); } else assert.equal(ours.gait, undefined);
     if (!choice.floor) { assert.equal(ours.after.length, 0); continue; }

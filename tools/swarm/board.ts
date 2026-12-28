@@ -39,6 +39,7 @@ import { fingerprint } from '../../packages/swarm-school/core/rng.ts';
 import { train } from '../../packages/swarm-school/core/run.ts';
 import { PLACE, rest, runnerFor, stateSize, STEP } from '../../packages/swarm-school/core/sim.ts';
 import { SPEC } from '../../packages/swarm-school/core/spec.ts';
+import { priceOf } from '../../packages/swarm-school/core/way.ts';
 import { STOPS, worldOf } from '../../packages/swarm-school/core/world.ts';
 import { compiled } from '../../packages/swarm-school/scripts/lanes.ts';
 import { CpuEngine } from '../../packages/swarm-school/twin/engine.ts';
@@ -72,11 +73,11 @@ async function behindBars({ group: g, seed }: Job): Promise<BarRecord> {
   const { falls: _, ended: __, ...exact } = gaitOf(frame, worldOf(flat, g.limits), g.brain, middle), gait = Object.fromEntries(Object.entries(exact).map(([k, v]) => [k, v === null ? null : short(v)])) as BarRecord['gait'], numbers = { reached, exam: round(generations.at(-1)!.exam!), gait };
   return { v: 2, spec: spec(), group: g.id, seed, ...numbers, hash: fingerprint(JSON.stringify(numbers) + fingerprint(middle)), ...stamp(from) };
 }
-/** A lesson with food leaves the exams on the way there, and at the end one with a blindfold and one with a smaller brain. */
+/** A lesson with food leaves the exams on the way there, and at the end one with a blindfold and one with a smaller brain, and the price of the way to food. */
 async function withFood({ group: g, seed }: Job): Promise<FoodRecord> {
   const from = performance.now(), frame = frameOf(g.body, [], true), examine = examiner(frame, g.brain, lanes), world = worldOf(flat, g.limits), shares = (exam: Exam) => ateIn(exam).map(short) as FoodRecord['blind'];
   const { middle, reached, generations } = await train(twin(), { body: g.body, ground: flat, brain: g.brain, method: g.method, n: g.n, seed, limits: g.limits, eats: true }, { generations: g.generations, examine }), all = generations.map((one) => shares(one.exam!));
-  const numbers = { ahead: all.map(([ahead]) => ahead), behind: all.map(([, behind]) => behind), reached, upright: generations.at(-1)!.exam!.upright, blind: shares(examine(middle, world, true)), eight: shares(examine(unpackBrain(packBrain(middle, frame)), world)) };
+  const numbers = { ahead: all.map(([ahead]) => ahead), behind: all.map(([, behind]) => behind), reached, upright: generations.at(-1)!.exam!.upright, blind: shares(examine(middle, world, true)), eight: shares(examine(unpackBrain(packBrain(middle, frame)), world)), price: priceOf(frame, world, g.brain, middle).map((n) => (n === null ? null : short(n))) as FoodRecord['price'] };
   return { v: 2, spec: spec({ eats: true }), group: g.id, seed, ...numbers, hash: fingerprint(JSON.stringify(numbers) + fingerprint(middle)), ...stamp(from) };
 }
 /** One on a course leaves how high it climbed and how low it ducked on the way there, and at the end once more with its eyes shut and with a smaller brain. Then the swarm goes back to where the course began, and learns on with nothing in its way. */

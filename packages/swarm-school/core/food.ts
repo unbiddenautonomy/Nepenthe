@@ -18,10 +18,10 @@ export const FOOD = {
   nearest: 0.6, within: 0.6, reach: 0.25,
   /** The ticks from a meal to the next piece, and those after which a piece that nobody takes is gone. */
   next: ticks(2), stays: ticks(6),
-  /** The goal is the distance ahead, minus this many body lengths a second times the square of how empty the store is. */
+  /** The goal is the way toward food, minus this many body lengths a second times the square of how empty the store is. */
   hunger: 2,
   /** A lesson in life, in generations and in steps to a run. */
-  lesson: { generations: 200, steps: 3000 },
+  lesson: { generations: 320, steps: 3000 },
   /** Its first generations are practice: a full store, this much that comes back in a second, and food at once. What counts is the way toward the food, and this much for each piece. */
   practice: { generations: 80, steps: SPEC.world.episode, back: 1.5, next: ticks(0.2), piece: 0.5 },
   /** The steps in its exam, which a champion passes if it eats this share of the food behind it, and of the food ahead. */

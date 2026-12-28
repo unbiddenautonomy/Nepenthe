@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import type { BarRecord } from '../../packages/swarm-school/board/bars.ts';
 import { COURSE_GROUPS, courseGroup, crosses, topOf, type CourseRecord } from '../../packages/swarm-school/board/course.ts';
-import { endOf, finds, FOOD_GROUPS, foodGroup, type FoodRecord } from '../../packages/swarm-school/board/food.ts';
+import { endOf, finds, FOOD_GROUPS, foodGroup, paysFair, type FoodRecord } from '../../packages/swarm-school/board/food.ts';
 import { LIFE_GROUPS, LIFE_MEASURES, lifeGroup, LIVES, type Life, type LifeMeasure } from '../../packages/swarm-school/board/life.ts';
 import { BOARD, groupId, GROUPS, SEEDS, type BoardRecord } from '../../packages/swarm-school/board/plan.ts';
 import type { Band, Fed, Middle, Reached, Results, Runs, Side, Two } from '../../packages/swarm-school/board/results.ts';
@@ -17,6 +17,7 @@ import type { BrainKind } from '../../packages/swarm-school/core/brain.ts';
 import { MAIN, type Method } from '../../packages/swarm-school/core/engine.ts';
 import { EXAM, passes } from '../../packages/swarm-school/core/exam.ts';
 import { FOOD } from '../../packages/swarm-school/core/food.ts';
+import { timesOf } from '../../packages/swarm-school/core/way.ts';
 import { HURDLES } from '../../packages/swarm-school/core/hurdles.ts';
 import { fingerprint } from '../../packages/swarm-school/core/rng.ts';
 import { SPEC } from '../../packages/swarm-school/core/spec.ts';
@@ -49,7 +50,10 @@ const compare = (method?: Method, brain?: BrainKind): Side => { const runs = eac
 
 /** What the champions took of one kind of food. */
 const took = (runs: readonly FoodRecord[], of: (r: FoodRecord) => number): Fed => { const values = runs.map((r) => short(100 * of(r), 1)); return { values, middle: middle(values), good: runs.filter((r) => of(r) >= FOOD.exam.share).length }; };
-const eaters = each((id) => { const runs = seeds.map((s) => eater.get(`${foodGroup(id)} ${s}`)!); return { good: runs.filter((r) => finds(endOf(r))).length, blind: runs.filter((r) => finds(r.blind)).length, reached: runs.map((r) => r.reached), bands: [band(runs.map((r) => r.ahead.map((n) => 100 * n))), band(runs.map((r) => r.behind.map((n) => 100 * n)))], lines: [took(runs, (r) => endOf(r)[0]), took(runs, (r) => endOf(r)[1]), took(runs, (r) => r.blind[0]), took(runs, (r) => r.blind[1])] } satisfies Results['food']['each'][string]; });
+/** What the swarms pay for a body length toward food. One that does not go there has no price, and is left out. */
+const paid = (runs: readonly FoodRecord[], side: 0 | 1): Fed => { const values = runs.flatMap((r) => r.price[side] ?? []).map((n) => short(n, 2)); return { values, middle: middle(values), good: values.length }; };
+const halfway = (all: readonly number[]): number | null => { if (!all.length) return null; const some = [...all].sort((a, b) => a - b), half = some.length >> 1; return short(some.length % 2 ? some[half]! : (some[half - 1]! + some[half]!) / 2, 2); };
+const eaters = each((id) => { const runs = seeds.map((s) => eater.get(`${foodGroup(id)} ${s}`)!); return { good: runs.filter((r) => finds(endOf(r))).length, blind: runs.filter((r) => finds(r.blind)).length, reached: runs.map((r) => r.reached), bands: [band(runs.map((r) => r.ahead.map((n) => 100 * n))), band(runs.map((r) => r.behind.map((n) => 100 * n)))], lines: [took(runs, (r) => endOf(r)[0]), took(runs, (r) => endOf(r)[1]), took(runs, (r) => r.blind[0]), took(runs, (r) => r.blind[1])], prices: [paid(runs, 0), paid(runs, 1)], times: halfway(runs.flatMap((r) => timesOf(r.price) ?? [])), fair: runs.filter((r) => paysFair(r.price)).length } satisfies Results['food']['each'][string]; });
 /** How high the champions climbed or how low they ducked, in % of their height. */
 const { up, under } = HURDLES.good, went = (runs: readonly CourseRecord[], of: (r: CourseRecord) => number, enough: (n: number) => boolean): Fed => { const values = runs.map((r) => short(100 * of(r), 1)); return { values, middle: middle(values), good: runs.filter((r) => enough(of(r))).length }; }, high = (n: number) => n >= up, low = (n: number) => n <= under;
 const climbers = each((id) => { const runs = seeds.map((s) => climber.get(`${courseGroup(id)} ${s}`)!); return { good: runs.filter((r) => crosses(topOf(r))).length, reached: runs.map((r) => r.reached), bands: [band(runs.map((r) => r.climbs.map((n) => 100 * n))), band(runs.map((r) => r.ducks.map((n) => 100 * n)))], lines: [went(runs, (r) => topOf(r)[0], high), went(runs, (r) => topOf(r)[1], low), went(runs, (r) => r.walked[0], high), went(runs, (r) => r.walked[1], low)] } satisfies Results['course']['each'][string]; });

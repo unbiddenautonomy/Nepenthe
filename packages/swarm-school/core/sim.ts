@@ -67,10 +67,14 @@ export function score(frame: Frame, state: Float32Array, creature: number): numb
   for (let p = 0, o = creature * stride(frame); p < frame.points; p++, o += PLACE) sum = f32(sum + state[o]!);
   return f32(f32(f32(sum / frame.points) - frame.startX) / frame.length);
 }
-/** What the run of a creature that eats is worth after so many ticks. In practice that is the way toward food and the pieces. In life it is the distance less the hunger, and one that fell went hungry from then on. */
+/**
+ * What the run of a creature that eats is worth after so many ticks: the way toward food and the pieces. In life its
+ * hunger is taken off that, and one that fell went hungry from then on. The distance ahead earns it nothing. While it
+ * did, a creature forgot in life how to go back, and the way back cost it three times as much as the way ahead.
+ */
 export function worth(frame: Frame, state: Float32Array, creature: number, practice: boolean, ticks: number): number {
-  const at = creature * stride(frame) + mealsAt(frame), of = (k: number) => state[at + k]!;
-  return practice ? f32(of(MEAL.toward) + f32(PRICE.piece * (of(MEAL.ateAhead) + of(MEAL.ateBehind)))) : f32(score(frame, state, creature) - f32(PRICE.tick * f32(of(MEAL.hunger) + (ticks - of(MEAL.lived)))));
+  const at = creature * stride(frame) + mealsAt(frame), of = (k: number) => state[at + k]!, found = f32(of(MEAL.toward) + f32(PRICE.piece * (of(MEAL.ateAhead) + of(MEAL.ateBehind))));
+  return practice ? found : f32(found - f32(PRICE.tick * f32(of(MEAL.hunger) + (ticks - of(MEAL.lived)))));
 }
 
 /** Runs one creature from one brain tick to a later one. `steps` is a multiple of 5. */

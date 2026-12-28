@@ -17,6 +17,7 @@ import { train } from '../core/run.ts';
 import { MARK, marksAt, MEAL, mealsAt, PLACE, rest, runnerFor, score, stateSize, STEP, stride, worth } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
 import { Walker } from '../core/walker.ts';
+import { priceOf, timesOf, WAY } from '../core/way.ts';
 import { FREE, worldOf } from '../core/world.ts';
 import { compiled } from '../scripts/lanes.ts';
 import { CpuEngine } from '../twin/engine.ts';
@@ -57,11 +58,17 @@ test('a piece that it comes near enough to is eaten, and the next one falls late
   step(500 + tick, (FOOD.next - 1) * tick); assert.equal(meal(state, MEAL.count), 1); step(500 + FOOD.next * tick, tick); assert.equal(meal(state, MEAL.count), 2);
 });
 
-test('in life a run is worth its distance less its hunger, and one that fell goes hungry until the end', () => {
-  const state = new Float32Array(stateSize(frame, 1)), at = mealsAt(frame), marks = marksAt(frame); rest(frame, state, 0); for (let p = 0; p < frame.points; p++) state[p * PLACE] = state[p * PLACE]! + 5 * frame.length;
-  assert.ok(Math.abs(score(frame, state, 0) - 5) < 1e-5); state[at + MEAL.hunger] = 100; state[at + MEAL.lived] = 600; assert.ok(Math.abs(worth(frame, state, 0, false, 600) - (5 - 100 * FOOD.hunger * dt * tick)) < 1e-5);
-  state[marks + MARK.over] = 1; state[marks + MARK.score] = 2; state[at + MEAL.lived] = 200; assert.ok(Math.abs(worth(frame, state, 0, false, 600) - (2 - 500 * FOOD.hunger * dt * tick)) < 1e-5);
-  state[at + MEAL.toward] = 3; state[at + MEAL.ateAhead] = 2; state[at + MEAL.ateBehind] = 1; assert.equal(worth(frame, state, 0, true, 600), 3 + 3 * FOOD.practice.piece);
+test('a run is worth the way toward food and the pieces, in life less its hunger, and one that fell goes hungry until the end', () => {
+  const state = new Float32Array(stateSize(frame, 1)), at = mealsAt(frame), marks = marksAt(frame), price = FOOD.hunger * dt * tick, found = 3 + 3 * FOOD.practice.piece; rest(frame, state, 0);
+  state[at + MEAL.toward] = 3; state[at + MEAL.ateAhead] = 2; state[at + MEAL.ateBehind] = 1; assert.equal(worth(frame, state, 0, true, 600), found);
+  state[at + MEAL.hunger] = 100; state[at + MEAL.lived] = 600; assert.ok(Math.abs(worth(frame, state, 0, false, 600) - (found - 100 * price)) < 1e-5);
+  for (let p = 0; p < frame.points; p++) state[p * PLACE] = state[p * PLACE]! + 5 * frame.length; assert.ok(Math.abs(score(frame, state, 0) - 5) < 1e-5); assert.ok(Math.abs(worth(frame, state, 0, false, 600) - (found - 100 * price)) < 1e-5, 'the distance ahead earns nothing');
+  state[marks + MARK.over] = 1; state[at + MEAL.lived] = 200; assert.ok(Math.abs(worth(frame, state, 0, false, 600) - (found - 500 * price)) < 1e-5);
+});
+
+test('the way to food has a price ahead and one back, and one that does not go there has none', () => {
+  const world = worldOf(flat, limits), [ahead, behind] = priceOf(frame, world, 'network', taught); assert.ok(ahead! > 0.2 && ahead! < 3 && behind! > 0.2 && behind! < 3, `${ahead} ahead and ${behind} back`);
+  assert.deepEqual(priceOf(frame, world, 'network', new Float32Array(brainSize('network', frame))), [null, null]); assert.equal(timesOf([0.5, 0.75]), WAY.fair); assert.equal(timesOf([0.5, null]), null);
 });
 
 test('the fast lanes feed every creature to the very bits of the twin, in practice and in life, and so do whole lessons', async () => {

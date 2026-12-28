@@ -22,7 +22,7 @@ export const KINDS: readonly Kind[] = ['free', 'animal', 'lame', 'food', 'course
 /** The one creature that goes lame, in a longer lesson: from this generation on one hind foot pushes no more. */
 export const LAME = { id: 'hound', from: LESSON.generations + 1, generations: 100, shows: [...LESSON.shows, 61, 62, 63, 65, 68, 72, 78, 88, 100] } as const;
 /** The one creature with a recorded lesson in finding food, and the generations of it that can be played back: in practice, and then in life. */
-export const HUNGRY = { id: 'hound', generations: FOOD.lesson.generations, shows: [1, 3, 6, 10, 16, 26, 40, 60, 80, 81, 84, 90, 100, 120, 150, 200] } as const;
+export const HUNGRY = { id: 'hound', generations: FOOD.lesson.generations, shows: [1, 3, 6, 10, 16, 26, 40, 60, 80, 81, 84, 90, 100, 120, 150, 200, 260, 320] } as const;
 /** The one with a recorded lesson on a course: it walks first, and then things stand in its way. */
 export const HURDLED = { id: 'hound', generations: HURDLES.lesson.generations, shows: [1, 3, 6, 12, 25, 45, 60, 61, 64, 70, 80, 95, 115, 140, 170, 210, 260, 340] } as const;
 /** The creatures with a lesson that not every creature has. */

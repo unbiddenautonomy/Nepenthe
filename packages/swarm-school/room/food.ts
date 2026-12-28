@@ -6,7 +6,7 @@ import { html } from './make.ts';
 const { practice, hunger } = FOOD;
 export const isPractice = (eats: boolean, generation: number): boolean => eats && generation <= practice.generations;
 /** What a run counts for, under the chart of the test. */
-export const worthWords = (generation: number): string => (isPractice(true, generation) ? `In practice the way toward food counts, and ${practice.piece} of a body length for each piece.` : `In life the way ahead counts, less up to ${hunger} body lengths a second for an empty store.`);
+export const worthWords = (generation: number): string => `The way toward food counts, and ${practice.piece} of a body length for each piece${isPractice(true, generation) ? '' : `, less up to ${hunger} body lengths a second for an empty store`}.`;
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 export class FoodPanel {

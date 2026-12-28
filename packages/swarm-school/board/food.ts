@@ -1,10 +1,12 @@
 /**
  * The runs that decide which creatures may be made to eat, and that the Board shows: each house creature at its own
  * weight, in a whole lesson with food. Every champion is examined once with its senses, and once with a blindfold.
+ * Then what it pays for the way to its food is measured, ahead and back.
  */
 import { MAIN } from '../core/engine.ts';
 import { passes, type Exam } from '../core/exam.ts';
 import { FOOD } from '../core/food.ts';
+import { timesOf, WAY, type Price } from '../core/way.ts';
 import { house, likeAnAnimal } from '../zoo/house.ts';
 import { LESSON } from '../zoo/lesson.ts';
 import { SEEDS, type Group } from './plan.ts';
@@ -27,6 +29,8 @@ export interface FoodRecord {
   reached: number | null;
   /** On how many starts the last champion was up at the end. Then what it took with a blindfold on, and with its brain in 8 bits. */
   upright: number; blind: Ate; eight: Ate;
+  /** What a body length toward the food ahead cost it, and one toward the food behind. */
+  price: Price;
   /** As on the Board: a fingerprint of the numbers above and of the last brain's bits, then where it was made and how long it took. */
   hash: string; node: string; on: string; seconds: number;
 }
@@ -34,6 +38,9 @@ export interface FoodRecord {
 export const finds = ([ahead, behind]: Ate): boolean => passes({ upright: 0, lengths: 0, ate: { ahead, behind } });
 export const ateIn = ({ ate }: Exam): Ate => [ate!.ahead, ate!.behind];
 export const endOf = ({ ahead, behind }: Pick<FoodRecord, 'ahead' | 'behind'>): Ate => [ahead.at(-1)!, behind.at(-1)!];
+
+/** Whether a champion pays little enough for the way back. */
+export const paysFair = (price: Price): boolean => (timesOf(price) ?? Infinity) <= WAY.fair;
 
 /** How many of a creature's swarms learned something, and whether that is enough for it to be asked. `zoo/eaters.json` keeps who may be made to eat. */
 export interface Eater { good: number; of: number; suits: boolean }

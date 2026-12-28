@@ -16,6 +16,8 @@ export interface Reached { reached: (number | null)[]; generations: Middle }
 
 /** The share of some food that each run's champion took, or how high it climbed or how low it ducked, in %. Then how many of them came to enough. */
 export interface Fed { values: number[]; middle: Middle; good: number }
+/** What each run pays for a body length toward food, or null for one that does not go there. The middle is that of the others. */
+export interface Paid { values: (number | null)[]; middle: Middle }
 
 export interface Results {
   v: number; spec: string;
@@ -41,7 +43,7 @@ export interface Results {
   /** The last champion's exam with its brain in 32 bits and in 8. */
   shrink: { full: Middle; eight: Middle; change: Middle; each: Record<string, Two> };
   /** Creatures that eat, by their last champion's exam. `good` counts the runs that found their food, and `blind` those that still did with a blindfold on. */
-  food: { generations: number; practice: number; good: number; blind: number; each: Record<string, { good: number; blind: number; reached: (number | null)[]; bands: [ahead: Band, behind: Band]; lines: [ahead: Fed, behind: Fed, aheadBlind: Fed, behindBlind: Fed]; prices: [ahead: Fed, behind: Fed]; times: number | null; fair: number }> };
+  food: { generations: number; practice: number; good: number; blind: number; each: Record<string, { good: number; blind: number; reached: (number | null)[]; bands: [ahead: Band, behind: Band]; lines: [ahead: Fed, behind: Fed, aheadBlind: Fed, behindBlind: Fed]; prices: [ahead: Paid, behind: Paid]; times: number | null; fair: number }> };
   /** Creatures on a course, by their last champion's exam. `good` counts the runs that ended with one good at it. `gain` is what the course adds to the same swarm without one, and `eyes` what open eyes add to the same champion with its eyes shut: to how high it climbs, and to how low it ducks. The last two lines are the swarms without a course. */
   course: { generations: number; walks: number; good: number; gain: [climbs: Middle, ducks: Middle]; eyes: [climbs: Middle, ducks: Middle]; each: Record<string, { good: number; reached: (number | null)[]; bands: [climbs: Band, ducks: Band]; lines: [climbs: Fed, ducks: Fed, climbsWalked: Fed, ducksWalked: Fed] }> };
   /** Creatures as built and like an animal, by their last champion: how far it goes in the exam, its time in the air in %, its energy per distance and its jolts. */

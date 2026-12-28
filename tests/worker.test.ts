@@ -55,12 +55,20 @@ test('a refused key says what is wrong with it, and never repeats it', async () 
   assert.match(await says(id, token, open('/user/tokens/verify')), /opens nothing in this account/);
   assert.match(await says(id, token, open('/user/tokens/verify', `/accounts/${id}`, '/workers/scripts', '/d1/database')), /missing: Workers KV Storage \(edit\)\./);
 });
-test('a deploy never replaces a Worker that this repository did not make', async () => {
+test('a deploy never replaces a Worker or uses a store that this repository did not make', async () => {
   const env = { CLOUDFLARE_ACCOUNT_ID: 'x', CLOUDFLARE_API_TOKEN: 'y' };
-  const has = (workers: Record<string, unknown[]>) => (async (url: string) => { const name = url.split('/').at(-2)!; return name in workers ? Response.json({ result: { bindings: workers[name] } }) : Response.json({ result: null }, { status: 404 }); }) as unknown as typeof fetch;
+  const has = (workers: Record<string, unknown[]>, stores: string[] = []) => (async (url: string) => {
+    const path = new URL(url).pathname.split('/accounts/x')[1], name = path.split('/')[3];
+    if (path.startsWith('/storage')) return Response.json({ result: stores.map((title) => ({ title })) });
+    if (path.startsWith('/d1')) return Response.json({ result: stores.map((name) => ({ name })) });
+    if (path.endsWith('/settings')) return name in workers ? Response.json({ result: { bindings: workers[name] } }) : Response.json({ result: null }, { status: 404 });
+    return Response.json({ result: [] });
+  }) as unknown as typeof fetch;
   const ours = [{ name: 'MADE_BY', type: 'plain_text', text: 'nepenthe' }];
-  await checkNames(['plaiground', 'plaiground-rangrez'], env, has({ rangrez: [] }));
-  await checkNames(['plaiground', 'plaiground-rangrez'], env, has({ plaiground: ours, 'plaiground-rangrez': ours }));
-  await assert.rejects(checkNames(['plaiground'], env, has({ plaiground: [] })), /did not make it/);
+  await checkNames(['plaiground', 'plaiground-rangrez'], env, has({ rangrez: [] }, ['somebody-elses']));
+  await checkNames(['plaiground', 'plaiground-rangrez'], env, has({ plaiground: ours, 'plaiground-rangrez': ours }, ['plaiground-forecast', 'plaiground-notes']));
+  await assert.rejects(checkNames(['plaiground'], env, has({ plaiground: [] })), /did not make[^]*a Worker named "plaiground"/);
+  await assert.rejects(checkNames(['plaiground'], env, has({}, ['plaiground-forecast'])), /a KV store named/);
+  await assert.rejects(checkNames(['plaiground'], env, has({}, ['plaiground-notes'])), /a D1 database named/);
   await assert.rejects(checkNames(['plaiground'], env, (async () => Response.json({ result: null }, { status: 403 })) as unknown as typeof fetch), /Could not tell/);
 });

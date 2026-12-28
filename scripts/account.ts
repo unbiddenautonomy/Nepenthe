@@ -27,23 +27,39 @@ export async function whatIsWrong(id: string, token: string, get: typeof fetch =
 /** The mark on every Worker that this repository puts online. */
 export const MADE_BY = 'nepenthe';
 export const demoName = (id: string) => `plaiground-${id}`;
-/** When a Worker was made and what it holds, so that its owner can recognise it. The names of its settings and secrets stay out of this public log. */
-async function history(name: string, id: string | undefined, headers: Record<string, string>, get: typeof fetch) {
-  const ask = async (path: string) => ((await (await get(`${API}/accounts/${id}/workers/${path}`, { headers })).json()) as { result?: unknown }).result;
-  const all = (await ask('scripts')) as { id: string; created_on?: string; modified_on?: string; last_deployed_from?: string; has_assets?: boolean }[] | undefined;
-  const w = Array.isArray(all) ? all.find((s) => s.id === name) : undefined, kinds = (((await ask(`scripts/${name}/settings`)) as { bindings?: { type: string }[] })?.bindings ?? []).map((b) => b.type);
-  return `Made ${w?.created_on ?? 'on an unknown day'}, last changed ${w?.modified_on ?? 'on an unknown day'} from ${w?.last_deployed_from ?? 'an unknown place'}. Files: ${w?.has_assets ? 'yes' : 'no'}. Connected to: ${[...new Set(kinds)].join(', ') || 'nothing'}.`;
+/** The stores that the first deploy makes, by the names wrangler gives them. */
+const STORES = [['KV store', 'plaiground-forecast', '/storage/kv/namespaces?per_page=1000'], ['D1 database', 'plaiground-notes', '/d1/database?per_page=1000&name=plaiground-notes']] as const;
+/** When a Worker was made and what it holds, so that its owner can recognise it. Its code and the names of its settings stay out of this public log. */
+async function history(name: string, bindings: { type?: string }[], ask: (path: string) => Promise<Response>) {
+  const result = async <T>(path: string) => ((await (await ask(path)).json().catch(() => ({}))) as { result?: T }).result;
+  const all = await result<{ id: string; created_on?: string; modified_on?: string; last_deployed_from?: string; has_assets?: boolean }[]>('/workers/scripts');
+  const w = Array.isArray(all) ? all.find((s) => s.id === name) : undefined, domains = await result<unknown[]>(`/workers/domains?service=${name}`);
+  const code = await (await ask(`/workers/scripts/${name}/content/v2`)).text();
+  return [`Made ${w?.created_on ?? 'on an unknown day'}, last changed ${w?.modified_on ?? 'on an unknown day'} from ${w?.last_deployed_from ?? 'an unknown place'}.`,
+    `Files: ${w?.has_assets ? 'yes' : 'no'}. Connected to: ${[...new Set(bindings.map((b) => b.type))].join(', ') || 'nothing'}. Domains of its own: ${Array.isArray(domains) ? domains.length : 'unknown'}.`,
+    `Code: ${code.length} characters, ${/hello world/i.test(code) ? 'with' : 'without'} the starter's "Hello World".`].join('\n');
 }
-/** Stops a deploy that would replace a Worker somebody else put in the account. */
+/** Stops a deploy that would replace a Worker, or use a store, that somebody else put in the account. */
 export async function checkNames(names: string[], env = process.env, get: typeof fetch = fetch) {
-  const id = env.CLOUDFLARE_ACCOUNT_ID?.trim(), headers = { authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN?.trim()}` };
+  const ask = (path: string) => get(`${API}/accounts/${env.CLOUDFLARE_ACCOUNT_ID?.trim()}${path}`, { headers: { authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN?.trim()}` } });
+  const taken: string[] = [];
+  let online = false;
   for (const name of names) {
-    const r = await get(`${API}/accounts/${id}/workers/scripts/${name}/settings`, { headers });
+    const r = await ask(`/workers/scripts/${name}/settings`);
     if (r.status === 404) continue;
-    const { result } = (await r.json()) as { result?: { bindings?: { name: string; text?: string }[] } };
+    const { result } = (await r.json()) as { result?: { bindings?: { name: string; type?: string; text?: string }[] } };
     if (!result) throw new Error(`Could not tell whether the account already has a Worker named "${name}" (status ${r.status}). Nothing was deployed.`);
-    if (!result.bindings?.some((b) => b.name === 'MADE_BY' && b.text === MADE_BY)) throw new Error(`The account already has a Worker named "${name}", and this repository did not make it. Nothing was deployed.\n${await history(name, id, headers, get)}`);
+    const ours = !!result.bindings?.some((b) => b.name === 'MADE_BY' && b.text === MADE_BY);
+    if (name === 'plaiground') online = ours;
+    if (!ours) taken.push(`a Worker named "${name}"\n${await history(name, result.bindings ?? [], ask)}`);
   }
+  // Once the site is online the stores are its own.
+  if (!online) for (const [kind, name, path] of STORES) {
+    const r = await ask(path), { result } = (await r.json()) as { result?: { title?: string; name?: string }[] };
+    if (!Array.isArray(result)) throw new Error(`Could not tell whether the account already has a ${kind} named "${name}" (status ${r.status}). Nothing was deployed.`);
+    if (result.some((s) => (s.title ?? s.name) === name)) taken.push(`a ${kind} named "${name}"`);
+  }
+  if (taken.length) throw new Error(`This repository did not make these, and the account already has them. Nothing was deployed.\n${taken.join('\n')}`);
 }
 /** The workers.dev name of the account a key opens. */
 export async function accountName(env = process.env, get: typeof fetch = fetch) {
@@ -65,6 +81,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (expected) await checkAccount(expected);
   console.log(expected ? 'The key belongs to the site\'s account.' : `The key opens the account "${await accountName()}". Set workers_dev in site.yaml to that name to go online. Nothing was deployed.`);
   await checkNames(names);
-  console.log(`Free, or already ours: ${names.join(', ')}.`);
+  console.log(`Free, or already ours: ${[...names, ...STORES.map(([, name]) => name)].join(', ')}.`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `deploy=${!!expected}\n`);
 }

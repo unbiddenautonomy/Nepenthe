@@ -15,8 +15,8 @@
     "core_hours": 3.1
   },
   "life": {
-    "runs": 0,
-    "core_hours": 0
+    "runs": 240,
+    "core_hours": 1.9
   },
   "recording_minutes": 1745,
   "github_minutes": 743,

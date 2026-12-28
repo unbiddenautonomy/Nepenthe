@@ -64,6 +64,6 @@ test('every colour in use passes for its text', () => {
 test('a live demo has no address until the account is named, and can be pointed at a local copy', () => {
   const src = (root?: string, env = {}) => loadAll(root, env).projects.find((p) => p.id === 'rangrez')!.src;
   assert.equal(src(), null);
-  assert.equal(src(change('site.yaml', 'workers_dev: ""', 'workers_dev: "studio"')), 'https://rangrez.studio.workers.dev/');
+  assert.equal(src(change('site.yaml', 'workers_dev: ""', 'workers_dev: "studio"')), 'https://plaiground-rangrez.studio.workers.dev/');
   assert.equal(src(undefined, { COPY_RANGREZ: 'http://localhost:3104/' }), 'http://localhost:3104/');
 });

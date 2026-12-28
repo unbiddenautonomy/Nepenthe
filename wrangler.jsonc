@@ -4,6 +4,8 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
+  // Says that this repository made the Worker. A deploy never replaces one without it. See scripts/account.ts.
+  "vars": { "MADE_BY": "nepenthe" },
   "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/api/*", "/desk"] },
   // No id: the first deploy creates the database and later deploys find it by name.
   "d1_databases": [{ "binding": "DB", "database_name": "plaiground-notes" }],

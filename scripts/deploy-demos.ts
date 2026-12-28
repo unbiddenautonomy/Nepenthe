@@ -9,12 +9,13 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 import { loadAll } from '../src/lib/load.ts';
 import { fetchPinned, run } from './pinned.ts';
-import { checkAccount } from './account.ts';
+import { checkAccount, checkNames, demoName, MADE_BY } from './account.ts';
 
 const prepare = process.argv.includes('--prepare');
 const { site, projects } = loadAll();
-if (!prepare) await checkAccount(site.workers_dev);
-for (const p of projects.filter((p) => p.way === 'demo' && p.status === 'live')) {
+const demos = projects.filter((p) => p.way === 'demo' && p.status === 'live');
+if (!prepare) { await checkAccount(site.workers_dev); await checkNames(['plaiground', ...demos.map((p) => demoName(p.id))]); }
+for (const p of demos) {
   const dir = fetchPinned(p.id, p.pin!);
   const file = ['wrangler.jsonc', 'wrangler.json'].map((f) => join(dir, f)).find(existsSync);
   if (!file) throw new Error(`${p.id}: no wrangler file to lay settings over`);
@@ -22,7 +23,9 @@ for (const p of projects.filter((p) => p.way === 'demo' && p.status === 'live'))
   const config = parse(readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, ''));
   const overlay = join('overlays', p.id, 'wrangler.json');
   if (existsSync(overlay)) Object.assign(config, JSON.parse(readFileSync(overlay, 'utf8')));
-  config.name = p.id;
+  // A name of its own, so that it can never land on the project's own Worker.
+  config.name = demoName(p.id);
+  config.vars = { ...config.vars, MADE_BY };
   delete config.account_id;
   delete config.routes;
   delete config.route;

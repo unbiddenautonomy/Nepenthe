@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import worker, { readNote } from '../worker/index.ts';
 import { FILES, type Store } from '../worker/forecast.ts';
-import { checkAccount, whatIsWrong } from '../scripts/account.ts';
+import { checkAccount, checkNames, whatIsWrong } from '../scripts/account.ts';
 
 test('a note keeps what was typed, and an incomplete one says what is missing', () => {
   const n = readNote({ name: ' Asha ', email: 'asha@example.com', subject: 'Something like Mausam', message: 'A till for two shops.', like: 'Mausam' });
@@ -54,4 +54,13 @@ test('a refused key says what is wrong with it, and never repeats it', async () 
   assert.match(await says(id, token), /does not know this token/);
   assert.match(await says(id, token, open('/user/tokens/verify')), /opens nothing in this account/);
   assert.match(await says(id, token, open('/user/tokens/verify', `/accounts/${id}`, '/workers/scripts', '/d1/database')), /missing: Workers KV Storage \(edit\)\./);
+});
+test('a deploy never replaces a Worker that this repository did not make', async () => {
+  const env = { CLOUDFLARE_ACCOUNT_ID: 'x', CLOUDFLARE_API_TOKEN: 'y' };
+  const has = (workers: Record<string, unknown[]>) => (async (url: string) => { const name = url.split('/').at(-2)!; return name in workers ? Response.json({ result: { bindings: workers[name] } }) : Response.json({ result: null }, { status: 404 }); }) as unknown as typeof fetch;
+  const ours = [{ name: 'MADE_BY', type: 'plain_text', text: 'nepenthe' }];
+  await checkNames(['plaiground', 'plaiground-rangrez'], env, has({ rangrez: [] }));
+  await checkNames(['plaiground', 'plaiground-rangrez'], env, has({ plaiground: ours, 'plaiground-rangrez': ours }));
+  await assert.rejects(checkNames(['plaiground'], env, has({ plaiground: [] })), /did not make it/);
+  await assert.rejects(checkNames(['plaiground'], env, (async () => Response.json({ result: null }, { status: 403 })) as unknown as typeof fetch), /Could not tell/);
 });

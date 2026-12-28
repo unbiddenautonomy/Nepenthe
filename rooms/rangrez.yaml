@@ -11,7 +11,7 @@ size: m
 status: live
 level: 0
 way: demo
-entry: https://rangrez.{account}.workers.dev/
+entry: https://plaiground-rangrez.{account}.workers.dev/
 pin: { repo: unbiddenautonomy/Rangrez, commit: 044d177bf666723a40ff7da47241eaac10c1844e }
 poster: rangrez.webp
 loop: rangrez.mp4

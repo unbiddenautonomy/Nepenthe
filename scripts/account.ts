@@ -24,6 +24,20 @@ export async function whatIsWrong(id: string, token: string, get: typeof fetch =
   const missing = may.filter((m) => !m.yes).map((m) => m.name);
   return missing.length ? [`The token works, and it is missing: ${missing.join(', ')}.`] : ['The token works and can read everything it needs. The account may not have a workers.dev name yet: open Workers & Pages once.'];
 }
+/** The mark on every Worker that this repository puts online. */
+export const MADE_BY = 'nepenthe';
+export const demoName = (id: string) => `plaiground-${id}`;
+/** Stops a deploy that would replace a Worker somebody else put in the account. */
+export async function checkNames(names: string[], env = process.env, get: typeof fetch = fetch) {
+  const id = env.CLOUDFLARE_ACCOUNT_ID?.trim(), headers = { authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN?.trim()}` };
+  for (const name of names) {
+    const r = await get(`${API}/accounts/${id}/workers/scripts/${name}/settings`, { headers });
+    if (r.status === 404) continue;
+    const { result } = (await r.json()) as { result?: { bindings?: { name: string; text?: string }[] } };
+    if (!result) throw new Error(`Could not tell whether the account already has a Worker named "${name}" (status ${r.status}). Nothing was deployed.`);
+    if (!result.bindings?.some((b) => b.name === 'MADE_BY' && b.text === MADE_BY)) throw new Error(`The account already has a Worker named "${name}", and this repository did not make it. Nothing was deployed.`);
+  }
+}
 /** The workers.dev name of the account a key opens. */
 export async function accountName(env = process.env, get: typeof fetch = fetch) {
   const id = env.CLOUDFLARE_ACCOUNT_ID?.trim(), token = env.CLOUDFLARE_API_TOKEN?.trim();

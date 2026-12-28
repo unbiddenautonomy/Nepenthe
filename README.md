@@ -81,7 +81,7 @@ node tools/train-backgammon/train.ts             # trains the first three backga
 3. Set `workers_dev` in `site.yaml` to that name. Visitors see it in every address, so the build refuses one with a personal name in it.
 4. Set the Actions variable `SITE_URL` to the site's address, such as `https://example.com`. The graded forecast's daily job then asks the site what its visitors bet. Without it, that room has no crowd.
 
-From then on every push to `main` deploys, and the deploy stops if the key opens any other account. `scripts/check-live.ts` then asks the real address for every page and file, the note form and the desk, and `scripts/visit-live.ts` opens every page and app there in a browser, on a laptop and a phone size.
+From then on every push to `main` deploys, and the deploy stops if the key opens any other account. It also stops if the account already holds a Worker with one of this site's names that this repository did not make: ours carry the mark `MADE_BY`, and a demo copy is called `plaiground-<id>`, never the project's own name. `scripts/check-live.ts` then asks the real address for every page and file, the note form and the desk, and `scripts/visit-live.ts` opens every page and app there in a browser, on a laptop and a phone size.
 
 Search engines and shared links are given whole addresses only. They come from `workers_dev`, or from `address` once there is a domain, and until one is set the pages carry none. `scripts/cards.ts` draws the picture for each shared link. After going live, add the site to Google Search Console and hand it `/sitemap.xml`.
 

@@ -43,14 +43,14 @@ function openCard(into: HTMLElement, { card }: File): void {
     ['Licence', 'The code and the weights are not under an open licence. Push-T\'s demonstrations and its simulator are under Apache 2.0.']),
   el('h3', {}, 'What it is built on'), el('ul', { className: 'prior' }, ...PRIOR.map(([what, href, who, gave]) => el('li', {}, el('a', { href, target: '_blank', rel: 'noopener' }, what), ` ${who}. ${gave}`))));
 }
-function openLedger(into: HTMLElement, { ledger, board }: File): void {
+function openLedger(into: HTMLElement, { ledger }: File): void {
   const hours = (m: number) => (m < 90 ? `${count(m)} minutes` : `${(m / 60).toFixed(1)} hours`);
   into.replaceChildren(facts(
     ['Money', '$0. No account, no key and nothing rented'], ['GPU hours', String(ledger.gpu)],
     ['Training', `${hours(ledger.training)}, added up over every network on the Board. A few trained at a time, on four processor cores`],
     ['Recording the Board', `${hours(ledger.recording)} of one processor core`],
     ['A person\'s time', ledger.person ? `${hours(ledger.person)} of demonstrations recorded by hand` : 'None yet. Every demonstration so far is the planner\'s'],
-    ['Here, now', 'The network runs in this tab. Nothing leaves your device']), el('p', { className: 'soft' }, `Read from the records of ${board.recorded}, and not typed by anybody.`));
+    ['Here, now', 'The network runs in this tab. Nothing leaves your device']), el('p', { className: 'soft' }, 'Read from the records, and not typed by anybody.'));
 }
 /** Returns what puts the newest numbers in. */
 function openTrace(into: HTMLElement): (now: TraceNow) => void {

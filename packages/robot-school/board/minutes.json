@@ -41,5 +41,9 @@
  "diffusion-2": 25.84,
  "diffusion-3": 27.7,
  "diffusion-4": 26.11,
- "diffusion-1": 26.72
+ "diffusion-1": 26.72,
+ "regression-1": 1.62,
+ "regression-2": 1.66,
+ "regression-3": 1.72,
+ "regression-4": 1.69
 }

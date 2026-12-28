@@ -21,10 +21,15 @@ export interface Host {
 }
 export const TEST = SPEC.sets.test[0];
 const lower = (s: string) => s[0]!.toLowerCase() + s.slice(1), points = (v: number) => `${Math.abs(Math.round(100 * v))} ${Math.abs(Math.round(100 * v)) === 1 ? 'point' : 'points'}`;
+/** "a, b and c". */
+const joined = (all: readonly string[]) => all.map((one, i) => `${i ? (i === all.length - 1 ? ' and ' : ', ') : ''}${one}`).join('');
 /** "flow matching sets 81%, diffusion 80% and the planner 90%": every method in the same breath. */
-const listed = (rows: readonly { method: Method; mean: number }[]) => rows.map(({ method, mean }, i) => `${i ? (i === rows.length - 1 ? ' and ' : ', ') : ''}${method === 'planner' ? 'the planner' : lower(NAMES[method])} ${i ? '' : 'sets '}${percent(mean)}`).join('');
+const listed = (rows: readonly { method: Method; mean: number }[]) => joined(rows.map(({ method, mean }, i) => `${method === 'planner' ? 'the planner' : lower(NAMES[method])} ${i ? '' : 'sets '}${percent(mean)}`));
 const section = (question: string, says: string, ...inside: (Node | string)[]) => el('section', {}, el('h3', {}, question), el('p', {}, says), ...inside);
 const soft = (text: string) => el('p', { className: 'soft' }, text);
+/** A small table of words and numbers. The first of each row is its name. */
+const table = (caption: string, heads: readonly string[], rows: readonly (readonly [name: string, ...cells: (Node | string)[]])[]) => el('table', { className: 'plain' }, el('caption', {}, caption), el('thead', {}, el('tr', {}, el('td'), ...heads.map((h) => el('th', { scope: 'col' }, h)))), el('tbody', {}, ...rows.map(([name, ...cells]) => el('tr', {}, el('th', { scope: 'row' }, name), ...cells.map((c) => el('td', {}, c))))));
+const EASIER = ['A', 'B', 'C'] as const;
 
 /** How one layout ended, from the file or from here. */
 export interface Ended { success: boolean; tipped: boolean; moves: number; print: string }
@@ -78,8 +83,8 @@ export function openBoard(into: HTMLElement, board: BoardFile, host: Host): void
     }
   }
 
-  const bestOf = <T extends { bar: { mean: number } }>(all: readonly T[]) => all.reduce((a, b) => (b.bar.mean > a.bar.mean ? b : a)), at = (m: 'flow' | 'diffusion', k: number) => board.steps.find((s) => s.method === m && s.steps === k)!.bar;
-  const flowBest = bestOf(board.steps.filter((s) => s.method === 'flow')), diffusionBest = bestOf(board.steps.filter((s) => s.method === 'diffusion')), least = board.teaching[0]!, most = board.teaching.at(-1)!, committed = (carries: number) => listed(board.commits.filter((c) => c.carries === carries).map((c) => ({ method: c.method, mean: c.bar.mean })));
+  const inSteps = (m: 'flow' | 'diffusion') => joined(board.steps.filter((s) => s.method === m).map(({ steps, bar }) => `${percent(bar.mean)} in ${steps === 1 ? 'one step' : steps}`));
+  const least = board.teaching[0]!, most = board.teaching.at(-1)!, committed = (carries: number) => listed(board.commits.filter((c) => c.carries === carries).map((c) => ({ method: c.method, mean: c.bar.mean })));
   const gallery = (kept: readonly Kept[]) => el('ul', { className: 'kept' }, ...kept.map((k) => el('li', {}, host.plays ? button(`Layout ${k.layout.toLocaleString('en-GB')}`, () => host.open(k.link)) : `Layout ${k.layout.toLocaleString('en-GB')}.`, ` ${k.says}`)));
   const { forks } = board, moves = (k: number) => `${k} ${k === 1 ? 'move' : 'moves'}`;
 
@@ -89,14 +94,14 @@ export function openBoard(into: HTMLElement, board: BoardFile, host: Host): void
     soft(`A dot is one trained network. The upright mark is their mean, and the bar is its 95% interval, over the luck of the training and of the layouts. The network that plays in this room is always the first one, settled before it was trained.`),
     section('How often does it set the whole tray?', `Of the full trays, ${listed(full)}. Flow matching, which the room opens with, is ${ahead(board, 'regression')}, ${ahead(board, 'diffusion')}, and ${ahead(board, 'planner')}.`,
       strips({ caption: 'Full trays set, of 500', of: 'network', rows: byMethod(full), heads: ['Tipped', 'Placed'], line: { at: board.bar.D, says: clears(board) } }),
-      el('div', { className: 'scroll' }, el('table', { className: 'plain' }, el('caption', {}, 'The easier lessons'), el('thead', {}, el('tr', {}, el('td'), ...METHODS.map((m) => el('th', { scope: 'col' }, NAMES[m])))), el('tbody', {}, ...(['A', 'B', 'C'] as const).map((l) => el('tr', {}, el('th', { scope: 'row' }, LESSON_NAMES[l]), ...METHODS.map((m) => { const r = of(m, board.success[l]); return el('td', { title: range(r) }, percent(r.mean)); })))))),
+      table('The easier lessons', EASIER.map((l) => LESSON_NAMES[l]), METHODS.map((m) => [NAMES[m], ...EASIER.map((l) => { const r = of(m, board.success[l]); return el('span', { title: range(r) }, percent(r.mean)); })])),
       soft('Placed is the share of the way that the objects were brought, and it counts trays that were not finished.')),
     ...(host.live ? [section('Can you check that?', 'Pick any of the 500 layouts. It plays on the table, on your device, and has to end exactly as its record says.', el('div', { className: 'row fields' }, el('label', {}, 'Layout ', which), el('label', {}, 'Method ', method), el('label', {}, 'On the table ', lesson), run), said)] : []),
     section('What if it is knocked?', `At move ${SPEC.shove.move} the thing being pushed is knocked aside. Knocked ${Math.round(100 * board.shoved.at(-1)!.far)} hundredths of the table, ${listed(board.shoved.at(-1)!.rows)}.`,
       ...board.shoved.map(({ far, rows }) => strips({ caption: `Knocked ${Math.round(100 * far)} hundredths of the table`, of: 'network', rows: byMethod(rows), heads: ['Tipped', 'Placed'] }))),
     section('What if a tumbler comes down in its way?', `On a table without one, a tumbler is put in the way at move ${board.dropped.move}, as the room's own button does it. Then ${listed(board.dropped.rows)}. With nothing put down, ${listed(board.success.C)}.`,
       strips({ caption: 'Thali and spoon set, with a tumbler put in the way', of: 'network', rows: byMethod(board.dropped.rows), heads: ['Tipped', 'Placed'] })),
-    section('How many steps does it need?', `Flow matching is at its best with ${flowBest.steps} ${flowBest.steps === 1 ? 'step' : 'steps'}, at ${percent(flowBest.bar.mean)}, and one step gives ${percent(at('flow', 1).mean)}. Diffusion is at its best with ${diffusionBest.steps}, at ${percent(diffusionBest.bar.mean)}, and ${percent(at('diffusion', 4).mean)} with 4.`,
+    section('How many steps does it need?', `Flow matching sets ${inSteps('flow')}. Diffusion sets ${inSteps('diffusion')}.`,
       strips({ caption: 'Full trays set, by refinement steps', of: 'network', rows: board.steps.map((s) => ({ name: `${NAMES[s.method]}, ${s.steps}`, bar: s.bar, more: host.live ? [cells.get(s)!] : [], strong: s.method === 'flow' && s.steps === OPENING.steps })), heads: host.live ? ['One plan'] : [] }), ...(host.live ? [el('div', { className: 'row' }, timed), soft('The time is for the one plan that the policy needs. The room draws thirty.')] : [])),
     section('How long should it commit?', `It writes 16 moves and then carries out only some of them before it plans again. Planning before every move, as the room does, ${committed(OPENING.carries)}. Diffusion Policy carries out ${SPEC.policy.carries}, and then ${committed(SPEC.policy.carries)}.`,
       strips({ caption: 'Full trays set, by the moves it carries out', of: 'network', rows: board.commits.map((c) => ({ name: `${moves(c.carries)}, ${lower(NAMES[c.method])}`, bar: c.bar, strong: c.method === 'flow' && c.carries === OPENING.carries })) })),
@@ -106,7 +111,7 @@ export function openBoard(into: HTMLElement, board: BoardFile, host: Host): void
     section('What does shrinking it cost?', `The networks travel with every weight cut to 8 bits. On ${board.shrink[0]!.layouts} other layouts, ${board.shrink.map((s) => `${lower(NAMES[s.method])} finishes ${percent(s.small, 1)} shrunk and ${percent(s.full, 1)} whole`).join(', ')}.`),
     ...(board.pusht ? [pusht(board.pusht)] : []),
     section('What if there are two right ways round?', `Here a tumbler stands exactly in the way, in ${forks.layouts} layouts. In ${forks.split} of them flow matching's thirty plans go both ways round. This is how often each method tips it.`,
-      el('div', { className: 'scroll' }, el('table', { className: 'plain' }, el('caption', {}, `Tumblers tipped, of ${forks.layouts}`), el('thead', {}, el('tr', {}, el('td'), ...['Planning before every move', `Carrying out ${forks.carries} moves`].map((h) => el('th', { scope: 'col' }, h)))), el('tbody', {}, ...forks.tipped.map((t) => el('tr', {}, el('th', { scope: 'row' }, NAMES[t.method]), el('td', {}, String(t.often)), el('td', {}, String(t.long))))))),
+      table(`Tumblers tipped, of ${forks.layouts}`, ['Planning before every move', `Carrying out ${forks.carries} moves`], forks.tipped.map((t) => [NAMES[t.method], String(t.often), String(t.long)])),
       ...(forks.kept.length ? [el('h4', {}, `Where they end differently, carrying out ${forks.carries} moves`), gallery(forks.kept)] : [])),
     section('What can it not do?', 'These full trays are missed the most often. Pick one to watch it go wrong.', ...board.misses.map(({ method: m, kept }) => el('details', {}, el('summary', {}, `${NAMES[m]}: ${kept.length} trays`), gallery(kept)))),
   );

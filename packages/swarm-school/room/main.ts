@@ -27,6 +27,7 @@ import { courseOf, CoursePanel, lineUp } from './course.ts';
 import { dress } from './dress.ts';
 import type { OpenWall } from './evolve.ts';
 import type { Editor } from './editor.ts';
+import type { EffectsPanel } from './effects.ts';
 import { FoodPanel, isPractice, worthWords } from './food.ts';
 import { GaitPanel, GRAPH_NAMES } from './gait.ts';
 import { Instruments } from './instruments.ts';
@@ -206,7 +207,7 @@ function write(now: number): void {
   if (showing && recorded) say('showing', `Showing generation ${showing.generation} of ${generation}${come} · recorded on ${new Date(`${lesson.stored.recorded}T12:00`).toLocaleDateString('en-GB', { dateStyle: 'long' })}, and ${lesson.shown} of its ${count(lesson.stored.n)} creatures are worked out again on this device`);
   else if (showing) say('showing', `Showing generation ${count(showing.generation)} · the learner is at ${count(generation)}${come}${lesson.shown < swarm ? ` · ${count(lesson.shown)} of ${count(swarm)} are drawn` : ''}`);
   if (gait.measure(lesson) || drawn !== curveDrawn) {
-    curveDrawn = drawn; drawCurves(curves, curve, lesson.worlds, showing?.generation ?? 0, before, task); gait.draw(lesson, Math.max(curve.length, before.length));
+    curveDrawn = drawn; drawCurves(curves, curve, lesson.worlds, showing?.generation ?? 0, before, task); gait.draw(lesson, Math.max(curve.length, before.length)); weigh();
     $('past').hidden = racing.disabled = share.disabled = !curve.length; follow.disabled = !showing; restart.hidden = !recorded || !lesson.over;
     time.max = String(Math.max(1, curve.length)); if (document.activeElement !== time && showing) time.value = String(showing.generation); say('past-now', time.value);
   }
@@ -214,6 +215,14 @@ function write(now: number): void {
     const { from } = lesson.worldAt(judged.generation);
     if (told !== from) { told = from; say('spoken', `Generation ${judged.generation}. The champion ${WORDS[task].does}${lesson.worlds.length > 1 && task === 'walk' ? ' in this world' : ''}.`); }
   }
+}
+
+/** What each bar does to this creature, with the champion on screen beside it. It is fetched when somebody opens it. */
+let effects: Promise<EffectsPanel> | null = null;
+function weigh(): void {
+  if (!$<HTMLDetailsElement>('effects').open) return;
+  const at = lesson && gait.at, own = at && { generation: at.generation, values: { lengths: lesson!.curve[at.generation - 1]?.exam?.lengths ?? null, cost: at.gait.cost, air: 100 * at.gait.air }, ...lesson!.worldAt(at.generation) }, why = task !== 'walk' ? 'Nobody in these runs eats or meets a course, so your swarm has no ring here.' : ground.floor.kind !== 'flat' ? 'These runs are on the flat, so your swarm has no ring here.' : '';
+  void (effects ??= import('./effects.ts').then(({ EffectsPanel }) => new EffectsPanel($('effects')))).then((panel) => { panel.show({ body, bar: its.bar, own: why ? null : own, why }); });
 }
 
 /** Draws the graphs again, also in a lesson that stands still, where no frame would. */
@@ -247,7 +256,7 @@ function show(): void {
   back.hidden = !race && !solo; back.replaceChildren('Back', html('span', { class: 'more' }, race || !solo ? '\u00a0to the swarm' : '\u00a0to all of them')); $('key').hidden = $('wall').hidden = $('tape').hidden = race !== null; $('solo').hidden = !solo || race !== null; follow.hidden = race !== null || solo !== null; say('star', solo && solo.creature > 1 ? 'The one you follow' : 'The champion: what the swarm has learned so far'); follow.disabled = !lesson?.showing; share.disabled = !race && !lesson?.curve.length && !guest;
   watch.hidden = !live || !isHouse(body) || race !== null; watch.textContent = asked ? 'Let it learn live' : 'Watch its recorded lesson';
   $('anew').hidden = !live || race !== null || !lesson || lesson.recorded || !lesson.curve.length; shoving.disabled = !lesson?.showing;
-  floors.disabled = tilt.disabled = task === 'course'; its.show({ body, frame, task, ...(lesson?.recorded ? lesson.worlds[0]! : lives), recorded: !live || asked, kinds: live && !asked ? ['free', 'animal'] : recordedOf(body.id), kind: special ?? settingOf(body.id, lives) });
+  floors.disabled = tilt.disabled = task === 'course'; its.show({ body, frame, task, ...(lesson?.recorded ? lesson.worlds[0]! : lives), recorded: !live || asked, kinds: live && !asked ? ['free', 'animal'] : recordedOf(body.id), kind: special ?? settingOf(body.id, lives) }); weigh();
   button('draw').hidden = !live; if (!live || lesson?.recorded) dial.hidden = true;
   note.write(((onGpu && lesson!.playing) || (stage.kind === 'gpu' && !!board?.running)) && !document.hidden);
 }
@@ -445,7 +454,7 @@ restart.addEventListener('click', () => { lesson?.show(1); play.focus(); });
 
 let editor: Promise<Editor> | null = null;
 /** The drawing sheet's code is fetched the first time that somebody draws. */
-const sheet = () => (editor ??= import('./editor.ts').then(({ Editor }) => new Editor({ sheet: $<HTMLDialogElement>('editor'), grid: $<SVGSVGElement>('grid'), says: $('draft-says'), needs: $('draft-needs'), undo: button('undo'), remove: button('remove'), clear: button('clear'), teach: button('teach'), close: button('editor-close') }, (drawn) => { put(drawn, null); void begin(); })));
+const sheet = () => (editor ??= import('./editor.ts').then(({ Editor }) => new Editor({ sheet: $<HTMLDialogElement>('editor'), grid: $<SVGSVGElement>('grid'), says: $('draft-says'), needs: $('draft-needs'), facts: [...document.querySelectorAll<HTMLElement>('#draft-facts dd')], undo: button('undo'), remove: button('remove'), clear: button('clear'), teach: button('teach'), close: button('editor-close') }, settledFor, (drawn) => { put(drawn, null); void begin(); })));
 button('draw').addEventListener('click', () => { void sheet().then((drawn) => { drawn.open(narrow.matches); rest(); }); });
 $('editor').addEventListener('close', () => { button('draw').focus(); rest(); });
 
@@ -476,7 +485,7 @@ const its = new WorldPanel({ change, start: settle, teach: aim }), larder = new 
 /** One shove for the creature that is followed, from behind and from ahead in turn. */
 let ahead = false;
 shoving.addEventListener('click', () => { if (solo) walker.shove((ahead = !ahead) ? SHOVE.most : -SHOVE.most); });
-$<HTMLDetailsElement>('world').open = !narrow.matches;
+$<HTMLDetailsElement>('world').open = !narrow.matches; $('effects').addEventListener('toggle', weigh);
 
 /** A fresh swarm of another size, which learns at once only if the one before it was learning. */
 function resize(n: number): void { const playing = lesson?.playing; dial.querySelectorAll('input').forEach((i) => { i.checked = Number(i.value) === n; }); void teach(n).then(() => { if (!playing) lesson!.pause(); show(); }); }

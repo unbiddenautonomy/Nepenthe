@@ -2,12 +2,13 @@
 import type { Body, Frame } from '../core/body.ts';
 import { STOPS, STRENGTH, type Limits, type World } from '../core/world.ts';
 import { SETTLED } from '../zoo/house.ts';
+import { ANIMALS, weightLike } from '../zoo/animals.ts';
 import { LAME, type Kind } from '../zoo/lesson.ts';
 import { TOUCH } from './look.ts';
 import { html, svg } from './make.ts';
 import { awayFrom } from './solo.ts';
 import { canDo, triedWords, type Task } from './task.ts';
-import { inShort, list, SETTING_NAMES, STOP_WORDS } from './words.ts';
+import { BAR_NAMES, inShort, list, pushesLike, SETTING_NAMES, STOP_WORDS } from './words.ts';
 
 export type Lives = Pick<World, 'limits' | 'pull'>;
 export interface Asks {
@@ -21,23 +22,27 @@ export interface Asks {
 /** What the panel shows. In a recorded lesson nothing can be changed, so only the choice of a lesson is left. */
 export interface Shown extends Lives { body: Body; frame: Frame; task: Task; recorded: boolean; kinds: readonly Kind[]; kind: Kind | null }
 
-const BARS = [['energy', 'Energy'], ['weight', 'Size'], ['fragility', 'Fragility'], ['air', 'Air'], ['joints', 'Joints'], ['grip', 'Grip']] as const;
-type Bar = (typeof BARS)[number][0];
+type Bar = keyof typeof BAR_NAMES;
+const BARS = Object.entries(BAR_NAMES) as [Bar, string][];
 /** A tap goes round: whole, weak, slack, and whole again. */
 const ROUND = [STRENGTH.whole, STRENGTH.weak, STRENGTH.slack] as const, NAMES = ['whole', 'weak', 'slack'] as const;
+/** Where a weight stands on the size bar, as a share of it. Its stops are evenly spaced, and a weight between two stops stands where it does on a scale of ratios. */
+function placeOf(weight: number): number { const { weight: stops } = STOPS, at = stops.findLastIndex((stop) => stop <= weight), low = stops[at], high = stops[at + 1]; return low === undefined ? -1 : high === undefined ? (weight > low ? 2 : 1) : (at + Math.log(weight / low) / Math.log(high / low)) / (stops.length - 1); }
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 
 export class WorldPanel {
+  /** The bar that was moved last. */
+  bar: Bar = 'weight';
   #asks: Asks; #shown: Shown | null = null; #key = ''; #drawn: Body | null = null; #bars = new Map<Bar, { input: HTMLInputElement; value: HTMLElement; says: HTMLElement }>(); #muscles: SVGGElement[] = [];
-  #shoves = $<HTMLInputElement>('shoves'); #tasks = (['food', 'course'] as const).map((task) => ({ task, input: $<HTMLInputElement>(`${task}-on`), says: $(`${task}-tried`) })); #settings = $('settings'); #picture = $<SVGSVGElement>('muscles');
+  #shoves = $<HTMLInputElement>('shoves'); #tasks = (['food', 'course'] as const).map((task) => ({ task, input: $<HTMLInputElement>(`${task}-on`), says: $(`${task}-tried`) })); #settings = $('settings'); #picture = $<SVGSVGElement>('muscles'); #animals = html('ul', { class: 'animals', 'aria-label': 'Real animals, where this creature pushes as hard for its weight as they do' });
 
   constructor(asks: Asks) {
     this.#asks = asks;
     for (const [bar, name] of BARS) {
       const id = `bar-${bar}`, value = html('b'), says = html('span', { class: 'soft' }), input = html('input', { id, type: 'range', min: 0, max: STOPS[bar].length - 1, step: 1 });
       input.addEventListener('input', () => this.#read(bar, Number(input.value)));
-      input.addEventListener('change', () => this.#set({ [bar]: STOPS[bar][Number(input.value)] }));
-      this.#bars.set(bar, { input, value, says }); $('bars').append(html('div', {}, html('label', { for: id }, name), value, input, says));
+      input.addEventListener('change', () => { this.bar = bar; this.#set({ [bar]: STOPS[bar][Number(input.value)] }); });
+      this.#bars.set(bar, { input, value, says }); $('bars').append(html('div', {}, html('label', { for: id }, name), value, input, ...(bar === 'weight' ? [this.#animals] : []), says));
     }
     this.#shoves.addEventListener('change', () => this.#set({ shoves: this.#shoves.checked }));
     this.#settings.addEventListener('change', (e) => this.#asks.start((e.target as HTMLInputElement).value as Kind));
@@ -67,6 +72,8 @@ export class WorldPanel {
     this.#settings.append(...kinds.map((k) => html('label', {}, html('input', { type: 'radio', name: 'setting', value: k, checked: k === kind }), SETTING_NAMES[k])));
     for (const [bar] of BARS) { const at = (STOPS[bar] as readonly unknown[]).indexOf(limits[bar]); this.#bars.get(bar)!.input.value = String(at); this.#read(bar, at); }
     this.#shoves.checked = limits.shoves;
+    this.#animals.replaceChildren(...ANIMALS.map((animal) => ({ ...animal, place: placeOf(weightLike(frame, now, animal)) })).filter(({ place }) => place >= 0 && place <= 1).map(({ name, mass, push, feet, doing, by, at, place }) =>
+      html('li', { style: `--at:${(100 * place).toFixed(1)}%` }, html('a', { href: at, target: '_blank', rel: 'noreferrer', title: `${name}${mass ? `, ${mass}` : ''}, ${doing}: ${feet === 2 ? 'both hind feet push' : 'one hind foot pushes'} with ${push} times its weight. ${by}` }, name))));
     if (body !== this.#drawn) this.#draw(body, frame);
     let weak = 0, slack = 0;
     this.#muscles.forEach((g, m) => {
@@ -79,7 +86,7 @@ export class WorldPanel {
 
   #read(bar: Bar, at: number): void {
     const { input, value, says } = this.#bars.get(bar)!, [word, sentence] = (STOP_WORDS[bar] as (stop: unknown) => readonly [string, string])(STOPS[bar][at]);
-    value.textContent = word; says.textContent = sentence; input.setAttribute('aria-valuetext', word);
+    value.textContent = word; says.textContent = bar === 'weight' ? `${sentence} For its weight it pushes ${pushesLike(this.#shown!.frame, { ...this.#shown!, limits: { ...this.#shown!.limits, weight: STOPS.weight[at]! } })}.` : sentence; input.setAttribute('aria-valuetext', word);
   }
   #set(some: Partial<Limits>): void { const { limits, pull } = this.#shown!; this.#asks.change({ limits: { ...limits, ...some }, pull }); }
   #tap(m: number): void { if (m >= 0) this.#pull((at, i) => (i === m ? (at + 1) % ROUND.length : at)); }

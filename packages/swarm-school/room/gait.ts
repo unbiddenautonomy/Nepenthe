@@ -7,7 +7,7 @@ import trained from '../zoo/gaits.json' with { type: 'json' };
 import { lessonId, type Kind } from '../zoo/lesson.ts';
 import { drawGraph, roomFor } from './charts.ts';
 import { html, svg } from './make.ts';
-import { list } from './words.ts';
+import { list, pushesLike } from './words.ts';
 
 const { seen } = GAIT, percent = (share: number) => `${Math.round(100 * share)}%`;
 /** Two figures, or one place once a number is small: 34, 5.4, 0.97. */
@@ -55,13 +55,13 @@ export class GaitPanel {
 
   constructor({ title, says, facts, falls, graphs }: { title: HTMLElement; says: HTMLElement; facts: HTMLElement; falls: SVGSVGElement; graphs: HTMLElement }) {
     this.#title = title; this.#says = says; this.#falls = falls;
-    this.#facts = ([['Speed for its size', 'People change from a walk to a run at about 0.5.'], ['Energy per distance', 'A running animal spends less than 0.2, whatever its size.'], ['Jolts to the head', 'In gravities. A steady head has none.'], ['Push for its weight', 'A real dog that jumps pushes with about 3 times its weight.'], ['Falls when shoved', `Out of ${SHAKE.walks} walks with ${SHOVE.count} shoves each, at moments it cannot know.`]] as const).map(([name, beside]) => {
+    this.#facts = ([['Speed for its size', 'People change from a walk to a run at about 0.5.'], ['Energy per distance', 'A running animal spends less than 0.2, whatever its size.'], ['Jolts to the head', 'In gravities. A steady head has none.'], ['Push for its weight', ''], ['Falls when shoved', `Out of ${SHAKE.walks} walks with ${SHOVE.count} shoves each, at moments it cannot know.`]] as const).map(([name, beside]) => {
       const value = html('b', {}, '–'); facts.append(html('div', {}, html('dt', {}, name), html('dd', {}, value, html('span', {}, beside)))); return value;
     });
     this.#graphs = GRAPHS.map(({ id, name }) => { const value = html('b'), graph = svg('svg', { id: `${id}-graph`, role: 'img', 'aria-labelledby': `${id}-name`, preserveAspectRatio: 'none' }); graphs.append(html('figure', { 'data-graph': id }, html('figcaption', { id: `${id}-name` }, `${name} `, value), graph)); return { svg: graph, value }; });
   }
   /** Another creature stands on the field. */
-  begin(frame: Frame, world: World, known: { id: string; kind: Kind | null }): void { this.#frame = frame; this.#walks.clear(); this.#shown = this.at = null; this.#facts.forEach((f, i) => { f.textContent = i === 3 ? `${figures(pushOf(frame, world))}×` : '–'; }); this.#rows(feetOf(frame).map(() => new Uint8Array(seen))); this.#title.textContent = 'The Gait'; 
+  begin(frame: Frame, world: World, known: { id: string; kind: Kind | null }): void { this.#frame = frame; this.#walks.clear(); this.#shown = this.at = null; this.#facts.forEach((f) => { f.textContent = '–'; }); this.#push(frame, world); this.#rows(feetOf(frame).map(() => new Uint8Array(seen))); this.#title.textContent = 'The Gait'; 
     // Before anything runs, the house creatures have a champion from their recorded lesson to speak of.
     const taught = known.kind && (trained as unknown as Partial<Record<string, Told>>)[lessonId(known.id, known.kind)]; this.#says.textContent = taught ? `In its recorded lesson it came to this. ${sentenceOf(taught, world.limits)}` : 'Measured as soon as it walks.';
     for (const g of this.#graphs) { g.svg.replaceChildren(); g.value.textContent = ''; } }
@@ -82,7 +82,7 @@ export class GaitPanel {
     if (gait !== this.#shown) {
       this.#shown = gait; this.#title.textContent = `The Gait of generation ${generation}`; this.#says.textContent = this.#frame!.eats || this.#frame!.sees ? `${this.#frame!.eats ? 'With its food ahead' : 'With nothing in its way'}, ${start(sentenceOf(gait, walked.world.limits))}` : sentenceOf(gait, walked.world.limits);
       [figures(gait.froude), gait.cost === null ? '–' : figures(gait.cost), figures(gait.jolt)].forEach((v, i) => { this.#facts[i]!.textContent = v; });
-      this.#facts[3]!.textContent = `${figures(pushOf(this.#frame!, walked.world))}×`; this.#facts[4]!.textContent = '–'; this.#shake(walked); this.#rows(gait.falls.map((f) => f.subarray(Math.max(0, gait.steps - seen), Math.max(seen, gait.steps))));
+      this.#push(this.#frame!, walked.world); this.#facts[4]!.textContent = '–'; this.#shake(walked); this.#rows(gait.falls.map((f) => f.subarray(Math.max(0, gait.steps - seen), Math.max(seen, gait.steps))));
     }
     GRAPHS.forEach(({ of, says, unit }, i) => {
       const { svg, value } = this.#graphs[i]!, points = known.map(([g, w]) => [g, of(w.gait)] as const), sizes = points.flatMap(([, v]) => (v === null ? [] : [v])).sort((a, b) => a - b), now = of(gait);
@@ -92,6 +92,7 @@ export class GaitPanel {
       drawGraph(svg, { lines: [{ at: points }], top: of === GRAPHS[1].of ? 1 : top, line: of === GRAPHS[1].of ? 0.5 : line, name: [of === GRAPHS[1].of ? '50%' : `${line}${unit}`], last: roomFor(generations), shown, worlds: lesson.worlds });
     });
   }
+  #push(frame: Frame, world: World): void { const fact = this.#facts[3]!; fact.textContent = `${figures(pushOf(frame, world))}×`; fact.nextElementSibling!.textContent = `With its two hind feet. That is ${pushesLike(frame, world)}.`; }
   /** Shoves the walk on screen about, a few times between two frames. */
   #shake(walked: Walked): void {
     const { shaken, gait, brain, world } = walked, frame = this.#frame;

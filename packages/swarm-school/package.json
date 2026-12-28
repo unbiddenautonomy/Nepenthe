@@ -11,6 +11,7 @@
     "learn": "node ../../tools/swarm/learn.ts",
     "board": "node ../../tools/swarm/board.ts",
     "board-results": "node ../../tools/swarm/board-results.ts",
+    "effects": "node ../../tools/swarm/effects.ts",
     "ledger": "node ../../tools/swarm/ledger.ts",
     "zoo": "node ../../tools/swarm/zoo.ts",
     "breed": "node ../../tools/swarm/breed.ts",

@@ -36,6 +36,7 @@
 <svg id="grid" tabindex="0" role="application" aria-label="Drawing grid of 16 by 16 squares" aria-describedby="editor-keys"></svg>
 <p id="draft-says" role="status">Tap a square to place a point. It joins its nearest neighbours by itself.</p>
 <p id="draft-needs"></p>
+<dl id="draft-facts"><div><dt>Feet</dt><dd>–</dd></div><div><dt>Push for its weight</dt><dd>–</dd></div><div><dt>Closest animal</dt><dd>–</dd></div></dl>
 <div class="row"><button id="undo" type="button" class="btn">Undo</button><button id="remove" type="button" class="btn">Remove</button><button id="clear" type="button" class="btn">Start again</button><button id="teach" type="button" class="btn fill">Teach it to walk</button></div>
 <ul id="editor-help"><li>Drag a point to move it.</li><li>Tap two points to join them. Tap them again for a plain spring, and once more for none.</li><li>Tap a spring to switch it between a muscle, drawn thick, and a plain spring.</li></ul>
 <p id="editor-keys" class="unseen">Arrow keys move. Enter places a point, picks one, or joins the picked one to another. Shift and an arrow key moves the picked point. Delete removes it.</p>
@@ -87,6 +88,7 @@
 <p class="soft">All of it can be changed while the swarm learns. The next generation lives in the new world. This is free play, and one run proves nothing.</p>
 <button id="anew" type="button" class="btn" hidden>Start again from nothing</button>
 </div>
+<details id="effects"><summary><h3>What each bar does</h3><span class="soft">Measured on 20 swarms at every stop</span></summary></details>
 </details>
 <div id="tools">
 <div><fieldset id="zoo"><legend>House creatures</legend></fieldset>

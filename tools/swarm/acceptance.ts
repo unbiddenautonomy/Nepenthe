@@ -215,8 +215,13 @@ async function draws(): Promise<void> {
     const six = await phone.textContent('#draft-needs');
     await phone.touchscreen.tap(...at(4.5, 2)); const switched = await phone.textContent('#draft-says'); await phone.tap('#undo');
     if (shots) await phone.screenshot({ path: join(shots, 'draw-phone.png') });
+    const answers = await phone.locator('#draft-facts dd').allTextContents(), clear = await phone.evaluate(() => document.querySelector('#grid')!.getBoundingClientRect().bottom <= document.querySelector('#draft-says')!.getBoundingClientRect().top);
+    say(answers[0] === '3' && /^\d+\.\d×$/.test(answers[1]!) && answers[2] !== '–' && clear, `the sheet answers while one draws: ${answers[0]} feet, a push of ${answers[1]} its weight, and the closest animal: ${answers[2]}`);
     say(/^6 points/.test(six!) && six!.includes('Ready') && /plain spring/.test(switched!) && (await phone.textContent('#draft-needs')) === six, `six taps on a phone give a body: "${six}" A tap on a spring says "${switched}", and Undo takes it back`);
     await phone.tap('#teach'); await phone.waitForFunction(() => (room.lesson?.curve.length ?? 0) >= 12, undefined, { timeout: PATIENCE });
+    const settings: string[] = [];
+    for (const kind of ['free', 'animal']) { await phone.evaluate((k) => { document.querySelector<HTMLDetailsElement>('#world')!.open = true; document.querySelector<HTMLInputElement>(`#settings input[value=${k}]`)!.click(); }, kind); await phone.waitForFunction((k) => room.lesson && !room.lesson.recorded && room.lesson.curve.length >= 2 && room.lesson.worlds.length === 1 && (room.lesson.worlds[0]!.limits.energy === null) === (k === 'free'), kind, { timeout: PATIENCE }); settings.push((await phone.textContent('#world-now'))!.split(':')[0]!); }
+    say(settings.join() === 'As built,Like an animal' && (await phone.locator('#zoo input:checked').count()) === 0, `a drawn creature learns in either setting: ${settings.join(', ')}`); await phone.waitForFunction(() => (room.lesson?.curve.length ?? 0) >= 12, undefined, { timeout: PATIENCE });
     // A floor of its own, so that the link has to carry the floor as well.
     await phone.check('input[name=floor][value=steps]');
     const sent = await race(phone); await phone.tap('#share'); const link = await phone.inputValue('#link');
@@ -309,7 +314,7 @@ async function looks(): Promise<void> {
     const worst = async (size: { width: number; height: number }) => {
       const page = await browser.newPage({ viewport: size, reducedMotion: 'reduce' }); page.on('pageerror', (e) => say(false, e.message));
       await page.goto(address + PATH); await page.waitForFunction(() => document.querySelector('#play')?.textContent === 'Play'); await page.click('#play'); await page.waitForFunction(() => (room.lesson?.curve.length ?? 0) > 2, undefined, { timeout: PATIENCE }); await page.click('#follow');
-      const low = { ratio: Infinity, says: '' }, wrong: string[] = []; let read = 0;
+      await page.evaluate(() => { for (const id of ['world', 'effects']) document.querySelector<HTMLDetailsElement>(`#${id}`)!.open = true; }); await page.waitForSelector('#effects .strips'); const low = { ratio: Infinity, says: '' }, wrong: string[] = []; let read = 0;
       for (const [id, waits] of [['board', '#row-shrink table'], ['card', '.prior'], ['trace', '.facts'], ['ledger', '.facts']] as const) {
         await page.click(`#${id}-open`); await page.waitForSelector(waits); if (id === 'ledger' && size.width > 700) await page.click('#draw');
         for (const theme of ['light', 'dark']) for (const accent of ACCENTS) {
@@ -380,6 +385,8 @@ async function world(kind: 'gpu' | 'cpu'): Promise<void> {
     const phone = kind === 'cpu', page = await open(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1000, height: 700 }, reducedMotion: 'reduce' });
     const closed = await page.locator('#bars').isVisible(); if (phone) await page.tap('#world summary');
     say(closed !== phone && (await page.locator('#bars').isVisible()), phone ? 'on a phone the bars wait in a closed drawer, and a tap opens it' : 'the bars lie open on a wide screen');
+    const animals = await page.locator('.animals a').evaluateAll((all) => all.map((a) => ({ name: a.textContent!, at: (a as HTMLAnchorElement).href, x: a.parentElement!.getBoundingClientRect().left }))), bar = (await page.locator('#bar-weight').boundingBox())!, size = await page.textContent('#bars div:nth-child(2) span');
+    say(animals.map((a) => a.name).join() === 'Bushbaby,Hare,Dog' && animals.every((a, i) => a.at.startsWith('https://doi.org/10.') && a.x > bar.x && a.x < bar.x + bar.width && a.x > (animals[i - 1]?.x ?? 0)) && size!.endsWith('For its weight it pushes about as hard as a hare.'), `real animals stand on the size bar, each with a link to its measurement: ${animals.map((a) => `${a.name} at ${Math.round((100 * (a.x - bar.x)) / bar.width)}%`).join(', ')}. "${size}"`);
     const greeting = await page.textContent('#gait-says'); say(/^In its recorded lesson it came to this\. It /.test(greeting!) && (await page.textContent('#world-now'))!.startsWith('Like an animal'), `the room opens like an animal's world, with "${greeting}"`);
     await page.check('#settings input[value=free]'); await page.click('#play'); const learned = (n: number) => page.waitForFunction((g) => (room.lesson?.curve.length ?? 0) >= g, n, { timeout: PATIENCE }); await learned(2);
     // By keyboard, stop by stop. The curve goes on, the change has a line and a name, and the replay still scores what the learner scored.
@@ -413,6 +420,10 @@ async function world(kind: 'gpu' | 'cpu'): Promise<void> {
     const kept = await page.evaluate(() => ({ limits: room.lesson!.worlds[0]!.limits, says: document.querySelector('#curve-text')!.textContent! })); say(kept.limits.weight === 7 && kept.says.includes('The pale line is the champion of the lesson before'), `it starts again from nothing in the same world, after ${walked} generations: "${kept.says}"`);
     await page.check('#settings input[value=animal]'); await page.waitForFunction(() => room.lesson!.worlds[0]!.limits.energy === 1.5 && (room.lesson?.curve.length ?? 0) >= 2, undefined, { timeout: PATIENCE });
     const animal = await page.evaluate(() => ({ worlds: room.lesson!.worlds.length, limits: room.lesson!.worlds[0]!.limits, now: document.querySelector('#world-now')!.textContent! })); say(animal.worlds === 1 && animal.limits.weight === likeAnAnimal('hound').weight && animal.now.startsWith('Like an animal'), `the other setting starts a new lesson: "${animal.now}"`);
+    // What the bars do, from the runs behind them, with this swarm's champion beside them as long as only that bar was moved.
+    await page.click('#effects summary'); await page.waitForSelector('#effects .strips'); await page.waitForFunction(() => document.querySelector('#effects .soft p')!.textContent!.startsWith('The ring is your champion'), undefined, { timeout: PATIENCE }); await page.check('#effects-bar input[value=weight]'); const runs = await page.locator('#effects .strips').first().locator('.dot').count(), says20 = await page.textContent('#effects > p');
+    await page.check('#effects-bar input[value=grip]'); const grip = await page.locator('#effects .strips').first().locator('tbody th').allTextContents(); await page.focus('#bar-air'); await page.keyboard.press('ArrowRight'); await page.waitForFunction(() => document.querySelector<HTMLInputElement>('#effects-bar input[value=air]')!.checked, undefined, { timeout: PATIENCE });
+    say(runs === 7 * 20 && says20!.includes('20 of 20 swarms') && grip.filter(Boolean).join() === '100%, its own,30%,10%,3%', `under the bars stands what each of them does: ${runs} runs for the size, "${says20}" The panel follows the bar that is moved`);
     if (shots) await page.screenshot({ path: join(shots, `world-${kind}-animal.png`), fullPage: true });
     if (phone) say(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing is wider than a phone');
   }, kind === 'gpu');

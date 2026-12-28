@@ -3,10 +3,13 @@
  * on a point and then on another changes how the two are joined, a tap on a spring makes it a muscle or a plain one,
  * and a point can be dragged. A finger hides what it touches, so lines run from the square to all four edges.
  */
-import { PROBLEMS, problemsWith, type Body } from '../core/body.ts';
-import { addPoint, BLANK, cycleJoin, hitAt, movePoint, pointAt, removePoint, removeSpring, springBetween, toggleMuscle, type Draft, type Hit } from '../core/draft.ts';
+import { frameOf, PROBLEMS, problemsWith, type Body } from '../core/body.ts';
+import { addPoint, BLANK, cycleJoin, hitAt, mayTopple, movePoint, pointAt, removePoint, removeSpring, springBetween, standsOn, toggleMuscle, type Draft, type Hit } from '../core/draft.ts';
+import { pushOf } from '../core/gait.ts';
 import { SPEC } from '../core/spec.ts';
 import { wobble } from '../core/wobble.ts';
+import type { World } from '../core/world.ts';
+import { closest } from '../zoo/animals.ts';
 import { TOUCH } from './look.ts';
 
 const { grid: GRID } = SPEC.body, NS = 'http://www.w3.org/2000/svg', EDGE = 0.9, SIDE = GRID - 1 + 2 * EDGE;
@@ -14,16 +17,17 @@ const make = (name: string, set: Record<string, string | number>): SVGElement =>
 const up = (y: number) => GRID - 1 - y, many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 type Picked = { on: 'point'; point: number } | { on: 'spring'; spring: number } | null;
 
-export interface EditorParts { sheet: HTMLDialogElement; grid: SVGSVGElement; says: HTMLElement; needs: HTMLElement; undo: HTMLButtonElement; remove: HTMLButtonElement; clear: HTMLButtonElement; teach: HTMLButtonElement; close: HTMLButtonElement }
+export interface EditorParts { sheet: HTMLDialogElement; grid: SVGSVGElement; says: HTMLElement; needs: HTMLElement; /** Its feet, its push, and the animal that this is closest to. */ facts: readonly HTMLElement[]; undo: HTMLButtonElement; remove: HTMLButtonElement; clear: HTMLButtonElement; teach: HTMLButtonElement; close: HTMLButtonElement }
 
 export class Editor {
-  #parts: EditorParts; #ink: SVGElement; #draft: Draft = BLANK; #before: Draft[] = []; #picked: Picked = null; #shaky = -1;
+  #parts: EditorParts; #livesIn: (body: Body) => Pick<World, 'limits' | 'pull'>; #ink: SVGElement; #draft: Draft = BLANK; #before: Draft[] = []; #picked: Picked = null; #shaky = -1;
   /** Where the keyboard is, and the square under a finger. */
   #cursor = { x: 7, y: 7 }; #aim: { x: number; y: number } | null = null;
   #press: { hit: Hit; x: number; y: number; from: Draft; dragged: boolean } | null = null;
 
-  constructor(parts: EditorParts, teach: (body: Body) => void) {
-    this.#parts = parts;
+  /** `livesIn` says in which world this body would learn. */
+  constructor(parts: EditorParts, livesIn: (body: Body) => Pick<World, 'limits' | 'pull'>, teach: (body: Body) => void) {
+    this.#parts = parts; this.#livesIn = livesIn;
     const { grid, sheet } = parts, dots = make('g', { class: 'dots' });
     grid.setAttribute('viewBox', `${-EDGE} ${-EDGE} ${SIDE} ${SIDE}`);
     for (let i = 0; i < GRID * GRID; i++) dots.append(make('circle', { cx: i % GRID, cy: Math.floor(i / GRID), r: 0.06 }));
@@ -35,7 +39,7 @@ export class Editor {
     parts.clear.addEventListener('click', () => { this.#change(BLANK, 'An empty grid.'); });
     parts.close.addEventListener('click', () => sheet.close());
     parts.teach.addEventListener('click', () => {
-      const body: Body = { v: 1, id: 'drawn', name: 'Your creature', ...this.#draft };
+      const body = this.#body;
       if (problemsWith(body).length) return;
       const { ok, busiest } = wobble(body);
       if (!ok) { this.#shaky = busiest; this.#say(`This body shakes itself apart. Point ${busiest + 1} shakes most, and it is marked. Move it, or join it to more points.`); this.#paint(); return; }
@@ -45,6 +49,7 @@ export class Editor {
   }
 
   get draft(): Draft { return this.#draft; }
+  get #body(): Body { return { v: 1, id: 'drawn', name: 'Your creature', ...this.#draft }; }
   /** Over the whole screen on a phone, and beside the field on anything wider. */
   open(modal: boolean): void {
     if (modal) this.#parts.sheet.showModal(); else this.#parts.sheet.show();
@@ -132,7 +137,13 @@ export class Editor {
     points.forEach(([x, y], i) => this.#ink.append(make('circle', { class: `point${p?.on === 'point' && p.point === i ? ' picked' : ''}${this.#shaky === i ? ' shaky' : ''}`, cx: x, cy: up(y), r: 0.36 })));
     if (document.activeElement === grid && grid.matches(':focus-visible')) this.#ink.append(make('rect', { class: 'cursor', x: this.#cursor.x - 0.5, y: up(this.#cursor.y) - 0.5, width: 1, height: 1 }));
     undo.disabled = !this.#before.length; remove.disabled = !p; clear.disabled = !points.length; teach.disabled = problems.length > 0;
-    const text = problems.length ? PROBLEMS[problems[0]!] : `${many(points.length, 'point')} and ${many(springs.length, 'spring')}, ${springs.filter((s) => s[2]).length} of them muscles. Ready to learn.`;
+    const text = problems.length ? PROBLEMS[problems[0]!] : `${many(points.length, 'point')} and ${many(springs.length, 'spring')}, ${springs.filter((s) => s[2]).length} of them muscles. Ready to learn.${mayTopple(this.#draft) ? ' It is tall for the little that it stands on, and may topple once a fall ends its run.' : ''}`;
     if (needs.textContent !== text) needs.textContent = text;
+    this.#answer(problems.length === 0);
+  }
+  /** What this body would be, worked out again with every change. */
+  #answer(ready: boolean): void {
+    const { points } = this.#draft, frame = ready ? frameOf(this.#body) : null, world = this.#livesIn(this.#body), like = frame && closest(frame, world);
+    [points.length ? String(standsOn(this.#draft).length) : '–', frame ? `${pushOf(frame, world).toFixed(1)}×` : '–', !like ? '–' : typeof like === 'string' ? `None, it is ${like}` : like.name].forEach((text, i) => { const fact = this.#parts.facts[i]!; if (fact.textContent !== text) fact.textContent = text; });
   }
 }

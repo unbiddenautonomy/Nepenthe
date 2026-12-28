@@ -41,7 +41,7 @@ export const feetOf = (frame: Frame): number[] => [...frame.y.keys()].filter((p)
 const strengthOf = (frame: Frame, pull: Float32Array | null, s: number): number => (frame.muscle[s]! < 0 ? 0 : pull ? pull[frame.muscle[s]!]! : 1);
 
 /** How many times its own weight a creature pushes on the ground with its two hindmost feet, standing at rest. */
-export function pushOf(frame: Frame, { limits, pull }: World): number {
+export function pushOf(frame: Frame, { limits, pull }: Pick<World, 'limits' | 'pull'>): number {
   const hind = feetOf(frame).slice(0, 2), up = (foot: number, s: number) => (frame.a[s] === foot ? frame.y[frame.b[s]!]! : frame.b[s] === foot ? frame.y[frame.a[s]!]! : 0);
   let force = 0;
   for (const foot of hind) for (let s = 0; s < frame.springs; s++) force += (stiffness * strengthOf(frame, pull, s) * frame.reach[s]! * up(foot, s)) / frame.rest[s]!;

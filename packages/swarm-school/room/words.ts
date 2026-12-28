@@ -2,6 +2,8 @@
 import type { Floor } from '../core/ground.ts';
 import { SPEC } from '../core/spec.ts';
 import { alike, FREE, isFree, STOPS, STRENGTH, type Limits, type World } from '../core/world.ts';
+import type { Frame } from '../core/body.ts';
+import { ANIMALS, closest } from '../zoo/animals.ts';
 import type { Kind } from '../zoo/lesson.ts';
 import { likeAnAnimal } from '../zoo/house.ts';
 import { FLOOR_NAMES } from './look.ts';
@@ -17,6 +19,8 @@ export const heavier = (weight: number): string => { const times = weight / SPEC
 /** The stops of the air between "as built" and none, by what it leaves of a speed. */
 const AIRS: Readonly<Record<number, string>> = { [STOPS.air[1]]: 'Thinner', [STOPS.air[2]]: 'Thin', [STOPS.air[3]]: 'Very thin', [STOPS.air[4]]: 'None' };
 const airWords = (air: number): string => (air === FREE.air ? 'Air as built' : air === 1 ? 'No air' : `${AIRS[air]} air`);
+/** The bars, in the order that they stand in. */
+export const BAR_NAMES = { energy: 'Energy', weight: 'Size', fragility: 'Fragility', air: 'Air', joints: 'Joints', grip: 'Grip' } as const;
 /** Each stop of a bar: the word at its end, and what it does, in a sentence. */
 export const STOP_WORDS = {
   energy: (energy: Limits['energy']) => (energy === null ? ['Endless', 'Energy costs it nothing.'] : [`${energy} a second`, `It comes back fast enough for ${energy} body lengths a second, at an energy per distance of 1. Whoever spends more grows weak until it has rested.`]),
@@ -26,6 +30,14 @@ export const STOP_WORDS = {
   joints: (joints: number) => (joints ? [joints === STOPS.joints[1] ? 'Rub a little' : 'Rub', 'A swing in the body dies out at once.'] : ['As built', 'Nothing rubs in them, and the body swings like the springs it is made of.']),
   grip: (grip: number) => [`${100 * grip}%`, grip === 1 ? 'All that the floor has.' : 'Its feet slip.'],
 } as const;
+
+/** "a hare", "an elephant" */
+const one = (name: string) => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name.toLowerCase()}`;
+/** Which real animal pushes about as hard for its weight as this creature. */
+export function pushesLike(frame: Frame, world: Pick<World, 'limits' | 'pull'>): string {
+  const like = closest(frame, world);
+  return typeof like !== 'string' ? `about as hard as ${one(like.name)}` : like === 'stronger' ? `harder than ${one(ANIMALS[0]!.name)}` : `less hard than ${one(ANIMALS.at(-1)!.name)}`;
+}
 
 /** What is different in the second world, in a word or two each. They stand at the line that marks the change. */
 export function changes(was: World, now: World): string[] {

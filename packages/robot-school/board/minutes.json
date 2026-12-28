@@ -34,5 +34,12 @@
  "flow-1": 8.12,
  "flow-2": 7.63,
  "flow-3": 7.53,
- "flow-4": 7.68
+ "flow-4": 7.68,
+ "direction-0": 0.75,
+ "noise-0": 17.99,
+ "noise-0-full": 0.68,
+ "diffusion-2": 25.84,
+ "diffusion-3": 27.7,
+ "diffusion-4": 26.11,
+ "diffusion-1": 26.72
 }

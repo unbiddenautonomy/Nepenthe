@@ -24,6 +24,7 @@ controls: [method, steps, lesson]
 back:
   runs_on: Your device. About 0.6 MB of weights, and nothing leaves the device
   monthly_cost_usd: 0
+  tests: 46
   notes: >-
     The table, the teacher and the network are written from scratch, and the same episode ends the same to the last bit in every browser that was tried.
     A planner that knows the whole table still beats the policy, and the Board says by how much.

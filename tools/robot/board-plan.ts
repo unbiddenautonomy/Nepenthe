@@ -49,7 +49,9 @@ const checking = LESSONS.map((lesson) => ask({ set: 'checking', lesson }));
 export const RUNS: readonly Run[] = [
   ...(['flow', 'diffusion', 'regression', 'planner'] as const).flatMap((method) => seeds(SEEDS).map((seed): Run => ({ name: `${method}-${seed}`, method, seed, taught: method === 'planner' ? null : 'the lesson', ...(method === 'diffusion' ? { rule: 'diffusion-plan' } : {}), questions: [...success, ...shoves, drop, ...TWIN[method], ...(seed === 0 && method !== 'planner' ? checking : [])] }))),
   ...COUNTS.flatMap((taught) => seeds(3).map((seed): Run => ({ name: `taught-${taught}-${seed}`, method: 'flow', seed, taught, questions: [ask()] }))),
-  ...seeds(3).flatMap((seed): Run[] => [{ name: `direction-${seed}`, method: 'flow', rule: 'direction', seed, taught: 'the lesson', questions: [ask()] }, { name: `noise-${seed}`, method: 'diffusion', rule: 'diffusion', seed, taught: 'the lesson', questions: [ask(), ask({ steps: 100 }), ...(seed ? [] : checking)] }]),
+  // One network for each of the forms that the papers use. This row only says why the room does not use them.
+  { name: 'direction-0', method: 'flow', rule: 'direction', seed: 0, taught: 'the lesson', questions: [ask()] },
+  { name: 'noise-0', method: 'diffusion', rule: 'diffusion', seed: 0, taught: 'the lesson', questions: [ask(), ask({ steps: 100 }), ...checking] },
   ...(['flow', 'diffusion', 'regression', 'noise'] as const).map((name): Run => ({ name: `${name}-0-full`, method: name === 'noise' ? 'diffusion' : name, seed: 0, taught: 'the lesson', full: true, questions: checking })),
 ];
 /** The networks that the page ships. Seed 0, settled before anything was trained. */

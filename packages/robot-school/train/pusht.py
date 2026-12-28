@@ -112,10 +112,10 @@ def main():
     torch.set_num_threads(1)
     seen, plans, spread = demonstrations(a.data)
     room.SEEN = SEEN
-    began = time.time()
+    began = time.process_time()
     # The T has a left and a right, and its target one place and one angle, so no row is turned or mirrored.
     net = train(seen, plans, a.method, a.seed, a.steps, turn=False)
-    minutes = round((time.time() - began) / 60, 2)
+    minutes = round((time.process_time() - began) / 60, 2)
     at = {}
     for steps in STEPS[a.method]:
         success, coverage = score(net, a.method, steps, spread, a.episodes, a.seed)

@@ -81,8 +81,8 @@ const board: BoardFile = {
   teaching: COUNTS.map((demos) => ({ demos, bar: success(answers(seedsOf(`taught-${demos}`, 3), ask())) })),
   commits: COMMITS.flatMap((carries) => LEARNED.map((method) => ({ carries, method, bar: success(answers(seedsOf(method), ask({ carries }))) }))),
   naming: [
-    { method: 'flow', names: 'the plan', steps: 4, bar: success(answers(seedsOf('flow', 3), ask())) }, { method: 'flow', names: 'the direction', steps: 4, bar: success(answers(seedsOf('direction', 3), ask())) },
-    { method: 'diffusion', names: 'the plan', steps: 4, bar: success(answers(seedsOf('diffusion', 3), ask())) }, { method: 'diffusion', names: 'the noise', steps: 4, bar: success(answers(seedsOf('noise', 3), ask())) }, { method: 'diffusion', names: 'the noise', steps: 100, bar: success(answers(seedsOf('noise', 3), ask({ steps: 100 }))) },
+    { method: 'flow', names: 'the plan', steps: 4, bar: success(answers(seedsOf('flow', 1), ask())) }, { method: 'flow', names: 'the direction', steps: 4, bar: success(answers(seedsOf('direction', 1), ask())) },
+    { method: 'diffusion', names: 'the plan', steps: 4, bar: success(answers(seedsOf('diffusion', 1), ask())) }, { method: 'diffusion', names: 'the noise', steps: 4, bar: success(answers(seedsOf('noise', 1), ask())) }, { method: 'diffusion', names: 'the noise', steps: 100, bar: success(answers(seedsOf('noise', 1), ask({ steps: 100 }))) },
   ],
   shrink: LEARNED.map((method) => { const small = checking(`${method}-0`), full = checking(`${method}-0-full`); return { method, small: small.share, full: full.share, layouts: small.layouts }; }),
   pusht: pusht(),

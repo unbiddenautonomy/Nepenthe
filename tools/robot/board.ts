@@ -121,13 +121,13 @@ if (import.meta.main && isMainThread) {
     const bytes = run.method === 'planner' ? null : readFileSync(weightsFile(run.name)), weights = bytes && fingerprint(new Uint8Array(bytes)), before = readRecord(run.name), head = bytes && readWeights(bytes).head;
     if (before && (before.weights !== weights || before.spec !== SPEC_HASH)) throw new Error(`${run.name} has a record made with other weights or other rules. Delete board/records/${run.name}.json to record it again.`);
     const record: Record_ = before ?? { v: 1, spec: SPEC_HASH, name: run.name, method: run.method, seed: run.seed, taught: run.taught, rule: head?.method ?? 'planner', weights, trained: head?.trained ?? null, commit, recorded: flag('date') ?? new Date().toISOString().slice(0, 10), scores: [] };
-    const began = Date.now();
+    const began = process.cpuUsage();
     await answer(run, questions, (s) => {
       record.scores.push(s); record.scores.sort((a, b) => run.questions.findIndex((q) => same(q, a)) - run.questions.findIndex((q) => same(q, b)));
       const file = recordFile(run.name); writeFileSync(`${file}.part`, `${JSON.stringify(record, null, 1)}\n`); renameSync(`${file}.part`, file);
     });
     // How long the answers took, kept apart so that two recordings of one thing are the same file.
-    const times = join(ROOM, 'board', 'minutes.json'), spent = existsSync(times) ? (JSON.parse(readFileSync(times, 'utf8')) as Record<string, number>) : {}; spent[run.name] = Number(((spent[run.name] ?? 0) + (PARTS * (Date.now() - began)) / 60000).toFixed(2)); writeFileSync(times, `${JSON.stringify(spent, null, 1)}\n`);
+    const times = join(ROOM, 'board', 'minutes.json'), spent = existsSync(times) ? (JSON.parse(readFileSync(times, 'utf8')) as Record<string, number>) : {}; const { user, system } = process.cpuUsage(began); spent[run.name] = Number(((spent[run.name] ?? 0) + (user + system) / 6e7).toFixed(2)); writeFileSync(times, `${JSON.stringify(spent, null, 1)}\n`);
     console.log(`${run.name}: ${record.scores.filter((s) => s.set === 'test' && s.steps === 4).map((s) => `${s.lesson}${s.shove ? ` shoved ${s.shove}` : ''}${s.carries === OPENING.carries ? '' : ` carries ${s.carries}`} ${(100 * s.success).toFixed(1)}%`).slice(0, 7).join(', ')}`);
   }
 }

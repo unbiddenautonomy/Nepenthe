@@ -116,7 +116,7 @@ export function openBoard(into: HTMLElement, board: BoardFile, host: Host): void
 function naming(rows: BoardFile['naming']): HTMLElement {
   const of = (m: string, names: string) => rows.filter((r) => r.method === m && r.names === names).map((r) => r.bar.mean).reduce((a, b) => Math.max(a, b), 0);
   return section('What should the network be asked for?', `Both rules start from noise and end on a plan. The papers ask the network for the direction to go, or for the noise to take away. Here both ask it for the finished plan. Flow matching gets ${percent(of('flow', 'the plan'))} that way and ${percent(of('flow', 'the direction'))} with the direction. Diffusion gets ${percent(of('diffusion', 'the plan'))}, and at best ${percent(of('diffusion', 'the noise'))} with the noise.`,
-    strips({ caption: 'Full trays set, by what the network names', of: 'network', rows: rows.map((r) => ({ name: `${NAMES[r.method]}, ${r.names}, ${r.steps} steps`, bar: r.bar, strong: r.names === 'the plan' })) }), soft('Three networks each, with the same rows and the same length of training.'));
+    strips({ caption: 'Full trays set, by what the network names', of: 'network', rows: rows.map((r) => ({ name: `${NAMES[r.method]}, ${r.names}, ${r.steps} steps`, bar: r.bar, strong: r.names === 'the plan' })) }), soft('One network for each row, with the same demonstrations and the same length of training.'));
 }
 
 /** The task that this kind of policy is usually measured on, with the published figures beside it and what each one had to work with. */

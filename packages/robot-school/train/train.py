@@ -179,9 +179,9 @@ def main():
     a = ask.parse_args()
     torch.set_num_threads(a.threads)
     head, seen, plans, kinds = read_rows(a.rows)
-    began = time.time()
+    began = time.process_time()
     net = train(seen, plans, a.method, a.seed, a.steps, None if a.plain_draw else kinds, a.hidden, early=a.early, batch=a.batch, rate=a.rate, muon=a.muon, near=a.near)
-    trained = {'rows': head['name'], 'demos': head['demos'], 'seed': a.seed, 'steps': a.steps, 'minutes': round((time.time() - began) / 60, 2), 'machine': a.machine}
+    trained = {'rows': head['name'], 'demos': head['demos'], 'seed': a.seed, 'steps': a.steps, 'minutes': round((time.process_time() - began) / 60, 2), 'machine': a.machine}
     save(a.out, net, a.method, trained)
     if a.full:
         save(a.full, net, a.method, trained, full=True)

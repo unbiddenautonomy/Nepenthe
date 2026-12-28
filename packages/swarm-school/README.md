@@ -68,7 +68,7 @@ The Board is 720 runs: 36 lines of 20 seeds. They are recorded by the twin with 
 
 Run it here makes one of the same runs on the visitor's device. On the twin it ends where the record did, to the bit. A real GPU may round a number another way, and the page says so.
 
-The field belongs to one creature: the champion, or the one that is followed. It walks on without an end, and it is drawn between two ticks of the world, so that it glides on a fast screen. The swarm runs its eight-second test in a strip of its own under the field, from the start line, on the same scale as the chart of how far they got. On the GPU the strip is drawn from the GPU's own memory.
+The field belongs to one creature: the champion, or the one that is followed. It walks on without an end, and it is drawn between two ticks of the world, so that it glides on a fast screen. The swarm runs its eight-second test in a strip of its own under the field, from the start line, on the same scale as the chart of how far they got. On the GPU the strip is drawn from the GPU's own memory. On the processor it shows 128 creatures of the swarm, because the browser's own pen draws them line by line. Neither is drawn while it is scrolled out of sight.
 
 Day, night and the accent are kept in the browser under the names that the site uses, so a choice made there counts here at once. The lamps on the wall stand at every five body lengths, and light up when the creature that is drawn in full gets there.
 

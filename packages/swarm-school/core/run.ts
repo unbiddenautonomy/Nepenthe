@@ -1,8 +1,9 @@
 /** One training run, against either engine. The recorder, the tests, the tools and the page all call this. */
-import type { Engine, Setup } from './engine.ts';
+import { worldIn, type Engine, type Setup } from './engine.ts';
+import { passes, type Exam } from './exam.ts';
 import { noMemory, weighPairs } from './learners.ts';
 import { SPEC } from './spec.ts';
-import { worldAt, type Laid } from './world.ts';
+import { worldAt, type Laid, type World } from './world.ts';
 
 /** What one generation came to. Generations count from 1. */
 export interface Generation {
@@ -12,6 +13,8 @@ export interface Generation {
   median: number; best: number;
   /** The share of the swarm that walked. */
   walking: number;
+  /** What the middle brain came to in the exam once this generation had moved it, if anybody held one. */
+  exam?: Exam;
 }
 
 export function sumUp(scores: Float32Array, generation: number, champion: number): Generation {
@@ -26,8 +29,10 @@ export const keepsCheckpoint = (g: number): boolean => g % 8 === 0 || g === 1 ||
 
 export interface Options {
   generations: number;
-  /** Stop at the first generation where half the swarm walks. */
-  untilHalfWalks?: boolean;
+  /** Holds the exam for the champion after each generation. */
+  examine?: (brain: Float32Array, world: World) => Exam;
+  /** Stop at the first generation that leaves a good walker. */
+  untilPassed?: boolean;
   /** Steps to a call. The twin has no need of it, and a GPU must never be given a whole episode at once. */
   slice?: number;
   /** Goes on from another run's middle brain. The first generation is the one after `generation`, so its noise is new. */
@@ -42,12 +47,12 @@ export interface Options {
 }
 export interface Result {
   generations: Generation[];
-  /** The first generation where half the swarm walked, or null. */
+  /** The first generation that left a good walker, or null. */
   reached: number | null;
   middle: Float32Array;
 }
 
-export async function train(engine: Engine, setup: Setup, { generations, untilHalfWalks, slice = SPEC.world.episode, from, changes = [], each, checkpoint, keeps = keepsCheckpoint }: Options): Promise<Result> {
+export async function train(engine: Engine, setup: Setup, { generations, examine, untilPassed, slice = SPEC.world.episode, from, changes = [], each, checkpoint, keeps = keepsCheckpoint }: Options): Promise<Result> {
   const memory = noMemory(), done: Generation[] = [];
   let reached: number | null = null;
   await engine.setup(setup);
@@ -61,9 +66,9 @@ export async function train(engine: Engine, setup: Setup, { generations, untilHa
     engine.update(weights);
     const now = sumUp(scores, g, setup.method === 'random' ? memory.best : scores[0]!);
     done.push(now);
-    if (reached === null && now.walking >= 0.5) reached = g;
+    if (examine) { now.exam = examine(await engine.middle(), world ?? worldIn(setup)); if (reached === null && passes(now.exam)) reached = g; }
     if (checkpoint && keeps(g)) checkpoint(g, await engine.middle());
-    if (each?.(now) === false || (untilHalfWalks && reached !== null)) break;
+    if (each?.(now) === false || (untilPassed && reached !== null)) break;
   }
   return { generations: done, reached, middle: await engine.middle() };
 }

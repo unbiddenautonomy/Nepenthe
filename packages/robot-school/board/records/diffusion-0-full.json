@@ -1,0 +1,81 @@
+{
+ "v": 1,
+ "spec": "f517c1e9",
+ "name": "diffusion-0-full",
+ "method": "diffusion",
+ "seed": 0,
+ "taught": "the lesson",
+ "rule": "diffusion-plan",
+ "weights": "c0f7fccc",
+ "trained": {
+  "rows": "09d1e8b4",
+  "demos": {
+   "planner": 11065,
+   "human": 0
+  },
+  "seed": 0,
+  "steps": 120000,
+  "minutes": 50.18,
+  "machine": "x86_64"
+ },
+ "commit": "0f8fa0a",
+ "recorded": "2026-12-28",
+ "scores": [
+  {
+   "set": "checking",
+   "lesson": "A",
+   "steps": 4,
+   "carries": 1,
+   "shove": 0,
+   "success": 1,
+   "tipped": 0,
+   "placement": 0.9859,
+   "ends": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+   "moves": "AC8ANQApAB4AMgAgADUALAAfACEAMwAlAB8AMAAsADMAOgAwACsALAAvAB4ALQAtACoANAAqAD4AKQA1AC8ALwAqADwAKAA0ADEANwAoADEAQgA2ADUANAAtADAAKAA1ACcALAApACoAKgAoADQAJQA3ACoANAA2ACIAMQAkAB8AMAAuACcAJQA1ACcAMwAeACMAJwAnACIARAAqACgAJAApAC0AJwAvACAANAAwACQAJQAuACwAMAA0ADQAMAAhACgAJwAzACc",
+   "placed": "_f38_fz6_fz39f739P75_P76_Pz7-vz5-v37_P77_Pv7_Pz8_v3-_f38_Pz9_fr9_vz7_vz8-vr8_vz8-fz7-_z8-_X8_f74-fv7-P39-vz6-vz8-v78_fn--vr_-v74-_v9-g",
+   "fingerprint": "ea661e72"
+  },
+  {
+   "set": "checking",
+   "lesson": "B",
+   "steps": 4,
+   "carries": 1,
+   "shove": 0,
+   "success": 1,
+   "tipped": 0,
+   "placement": 0.9791,
+   "ends": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+   "moves": "ADIAOgA3AD4AOQBdACoAKwA1ACYAJgAlACoALQAuAH4AKwAlAIEAPAA4ADAAYAA3AEQARAA_ADUAPABqADAAMgArADcAJwAcADQAQgAyAFIAJgBSAGYAIwAxACMAMQA-AEQAYAAwACsAJwA6AB0ANgApACcAOgBnAC8APgBDADoAfAA6AC4AYgArAEwASABJADIAMAAgAGIAKAA9ADgASQAqAE4ALgAsACkAPAAqACcAPgBZACwALQBRAE0AJQAjAFsAKgBpAD8",
+   "placed": "_vj7-_769fn9_PX4_fv--vj19Pn--f369_z6_fj7-vv6-_36-_j5-Pn3-vj6-_z5-vf7_Pz29fX4-Pn4_vn7-Pz8-vf5_fz6-_r49Pf2_Pn-9fj7-_r6_fv6-fn4-vn4-_32-w",
+   "fingerprint": "d6b3d804"
+  },
+  {
+   "set": "checking",
+   "lesson": "C",
+   "steps": 4,
+   "carries": 1,
+   "shove": 0,
+   "success": 0.88,
+   "tipped": 0,
+   "placement": 0.92288,
+   "ends": "AQEBAAEBAQEBAQEAAQEBAQEAAQEBAQEBAQEBAAABAQEBAQEBAQABAQEBAQEBAQEBAQEBAQEAAQEBAQEBAQEBAQEAAAEBAQEBAQABAQEBAQEBAQEAAQEBAQEBAQEAAQEBAQEBAQ",
+   "moves": "APgAlADZASwAbQCvAJYAmgD8AK4AdgEsAJ0AjwCdAQUAcwEsAMAAYACqAGsAfwBNAJ8AeQC4ASwBLACyAJIAfAB2ASMAiwBxAGQBLABgAG0AWQDXAGUA1ACpAFsA5gC6AHoAwQB5AMcAmwEsAHcAfgB3AM0AZADPARMAcACTAHkAjQEsASwA5wBlAK4AigC5AGgBLABMAH0AXgDEAIUAnwCOAQkAWwEsALcAwQB6ANMAvwCTAHkAmAEsAIIA9wCiAIwAcQDRALY",
+   "placed": "8e77f_X79fb29ffu-fn4-vF9-PD79vr09_f4ftn39vn49fjy9Ibx9_L89Pb79vj39_v6-PnY9_X49Pr68vP38fdBgfn39vn4-H3r9PP4-fj69vGQ-fj29_j1-vXB-fn5-PX29g",
+   "fingerprint": "a4c2d768"
+  },
+  {
+   "set": "checking",
+   "lesson": "D",
+   "steps": 4,
+   "carries": 1,
+   "shove": 0,
+   "success": 0.77,
+   "tipped": 0.1,
+   "placement": 0.86412,
+   "ends": "AQEBAAEBAQECAQECAAEBAQABAQABAQEBAQEBAQEBAQIBAQEBAAEBAAIAAgEBAAEBAQIBAQIBAQEBAQEBAQEBAAEBAQEBAQEBAgABAQEBAQEBAAEBAQEBAgEBAQECAAEBAQEAAQ",
+   "moves": "AGkAnwB3ASwApACwASEAWAA1AHUApwANASwAswDPAKYBLACZAJsBLAEhAIkAcQCAAHYAowCpAMwAbQBoAKIAywDmAGYA4wDpASwAygCHASwAIAEsAJwAtwCzASwAcgCDAJoACABtANAAPACdAIEAugBsAGkAbQB7AIsAygCUASwArQB9AScBAACWAHsBKgB4AH0BLACeAIYBKQCAAHEAigDzASwAsACyAG0ApADrAF4AZgB0AHEAnQDBASwAzQC3AMsAbAEsAH8",
+   "placed": "9vr3tPn29vEg-PsSfPj29_f4-9n39vT0-Pr39e_19L748_f34vr28CPaqPv21vP09wD2-AD2-PTt-Pb1-fn6fvbz8_v5-Pbzfoj49fns8PP0mPj5-fb6WvX49vkpkPr79fKJ-w",
+   "fingerprint": "4e411db5"
+  }
+ ]
+}

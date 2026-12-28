@@ -58,7 +58,7 @@ test('a refused key says what is wrong with it, and never repeats it', async () 
 test('a deploy never replaces a Worker or uses a store that this repository did not make', async () => {
   const env = { CLOUDFLARE_ACCOUNT_ID: 'x', CLOUDFLARE_API_TOKEN: 'y' };
   const has = (workers: Record<string, unknown[]>, stores: string[] = []) => (async (url: string) => {
-    const path = new URL(url).pathname.split('/accounts/x')[1], name = path.split('/')[3];
+    const path = new URL(url).pathname.replace(/^.*?\/accounts\/x/, ''), name = path.split('/')[3] ?? '';
     if (path.startsWith('/storage')) return Response.json({ result: stores.map((title) => ({ title })) });
     if (path.startsWith('/d1')) return Response.json({ result: stores.map((name) => ({ name })) });
     if (path.endsWith('/settings')) return name in workers ? Response.json({ result: { bindings: workers[name] } }) : Response.json({ result: null }, { status: 404 });

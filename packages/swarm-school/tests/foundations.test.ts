@@ -108,7 +108,7 @@ test('a thousand random bodies, each with an 8-bit brain, survive a link and bac
     const body = randomBody(i), frame = frameOf(body), kind = i % 2 ? 'network' : 'one-layer', size = brainSize(kind, frame), brain = Float32Array.from({ length: size }, (_, j) => (j < size - sensesOf(frame) ? noise(i, 1, 1, j) : 0.01 + Math.abs(noise(i, 1, 1, j))));
     const shared = { floor: floors[i % floors.length]!, points: body.points, springs: body.springs, brain: i % 5 ? { kind, ...packBrain(brain, frame) } as const : null }, link = writeLink(shared), read = readLink(link);
     assert.ok(read.ok, read.ok ? '' : read.says);
-    assert.deepEqual(read.shared, { ...shared, limits: FREE, pull: null }); assert.equal(Buffer.from(link.slice(3), 'base64url')[0], LINK_VERSION, 'a free creature gets the shorter link');
+    assert.deepEqual(read.shared, { ...shared, limits: FREE, pull: null, eats: false }); assert.equal(Buffer.from(link.slice(3), 'base64url')[0], LINK_VERSION, 'a free creature gets the shorter link');
     longest = Math.max(longest, link.length);
     if (read.shared.brain) { const back = unpackBrain(read.shared.brain), weights = weightsIn(kind, frame); brain.forEach((n, j) => near(back[j]!, n, j < weights ? read.shared.brain!.scale * 0.5001 : 0, 'a brain number')); }
   }
@@ -123,7 +123,7 @@ test('a link carries every world that the bars can make, and each muscle as it i
   for (; at < 7 * 5 * 2 * 5 * 3 * 4 * 2; at += 11) {
     const body = randomBody(at), limits = { weight: pick(STOPS.weight, 1), energy: pick(STOPS.energy, 7), fragility: pick(STOPS.fragility, 35), air: pick(STOPS.air, 70), joints: pick(STOPS.joints, 350), grip: pick(STOPS.grip, 1050), shoves: pick([false, true], 4200) }, { muscles } = frameOf(body), pull = at % 3 ? Float32Array.from({ length: muscles }, (_, m) => [STRENGTH.whole, STRENGTH.weak, STRENGTH.slack][(m + at) % 3]!) : null;
     const shared = { floor: { kind: 'ice' }, points: body.points, springs: body.springs, brain: null, limits, pull } as const, read = readLink(writeLink(shared));
-    assert.ok(read.ok, read.ok ? '' : read.says); assert.deepEqual(read.shared, { ...shared, pull: pull?.some((n) => n !== 1) ? pull : null });
+    assert.ok(read.ok, read.ok ? '' : read.says); assert.deepEqual(read.shared, { ...shared, pull: pull?.some((n) => n !== 1) ? pull : null, eats: false });
   }
   assert.throws(() => writeLink({ floor: { kind: 'flat' }, points: square.points, springs: square.springs, brain: null, limits: { ...FREE, weight: 5 } }));
 });

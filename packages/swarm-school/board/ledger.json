@@ -7,11 +7,11 @@
     "core_hours": 9.8
   },
   "food": {
-    "runs": 0,
-    "core_hours": 0
+    "runs": 120,
+    "core_hours": 2.4
   },
   "recording_minutes": 1745,
-  "github_minutes": 657,
+  "github_minutes": 743,
   "gpu_hours": 0,
   "dollars": 0,
   "days": 2

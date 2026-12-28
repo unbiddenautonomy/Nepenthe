@@ -47,7 +47,7 @@ function openLedger(into: HTMLElement, { ledger, board }: File): void {
   const hours = (m: number) => (m < 90 ? `${count(m)} minutes` : `${(m / 60).toFixed(1)} hours`);
   into.replaceChildren(facts(
     ['Money', '$0. No account, no key and nothing rented'], ['GPU hours', String(ledger.gpu)],
-    ['Training', `${hours(ledger.training)} of one processor core, for every network on the Board`],
+    ['Training', `${hours(ledger.training)}, added up over every network on the Board. A few trained at a time, on four processor cores`],
     ['Recording the Board', `${hours(ledger.recording)} of one processor core`],
     ['A person\'s time', ledger.person ? `${hours(ledger.person)} of demonstrations recorded by hand` : 'None yet. Every demonstration so far is the planner\'s'],
     ['Here, now', 'The network runs in this tab. Nothing leaves your device']), el('p', { className: 'soft' }, `Read from the records of ${board.recorded}, and not typed by anybody.`));

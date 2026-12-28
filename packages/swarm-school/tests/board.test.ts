@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { COURSE_GROUPS, courseGroup, examinesOf } from '../board/course.ts';
+import { COURSE_GROUPS, courseGroup, examinesOf, type CourseRecord } from '../board/course.ts';
 import { FOOD_GROUPS, foodGroup, type FoodRecord } from '../board/food.ts';
 import { BOARD, groupId, GROUPS, SEEDS, type BoardRecord } from '../board/plan.ts';
 import type { Middle, Results } from '../board/results.ts';
@@ -67,10 +67,10 @@ test('a verdict follows from the intervals alone', () => {
 });
 
 test('the page\'s numbers come from the records that are stored beside it, all of this world', () => {
-  const folder = new URL('../board/records/', import.meta.url), all = <T>(at: URL) => readdirSync(at).filter((f) => f.endsWith('.jsonl')).flatMap((f) => readFileSync(new URL(f, at), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as T)), records = all<BoardRecord>(folder), fed = all<FoodRecord>(new URL('../board/food/', import.meta.url));
+  const folder = new URL('../board/records/', import.meta.url), all = <T>(at: URL) => readdirSync(at).filter((f) => f.endsWith('.jsonl')).flatMap((f) => readFileSync(new URL(f, at), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as T)), records = all<BoardRecord>(folder), fed = all<FoodRecord>(new URL('../board/food/', import.meta.url)), sent = all<CourseRecord>(new URL('../board/course/', import.meta.url));
   assert.equal(results.spec, fingerprint(specText()), 'the world has changed. Record the Board again');
   assert.equal(records.length, GROUPS.length * SEEDS.length); assert.ok(records.every((r) => r.spec === results.spec)); assert.equal(new Set(records.map((r) => `${r.group} ${r.seed}`)).size, records.length);
-  assert.equal(results.from, fingerprint([...records, ...fed].map((r) => r.hash).join(' ')), 'run npm run board-results');
+  assert.equal(results.from, fingerprint([...records, ...fed, ...sent].map((r) => r.hash).join(' ')), 'run npm run board-results');
   for (const { id } of house) assert.deepEqual(results.learning[id]!.reached, SEEDS.map((s) => records.find((r) => r.group === groupId(id) && r.seed === s)!.reached));
 });
 

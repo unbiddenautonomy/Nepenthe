@@ -489,7 +489,8 @@ let ready = false; const waiting: ToProject[] = [];
 const signals = joined((message) => {
   if (message.type === 'hello') { calm = message.reducedMotion; wear(message.theme); } else if (ready) obey(message); else waiting.push(message);
 });
-narrow.addEventListener('change', () => { ink = readInk(narrow.matches); fit(); });
+// A wide screen shows graphs that a narrow one hid, and a hidden graph is not drawn.
+narrow.addEventListener('change', () => { ink = readInk(narrow.matches); fit(); redraw(); });
 new ResizeObserver(fit).observe(field);
 const sight = new Set<Element>(), eye = new IntersectionObserver((all) => { for (const { target, isIntersecting } of all) if (isIntersecting) sight.add(target); else sight.delete(target); const was = seen; seen = sight.size > 0; if (seen && !was) fit(); }); eye.observe(field); eye.observe(strip);
 greet();

@@ -2,7 +2,7 @@
 import { firstBrain, weightsIn } from '../core/brain.ts';
 import { frameOf, type Frame, type Problem } from '../core/body.ts';
 import { worldIn, type Setup, type Swarm } from '../core/engine.ts';
-import { courseOf } from '../core/food.ts';
+import { courseOf, ownOf } from '../core/food.ts';
 import { freshAdam, moveMiddle, perturbPair, rescale, spreadOf, type Adam } from '../core/learners.ts';
 import { f32 } from '../core/maths.ts';
 import { pairKey } from '../core/rng.ts';
@@ -71,7 +71,7 @@ export class CpuEngine implements Swarm {
   update(pairWeights: Float32Array): void {
     const { method } = this.#setup; moveMiddle(method, this.#middle, weightsIn(this.#setup.brain, this.#frame), this.brains, pairWeights, this.#adam);
     // Blind guessing keeps a brain because of how it walked, and with another scale it would walk another way.
-    if (method !== 'random') rescale(this.#middle, this.felt, this.#generation);
+    if (method !== 'random') rescale(this.#middle, this.felt, this.#generation, ownOf(this.#frame));
   }
   async middle(): Promise<Float32Array> { return this.#middle.slice(); }
   setMiddle(brain: Float32Array): void { this.#middle = brain.slice(); this.#adam = freshAdam(brain.length); }

@@ -47,6 +47,9 @@ export const GRAPH_NAMES: Readonly<Record<string, string>> = { exam: 'Exam', dis
 /** The dashed line stands at a round number with some room above it. */
 const mark = (top: number): number => [0.2, 0.5, 1, 2, 5, 10, 20, 50].findLast((n) => n <= 0.8 * top) ?? 0.1;
 
+/** A sentence that goes on from another one's beginning. */
+const start = (sentence: string) => sentence[0]!.toLowerCase() + sentence.slice(1);
+
 export class GaitPanel {
   #walks = new Map<number, Walked>(); #frame: Frame | null = null; #says: HTMLElement; #facts: HTMLElement[]; #falls: SVGSVGElement; #cursor = svg('path', { class: 'now' }); #bars: SVGPathElement[] = []; #shown: Gait | null = null; #graphs: { svg: SVGSVGElement; value: HTMLElement }[]; #title: HTMLElement;
 
@@ -77,7 +80,7 @@ export class GaitPanel {
     if (!at) return;
     const [generation, walked] = at, { gait } = walked; this.at = { generation, gait };
     if (gait !== this.#shown) {
-      this.#shown = gait; this.#title.textContent = `The Gait of generation ${generation}`; this.#says.textContent = sentenceOf(gait, walked.world.limits);
+      this.#shown = gait; this.#title.textContent = `The Gait of generation ${generation}`; this.#says.textContent = this.#frame!.eats ? `With its food ahead, ${start(sentenceOf(gait, walked.world.limits))}` : sentenceOf(gait, walked.world.limits);
       [figures(gait.froude), gait.cost === null ? '–' : figures(gait.cost), figures(gait.jolt)].forEach((v, i) => { this.#facts[i]!.textContent = v; });
       this.#facts[3]!.textContent = `${figures(pushOf(this.#frame!, walked.world))}×`; this.#facts[4]!.textContent = '–'; this.#shake(walked); this.#rows(gait.falls.map((f) => f.subarray(Math.max(0, gait.steps - seen), Math.max(seen, gait.steps))));
     }

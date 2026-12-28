@@ -14,7 +14,7 @@ Thousands of point-and-spring creatures learn to walk on the visitor's own GPU. 
 | `zoo` | The six house creatures, their trained champions and their recorded lessons. The dog, the camel and the kangaroo have bones, joints and a muscle on each side of a leg, and the stool, the tent and the worm are muscle all through. `settled.json` holds the weight that suits each one. `drawn` in `house.ts` keeps the first six drawings, which the Board's runs were made with, and the first dog is still the body every speed is measured on |
 | `public` | `setting.json`, which is served beside the page |
 | `tests` | Node's test runner. `npm test` |
-| `scripts` | `check-rules.ts` stops a clock, unseeded random numbers, or a maths function that devices round differently from entering a run. `check-budgets.ts` stops a page over 75 KB, and a fast engine, a zoo, a Board or a drawing sheet over its own mark. `lanes.ts` compiles the fast engine, and a test fails when the program and its source no longer match |
+| `scripts` | `check-rules.ts` stops a clock, unseeded random numbers, or a maths function that devices round differently from entering a run. `check-budgets.ts` stops a page over 82 KB, and a fast engine, a zoo, a Board or a drawing sheet over its own mark. `lanes.ts` compiles the fast engine, and a test fails when the program and its source no longer match |
 
 ```sh
 npm run dev -w @nepenthe/swarm-school     # the room, at /play/swarm-school/

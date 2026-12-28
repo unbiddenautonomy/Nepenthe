@@ -91,6 +91,8 @@ test('the scale of the senses follows what the champion felt, and every sense is
   near(second[1]!, 2, 1e-6, 'middle'); near(1 / second[2]! ** 2, (3.5 + 4) / 2 - 1, 1e-5, 'variance'); near(later[1]!, 2.8, 1e-6, 'middle'); near(1 / later[2]! ** 2, 0.9 * 3.5 + 0.4 - 0.04, 1e-5, 'variance');
   // A sense that never moves is not blown up without end, and a champion that felt nothing changes nothing.
   const flat = Float32Array.of(0, 1); rescale(flat, feel([5, 5]), 1); near(flat[1]!, 1 / Math.sqrt(SPEC.learner.senses.least), 1e-3, 'the most'); const was = brain.slice(); rescale(brain, new Float32Array(4), 3); assert.deepEqual(brain, was);
+  // The last of two senses that comes on a scale of its own keeps it, and the other one does not notice.
+  const two = Float32Array.of(9, 0, 0, 1, 1), sums2 = Float32Array.of(12, 50, 12, 50, 4, 0); rescale(two, sums2, 1, 1); assert.deepEqual([...two], [9, 3, 0, Math.fround(1 / Math.sqrt(3.5)), 1]);
   // On a real walk: the walker's own numbers, after one generation, are on a scale of 0 and 1.
   const s = setup({ brain: 'network', method: 'ars' }), frame = frameOf(triangle), engine = new CpuEngine(); await engine.setup(s); engine.setMiddle(firstBrain('network', frame, 5, 1)); engine.perturb(1); engine.reset(); engine.step(SPEC.world.episode); engine.update(new Float32Array(8));
   const scaled = await engine.middle(), weights = weightsIn('network', frame), seen = new Float32Array(feltSize(frame)), state = new Float32Array(stateSize(frame, 1)); assert.ok(scaled.subarray(weights).some((n) => n !== 0 && n !== 1));

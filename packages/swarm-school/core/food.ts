@@ -28,6 +28,13 @@ export const FOOD = {
   exam: { steps: 12_000, share: 0.5 },
 } as const;
 
+/**
+ * The senses that keep a scale of their own. How full a store is and where food lies are between -1 and 1 already. On
+ * the scale of what a champion has felt so far, a store that was full all through practice is a sense that never moved,
+ * and the first hungry creature would feel it blown up a hundred times.
+ */
+export const ownOf = ({ eats }: Pick<Frame, 'eats'>): number => (eats ? FOOD.senses : 0);
+
 /** The spec with all of this added, for the fingerprint of a record of creatures that eat. */
 export const foodText = (): string => specText() + JSON.stringify(FOOD);
 

@@ -13,7 +13,7 @@ export interface Racer {
   body: Body; kind: BrainKind; brain: Float32Array;
   /** What it lives under. The exploit gallery uses other rules than the room's, and bodies that break the drawing rules. */
   rules?: Rules; allowed?: readonly Problem[];
-  /** Whether its brain has the two senses of a creature that eats. There is no food in a race, so they tell it nothing. */
+  /** Whether its brain has the two senses of a creature that eats. In a race its food lies ahead, out of its reach. */
   eats?: boolean;
 }
 export interface Lane { frame: Frame; state: Float32Array }

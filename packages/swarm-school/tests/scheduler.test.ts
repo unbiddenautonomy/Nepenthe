@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Body } from '../core/body.ts';
+import { frameOf, type Body } from '../core/body.ts';
+import { brainSize, sensesOf } from '../core/brain.ts';
 import type { Setup, Swarm, Work } from '../core/engine.ts';
+import { FOOD } from '../core/food.ts';
 import { groundOf } from '../core/ground.ts';
+import { train } from '../core/run.ts';
 import { SPEC } from '../core/spec.ts';
 import { FREE } from '../core/world.ts';
 import { BUDGET } from '../gpu/budget.ts';
@@ -205,4 +208,12 @@ test('the newest champion takes the exam whenever the examiner is free, or every
     assert.deepEqual(asked, thorough ? [1, 2, 3, 4, 5] : [1, 5]); for (const done of waiting.splice(0)) done(); await settle(); await settle();
     assert.deepEqual(lesson.curve.flatMap((g) => (g.exam ? [g.generation] : [])), asked); assert.ok(lesson.curve.every((g) => !g.exam || g.exam.lengths === g.generation)); assert.equal(waiting.length, 0); lesson.dispose();
   }
+});
+
+test('runs with food grow longer when practice is over, and the replay goes along', async () => {
+  const bench = new Bench(1e-5), eats = setup({ eats: true, limits: { ...FREE, weight: 12 } }), { practice, lesson: life } = FOOD, frame = frameOf(body, [], true), middle = Float32Array.from({ length: brainSize('one-layer', frame) }, (_, i) => (i < brainSize('one-layer', frame) - sensesOf(frame) ? 0.1 : 1)), from = { generation: practice.generations - 1, middle };
+  const curve = Array.from({ length: from.generation }, (_, i) => ({ generation: i + 1, champion: 0, median: 0, best: 0, walking: 0 })), lesson = new Lesson(async () => bench.pair(), eats, { from: { curve, middle } }); await lesson.start(); const lengths = new Map<number, number>(), proven = new Set<number>();
+  for (let f = 1; f < 4000 && !proven.has(practice.generations + 1); f++) { await bench.frame(lesson, (f * 1000) / 60); const { showing } = lesson; if (showing) lengths.set(showing.generation, showing.long); if (lesson.proven) { assert.ok(lesson.proven.same); if (!proven.has(practice.generations)) lesson.show(practice.generations + 1); proven.add(lesson.proven.generation); } }
+  assert.equal(lengths.get(practice.generations), practice.steps); assert.equal(lengths.get(practice.generations + 1), life.steps); assert.ok(proven.has(practice.generations) && proven.has(practice.generations + 1));
+  const theirs = await train(new CpuEngine({ lanes }), eats, { generations: from.generation + 3, from }); assert.deepEqual(lesson.curve.slice(from.generation, from.generation + 3).map((g) => g.median), theirs.generations.map((g) => g.median)); lesson.dispose();
 });

@@ -121,12 +121,12 @@ export function moveMiddle(method: Method, middle: Float32Array, moved: number, 
  * Moves the scale of a middle brain's senses toward what its champion felt on the walk that is over. `felt` holds, for
  * each sense, the sum of its distances from the brain's middle for it and the sum of their squares, and then the ticks.
  * Everything it needs to go on is in the brain itself, so a run can be taken up again from any middle brain. The scale
- * of a brain that never walked stays as it is.
+ * of a brain that never walked stays as it is. The last `own` senses come on a scale of their own, and keep it.
  */
-export function rescale(middle: Float32Array, felt: Float32Array, generation: number): void {
+export function rescale(middle: Float32Array, felt: Float32Array, generation: number, own = 0): void {
   const senses = (felt.length >> 1) - 1, ticks = felt[2 * senses]!, newest = UPDATE.newest(generation), older = f32(1 - newest);
   if (ticks === 0) return;
-  for (let k = 0, at = middle.length - 2 * senses; k < senses; k++) {
+  for (let k = 0, at = middle.length - 2 * senses; k < senses - own; k++) {
     const shift = f32(newest * f32(felt[2 * k]! / ticks)), per = middle[at + senses + k]!, was = f32(1 / f32(per * per));
     const square = f32(f32(older * was) + f32(newest * f32(felt[2 * k + 1]! / ticks))), left = f32(square - f32(shift * shift));
     middle[at + k] = middle[at + k]! + shift; middle[at + senses + k] = f32(1 / f32(Math.sqrt(left > UPDATE.least ? left : UPDATE.least)));

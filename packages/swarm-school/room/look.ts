@@ -35,6 +35,8 @@ export const SIZE = {
   bay: 5,
   /** The swarm's strip: where it begins and how much it shows, in body lengths, how far up it the floor lies, and the room that a creature needs over its floor. The chart of how far they got has the same scale. */
   strip: { from: -2, wide: 24, floorAt: 0.14, room: 1.2 },
+  /** Where it begins for creatures that eat, which also walk back. */
+  grazes: -8,
   /** The distance chart: body lengths from, to, and to a bar. */
   bar: { from: -2, to: 22, step: 0.75 },
   /** The same for creatures that eat, whose hunger counts against them. */

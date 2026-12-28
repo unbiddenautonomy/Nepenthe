@@ -2,7 +2,7 @@
 import { brainSize, metronome, weightsIn } from '../core/brain.ts';
 import { frameOf, type Frame } from '../core/body.ts';
 import { worldIn, type Setup, type Swarm } from '../core/engine.ts';
-import { courseOf, mealsOf } from '../core/food.ts';
+import { courseOf, mealsOf, ownOf } from '../core/food.ts';
 import { slideOf, type Ground } from '../core/ground.ts';
 import { f32 } from '../core/maths.ts';
 import { spreadOf, UPDATE, warmUp } from '../core/learners.ts';
@@ -61,12 +61,12 @@ export class GpuEngine implements Swarm {
     this.#setup = s; this.setWorld(worldIn(s));
     const { STORAGE, UNIFORM, COPY_DST, COPY_SRC } = GPUBufferUsage;
     const make = (label: string, bytes: number, usage: number) => { this.#buffers[label] = this.device.createBuffer({ label, size: Math.max(16, bytes), usage: usage | COPY_DST | COPY_SRC }); };
-    make('shape', 48, UNIFORM); make('body', this.#bodyData().byteLength, UNIFORM); make('call', 16, UNIFORM); make('noise', 16, UNIFORM); make('change', 32, UNIFORM); make('limits', LIMITS, UNIFORM);
+    make('shape', 64, UNIFORM); make('body', this.#bodyData().byteLength, UNIFORM); make('call', 16, UNIFORM); make('noise', 16, UNIFORM); make('change', 32, UNIFORM); make('limits', LIMITS, UNIFORM);
     make('ground', 4 * (4 * SPEC.floor.cells + SPEC.floor.cells), STORAGE); make('brains', 4 * s.n * size, STORAGE); make('state', 16 * s.n * fours, STORAGE); make('scores', 4 * s.n, STORAGE);
     make('middle', 4 * size, STORAGE); make('memory', 8 * size, STORAGE); make('weights', 2 * s.n, STORAGE); make('felt', 4 * feltSize(frame), STORAGE);
-    const shape = new DataView(new ArrayBuffer(48));
+    const shape = new DataView(new ArrayBuffer(64));
     [s.n, frame.points, frame.springs, frame.muscles, frame.inputs, size, fours, s.brain === 'one-layer' ? 0 : 1].forEach((n, i) => shape.setUint32(i * 4, n, true));
-    shape.setFloat32(32, frame.length, true); shape.setFloat32(36, frame.startX, true); shape.setUint32(40, s.seed, true); shape.setUint32(44, weightsIn(s.brain, frame), true);
+    shape.setFloat32(32, frame.length, true); shape.setFloat32(36, frame.startX, true); shape.setUint32(40, s.seed, true); shape.setUint32(44, weightsIn(s.brain, frame), true); shape.setUint32(48, ownOf(frame), true);
     this.#write('shape', shape.buffer);
     const walk = ['shape', 'body', 'call', 'ground', 'brains', 'state', 'scores', 'felt'], bind = (program: Program, names: string[]) => this.device.createBindGroup({ label: program, layout: this.#pipelines[program].getBindGroupLayout(0), entries: names.map((name, binding) => ({ binding, resource: { buffer: this.#buffers[name]! } })) });
     this.#binds = {

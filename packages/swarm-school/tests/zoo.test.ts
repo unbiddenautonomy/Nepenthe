@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { frameOf, problemsWith } from '../core/body.ts';
 import { EXAM, passes } from '../core/exam.ts';
+import { FOOD } from '../core/food.ts';
 import { groundOf } from '../core/ground.ts';
 import { readLink } from '../core/link.ts';
 import { Race } from '../core/race.ts';
@@ -26,7 +27,7 @@ class Quick extends CpuEngine { override step(steps: number): void { super.step(
 const settle = () => new Promise((go) => setImmediate(go));
 /** Frames of the player, until `done`. */
 async function watch(lesson: Recording, done: () => boolean): Promise<void> {
-  for (let f = 1; !done(); f++) { assert.ok(f < 60_000, 'the lesson never got there'); lesson.frame((now += 1000 / 60)); if (lesson.showing?.at === episode) await settle(); }
+  for (let f = 1; !done(); f++) { assert.ok(f < 60_000, 'the lesson never got there'); lesson.frame((now += 1000 / 60)); if (lesson.showing?.at === lesson.showing?.long) await settle(); }
 }
 let now = 0;
 
@@ -72,6 +73,12 @@ test('a lesson with a change in it is played back in both of its worlds, to the 
   lesson.dispose();
 });
 
+test('a lesson with food is played back in practice and in life, each for as long as its runs were', async () => {
+  const lesson = new Recording(new Quick(), stored('hound_food'), house[0]!, flat); await lesson.start(); assert.ok(lesson.eats);
+  for (const [g, long] of [[80, FOOD.practice.steps], [81, FOOD.lesson.steps], [200, FOOD.lesson.steps]] as const) { lesson.show(g); assert.equal(lesson.showing!.long, long); lesson.proven = null; await watch(lesson, () => lesson.proven !== null); assert.deepEqual(lesson.proven, { generation: g, same: true }); }
+  lesson.dispose();
+});
+
 test('every house creature that is met in the room as built passed the learning check there', () => {
   const check = JSON.parse(readFileSync(new URL('../../../tools/swarm/results/learning-check.json', import.meta.url), 'utf8')) as { spec: string; bodies: { body: string; qualifies: boolean }[] };
   assert.equal(check.spec, fingerprint(specText())); for (const { id } of house) if (homeOf(id) === 'free') assert.equal(check.bodies.find((b) => b.body === id)?.qualifies, true, id);
@@ -92,12 +99,12 @@ test('the player goes through a lesson, and then its last generation walks again
   await lesson.start(); lesson.show(44); assert.equal(lesson.over, false);
   await watch(lesson, () => { if (seen.at(-1) !== lesson.showing) seen.push(lesson.showing!); return seen.length === 4; });
   assert.deepEqual(seen.map((s) => s.generation), [46, 60, 60, 60]); assert.ok(lesson.over && lesson.playing);
-  lesson.show(1); assert.deepEqual(lesson.showing, { generation: 1, at: 0 });
+  lesson.show(1); assert.deepEqual(lesson.showing, { generation: 1, at: 0, long: episode });
   // A hidden page and a paused lesson stand still, and another floor starts the generation again.
   await watch(lesson, () => lesson.showing!.at > 100); const { at } = lesson.showing!;
   lesson.hide(true); for (let f = 0; f < 60; f++) lesson.frame((now += 16)); lesson.hide(false); lesson.pause(); for (let f = 0; f < 60; f++) lesson.frame((now += 16));
   assert.equal(lesson.showing!.at, at);
-  lesson.setWorld({ ground: groundOf({ kind: 'ice' }) }); assert.deepEqual(lesson.showing, { generation: 1, at: 0 });
+  lesson.setWorld({ ground: groundOf({ kind: 'ice' }) }); assert.deepEqual(lesson.showing, { generation: 1, at: 0, long: episode });
 });
 
 test('a setting file that is missing, damaged or from another version changes nothing', () => {

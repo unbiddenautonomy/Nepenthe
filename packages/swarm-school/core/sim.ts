@@ -20,7 +20,7 @@ const { dt: DT, push: PUSH, stiffness: STIFF, softening: SOFT, topSpeed: TOP, fe
 /** What a creature lives under beside its floor. The first two are what the exploit gallery switches off, to replay creatures that lived by their absence. */
 export interface Rules {
   drag: number; answer: number; limits?: Limits; pull?: Float32Array | null; shoves?: Shoves | null;
-  /** Where the food of this run falls, for a creature that eats. `blind` hides from it where that is. */
+  /** Where the food of this run falls, for a creature that eats. `blind` hides from it where that is. Without a course it is never hungry, and its food lies ahead, out of its reach: that is how it races, and how its gait is measured. */
   course?: Course | null; blind?: boolean;
 }
 
@@ -85,7 +85,7 @@ export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: 
   const input = new Float32Array(I), middle = new Float32Array(HIDDEN), signals = new Float32Array(M), pull = new Float32Array(M), target = Float32Array.from(REST);
   const strung = Uint8Array.from(MUSCLE.keys()).filter((s) => MUSCLE[s]! >= 0), STRIDE = stride(frame), MARKS = marksAt(frame);
   // Every line that only a limited run needs stands behind LIMITED, so that a free run goes through the sums it always did.
-  const EATS = frame.eats && course !== null, MEALS = mealsOf(frame, limits.weight, course?.practice ?? false), LIMITED = EATS || !isFree(limits), FALL = f32(dt * limits.weight), ENDS = endsOf(frame, limits), { store: STORED, back: BACK } = EATS ? MEALS : ENDS, { foot: FOOT } = ENDS, HUNGRY = EATS || limits.energy !== null, WEAK = f32(STORED * STORE.weak), DRAG = limits.air === FREE.air ? drag : f32(limits.air), RUB = rubOf(frame, limits.joints), slide = slideOf(ground, limits.grip), TOP_Y = Math.max(...frame.y), REACH = strength ? frame.reach.map((r, s) => (MUSCLE[s]! < 0 ? r : f32(r * strength[MUSCLE[s]!]!))) : frame.reach, was = Float32Array.from(REST), meals = new Float32Array(MEAL.all), LARDER = mealsAt(frame);
+  const EATS = frame.eats && course !== null, MEALS = mealsOf(frame, limits.weight, course?.practice ?? false), LIMITED = EATS || !isFree(limits), FALL = f32(dt * limits.weight), ENDS = endsOf(frame, limits), { store: STORED, back: BACK } = EATS ? MEALS : ENDS, { foot: FOOT } = ENDS, HUNGRY = EATS || (limits.energy !== null && !frame.eats), WEAK = f32(STORED * STORE.weak), DRAG = limits.air === FREE.air ? drag : f32(limits.air), RUB = rubOf(frame, limits.joints), slide = slideOf(ground, limits.grip), TOP_Y = Math.max(...frame.y), REACH = strength ? frame.reach.map((r, s) => (MUSCLE[s]! < 0 ? r : f32(r * strength[MUSCLE[s]!]!))) : frame.reach, was = Float32Array.from(REST), meals = new Float32Array(MEAL.all), LARDER = mealsAt(frame);
   let gone = 0;
 
   /** rows x columns of weights at `at`, then one bias a row. Four rows go side by side, which changes the speed and not the sums. */
@@ -133,7 +133,7 @@ export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: 
     let cx = 0, cy = 0;
     for (let p = 0; p < P; p++) { cx = f32(cx + x[p]!); cy = f32(cy + y[p]!); }
     cx = f32(cx / P); cy = f32(cy / P);
-    if (EATS) eat(cx);
+    if (EATS) eat(cx); else if (frame.eats) input.fill(1, I - FOOD.senses);
     const now = ((step / TICK) % BEAT) * METRONOME;
     for (let k = 0; k < METRONOME; k++) input[k] = beat[now + k]!;
     for (let p = 0, k = METRONOME; p < P; p++, k += INPUTS_A_POINT) {

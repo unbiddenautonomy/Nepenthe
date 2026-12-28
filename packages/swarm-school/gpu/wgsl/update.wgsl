@@ -31,12 +31,12 @@ struct Change { method: u32, best: u32, unspread: f32, scale: f32, warm_mean: f3
 }
 
 // Moves the scale of one sense toward what the champion felt. Follows rescale in core/learners.ts. A sense has two
-// numbers, and the thread of the first one writes both.
+// numbers, and the thread of the first one writes both. The last ones may come on a scale of their own, and keep it.
 fn rescale(j: u32) {
   let senses = shape.inputs - METRONOME;
   let k = j - shape.weights;
   let ticks = felt[senses].x;
-  if (k >= senses || ticks == 0f) { return; }
+  if (k >= senses - shape.own || ticks == 0f) { return; }
   let per = middle[j + senses];
   let moved = change.newest * (felt[k].x / ticks);
   let square = (1f - change.newest) * (1f / (per * per)) + change.newest * (felt[k].y / ticks);

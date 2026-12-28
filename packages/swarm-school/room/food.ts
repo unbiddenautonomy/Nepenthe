@@ -14,8 +14,7 @@ export function eaterWords(name: string, id: string): string {
   const known = EATERS[id], tried = known && `${known.good} of ${known.of} swarms of this creature learned to find their food`;
   return !known ? 'Nobody has tried this with a creature like yours.' : known.suits ? `${tried}.` : `The ${name} cannot do this yet: ${tried}.`;
 }
-/** Seconds, in words that a sentence can hold. */
-const { practice, lesson, hunger } = FOOD;
+const { practice, hunger } = FOOD;
 export const isPractice = (eats: boolean, generation: number): boolean => eats && generation <= practice.generations;
 /** What a run counts for, under the chart of the test. */
 export const worthWords = (generation: number): string => (isPractice(true, generation) ? `In practice the way toward food counts, and ${practice.piece} of a body length for each piece.` : `In life the way ahead counts, less up to ${hunger} body lengths a second for an empty store.`);
@@ -38,4 +37,3 @@ export class FoodPanel {
     this.#says.textContent = `${now ? `Until generation ${practice.generations} it practises: its store fills by itself, and there is always food. After that it lives on what it finds.` : `It lives on what it finds. A piece fills half of its store, and being alive empties it. Under a quarter its muscles grow weak.`}${blind ? ' It is blindfolded, so it cannot tell where the food lies.' : ''}`;
   }
 }
-export const LESSON_LENGTH = lesson.generations;

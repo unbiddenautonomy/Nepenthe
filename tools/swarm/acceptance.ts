@@ -2,10 +2,10 @@
  * Opens the built room the way a visitor does, once with a software GPU and once with WebGPU switched off.
  * A third visit draws a creature, races it and opens its link. A fourth finds the learner switched off. The next reads
  * every word on the page by day and by night, in every accent. Two open the Board and make one of its runs, on the twin
- * and on the software GPU. Two change the world while a swarm learns, on both engines. The last one frames the room, as
+ * and on the software GPU. Two change the world while a swarm learns, on both engines, and two have creatures that eat. The last one frames the room, as
  * the site does, and speaks to it.
  *   npm run build -w @nepenthe/swarm-school && npm run acceptance -w @nepenthe/swarm-school
- *   --shots <folder> keeps pictures of what it saw, and --visits gpu,cpu,draw,recorded,look,board,board-gpu,world,world-gpu,site picks what to run
+ *   --shots <folder> keeps pictures of what it saw, and --visits gpu,cpu,draw,recorded,look,board,board-gpu,world,world-gpu,food,food-gpu,site picks what to run
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,6 +15,7 @@ import type { Page } from 'playwright-core';
 import { frameOf } from '../../packages/swarm-school/core/body.ts';
 import { floatsFromText } from '../../packages/swarm-school/core/bytes.ts';
 import { EXAM, passes } from '../../packages/swarm-school/core/exam.ts';
+import { FOOD } from '../../packages/swarm-school/core/food.ts';
 import { gaitOf } from '../../packages/swarm-school/core/gait.ts';
 import { groundOf } from '../../packages/swarm-school/core/ground.ts';
 import { worldOf } from '../../packages/swarm-school/core/world.ts';
@@ -30,7 +31,7 @@ declare const room: Room;
 /** Counted before the page's own code runs: work given to the GPU, threads started, and messages to them. */
 declare const sent: { gpu: number; threads: number; messages: number };
 
-const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'gpu,cpu,draw,recorded,look,board,board-gpu,world,world-gpu,site' } } });
+const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'gpu,cpu,draw,recorded,look,board,board-gpu,world,world-gpu,food,food-gpu,site' } } });
 if (shots) mkdirSync(shots, { recursive: true });
 const home = fileURLToPath(new URL('../../public', import.meta.url)), PATH = '/play/swarm-school/', TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2', wasm: 'application/wasm' };
 const serve: Serve = (path) => { const file = join(home, path.endsWith('/') ? `${path}index.html` : path); return path.startsWith(PATH) && existsSync(file) ? { type: TYPES[file.split('.').at(-1)!] ?? 'application/octet-stream', body: readFileSync(file) } : path === '/favicon.ico' ? { type: 'image/x-icon', body: '' } : null; };
@@ -412,6 +413,33 @@ async function world(kind: 'gpu' | 'cpu'): Promise<void> {
   }, kind === 'gpu');
 }
 
+/** A creature that has to eat. In its recorded lesson the dog finds its food, and loses it with a blindfold on. Then one learns here, and a link takes its hunger along. */
+async function food(kind: 'gpu' | 'cpu'): Promise<void> {
+  const say = says(kind === 'gpu' ? 'Food on the software GPU' : 'Food on the twin');
+  await withBrowser(serve, async (browser, address) => {
+    const open = async (hash = '') => { const page = await browser.newPage(kind === 'gpu' ? { viewport: { width: 700, height: 600 }, reducedMotion: 'reduce' } : { viewport: { width: 1280, height: 800 } }); page.on('pageerror', (e) => say(false, e.message)); page.on('console', (m) => { if (m.type() === 'error') say(false, m.text()); }); await page.goto(address + PATH + hash); await page.waitForFunction(() => document.querySelector('#play')?.textContent === 'Play'); return page; };
+    const page = await open(), before = await page.isVisible('#larder'); await page.check('#food');
+    const put = await page.evaluate(() => ({ lesson: room.lesson === null, now: document.querySelector('#world-now')!.textContent!, says: document.querySelector('#counters')!.textContent! }));
+    say(!before && put.lesson && await page.isVisible('#larder') && put.now.includes('it has to eat') && put.says.includes('learns to find its food'), `the switch shows its store and starts nothing: "${put.now}"`);
+    if (kind === 'cpu') {
+      await page.click('#watch'); await page.waitForFunction(() => room.lesson?.recorded && room.lesson.playing, undefined, { timeout: PATIENCE });
+      for (const g of [80, 200]) { await page.fill('#time', String(g)); await page.waitForFunction((n) => room.lesson!.showing!.generation === n && room.lesson!.proven?.generation === n, g, { timeout: PATIENCE }); say(await page.evaluate(() => room.lesson!.proven!.same), `generation ${g} of its recorded lesson scored what the record says, to the bit, ${await page.textContent('#long')} seconds long`); }
+      // The one in front lives on for fifty seconds at once, first as it is and then with a blindfold on.
+      const live = () => page.evaluate(() => { const { eaten: a } = room.walker; room.walker.step(12_500); const { eaten: b } = room.walker; return { ahead: b.ahead - a.ahead, behind: b.behind - a.behind, ateAhead: b.ateAhead - a.ateAhead, ateBehind: b.ateBehind - a.ateBehind }; });
+      const least = (e: Awaited<ReturnType<typeof live>>) => Math.min(e.ateAhead / e.ahead, e.ateBehind / e.behind), seeing = await live(); await page.waitForTimeout(400); const store = await page.textContent('#larder'); await page.check('#blind'); const blind = await live(); await page.waitForTimeout(400);
+      say(least(seeing) >= FOOD.exam.share && least(blind) < FOOD.exam.share && /Its store is \d+% full/.test(store!) && (await page.textContent('#larder-says'))!.includes('blindfolded'), `in fifty seconds the champion eats ${seeing.ateAhead} of ${seeing.ahead} pieces ahead and ${seeing.ateBehind} of ${seeing.behind} behind. With a blindfold on it eats ${blind.ateAhead} of ${blind.ahead} and ${blind.ateBehind} of ${blind.behind}`);
+      if (shots) await page.screenshot({ path: join(shots, 'food.png'), fullPage: true });
+      await page.click('#watch');
+    }
+    await page.click('#play'); await page.waitForFunction(() => (room.lesson?.curve.findLast((g) => g.exam)?.generation ?? 0) >= 2 && room.lesson?.proven, undefined, { timeout: PATIENCE });
+    const live = await page.evaluate(() => ({ same: room.lesson!.proven!.same, reads: document.querySelector('#counters')!.textContent!, marked: room.lesson!.curve.every((g) => !g.exam || g.exam.ate) }));
+    say(live.same && live.marked && live.reads.includes('of the food behind it'), `a swarm that has to eat learns here, and its replay scored what the learner scored, to the bit. It reads "${live.reads}"`);
+    await page.click('#play'); await page.click('#race'); await page.waitForFunction(() => room.race?.race.over, undefined, { timeout: PATIENCE }); await page.click('#share'); const friend = await open(new URL(await page.inputValue('#link')).hash), there = await friend.evaluate(() => ({ eats: document.querySelector<HTMLInputElement>('#food')!.checked, now: document.querySelector('#world-now')!.textContent! })); await friend.close();
+    say(there.eats && there.now.includes('it has to eat'), `a link takes it along: "${there.now}"`); await page.click('#back');
+    await page.uncheck('#food'); say(await page.evaluate(() => !room.lesson || !room.lesson.eats) && !(await page.isVisible('#larder')), 'without the switch its store is gone, and it learns to walk again');
+  }, kind === 'gpu');
+}
+
 /** A page from the same address frames the room, as the site does, and speaks the site's own messages. */
 async function framed(): Promise<void> {
   const say = says('In the site\'s window'), HOST = '/play/host.html', host = `<!doctype html><meta charset="utf-8"><title>Host</title><style>body{margin:0}iframe{width:100%;height:100vh;border:0}</style><script>
@@ -434,8 +462,8 @@ async function framed(): Promise<void> {
   }, false);
 }
 
-const began = performance.now(), asked = visits.split(','), all: Record<string, () => Promise<void>> = { gpu: () => visit('gpu'), cpu: () => visit('cpu'), draw: draws, recorded, look: looks, board: () => board('cpu'), 'board-gpu': () => board('gpu'), world: () => world('cpu'), 'world-gpu': () => world('gpu'), site: framed };
+const began = performance.now(), asked = visits.split(','), all: Record<string, () => Promise<void>> = { gpu: () => visit('gpu'), cpu: () => visit('cpu'), draw: draws, recorded, look: looks, board: () => board('cpu'), 'board-gpu': () => board('gpu'), world: () => world('cpu'), 'world-gpu': () => world('gpu'), food: () => food('cpu'), 'food-gpu': () => food('gpu'), site: framed };
 /** The software GPU takes most of a processor to itself, so the visits without one share the rest, one after the other. */
 const inTurn = async (...names: string[]) => { for (const name of names) if (asked.includes(name)) await all[name]!(); };
-await Promise.all([inTurn('gpu', 'board-gpu', 'world-gpu'), inTurn('cpu', 'draw', 'recorded', 'look', 'board', 'world', 'site')]);
+await Promise.all([inTurn('gpu', 'board-gpu', 'world-gpu', 'food-gpu'), inTurn('cpu', 'draw', 'recorded', 'look', 'board', 'world', 'food', 'site')]);
 console.log(`${((performance.now() - began) / 1000).toFixed(0)} seconds`);

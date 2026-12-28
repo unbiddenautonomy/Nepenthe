@@ -99,7 +99,7 @@ const view = (): View => { const wide = across(); return { x: camera - walker.go
 const PIT = SPEC.floor.gapCells * SPEC.floor.cell, floorAhead = () => { const { ground } = walker.track, x = camera - walker.gone; return walker.climbed + Math.max(floorHeight(ground, x - PIT), floorHeight(ground, x + PIT)); };
 /** What the swarm's strip shows: its test from the start line on, on the same scale as the chart. A floor that climbs or falls is shown smaller, so that all of it is in sight. */
 function stripView(): View {
-  const { from, wide, floorAt, room } = SIZE.strip, { length, startX } = frame, tall = room * Math.max(length, ...frame.y), { ground } = walker.track, shape = strip.clientWidth / strip.clientHeight;
+  const { wide, floorAt, room } = SIZE.strip, from = eats ? SIZE.grazes : SIZE.strip.from, { length, startX } = frame, tall = room * Math.max(length, ...frame.y), { ground } = walker.track, shape = strip.clientWidth / strip.clientHeight;
   const floors = Array.from({ length: wide + 1 }, (_, i) => startX + (from + i) * length).map((x) => Math.max(floorHeight(ground, x - PIT), floorHeight(ground, x + PIT))), low = Math.min(...floors), high = Math.max(...floors) - low;
   const across = Math.max(wide * length, ((high + tall) / (1 - floorAt)) * shape);
   return { x: startX + from * length + across / 2, y: low + (0.5 - floorAt) * (across / shape), wide: across };
@@ -318,7 +318,7 @@ function put(next: Body, brain: LinkBrain | null, on: Floor = ground.floor, how?
 
 /** Every word and every graph that is another one for a creature that eats. */
 function dine(): void {
-  chart.eats = eats; larder.begin(eats); say('exam-is', eats ? FOOD_EXAM_IS : EXAM_IS); say('long', 'eight'); say('bar-is', '');
+  chart.eats = eats; larder.begin(eats); if (eats) larder.write(walker, 1); say('exam-is', eats ? FOOD_EXAM_IS : EXAM_IS); say('long', 'eight'); say('bar-is', '');
   say('bar-title', eats ? 'What their runs were worth, in body lengths' : 'How far they got in this test, in body lengths'); $('exam-name').firstChild!.textContent = eats ? 'The exam: food behind it that it takes, and food ahead in grey ' : 'The exam, in body lengths '; say('curve-name', eats ? 'What a run was worth, in body lengths' : 'The test, in body lengths');
 }
 /** Food on or off, which starts a new lesson, because the brain gets two more senses. */
@@ -327,7 +327,7 @@ function feed(on: boolean): void {
   if (going) void begin(); else introduce();
 }
 /** What the panel says before anything has run. */
-function greet(): void { gait.begin(frame, chosen(), { id: body.id, kind: settingOf(body.id, lives) }); }
+function greet(): void { gait.begin(frame, chosen(), { id: body.id, kind: eats ? 'food' : settingOf(body.id, lives) }); }
 /** The world that the brain to race and to share was last taught in. */
 const taught = (): World => (lesson?.curve.length ? lesson.worldAt(lesson.curve.length) : chosen());
 /** The brain to race and to share: this swarm's champion, or the one that came with the link. It has 8 bits a number, so that a link carries exactly what raced. */
@@ -372,7 +372,7 @@ button('board-open').addEventListener('click', () => void openBoard());
 
 /** The Card, the Trace and the Ledger, one at a time. */
 let panel: { id: string; paint: () => void } | null = null;
-const scene = (): Scene => ({ body, lesson, engine: stage.kind === 'gpu' && !lesson?.recorded ? 'GPU' : 'processor', rate });
+const scene = (): Scene => ({ body, eats, lesson, engine: stage.kind === 'gpu' && !lesson?.recorded ? 'GPU' : 'processor', rate });
 const panelButtons = ([['card', 'The Card'], ['trace', 'The Trace'], ['ledger', 'The Ledger']] as const).map(([id, name]) => { const opens = html('button', { type: 'button', class: 'btn', id: `${id}-open`, 'aria-expanded': 'false', 'aria-controls': 'panel' }, name); opens.addEventListener('click', () => void openPanel(panel?.id === id ? null : id)); return { id, opens }; });
 $('panels').append(...panelButtons.map((b) => b.opens));
 async function openPanel(id: string | null): Promise<void> {

@@ -6,6 +6,10 @@
     "runs": 2520,
     "core_hours": 9.8
   },
+  "food": {
+    "runs": 0,
+    "core_hours": 0
+  },
   "recording_minutes": 1745,
   "github_minutes": 657,
   "gpu_hours": 0,

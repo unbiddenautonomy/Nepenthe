@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-accent="blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Graded forecast</title>
+<meta name="description" content="Seven weather models and our own forecast 30 Indian cities, and every forecast is graded in public. Compare them, guess against them, and build a model of your own.">
+<script>
+// Set before the first paint, so that the page never flashes the other theme. The site keeps its choice in the same place.
+// `framed` says that the page around this one is the site itself, from the same address.
+(() => {
+  const r = document.documentElement;
+  try { r.dataset.theme = localStorage.theme || r.dataset.theme; r.dataset.accent = localStorage.accent || 'blue'; } catch { /* storage is off */ }
+  try { if (parent !== window && parent.location.origin === location.origin) r.dataset.framed = ''; } catch { /* the page around it is somebody else's */ }
+})();
+</script>
+<link rel="preload" href="/setting.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="./room/room.css">
+</head>
+<body>
+<main>
+<header>
+<div><h1>Graded forecast</h1><p id="lead">14 models forecast 30 Indian cities. Thermometers decide who was right.</p></div>
+<nav aria-label="Pages"><div id="pages"></div></nav>
+</header>
+<p id="notice" hidden></p>
+
+<section id="forecast" class="plate">
+<div id="where">
+<div class="fields"><div class="field"><span id="colour-of">The map shows</span><div class="choice" id="colour" role="group" aria-labelledby="colour-of"></div></div><label class="field"><span>According to</span><select id="model" class="btn"><option value="ai">AI model</option><option value="physics">Physics model</option><option value="gap">Difference</option></select></label></div>
+<div id="map" role="group" aria-label="Map of India"><a id="go" class="btn fill" href="#city"></a></div>
+<div id="time"><button id="run" type="button" class="btn">Play the days</button><output id="when" for="time-of"></output><input id="time-of" type="range" min="0" max="360" step="1" aria-label="Time on the map"><div id="dates" aria-hidden="true"></div></div>
+</div>
+<div id="city" tabindex="-1">
+<div id="city-head"><label class="unseen" for="pick">City</label><select id="pick"></select><div class="choice" id="city-tabs" aria-label="Forecast for the city"></div></div>
+<div id="guess"></div>
+<div id="days"></div>
+<div id="hours"><div class="fields"><div class="field"><span id="field-of">Show</span><div class="choice" id="strip" role="group" aria-labelledby="field-of"></div></div><label class="field"><span>For the next</span><select id="reach" class="btn"><option value="2">2 days</option><option value="5" selected>5 days</option><option value="10">10 days</option><option value="15">15 days</option></select></label></div><p id="says" role="status"></p><div id="strips"></div><p class="soft" id="legend"></p></div>
+<div id="why"><div class="fields" id="why-of"></div><h2 id="why-title" tabindex="-1"></h2><p id="why-says"></p><div id="stairs"></div><div id="changes"></div></div>
+</div>
+</section>
+
+<section id="compare" class="plate" hidden>
+<div class="top"><div><h2>Which model should you trust?</h2><p class="lead">All of them forecast the same days. Here is how far each one was from what really happened.</p></div></div>
+<div id="views" aria-label="Ways to compare"></div>
+<div class="fields" id="filters"></div>
+<div id="ranking" class="two">
+<div><h3 class="finding" id="verdict"></h3>
+<div id="heads" aria-hidden="true"><span></span><span>Model</span><span>Made by</span><span>How far off, on average</span></div>
+<div id="ranks" role="group" aria-label="Models, the closest first"></div>
+<button id="more" type="button" class="text"></button>
+<div id="other-judge" class="note"></div>
+<details id="sure"><summary>How sure is this?</summary><p id="rank"></p><p id="gaps"></p><p id="crowd"></p><div class="row"><button id="again" type="button" class="btn"></button></div><p id="again-says" role="status"></p></details></div>
+<div id="open-model"></div>
+</div>
+<div id="winners" class="two"><div id="winners-map"></div><div><h3 class="finding" id="winners-title"></h3><div class="fields"><div class="field"><span id="marks-of">The map shows</span><div class="choice" id="marks" role="group" aria-labelledby="marks-of"></div></div><div class="field" id="among-field"><span id="among-of">Out of</span><div class="choice" id="among" role="group" aria-labelledby="among-of"></div></div></div><p id="trust"></p><ul id="won"></ul></div></div>
+<div id="fades" class="two"><div><h3 class="finding" id="fades-title"></h3><svg id="decay" role="img"></svg></div><div class="how"><h3>How to read it</h3><p>Each line is one model. It starts with forecasts for tomorrow and ends with forecasts five days ahead. The lower the line, the closer the model was.</p><p>Black is ours, blue is AI and orange is physics. The dashed line only says that it will be like the last day.</p></div></div>
+<div id="everywhere"><h3 class="finding" id="cities-title"></h3><p class="soft" id="cities-says"></p><div id="cities" class="wide"></div></div>
+<div id="alikes" class="two"><div><h3 class="finding" id="alike-title"></h3><svg id="alike" role="img"></svg></div><div class="how"><h3>How to read it</h3><p>Each dot is one model. Two dots close together usually say the same temperature, whoever turns out to be right.</p><p id="alike-says"></p></div></div>
+<div id="inside"><h3 class="finding" id="swarm-says"></h3><p class="soft">Each row is one clue, the strongest first. Each dot is one of 500 past forecasts. Right of the line, the clue made the forecast warmer or rain likelier. A purple dot had a low number for that clue, and an amber dot a high one.<span id="ring"> The ring is the forecast you have open.</span></p><canvas id="swarm" role="img" aria-label="How far each clue moved 500 past forecasts"></canvas></div>
+</section>
+
+<section id="build" class="plate" hidden>
+<div class="top"><div><h2>Build your own model</h2><p class="lead">Every weather model misses in patterns. Choose the clues that help your model to see them. It trains here in a second or two.</p></div><div class="choice" id="ways" aria-label="Ways to build"></div></div>
+<div id="workshop"><p class="soft">Loading almost three years of forecasts for 30 cities.</p></div>
+<div id="bench"><p>The simplest model there is: take ECMWF’s AI model, and add what it has missed by on average lately. The only choice is how long “lately” is.</p><div class="fields" id="bench-of"></div><div id="bench-body"><div id="turn"><label for="dial">Learn from the last</label><output id="dial-says" for="dial"></output><input id="dial" type="range" step="1"></div><p id="bench-says" role="status"></p><div class="two even"><div><h3>How far off it is, for every length</h3><svg id="curve" role="img" aria-label="Average miss for every length of memory"></svg></div><div><h3>What the AI model missed, and what this adds back</h3><svg id="chase" role="img"></svg></div></div><p class="soft">On the right, each dot is one evening. Above zero, the AI model was too cold. The line is what your correction added in time for that evening.</p></div></div>
+</section>
+
+<section id="play" class="plate" hidden>
+<div class="top"><div><h2>Can you beat the models?</h2><p class="lead">Ten real evenings from the past. You see the month and the evening before. Guess the next one, and it is graded at once.</p></div><div class="fields" id="play-of"></div></div>
+<div class="two"><div id="past"></div><div><h3>The score so far</h3><div id="tally"></div></div></div>
+<div id="mine" hidden><h3>Your guesses for tomorrow, and how they did</h3><div id="mine-body"></div></div>
+</section>
+
+<section id="about" class="plate" hidden>
+<div class="top"><div><h2>How it works</h2></div><div class="choice" id="panels" aria-label="Parts"></div></div>
+<div id="short"><ol class="steps"><li><b>Seven weather models speak</b><p>Every morning they forecast the whole globe. Two solve the equations of the air: IFS from ECMWF, Europe’s weather centre, and GFS from America’s NOAA. Five are AI that learned from decades of past weather.</p></li><li><b>Our models correct them</b><p>A global model misses in patterns. It may run cold in one city, or late in one season. Ours look at what was missed lately and add it back.</p></li><li><b>The forecast is locked</b><p>All of it is saved before the weather comes, and nothing is ever changed afterwards.</p></li><li><b>The airport decides</b><p>The next day the thermometer at each city’s airport is read, and every model is graded against it, in public.</p></li></ol></div>
+<div id="card"></div><div id="board"></div><div id="trace"></div><div id="ledger"></div>
+</section>
+<footer><p>This is a scoreboard and not a forecast service. For warnings and advice, go to the <a href="https://mausam.imd.gov.in/">India Meteorological Department</a>. Based on data and products of the European Centre for Medium-Range Weather Forecasts (<a href="https://www.ecmwf.int">ECMWF</a>), © ECMWF, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, reduced to thirty points and a map. GFS, and the runs of GraphCast, Aurora, Pangu-Weather and FourCastNet: NOAA and CIRA. Airport readings: NOAA and the US Aviation Weather Center. Coastline: Natural Earth.</p></footer>
+</main>
+<noscript>This room needs JavaScript. The map is drawn on your own device.</noscript>
+<script type="module" src="./room/main.ts"></script>
+</body>
+</html>

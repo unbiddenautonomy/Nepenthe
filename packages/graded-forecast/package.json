@@ -1,0 +1,20 @@
+{
+  "name": "@nepenthe/graded-forecast",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "page": "tsc -p . && vite build --logLevel warn && node scripts/check-budgets.ts",
+    "build": "npm run page && npm run data",
+    "check": "tsc -p .",
+    "acceptance": "node ../../tools/forecast/acceptance.ts",
+    "data": "node scripts/data.ts ../../public/play/graded-forecast/data",
+    "test": "node --test \"tests/*.test.ts\""
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "vite": "^8.4.5"
+  }
+}

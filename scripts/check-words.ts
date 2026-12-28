@@ -12,7 +12,7 @@ const { words, site, projects } = loadAll();
 const problems: string[] = [];
 const files = readdirSync('dist', { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name));
 if (words.voice === 'we')
-  for (const file of [...files, 'worker/index.ts', 'wrangler.jsonc']) {
+  for (const file of [...files, ...readdirSync('worker').filter((f) => f.endsWith('.ts')).map((f) => join('worker', f)), 'wrangler.jsonc']) {
     const never = file.startsWith(join('dist', 'play')) ? OWNER : PERSONAL;
     const found = file.match(never) ?? readFileSync(file, 'latin1').match(never);
     if (found) problems.push(`${file} has "${found[0]}" in it, and the words are "${site.words}"`);

@@ -8,7 +8,7 @@ import pyarrow as pa
 import pyarrow.parquet as parquet
 import pytest
 
-from job import airports, daily, grib, sources
+from job import airports, daily, grib, rivals, sources, table
 from job.airports import Refused, Report
 from job.archive import Archive
 from job.places import PLACES
@@ -67,6 +67,8 @@ class Made(daily.World):
         self.now = lambda: self.clock
         self.hosts = [Copy("google", self), Copy("amazon", self)]
         self.noaa, self.station_until, self.live_shut, self.station_shift = self, None, False, 0.0
+        self.bets = {}
+        self.rivals, self.rivals_out, self.rivals_wrong = {"gfs": self, "ai": self}, {name: 9 for name in rivals.RIVALS}, {}
 
     # NOAA's station files, which end in the middle of `station_until`
     def get(self, path):
@@ -86,6 +88,11 @@ class Made(daily.World):
         parquet.write_table(pa.Table.from_pylist(rows), out)
         return out.getvalue()
 
+    def crowd(self, day):
+        if isinstance(got := self.bets.get(day), Exception):
+            raise got
+        return got
+
     def live(self, places, since):
         if self.live_shut:
             raise Refused("The live airport service did not answer")
@@ -100,6 +107,15 @@ def decoder(monkeypatch):
         value = {"2t": 15.0 + m["ai"] + int(step.split("-")[0]) / 24, "tp": int(step.split("-")[0]) / 12, "tpg1": 0.25}[m["param"]]
         return grib.Field([value + n / 100 for n in range(len(PLACES))] if param != "tpg1" else [value] * len(PLACES), 5 if m["ai"] else 161, "K")
     monkeypatch.setattr(grib, "decode", decode)
+
+    def read(hosts, model, day):
+        """Warmer by a degree from one model to the next. `rivals_out` is how many hours after its run each one is there."""
+        world = hosts["ai"]
+        if model in world.rivals_wrong:
+            raise world.rivals_wrong[model]
+        there = world.clock >= daily.midnight(day) + timedelta(hours=world.rivals_out[model])
+        return [[15.0 + rivals.RIVALS.index(model) + step / 24 + n / 100 for n in range(len(PLACES))] for step in rivals.STEPS] if there else None
+    monkeypatch.setattr(rivals, "read", read)
 
 
 @pytest.fixture
@@ -335,4 +351,122 @@ def test_each_file_is_committed_and_sent_as_it_is_saved(archive, tmp_path):
     job(pushing, Made("2026-12-21T09:17"))
     job(pushing, Made("2026-12-21T13:47"))
     said = git("log", "--format=%s", "forecast-archive", at=tmp_path / "far.git").splitlines()
-    assert said == ["2026-12-20, early grade", "Run of 2026-12-21", "The history"]
+    assert said == ["2026-12-20, early grade", "The other weather models for the run of 2026-12-21", "Run of 2026-12-21", "The history"]
+
+
+def test_the_pages_files_go_to_a_branch_of_one_commit_once_a_week(archive, tmp_path):
+    git = lambda *words, at=archive.root: subprocess.run(["git", "-C", str(at), *words], check=True, capture_output=True, text=True).stdout
+    far, site, log = tmp_path / "far.git", tmp_path / "site", daily.Log()
+    subprocess.run(["git", "init", "-q", "--bare", str(far)], check=True)
+    git("init", "-q", "-b", "forecast-archive")
+    git("config", "user.name", "job"), git("config", "user.email", "job@example.invalid")
+    git("remote", "add", "origin", str(far))
+    git("add", "-A"), git("commit", "-qm", "The history"), git("push", "-q", "origin", "HEAD")
+    archive.save_run(date(2026, 12, 28), {"v": 1})
+    before, asked = git("rev-parse", "forecast-archive", at=far), []
+
+    def keep(clock: str, text: str, whole=True) -> list[str]:
+        """What is on the branch after a look at that time."""
+        def make(day, folder):
+            asked.append(day)
+            (folder / "map").mkdir(parents=True, exist_ok=True)
+            (folder / "map" / "ai.bin").write_text(text)
+            return whole
+        daily.keep_snapshot(archive, site, "forecast-site", at(clock), log, make)
+        there = git("branch", "--list", "forecast-site", at=far)
+        return git("show", "forecast-site:map/ai.bin", at=far).split() + git("rev-list", "--count", "forecast-site", at=far).split() if there else []
+
+    assert keep("2026-12-28T05:00", "early", whole=False) == []          # the run was not all out, so it waits
+    assert keep("2026-12-28T09:50", "first") == ["first", "1"]
+    assert keep("2027-01-02T09:50", "second") == ["first", "1"] and len(asked) == 2
+    log.say("faults", "Something broke")
+    assert keep("2027-01-04T01:20", "broken") == ["first", "1"] and len(asked) == 2
+    log.faults.clear()
+    assert keep("2027-01-04T09:20", "third") == ["third", "1"] and asked[-1] == date(2026, 12, 28)
+    assert git("rev-parse", "forecast-archive", at=far) == before and (archive.root / "runs").exists() and not (archive.root / "map").exists()
+    assert git("status", "--porcelain").split() == ["??", "runs/"]
+
+
+def test_the_crowd_is_kept_with_the_day_and_asked_for_again_when_the_site_was_shut(archive):
+    world, day = Made("2026-12-21T09:17"), date(2026, 12, 20)
+    world.bets[day] = Refused("The site did not answer")
+    log = job(archive, world)
+    assert log.faults == [] and "The site did not answer" in log.notes
+    assert (archive.read("days", day)["state"], archive.read("days", day)["crowd"]) == ("early", None)
+    first = {"n": [6] + [0] * 29, "temp": [21.5] + [None] * 29, "rain": [0.2] + [None] * 29}
+    world.bets, world.station_until = {day: first}, at("2026-12-22T06:00")
+    job(archive, world, "2026-12-25T01:17")
+    assert (archive.read("days", day)["state"], archive.read("days", day)["crowd"]) == ("final", first)
+    # A day whose crowd is known is not asked about again, and one that had nobody has none.
+    assert archive.read("days", date(2026, 12, 21))["crowd"] is None
+
+
+@pytest.mark.parametrize("change, fine", [
+    ({}, True), ({"n": [1.5] * 30}, False), ({"n": [None] * 30}, False), ({"n": [-1] * 30}, False), ({"temp": [400.0] * 30}, False), ({"temp": ["warm"] * 30}, False),
+    ({"temp": [True] * 30}, False), ({"rain": [2.0] * 30}, False), ({"rain": [0.5] * 29}, False), ({"rain": 5}, False), ({"day": "2026-12-19"}, False)])
+def test_only_a_crowd_gets_into_the_archive(change, fine):
+    answer = {"v": 1, "day": "2026-12-20", "n": [5] * 30, "temp": [21.4] * 30, "rain": [None] * 30, "note": "more"} | change
+    read = lambda: sources.read_crowd(json.dumps(answer).encode(), date(2026, 12, 20))
+    if fine:
+        assert read() == {k: answer[k] for k in ("n", "temp", "rain")}
+    else:
+        with pytest.raises(Refused):
+            read()
+    with pytest.raises(Refused):
+        sources.read_crowd(b"<html>", date(2026, 12, 20))
+
+
+def test_without_an_address_the_site_is_not_asked(monkeypatch):
+    monkeypatch.delenv("SITE_URL", raising=False)
+    assert sources.crowd(date(2026, 12, 20)) is None
+
+
+# --- The other weather models -------------------------------------------------------------------------------------------
+def test_the_other_weather_models_get_a_file_of_their_own_some_hours_later(archive):
+    world = Made("2026-12-21T09:17")
+    world.rivals_out["aurora"] = 11
+    job(archive, world)
+    before = archive.path("runs", FIRST).read_bytes()
+    assert not archive.has("rivals", FIRST)
+    assert job(archive, world, "2026-12-21T13:47").faults == []
+    got = archive.read("rivals", FIRST)
+    assert got["saved_at"] == "2026-12-21T13:47:00Z" and got["late"] is False and got["models"] is None
+    assert got["am"]["gfs"][3] == [16.03, 17.03, 18.03, 19.03, 20.03] and got["pm"]["fourcastnet"][0] == [20.5, 21.5, 22.5, 23.5, 24.5]
+    assert archive.path("runs", FIRST).read_bytes() == before
+    again = picture(archive)
+    job(archive, world, "2026-12-21T19:00")
+    assert picture(archive) == again
+
+
+def test_a_weather_model_that_does_not_come_is_waited_for_and_then_left_out(archive):
+    world = Made("2026-12-21T10:30")
+    world.rivals_out["graphcast"], world.rivals_wrong["pangu"] = 99, rivals.Broken("pangu's file lacks a step")
+    job(archive, world)
+    assert not archive.has("rivals", FIRST)
+    log = job(archive, world, "2026-12-21T13:47")
+    got = archive.read("rivals", FIRST)
+    assert got["am"]["graphcast"] == got["am"]["pangu"] == [[None] * 5] * 30 and got["am"]["aurora"][0][0] is not None
+    assert log.faults == [] and "Saved the other weather models for the run of 2026-12-21, without graphcast, pangu" in log.done
+
+
+def test_a_file_that_is_laid_out_in_another_way_is_a_fault_and_the_others_are_saved(archive):
+    world = Made("2026-12-21T13:47")
+    world.rivals_wrong["aurora"] = rivals.Unlike("aurora's file is not laid out as it always was")
+    log = job(archive, world)
+    assert len(log.faults) == 1 and archive.read("rivals", FIRST)["am"]["aurora"][0] == [None] * 5 and archive.has("runs", FIRST)
+
+
+def test_a_run_is_live_only_when_both_of_its_files_were_in_time(archive):
+    """Our corrections have to be in the first file too, so here one says that they are."""
+    world = Made("2026-12-21T09:17")
+    world.rivals_out = dict.fromkeys(rivals.RIVALS, 20)
+    job(archive, world)
+    path = archive.path("runs", FIRST)
+    path.write_text(path.read_text().replace('"models": null', '"models": "2026-12-01"'))
+    job(archive, world, "2026-12-22T01:17")
+    path = archive.path("rivals", FIRST)
+    late = path.read_text().replace('"models": null', '"models": "2026-12-01"')
+    assert archive.read("rivals", FIRST)["late"] is True
+    for text, live in ((late, False), (late.replace('"late": true', '"late": false'), True)):
+        path.write_text(text)
+        assert bool(table.read(archive, FIRST).live[-1]) is live

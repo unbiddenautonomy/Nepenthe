@@ -433,12 +433,15 @@ const VISITS: Record<string, () => Promise<void>> = {
     await page.evaluate('window.ask = ask');
     await frame.locator('html[data-ready]').waitFor();
     const { temp, said } = { temp: today.last!.airport[1][delhi]!, said: today.last!.said }, best = (['ai', 'physics', 'best'] as const).map((who) => ({ who, off: Math.abs(said[who][1][delhi]! - temp) })).sort((a, b) => a.off - b.off)[0]!.who;
+    // A message to the site arrives a moment after the room sends it.
+    const heard = (name: string) => page.waitForFunction((name) => ((0, eval)('told') as Told[]).some((m) => m.name === name), name, { timeout: 5000 }).catch(() => {});
+    await heard('reading');
     const first = await told();
     say(JSON.stringify(first) === JSON.stringify([{ v: 1, type: 'ready', id: 'graded-forecast' }, { v: 1, type: 'signal', id: 'graded-forecast', name: 'closest', value: best }, { v: 1, type: 'signal', id: 'graded-forecast', name: 'reading', value: temp }]), `it says that it is ready, that the closest was ${best}, and that the airport read ${temp}`);
     say((await frame.locator('html').getAttribute('data-theme')) === 'dark' && !(await frame.locator('h1').evaluate((e) => e.getBoundingClientRect().width > 1 && e.parentElement!.getBoundingClientRect().width > 1)), 'it takes up the site’s night, and leaves the title to the site');
     await ask({ type: 'control', name: 'city', value: 'mumbai' }); await ask({ type: 'control', name: 'city', value: 'atlantis' }); await ask({ type: 'control', name: 'truth', value: 'analysis' });
     await frame.locator('#guess:has-text("Mumbai")').waitFor();
-    await frame.locator('text=Lock my guess').click();
+    await frame.locator('text=Lock my guess').click(); await heard('bet');
     say((await told()).some((m) => m.name === 'bet' && m.value === textOf(run + 1)), 'it opens the city that the site asks for, no city that there is not, and it says when a guess is locked');
     await frame.locator('#run').click();
     const hour = () => frame.locator('#when').innerText(), a = await hour();

@@ -42,7 +42,7 @@
 </div>
 <div id="counters"><p class="gl">One moment.</p></div>
 <div id="under"><p id="showing">Nothing is running.</p>
-<p id="key"><span class="champion" id="star">The champion: what the swarm has learned so far</span> <span class="middle">The swarm in its test: four seconds from the start line, again and again</span></p></div>
+<p id="key"><span class="champion" id="star">The champion: what the swarm has learned so far</span> <span class="middle">The swarm in its test: eight seconds from the start line, again and again</span></p></div>
 <p id="notice" hidden></p>
 <div id="dock">
 <button id="play" type="button" class="btn fill" disabled>Getting ready</button>
@@ -65,7 +65,7 @@
 <div id="alive">
 <div id="bars"></div>
 <div id="strengths"><svg id="muscles" role="group" aria-label="The creature's muscles"></svg><p id="muscles-say" class="soft"></p><button id="whole" type="button" class="btn" hidden>Make all of them whole</button></div>
-<label id="shoving"><input id="shoves" type="checkbox"> <span><b>Shoves.</b> Four in every walk, at moments that no creature can know</span></label>
+<label id="shoving"><input id="shoves" type="checkbox"> <span><b>Shoves.</b> Eight in every test, at moments that no creature can know</span></label>
 <p class="soft">All of it can be changed while the swarm learns. The next generation lives in the new world. This is free play, and one run proves nothing.</p>
 <button id="anew" type="button" class="btn" hidden>Start again from nothing</button>
 </div>
@@ -97,8 +97,9 @@
 <p class="kicker">So far</p>
 <h2 id="curve-title">What each generation learned</h2>
 <fieldset id="which"><legend class="unseen">Graph</legend></fieldset>
-<div id="graphs"><figure data-graph="distance"><figcaption id="curve-name">Distance, in body lengths</figcaption><svg id="curve" role="img" aria-labelledby="curve-name curve-text" preserveAspectRatio="none"></svg></figure></div>
+<div id="graphs"><figure data-graph="exam"><figcaption id="exam-name">The exam, in body lengths <b id="exam-now"></b></figcaption><svg id="exam" role="img" aria-labelledby="exam-name curve-text" preserveAspectRatio="none"></svg></figure><figure data-graph="distance"><figcaption id="curve-name">The test, in body lengths</figcaption><svg id="curve" role="img" aria-labelledby="curve-name curve-text" preserveAspectRatio="none"></svg></figure></div>
 <p id="curve-text"></p>
+<p id="exam-is"></p>
 <p id="past" hidden><label for="time">Replay generation</label> <span id="past-now"></span><input id="time" type="range" min="1" value="1"></p>
 </section>
 </div>

@@ -2,14 +2,14 @@
 import type { Frame } from '../core/body.ts';
 import { fallsWhenShoved, feetOf, GAIT, gaitOf, pushOf, type Gait } from '../core/gait.ts';
 import { SPEC } from '../core/spec.ts';
-import { FREE, type Laid, type Limits, type World } from '../core/world.ts';
+import { FREE, SHOVE, type Laid, type Limits, type World } from '../core/world.ts';
 import trained from '../zoo/gaits.json' with { type: 'json' };
 import { lessonId, type Kind } from '../zoo/lesson.ts';
 import { drawGraph, roomFor } from './charts.ts';
 import { html, svg } from './make.ts';
 import { list } from './words.ts';
 
-const { episode } = SPEC.world, percent = (share: number) => `${Math.round(100 * share)}%`;
+const { seen } = GAIT, percent = (share: number) => `${Math.round(100 * share)}%`;
 /** Two figures, or one place once a number is small: 34, 5.4, 0.97. */
 const figures = (n: number) => (n >= 10 ? n.toFixed(0) : n >= 1 ? n.toFixed(1) : n.toFixed(2));
 
@@ -34,16 +34,16 @@ interface Lesson { readonly brains: ReadonlyMap<number, Float32Array>; readonly 
 /** Measured on the twin, which takes a few milliseconds for a walk. */
 interface Walked { brain: Float32Array; world: World; gait: Gait; /** In how many of the shoved walks so far it fell. */ shaken: { walks: number; falls: number } }
 /** How many walks with shoves are tried, and how many of them at a time, so that no frame waits long for them. */
-const SHAKE = { walks: 20, together: 4, rest: 30 } as const;
+const SHAKE = { walks: 20, together: 2, rest: 30 } as const;
 
-/** The three graphs beside the distance: a value of the gait, its name with the value in it, and where the dashed line stands. */
+/** The three graphs beside the exam and the test: a value of the gait, its name with the value in it, and where the dashed line stands. */
 const GRAPHS = [
   { id: 'energy', name: 'Energy per distance', of: (g: Gait) => g.cost, says: figures, unit: '' },
   { id: 'air', name: 'Every foot off the ground', of: (g: Gait) => g.air, says: percent, unit: '' },
   { id: 'jolts', name: 'Jolts to the head', of: (g: Gait) => g.jolt, says: figures, unit: ' g' },
 ] as const;
 /** What the graphs are called where one is picked. */
-export const GRAPH_NAMES: Readonly<Record<string, string>> = { distance: 'Distance', energy: 'Energy', air: 'In the air', jolts: 'Jolts' };
+export const GRAPH_NAMES: Readonly<Record<string, string>> = { exam: 'Exam', distance: 'Test', energy: 'Energy', air: 'In the air', jolts: 'Jolts' };
 /** The dashed line stands at a round number with some room above it. */
 const mark = (top: number): number => [0.2, 0.5, 1, 2, 5, 10, 20, 50].findLast((n) => n <= 0.8 * top) ?? 0.1;
 
@@ -52,13 +52,13 @@ export class GaitPanel {
 
   constructor({ title, says, facts, falls, graphs }: { title: HTMLElement; says: HTMLElement; facts: HTMLElement; falls: SVGSVGElement; graphs: HTMLElement }) {
     this.#title = title; this.#says = says; this.#falls = falls;
-    this.#facts = ([['Speed for its size', 'People change from a walk to a run at about 0.5.'], ['Energy per distance', 'A running animal spends less than 0.2, whatever its size.'], ['Jolts to the head', 'In gravities. A steady head has none.'], ['Push for its weight', 'A real dog that jumps pushes with about 3 times its weight.'], ['Falls when shoved', 'Out of 20 walks with four shoves each, at moments it cannot know.']] as const).map(([name, beside]) => {
+    this.#facts = ([['Speed for its size', 'People change from a walk to a run at about 0.5.'], ['Energy per distance', 'A running animal spends less than 0.2, whatever its size.'], ['Jolts to the head', 'In gravities. A steady head has none.'], ['Push for its weight', 'A real dog that jumps pushes with about 3 times its weight.'], ['Falls when shoved', `Out of ${SHAKE.walks} walks with ${SHOVE.count} shoves each, at moments it cannot know.`]] as const).map(([name, beside]) => {
       const value = html('b', {}, '–'); facts.append(html('div', {}, html('dt', {}, name), html('dd', {}, value, html('span', {}, beside)))); return value;
     });
     this.#graphs = GRAPHS.map(({ id, name }) => { const value = html('b'), graph = svg('svg', { id: `${id}-graph`, role: 'img', 'aria-labelledby': `${id}-name`, preserveAspectRatio: 'none' }); graphs.append(html('figure', { 'data-graph': id }, html('figcaption', { id: `${id}-name` }, `${name} `, value), graph)); return { svg: graph, value }; });
   }
   /** Another creature stands on the field. */
-  begin(frame: Frame, world: World, known: { id: string; kind: Kind | null }): void { this.#frame = frame; this.#walks.clear(); this.#shown = this.at = null; this.#facts.forEach((f, i) => { f.textContent = i === 3 ? `${figures(pushOf(frame, world))}×` : '–'; }); this.#rows(feetOf(frame).map(() => new Uint8Array(episode))); this.#title.textContent = 'The Gait'; 
+  begin(frame: Frame, world: World, known: { id: string; kind: Kind | null }): void { this.#frame = frame; this.#walks.clear(); this.#shown = this.at = null; this.#facts.forEach((f, i) => { f.textContent = i === 3 ? `${figures(pushOf(frame, world))}×` : '–'; }); this.#rows(feetOf(frame).map(() => new Uint8Array(seen))); this.#title.textContent = 'The Gait'; 
     // Before anything runs, the house creatures have a champion from their recorded lesson to speak of.
     const taught = known.kind && (trained as unknown as Partial<Record<string, Told>>)[lessonId(known.id, known.kind)]; this.#says.textContent = taught ? `In its recorded lesson it came to this. ${sentenceOf(taught, world.limits)}` : 'Measured as soon as it walks.';
     for (const g of this.#graphs) { g.svg.replaceChildren(); g.value.textContent = ''; } }
@@ -79,7 +79,7 @@ export class GaitPanel {
     if (gait !== this.#shown) {
       this.#shown = gait; this.#title.textContent = `The Gait of generation ${generation}`; this.#says.textContent = sentenceOf(gait, walked.world.limits);
       [figures(gait.froude), gait.cost === null ? '–' : figures(gait.cost), figures(gait.jolt)].forEach((v, i) => { this.#facts[i]!.textContent = v; });
-      this.#facts[3]!.textContent = `${figures(pushOf(this.#frame!, walked.world))}×`; this.#facts[4]!.textContent = '–'; this.#shake(walked); this.#rows(gait.falls);
+      this.#facts[3]!.textContent = `${figures(pushOf(this.#frame!, walked.world))}×`; this.#facts[4]!.textContent = '–'; this.#shake(walked); this.#rows(gait.falls.map((f) => f.subarray(Math.max(0, gait.steps - seen), Math.max(seen, gait.steps))));
     }
     GRAPHS.forEach(({ of, says, unit }, i) => {
       const { svg, value } = this.#graphs[i]!, points = known.map(([g, w]) => [g, of(w.gait)] as const), sizes = points.flatMap(([, v]) => (v === null ? [] : [v])).sort((a, b) => a - b), now = of(gait);
@@ -100,15 +100,15 @@ export class GaitPanel {
     }, SHAKE.rest);
   }
   /** The last four seconds of the creature that walks on, written over and over from left to right. The line is where it is now. */
-  live(falls: readonly Uint8Array[], at: number): void { this.#fill(falls); this.#cursor.setAttribute('d', `M${at % episode} 0V100`); }
+  live(falls: readonly Uint8Array[], at: number): void { this.#fill(falls); this.#cursor.setAttribute('d', `M${at % seen} 0V100`); }
 
   /** One bar a foot, from hind to fore, filled while that foot is down. */
   #rows(falls: readonly Uint8Array[]): void {
     const high = 100 / falls.length, down = falls.map((f) => f.reduce((n, on) => n + on, 0) / f.length);
-    this.#falls.setAttribute('viewBox', `0 0 ${episode} 100`); this.#falls.style.height = `${falls.length * 16}px`; this.#cursor.setAttribute('d', '');
+    this.#falls.setAttribute('viewBox', `0 0 ${seen} 100`); this.#falls.style.height = `${falls.length * 16}px`; this.#cursor.setAttribute('d', '');
     this.#falls.setAttribute('aria-label', `How long each foot is on the ground, from hind to fore: ${down.map(percent).join(', ')} of the time`);
     this.#bars = falls.map(() => svg('path', { class: 'down' }));
-    this.#falls.replaceChildren(...falls.map((_, row) => svg('rect', { class: 'track', x: 0, width: episode, y: row * high + 0.12 * high, height: 0.76 * high })), ...this.#bars, this.#cursor); this.#fill(falls);
+    this.#falls.replaceChildren(...falls.map((_, row) => svg('rect', { class: 'track', x: 0, width: seen, y: row * high + 0.12 * high, height: 0.76 * high })), ...this.#bars, this.#cursor); this.#fill(falls);
   }
   #fill(falls: readonly Uint8Array[]): void {
     const high = 100 / falls.length;

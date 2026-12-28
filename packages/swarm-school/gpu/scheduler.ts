@@ -5,6 +5,7 @@
 import type { Generation } from '../core/run.ts';
 import { keepsCheckpoint, sumUp } from '../core/run.ts';
 import { worldIn, type Setup, type Swarm, type Work } from '../core/engine.ts';
+import type { Exam } from '../core/exam.ts';
 import { noMemory, weighPairs } from '../core/learners.ts';
 import { SPEC } from '../core/spec.ts';
 import { worldAt, type Laid, type World } from '../core/world.ts';
@@ -108,6 +109,10 @@ export interface LessonOptions {
   unwatched?: boolean;
   /** Goes on from another run: its curve so far, and its middle brain. */
   from?: { curve: readonly Generation[]; middle: Float32Array };
+  /** Holds the exam for a champion. The newest one takes it whenever the examiner is free. */
+  examine?: (brain: Float32Array, world: World, generation: number) => Promise<Exam>;
+  /** The champion of every generation takes it, however many of them wait. */
+  thorough?: boolean;
 }
 
 export class Lesson {
@@ -130,11 +135,11 @@ export class Lesson {
   readonly brains = new Map<number, Float32Array>();
   /** The learner's scores for each generation that can be rebuilt, so that a rebuilt one is proven too. */
   #scored = new Map<number, Float32Array>(); #proof: Proof | null = null; #shown = 0;
-  #pace = new Pace(); #asked: number | null = null; #unwatched: boolean;
+  #pace = new Pace(); #asked: number | null = null; #unwatched: boolean; #examine: LessonOptions['examine']; #thorough: boolean; #examining = 0;
 
   /** `open` makes both swarms on a new device. It is told how many were lost, and may answer with the twin. */
-  constructor(open: (losses: number) => Promise<Pair>, setup: Setup, { unwatched = false, from }: LessonOptions = {}) {
-    this.#open = open; this.#setup = setup; this.#worlds = [{ from: 1, ...worldIn(setup) }]; this.#unwatched = unwatched;
+  constructor(open: (losses: number) => Promise<Pair>, setup: Setup, { unwatched = false, from, examine, thorough = false }: LessonOptions = {}) {
+    this.#open = open; this.#setup = setup; this.#worlds = [{ from: 1, ...worldIn(setup) }]; this.#unwatched = unwatched; this.#examine = examine; this.#thorough = thorough;
     if (from) { this.curve = [...from.curve]; this.#hold(from.curve.length, from.middle); }
   }
 
@@ -214,7 +219,7 @@ export class Lesson {
     if (this.#phase === 'read' || !this.#scores || !planner.fits('update', n)) return false;
     const g = this.#generation, scores = this.#scores, weights = weighPairs(method, scores, this.#memory); this.#scores = null;
     this.#send('update', learner, n, 1, () => learner.update(weights));
-    this.curve.push(sumUp(scores, g, method === 'random' ? this.#memory.best : scores[0]!));
+    this.curve.push(sumUp(scores, g, method === 'random' ? this.#memory.best : scores[0]!)); this.#test();
     if (this.#proof?.generation === g) { this.#proof.learner = scores; this.#compare(this.#proof); }
     if (g === 1 || keepsCheckpoint(g - 1)) this.#scored.set(g, scores);
     if (keepsCheckpoint(g)) this.#keep(g);
@@ -226,6 +231,17 @@ export class Lesson {
     const planned = this.planner.spend(work, creatures, steps), life = this.#life;
     to.spent = (ms) => { if (life === this.#life) this.planner.took(work, creatures, steps, planned, ms); };
     go(); to.spent = null;
+  }
+  /** The exam of the champion that the last generation left. */
+  #test(): void {
+    const now = this.curve.at(-1)!, life = this.#life;
+    if (!this.#examine || (this.#examining && !this.#thorough)) return;
+    this.#examining++;
+    void this.#pair!.learner.middle().then((brain) => this.#examine!(brain, this.worldAt(now.generation), now.generation)).then((exam) => { now.exam = exam; }).catch(() => {}).finally(() => {
+      this.#examining--;
+      // While this one was examined the swarm went on. So the newest champion is never left without a mark.
+      if (life === this.#life && !this.#thorough && this.#pair && this.curve.at(-1) !== now) this.#test();
+    });
   }
   /** Reads the middle brain after g generations, which leads generation g + 1. */
   #keep(g: number, checkpoint = true): void { const life = this.#life; void this.#pair!.learner.middle().then((brain) => { if (life !== this.#life) return; if (checkpoint) this.#hold(g, brain); else this.brains.set(g + 1, brain); }, () => {}); }
@@ -249,7 +265,7 @@ export class Lesson {
     if (from) pair.learner.setMiddle(this.#checkpoints.get(from)!); else this.#hold(0, await pair.learner.middle());
     this.#generation = from + 1; this.#phase = 'make'; this.#at = 0; this.#scores = null; this.#proof = null; this.showing = null;
     this.#under = world; this.curve.length = from; this.#memory = noMemory();
-    // What was learned after the checkpoint is learned again, and not by the same steps.
+    // What was learned after the checkpoint is learned again.
     for (const g of this.brains.keys()) if (g > from + 1) this.brains.delete(g);
     if (this.#setup.method === 'random' && from) this.#memory.best = this.curve[from - 1]!.champion;
     this.#pair = pair;

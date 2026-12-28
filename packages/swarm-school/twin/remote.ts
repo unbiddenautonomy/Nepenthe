@@ -1,12 +1,16 @@
 /** The page's end of the twin's thread. It looks like any other swarm to the scheduler. */
+import type { Body } from '../core/body.ts';
+import type { BrainKind } from '../core/brain.ts';
 import type { Setup, Swarm } from '../core/engine.ts';
+import type { Exam } from '../core/exam.ts';
 import type { World } from '../core/world.ts';
 
 type Go =
   | { go: 'setup'; setup: Setup } | { go: 'world'; world: World } | { go: 'perturb'; generation: number } | { go: 'step'; steps: number }
+  | { go: 'examine'; body: Body; kind: BrainKind; brain: Float32Array; world: World }
   | { go: 'update'; weights: Float32Array } | { go: 'put'; brain: Float32Array } | { go: 'reset' | 'take' | 'scores' | 'middle' | 'state' };
 export type Asked = Go & { swarm: 0 | 1; id: number; timed: boolean };
-export interface Told { id: number; numbers?: Float32Array; ms?: number }
+export interface Told { id: number; numbers?: Float32Array; ms?: number; exam?: Exam }
 
 /** What a thread is, to this file. Node's own kind will do for a test. */
 export interface Thread { postMessage(message: Asked): void; addEventListener(type: 'message', heard: (event: { data: Told }) => void): void }
@@ -37,11 +41,18 @@ class RemoteSwarm implements Swarm {
 }
 export type { RemoteSwarm };
 
-/** The learner and the replay in one thread. */
-export function twinPair(thread: Thread): { learner: RemoteSwarm; replay: RemoteSwarm } {
+/** Asks a thread, and hands each answer to whoever asked for it. */
+function asker(thread: Thread): (swarm: 0 | 1) => (go: Go, answer?: (told: Told) => void, timed?: boolean) => void {
   const waiting = new Map<number, (told: Told) => void>();
   let next = 0;
   thread.addEventListener('message', ({ data }) => { const answer = waiting.get(data.id); waiting.delete(data.id); answer?.(data); });
-  const swarm = (which: 0 | 1) => new RemoteSwarm((go, answer, timed = false) => { const id = next++; if (answer) waiting.set(id, answer); thread.postMessage({ ...go, swarm: which, id, timed }); });
-  return { learner: swarm(0), replay: swarm(1) };
+  return (swarm) => (go, answer, timed = false) => { const id = next++; if (answer) waiting.set(id, answer); thread.postMessage({ ...go, swarm, id, timed }); };
+}
+/** The learner and the replay in one thread. */
+export function twinPair(thread: Thread): { learner: RemoteSwarm; replay: RemoteSwarm } { const ask = asker(thread); return { learner: new RemoteSwarm(ask(0)), replay: new RemoteSwarm(ask(1)) }; }
+export type Examine = (brain: Float32Array, world: World) => Promise<Exam>;
+/** An examiner in a thread of its own, for one body and one kind of brain at a time. */
+export function remoteExaminer(thread: Thread): (body: Body, kind: BrainKind) => Examine {
+  const ask = asker(thread)(0);
+  return (body, kind) => (brain, world) => new Promise((done) => ask({ go: 'examine', body, kind, brain, world }, ({ exam }) => done(exam!)));
 }

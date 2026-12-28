@@ -3,8 +3,10 @@ import { frameOf, type Body } from '../core/body.ts';
 import { packBrain, unpackBrain, weightsIn } from '../core/brain.ts';
 import { MAIN as METHOD, type Setup, type Swarm } from '../core/engine.ts';
 import { floorHeight, FLOORS, groundOf, type Floor } from '../core/ground.ts';
+import { EXAM, passes } from '../core/exam.ts';
 import { brainOf } from '../core/learners.ts';
 import { readLink, writeLink, type LinkBrain } from '../core/link.ts';
+import { GAIT } from '../core/gait.ts';
 import type { Racer } from '../core/race.ts';
 import { PLACE, STEP, stride } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
@@ -16,9 +18,9 @@ import { BUDGET, TWIN_BUDGET } from '../gpu/budget.ts';
 import { Lesson, Pace, WATCH, type Pair, type Showing } from '../gpu/scheduler.ts';
 import type { RemoteSwarm } from '../twin/remote.ts';
 import type { Generation } from '../core/run.ts';
-import { drawn, house, likeAnAnimal } from '../zoo/house.ts';
+import { house, likeAnAnimal } from '../zoo/house.ts';
 import { homeOf, lessonId, recordedOf, type Kind } from '../zoo/lesson.ts';
-import { DistanceChart, drawCurve } from './charts.ts';
+import { DistanceChart, drawCurves } from './charts.ts';
 import { dress } from './dress.ts';
 import type { Editor } from './editor.ts';
 import { GaitPanel, GRAPH_NAMES } from './gait.ts';
@@ -35,9 +37,9 @@ import { Recording } from './recording.ts';
 import { fetchSetting, readSetting } from './setting.ts';
 import { joined } from './site.ts';
 import { nearest, placeOf, Traces } from './solo.ts';
-import { cpuPair, gpuPair, measure, note, openGpu, player, swarmsFor, twinSpeed, type Stage, type Swarms } from './stage.ts';
+import { cpuPair, examinerFor, gpuPair, measure, note, openGpu, player, swarmsFor, twinSpeed, type Stage, type Swarms } from './stage.ts';
 import { Wall } from './wall.ts';
-import { changes, floorWords, settingOf } from './words.ts';
+import { changes, EXAM_IS, floorWords, settingOf } from './words.ts';
 import { WorldPanel, type Lives } from './world.ts';
 
 export interface Room { readonly lesson: Lesson | Recording | null; readonly stage: Stage; readonly race: RaceView | null; readonly board: OpenBoard | null; /** The creature that is followed alone. */ readonly solo: number | null; /** The one that walks on. */ readonly walker: Walker; readonly gait: GaitPanel }
@@ -80,6 +82,7 @@ stand();
 /** The generation whose end has been looked at. With reduced motion only that moment is drawn, once and from the right place. */
 let ended = 0;
 let ink = readInk(narrow.matches), looked = 0, looking = false, drawing = false, wrote = 0, curveDrawn = '', told = 0, passed = { at: 0, work: 0 };
+const curves = { exam: $<SVGSVGElement>('exam'), examNow: $('exam-now'), test: $<SVGSVGElement>('curve'), says: $('curve-text') };
 const chart = new DistanceChart($('bar'), $('bar-text')), wall = new Wall($('wall'), $('tape')), counters = new Instruments($('counters')), traces = new Traces($<HTMLCanvasElement>('traces'));
 const gait = new GaitPanel({ title: $('gait-title'), says: $('gait-says'), facts: $('gait-facts'), falls: $<SVGSVGElement>('falls'), graphs: $('graphs') });
 /** The creature that is followed alone, the generation it belongs to, and how the last look at the scores placed it. */
@@ -99,6 +102,7 @@ function stripView(): View {
 }
 /** Marks the start, and every distance at which a lamp stands on the wall. */
 function mark({ x, wide }: View): void { marks.forEach((m, i) => { m.style.left = `${(100 * ((frame.startX + i * SPEC.walk * frame.length - x) / wide + 0.5)).toFixed(2)}%`; }); }
+say('exam-is', EXAM_IS);
 const marks = ['Start', ...[1, 2].map((n) => String(n * SPEC.walk))].map((name) => html('i', {}, name)); $('marks').append(...marks);
 const inkFor = (creatures: number) => { const { crowd: [r, g, b, a], thick, thickStar, line } = ink; return { ...ink, crowd: [r, g, b, fade(a, creatures)] as const, thick: thick * sharp(), thickStar: thickStar * sharp(), line: line * sharp() }; };
 /** Slides the wall and the tape under the camera. */
@@ -115,7 +119,7 @@ function drawOne(): void { const seen = view(); slide(seen); drawPlainly(plain, 
 function draw(): void {
   const replay = lesson?.replay, showing = lesson?.showing;
   if (race || !replay || !showing || (still.matches && ended !== showing.generation)) return;
-  if (solo) traces.add(walker.at % SPEC.world.episode, walker.state.slice(PLACE * frame.points, PLACE * frame.points + frame.muscles));
+  if (solo) traces.add(walker.at % GAIT.seen, walker.state.slice(PLACE * frame.points, PLACE * frame.points + frame.muscles));
   drawOne();
   if (stage.kind === 'gpu' && replay instanceof GpuEngine) { stage.field.draw(replay, lesson!.shown, walker.track, stripView(), inkFor(lesson!.shown)); return; }
   if (drawing) return;
@@ -167,24 +171,24 @@ function look(): void {
 
 function write(now: number): void {
   if (!lesson || now - wrote < TIME.counters) return;
-  const { curve, generation, showing, work, recorded } = lesson, last = recorded ? curve[(showing?.generation ?? 1) - 1] : curve.at(-1), walking = last?.walking ?? 0, drawn = `${curve.length} ${showing?.generation}`;
+  const { curve, generation, showing, work, recorded } = lesson, last = recorded ? curve[(showing?.generation ?? 1) - 1] : curve.at(-1), walking = last?.walking ?? 0, exam = curve.slice(0, recorded ? (showing?.generation ?? 1) - 1 : undefined).findLast((g) => g.exam)?.exam, up = (exam?.upright ?? 0) / EXAM.starts, drawn = `${curve.length} ${showing?.generation} ${curve.findLast((g) => g.exam)?.generation}`;
   if (!recorded && passed.at && now > passed.at) rate = 0.7 * rate + 0.3 * ((1000 * (work - passed.work)) / (now - passed.at));
   wrote = now; passed = { at: now, work };
   signals.tell({ generation: recorded ? (showing?.generation ?? 1) : generation, walking, champion: last?.champion ?? 0 }, now);
-  const part = { value: `${Math.round(100 * walking)}%`, name: recorded ? 'of them walked' : 'walking' };
-  if (recorded) counters.show([{ first: true, name: 'A recorded lesson, generation', value: String(showing?.generation ?? 1) }, part, { value: count(lesson.stored.n), name: 'creatures in the swarm' }], walking);
-  else counters.show([{ first: true, name: 'Generation', value: count(generation) }, { first: true, name: 'on screen', value: showing ? count(showing.generation) : 'none' }, part, { value: `${(rate / 1e6).toPrecision(2)} million`, name: 'creature-steps a second on this device' }], walking);
+  const marks = [{ value: exam ? `${exam.upright} of ${EXAM.starts}` : '–', name: 'stay up in the exam' }, { value: exam ? lengths(exam.lengths) : '–', name: exam && passes(exam) ? 'body lengths there: a good walker' : `body lengths there, and ${EXAM.lengths} is good` }];
+  if (recorded) counters.show([{ first: true, name: 'A recorded lesson, generation', value: String(showing?.generation ?? 1) }, ...marks], up);
+  else counters.show([{ first: true, name: 'Generation', value: count(generation) }, { first: true, name: 'on screen', value: showing ? count(showing.generation) : 'none' }, ...marks], up);
   const far = Math.max(0, Math.round(walker.lengths)), come = still.matches ? '' : ` · the ${solo ? 'one in front' : 'champion'} has walked ${count(far)} body length${far === 1 ? '' : 's'}${walker.rose ? ` and was set on its feet ${walker.rose < 3 ? ['once', 'twice'][walker.rose - 1] : `${count(walker.rose)} times`}` : ''}`;
-  if (showing && recorded) say('showing', `Showing generation ${showing.generation} of ${generation}${come} · recorded on ${new Date(`${lesson.stored.recorded}T12:00`).toLocaleDateString('en-GB', { dateStyle: 'long' })}, and ${lesson.shown} of its creatures are worked out again on this device`);
+  if (showing && recorded) say('showing', `Showing generation ${showing.generation} of ${generation}${come} · recorded on ${new Date(`${lesson.stored.recorded}T12:00`).toLocaleDateString('en-GB', { dateStyle: 'long' })}, and ${lesson.shown} of its ${count(lesson.stored.n)} creatures are worked out again on this device`);
   else if (showing) say('showing', `Showing generation ${count(showing.generation)} · the learner is at ${count(generation)}${come}${lesson.shown < swarm ? ` · ${count(lesson.shown)} of ${count(swarm)} are drawn` : ''}`);
   if (gait.measure(lesson) || drawn !== curveDrawn) {
-    curveDrawn = drawn; drawCurve($('curve'), $('curve-text'), curve, lesson.worlds, showing?.generation ?? 0, before); gait.draw(lesson, Math.max(curve.length, before.length));
+    curveDrawn = drawn; drawCurves(curves, curve, lesson.worlds, showing?.generation ?? 0, before); gait.draw(lesson, Math.max(curve.length, before.length));
     $('past').hidden = racing.disabled = share.disabled = !curve.length; follow.disabled = !showing; restart.hidden = !recorded || !lesson.over;
     time.max = String(Math.max(1, curve.length)); if (document.activeElement !== time && showing) time.value = String(showing.generation); say('past-now', time.value);
   }
-  if (last && walking >= 0.5) {
+  if (last && exam && passes(exam)) {
     const { from } = lesson.worldAt(last.generation);
-    if (told !== from) { told = from; say('spoken', `Generation ${last.generation}. Half the swarm walks${lesson.worlds.length > 1 ? ' in this world' : ''}.`); }
+    if (told !== from) { told = from; say('spoken', `Generation ${last.generation}. The champion is a good walker${lesson.worlds.length > 1 ? ' in this world' : ''}.`); }
   }
 }
 
@@ -231,18 +235,18 @@ function opener(): (losses: number) => Promise<Pair> {
   return async (losses) => {
     if (losses && mine === stage && stage.kind === 'gpu') stage = await (opening ??= (async (): Promise<Stage> => (losses > 1 ? { kind: 'cpu', why: 'The GPU was lost twice' } : ((await openGpu(canvas)) ?? { kind: 'cpu', why: 'The GPU was lost' })))().finally(() => { opening = null; }));
     mine = stage; const at: Swarms = stage.kind === 'gpu' ? gpuPair(stage) : cpuPair();
-    return { ...at, ...(stage.kind === 'gpu' ? { stepsASecond: able || GUESS, budget: BUDGET } : { stepsASecond: GUESS, budget: TWIN_BUDGET }) };
+    return { ...at, ...(stage.kind === 'gpu' ? { stepsASecond: able || GUESS, budget: BUDGET } : { stepsASecond: able || GUESS, budget: TWIN_BUDGET }) };
   };
 }
-/** The room's own swarm is made smaller where the twin has to carry it. */
+/** After a loss the twin may have to carry the room's own swarm, and then it is measured and the swarm made to fit. */
 function open(): (losses: number) => Promise<Pair> {
   const next = opener();
   return async (losses) => {
     const pair = await next(losses);
-    if (stage.kind === 'gpu') return pair;
-    if (losses) tell(`${stage.why}, so a smaller swarm carries on on the processor.`);
-    swarm = SWARMS[0]; queueMicrotask(show);
-    return { ...pair, n: swarm };
+    if (stage.kind === 'gpu' || !losses) return pair;
+    tell(`${stage.why}, so the swarm carries on on the processor.`);
+    able = 0; await gauge(); swarm = held(swarms(body).offered, swarm); queueMicrotask(show);
+    return { ...pair, stepsASecond: able, n: swarm };
   };
 }
 function forget(): void { lesson?.dispose(); lesson = null; before = []; turn++; curveDrawn = ''; told = 0; wrote = 0; solo = null; test = { of: null, gone: 0, climbed: 0 }; stand(); wall.reached(0); signals.again(); passed = { at: 0, work: 0 }; looking = drawing = false; }
@@ -250,7 +254,7 @@ function forget(): void { lesson?.dispose(); lesson = null; before = []; turn++;
 async function teach(n: number, was: readonly Generation[] = []): Promise<void> {
   board?.stop(); forget(); swarm = n; before = was;
   const setup: Setup = { body, ...chosen(), brain: 'network', method: METHOD, n, seed: SEED };
-  lesson = new Lesson(open(), setup);
+  lesson = new Lesson(open(), setup, { examine: examinerFor(body) });
   await lesson.start(); rest();
 }
 /** This creature's recorded lesson, from its first generation. */
@@ -265,7 +269,11 @@ async function recall(): Promise<void> {
 /** From here on nothing learns. A creature without a recorded lesson makes way for the one picked last. */
 function giveUp(why: string): void { setting = { ...setting, level: 'recorded' }; tell(why); if (!isHouse(body)) put(picked, null); }
 /** The short measurement, once a visit. */
-async function gauge(): Promise<void> { if (stage.kind === 'gpu' && !able) { note.write(true); rate = able = (await measure(stage, body)).own; note.write(false); } }
+async function gauge(): Promise<void> {
+  if (able) return;
+  if (stage.kind === 'gpu') { note.write(true); able = (await measure(stage, body)).own; note.write(false); } else able = await twinSpeed(body);
+  rate = able;
+}
 const swarms = (of: Body) => swarmsFor(stage, of, able, setting.largest[Math.min(screen.width, screen.height) < SIZE.wideFrom ? 'phone' : 'laptop']);
 /** The largest swarm on offer that is no larger than the one asked for. */
 const held = (offered: readonly number[], asked: number): number => offered.filter((n) => n <= asked).at(-1) ?? offered[0]!;
@@ -273,7 +281,7 @@ const held = (offered: readonly number[], asked: number): number => offered.filt
 async function begin(was: readonly Generation[] = []): Promise<void> {
   play.disabled = true;
   if (asked || setting.level === 'recorded') { await recall(); return; }
-  if (stage.kind === 'gpu' && !able) play.textContent = 'Measuring';
+  if (!able) play.textContent = 'Measuring';
   await gauge();
   const { offered, opening: usual } = swarms(body), n = swarm ? held(offered, swarm) : usual;
   dial.hidden = offered.length < 2; dial.querySelectorAll('label').forEach((l) => l.remove());
@@ -292,7 +300,7 @@ function put(next: Body, brain: LinkBrain | null, on: Floor = ground.floor, how:
   zoo.querySelectorAll('input').forEach((i) => { i.checked = i.value === body.id; });
   frame = frameOf(body); greet(); guest = brain;
   if (floorWords(on) !== floorWords(ground.floor)) { ground = groundOf(on); floors.querySelector<HTMLInputElement>(`input[value=${on.kind}]`)!.checked = true; tilt.value = String(on.degrees ?? tilt.value); $('slope').hidden = on.kind !== 'tilt'; if (on.kind === 'tilt') readTilt(); }
-  stand(); $('shared').hidden = true; chart.clear(); $('curve').replaceChildren(); $('past').hidden = true;
+  stand(); $('shared').hidden = true; chart.clear(); for (const graph of [curves.exam, curves.test]) graph.replaceChildren(); $('past').hidden = true;
   show(); fit();
 }
 
@@ -330,7 +338,7 @@ async function openBoard(): Promise<void> {
   at.hidden = shut; opens.setAttribute('aria-expanded', String(!shut));
   if (shut) { board?.stop(); return; }
   openPanel(null); board ??= (await import('./board.ts')).openBoard($('board-rows'), {
-    creature: drawn[house.indexOf(isHouse(body) ? body : picked)]!.id, live: setting.runs === 'live', ink: () => ink, still, resting: () => resting, open: (losses) => { boards ??= opener(); return boards(losses); },
+    creature: (isHouse(body) ? body : picked).id, examiner: examinerFor, live: setting.runs === 'live', ink: () => ink, still, resting: () => resting, open: (losses) => { boards ??= opener(); return boards(losses); },
     begins: () => { boards = null; lesson?.pause(); rest(); }, ends: show,
     carried: async (of) => { await gauge(); return swarms(of).carried; },
     speeds: async (of) => ({ gpu: stage.kind === 'gpu' ? (await measure(stage, of)).stepsASecond : null, twin: await twinSpeed(of) }),
@@ -420,7 +428,7 @@ function resize(n: number): void { const playing = lesson?.playing; dial.querySe
 dial.addEventListener('change', (e) => resize(Number((e.target as HTMLInputElement).value)));
 // On a narrow screen there is room for one graph at a time.
 for (const graph of document.querySelectorAll<HTMLElement>('#graphs figure')) {
-  const input = html('input', { type: 'radio', name: 'graph', checked: graph.dataset['graph'] === 'distance' }), pick = () => { document.querySelectorAll('#graphs figure').forEach((g) => g.classList.toggle('on', g === graph)); redraw(); };
+  const input = html('input', { type: 'radio', name: 'graph', checked: graph.dataset['graph'] === 'exam' }), pick = () => { document.querySelectorAll('#graphs figure').forEach((g) => g.classList.toggle('on', g === graph)); redraw(); };
   input.addEventListener('change', pick); if (input.checked) pick(); $('which').append(html('label', {}, input, GRAPH_NAMES[graph.dataset['graph']!]!));
 }
 for (const kind of FLOORS) {
@@ -485,7 +493,7 @@ const died = note.read(), gpu = died || setting.level === 'recorded' ? null : aw
 stage = gpu ?? { kind: 'cpu', why: died ? 'This page closed without warning while the GPU was at work' : 'This browser offers no WebGPU' };
 introduce();
 if (setting.level === 'recorded') { giveUp('Nothing learns here for now. These are recorded lessons, worked out again on your device as you watch.'); }
-else if (stage.kind === 'cpu') { tell(`${stage.why}, so a smaller swarm learns on the processor.`); again.hidden = !died; }
+else if (stage.kind === 'cpu') { tell(`${stage.why}, so the swarm learns on the processor.`); again.hidden = !died; }
 if (location.hash.startsWith('#s=')) {
   const read = readLink(location.hash);
   if (read.ok) { put({ v: 1, id: 'shared', name: 'Shared creature', points: read.shared.points, springs: read.shared.springs }, read.shared.brain, read.shared.floor, { limits: read.shared.limits, pull: read.shared.pull }); counters.say(`A creature that somebody shared.${read.shared.brain ? ' Race it as it came, or press' : ' Press'} Play and a new swarm learns its body from nothing.`); }

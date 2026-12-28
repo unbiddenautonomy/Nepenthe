@@ -31,12 +31,12 @@ export const SIZE = {
   floorAt: 0.22,
   /** Body lengths across a picture in the exploit gallery, and the shortest body that this is counted for, in the world's own units. */
   exploit: 8, exploitLeast: 0.15,
-  /** Body lengths between two lamps on the wall behind the field. The first one stands where walking begins. */
+  /** Body lengths between two lamps on the wall behind the field. */
   bay: 5,
   /** The swarm's strip: where it begins and how much it shows, in body lengths, how far up it the floor lies, and the room that a creature needs over its floor. The chart of how far they got has the same scale. */
-  strip: { from: -2, wide: 16, floorAt: 0.14, room: 1.2 },
+  strip: { from: -2, wide: 24, floorAt: 0.14, room: 1.2 },
   /** The distance chart: body lengths from, to, and to a bar. */
-  bar: { from: -2, to: 14, step: 0.5 },
+  bar: { from: -2, to: 22, step: 0.75 },
 } as const;
 export const TIME = {
   /** Frames between two looks at how far the replay has got. */
@@ -61,8 +61,8 @@ export const TOUCH = { finger: 22, mouse: 10, least: 0.45, most: 0.9, drag: 0.6 
 export const TRACE = { wide: 112, high: 30, gap: 14 } as const;
 /** What the floors are called on the page. */
 export const FLOOR_NAMES: Record<FloorKind, string> = { flat: 'Flat', tilt: 'Tilt', steps: 'Steps', gap: 'A gap', ice: 'Ice' };
-/** The swarms on the dial. The twin always takes the first. */
-export const SWARMS = [256, 1024, 4096, 16384] as const;
+/** The swarms on the dial. The second is the one that every recorded lesson has. */
+export const SWARMS = [128, 512, 2048, 8192] as const;
 /** Whether the visitor asked for less motion, on their device or through the site. */
 export interface Still { readonly matches: boolean }
 /** The seed of the opening run. A typical one: 256 dogs in an animal's world walk after 36 generations, the middle of seeds 1 to 20, which take from 23 to 81. */

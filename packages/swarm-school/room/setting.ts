@@ -7,7 +7,7 @@ export interface Setting {
   /** The most creatures that a small screen and a large one are offered. */
   largest: { phone: number; laptop: number };
 }
-const USUAL: Setting = { level: 'live', runs: 'live', largest: { phone: 1024, laptop: 16384 } };
+const USUAL: Setting = { level: 'live', runs: 'live', largest: { phone: 2048, laptop: 8192 } };
 
 export function readSetting(from: unknown): Setting {
   const { v, level, board_runs: runs, largest_swarm: most } = (from ?? {}) as { v?: unknown; level?: unknown; board_runs?: unknown; largest_swarm?: { phone?: unknown; laptop?: unknown } };

@@ -4,11 +4,13 @@
 export interface Middle { mean: number | null; low: number | null; high: number | null }
 /** The same for each generation of the runs. */
 export interface Band { mean: number[]; low: number[]; high: number[] }
-/** Several runs of one creature. `ends` has one value a seed, in the order of the seeds. */
-export interface Runs { band: Band; ends: number[]; middle: Middle }
+/** Several runs of one creature, by the exam. `ends` has one value a seed, in the order of the seeds, and `good` counts the runs that ended with a good walker. */
+export interface Runs { band: Band; ends: number[]; middle: Middle; good: number }
+/** One method or one brain: all creatures together, then each. */
+export interface Side { all: Middle; good: number; each: Record<string, Runs> }
 /** Two measures of the same runs, seed by seed, and the middle of each. */
 export interface Two { values: [number[], number[]]; middles: [Middle, Middle] }
-/** How long swarms took until half of them walked. `reached` has one generation a seed, or null for a run that never got there. */
+/** How long swarms took to make a good walker. `reached` has one generation a seed, or null for a run that never got there. */
 export interface Reached { reached: (number | null)[]; generations: Middle }
 
 export interface Results {
@@ -21,17 +23,18 @@ export interface Results {
   twin: Record<string, number | null>;
   seeds: number[]; n: number; generations: number; relearn: number;
   creatures: { id: string; name: string }[];
-  /** Until half the swarm walks, and the middle of the swarm at every generation. */
-  learning: Record<string, Reached & { band: Band }>;
-  /** The champion's score at the same number of creature-steps: all creatures together, then each. */
-  rivals: Record<string, { all: Middle; each: Record<string, Runs> }>;
-  brains: Record<string, { all: Middle; each: Record<string, Runs> }>;
-  /** Millions of creature-steps until half the swarm walks, by creature and then by swarm. */
+  /** Until the champion is a good walker. */
+  learning: Record<string, Reached>;
+  /** The last champion's exam, after the same number of creature-steps. */
+  rivals: Record<string, Side>;
+  brains: Record<string, Side>;
+  /** Millions of creature-steps until the champion is a good walker, by creature and then by swarm. */
   sizes: Record<string, Record<string, Reached & { steps: Middle; most: number }>>;
-  /** The flat champion on each other floor, and after learning on there. A band starts with its first score on that floor. */
+  /** The flat champion's exam on each other floor, and after learning on there. A band starts with its first one on that floor. */
   floors: { flat: Middle; each: Record<string, { before: Middle; after: Middle; each: Record<string, Two & { band: Band }> }> };
-  /** At the end of training: the champion beside the middle of its swarm. */
-  champion: { champion: Middle; median: Middle; each: Record<string, Two> };
+  /** In the test of the last generation: the champion beside the middle of its swarm. */
+  champion: { champion: Middle; median: Middle; each: Record<string, Two & { bands: [Band, Band] }> };
+  /** The last champion's exam with its brain in 32 bits and in 8. */
   shrink: { full: Middle; eight: Middle; change: Middle; each: Record<string, Two> };
   /** The most that any champion of any run touched the world's speed limit, as a share of its points and steps. */
   mostClamped: { share: number; group: string; seed: number };

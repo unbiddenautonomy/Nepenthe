@@ -1,4 +1,5 @@
 /** The two charts, in the colours of the key under the field. The distance chart is the honest picture of the swarm: one lucky leader cannot hide a field that fell over. */
+import { EXAM, passes, type Exam } from '../core/exam.ts';
 import { SPEC } from '../core/spec.ts';
 import type { Generation } from '../core/run.ts';
 import type { Laid } from '../core/world.ts';
@@ -30,7 +31,7 @@ export class DistanceChart {
       this.#bars = Array.from({ length: BARS }, (_, i) => make('rect', this.#svg, { x: x(from + i * step) + 1, width: Math.max(1, width / BARS - 2), y: floor, height: 0, fill: from + i * step >= SPEC.walk ? 'var(--acc)' : 'var(--mute)', rx: 1.5 }));
       make('line', this.#svg, { x1: 0, x2: width, y1: floor, y2: floor, stroke: 'var(--line)' });
       make('line', this.#svg, { x1: x(SPEC.walk), x2: x(SPEC.walk), y1: 0, y2: floor, stroke: 'var(--soft)', 'stroke-dasharray': '4 3' });
-      for (const at of [0, SPEC.walk, 10]) { const label = make('text', this.#svg, { x: x(at), y: height - 3, 'text-anchor': 'middle' }); label.textContent = at === SPEC.walk ? '5, walking' : String(at); }
+      for (const at of [0, SPEC.walk, 2 * SPEC.walk]) { const label = make('text', this.#svg, { x: x(at), y: height - 3, 'text-anchor': 'middle' }); label.textContent = at === SPEC.walk ? `${at}, walking` : String(at); }
     }
     return { width, height };
   }
@@ -76,11 +77,14 @@ export function drawGraph(svg: SVGSVGElement, { lines, top, line, name, last, sh
 /** How many generations a graph has room for. */
 export const roomFor = (generations: number): number => Math.max(10, generations);
 
-/** `before` is the lesson before this one, which stays as a pale line. */
-export function drawCurve(svg: SVGSVGElement, text: HTMLElement, curve: readonly Generation[], worlds: readonly Laid[], shown: number, before: readonly Generation[]): void {
-  const line = (of: 'median' | 'champion', from = curve) => from.map((g) => [g.generation, g[of]] as const);
-  drawGraph(svg, { lines: [...(before.length ? [{ at: line('champion', before), old: true }] : []), { at: line('median'), soft: true }, { at: line('champion') }], top: Math.max(SPEC.walk * 1.2, ...[...curve, ...before].map((g) => g.champion)), line: SPEC.walk, name: [String(SPEC.walk), 'walk'], last: roomFor(Math.max(curve.length, before.length)), shown, worlds });
-  const now = curve.at(-1), was = before.at(-1);
-  const went = (g: Generation, of: 'median' | 'champion') => (Math.abs(g[of]) < 0.05 ? '0.0' : g[of].toFixed(1)), after = (n: number) => `after ${n} generation${n === 1 ? '' : 's'}`;
-  text.textContent = now ? `A${after(now.generation).slice(1)} the champion moves ${went(now, 'champion')} body lengths and the middle of the swarm ${went(now, 'median')}.${was ? ` The pale line is the champion of the lesson before, which came to ${went(was, 'champion')} ${after(was.generation)}.` : ''}` : 'No generation has finished.';
+const places = (n: number) => (Math.abs(n) < 0.05 ? '0.0' : n.toFixed(1)), after = (n: number) => `after ${n} generation${n === 1 ? '' : 's'}`;
+/** "stays up on 61 of 64 new starts and goes 34.2 body lengths" */
+export const examWords = ({ upright, lengths }: Exam): string => `stays up on ${upright} of ${EXAM.starts} new starts and goes ${places(lengths)} body lengths`;
+/** `before` is the lesson before this one, which stays as a pale line. The exam decides, and what the test says stands beside it. */
+export function drawCurves(at: { exam: SVGSVGElement; examNow: HTMLElement; test: SVGSVGElement; says: HTMLElement }, curve: readonly Generation[], worlds: readonly Laid[], shown: number, before: readonly Generation[]): void {
+  const line = (of: (g: Generation) => number, from = curve) => from.map((g) => [g.generation, of(g)] as const), marked = (from: readonly Generation[]) => line((g) => g.exam!.lengths, from.filter((g) => g.exam)), last = roomFor(Math.max(curve.length, before.length)), both = [...curve, ...before];
+  drawGraph(at.exam, { lines: [...(before.length ? [{ at: marked(before), old: true }] : []), { at: marked(curve) }], top: Math.max(EXAM.lengths * 1.2, ...both.map((g) => g.exam?.lengths ?? 0)), line: EXAM.lengths, name: [String(EXAM.lengths), 'good'], last, shown, worlds });
+  drawGraph(at.test, { lines: [...(before.length ? [{ at: line((g) => g.champion, before), old: true }] : []), { at: line((g) => g.median), soft: true }, { at: line((g) => g.champion) }], top: Math.max(SPEC.walk * 1.2, ...both.map((g) => g.champion)), line: SPEC.walk, name: [String(SPEC.walk), 'walk'], last, shown, worlds });
+  const now = curve.at(-1), was = before.findLast((g) => g.exam), known = curve.findLast((g) => g.exam); at.examNow.textContent = known ? places(known.exam!.lengths) : '';
+  at.says.textContent = now ? `${known ? `A${after(known.generation).slice(1)} the champion ${examWords(known.exam!)}${passes(known.exam!) ? ', which makes it a good walker' : ''}. ` : ''}In the test of generation ${now.generation} it went ${places(now.champion)}, and the middle of the swarm ${places(now.median)}.${was ? ` The pale line is the champion of the lesson before, which came to ${places(was.exam!.lengths)} ${after(was.generation)}.` : ''}` : 'No generation has finished.';
 }

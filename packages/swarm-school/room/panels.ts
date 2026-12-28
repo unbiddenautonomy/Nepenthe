@@ -3,8 +3,9 @@
  * one day, from one shared package. Until then these are plain ones, and `Panel` is all that the room knows of them.
  */
 import ledger from '../board/ledger.json';
+import { EXAM_IS } from './words.ts';
 import { frameOf, type Body } from '../core/body.ts';
-import { brainSize } from '../core/brain.ts';
+import { sensesOf, weightsIn } from '../core/brain.ts';
 import { METRONOME, SPEC } from '../core/spec.ts';
 import type { Lesson } from '../gpu/scheduler.ts';
 import { html } from './make.ts';
@@ -19,8 +20,8 @@ const facts = (...list: [string, string | Node][]) => html('dl', { class: 'facts
 
 /** Earlier work: what it is called, whose it is, and what this room took from it. */
 const PRIOR: readonly (readonly [string, string, string])[] = [
-  ['Evolution strategies as a scalable alternative to reinforcement learning', 'Salimans and others, 2017', 'The learner: mirrored pairs, scores turned into ranks, and noise that anybody can rebuild from its seed.'],
-  ['Simple random search provides a competitive approach to reinforcement learning', 'Mania, Guy and Recht, 2018', 'The rival on the Board, and its one-layer brain.'],
+  ['Simple random search provides a competitive approach to reinforcement learning', 'Mania, Guy and Recht, 2018', 'The learner: mirrored pairs, a step divided by the spread of the scores, and every sense brought to one scale. And the one-layer brain on the Board.'],
+  ['Evolution strategies as a scalable alternative to reinforcement learning', 'Salimans and others, 2017', 'The rival on the Board, and noise that anybody can rebuild from its seed.'],
   ['Deep reinforcement learning at the edge of the statistical precipice', 'Agarwal and others, 2021', 'How the Board reports a handful of runs.'],
   ['ES is more than just a traditional finite-difference approximator', 'Lehman and others, 2017', 'The question whether the swarm walks as well as its champion.'],
   ['DiffTaichi: differentiable programming for physical simulation', 'Hu and others, 2019', 'The world of points and springs.'],
@@ -33,12 +34,13 @@ const card: Panel = { id: 'card', title: 'The Card', open(into, scene) {
   const paint = () => {
     const { body } = scene();
     if (body === shown) return;
-    shown = body; const frame = frameOf(body), size = brainSize('network', frame);
+    shown = body; const frame = frameOf(body);
     into.replaceChildren(
       facts(
-        [`The ${body.name.toLowerCase()}'s brain`, `A small network of ${count(size)} numbers. It takes in ${frame.inputs}: ${METRONOME} from a metronome, and the place and speed of each of its ${frame.points} points. They pass through ${SPEC.brain.hidden} cells, and ${frame.muscles} numbers come out, one for each muscle.`],
+        [`The ${body.name.toLowerCase()}'s brain`, `A small network of ${count(weightsIn('network', frame))} weights. It takes in ${frame.inputs}: ${METRONOME} from a metronome, and the place and speed of each of its ${frame.points} points. It keeps a mean and a spread for each of those, ${count(sensesOf(frame) * 2)} numbers in all, so that a fast foot and a slow back count alike. They pass through ${SPEC.brain.hidden} cells, and ${frame.muscles} numbers come out, one for each muscle.`],
         ['Data', 'None. It learns from its own falls, here, after you press Play.'],
         ['How it learns', `Each generation makes a swarm of slightly different copies of one brain. Every copy walks for ${episode * dt} seconds, and the brain moves toward the copies that got further. Nobody tells it how to walk.`],
+        ['How it is judged', EXAM_IS],
         ['Not for', 'Any claim about real robots. A flat world of points and springs leaves out nearly everything that makes real walking hard.'],
         ['Licence', 'The code is not under an open licence. The typefaces, Inter and JetBrains Mono, are under the SIL Open Font License.']),
       html('h3', {}, 'What it is built on'),

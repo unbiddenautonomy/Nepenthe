@@ -1,14 +1,14 @@
 {
-  "dromedary": {"distance":4.713,"air":0.524,"dragged":0.027,"steps":1000,"ended":null},
-  "dromedary_animal": {"distance":4.628,"air":0.624,"dragged":0,"steps":1000,"ended":null},
-  "hound": {"distance":5.35,"air":0.643,"dragged":0.008,"steps":1000,"ended":null},
-  "hound_animal": {"distance":5.656,"air":0.386,"dragged":0.003,"steps":744,"ended":"fall"},
-  "kangaroo": {"distance":3.591,"air":0.195,"dragged":0,"steps":1000,"ended":null},
-  "kangaroo_animal": {"distance":10.288,"air":0.495,"dragged":0,"steps":1000,"ended":null},
-  "stool": {"distance":6.724,"air":0.879,"dragged":0,"steps":1000,"ended":null},
-  "stool_animal": {"distance":6.168,"air":0.268,"dragged":0,"steps":1000,"ended":null},
-  "tent": {"distance":9.913,"air":0.734,"dragged":0,"steps":1000,"ended":null},
-  "tent_animal": {"distance":6.278,"air":0.176,"dragged":0,"steps":1000,"ended":null},
-  "worm": {"distance":6.475,"air":0.444,"dragged":0,"steps":1000,"ended":null},
-  "worm_animal": {"distance":6.85,"air":0.295,"dragged":0,"steps":1000,"ended":null}
+  "dromedary": {"distance":8.101,"air":0.617,"dragged":0.026,"steps":2000,"ended":null},
+  "dromedary_animal": {"distance":20.188,"air":0.188,"dragged":0,"steps":2000,"ended":null},
+  "hound": {"distance":10.934,"air":0.664,"dragged":0.014,"steps":2000,"ended":null},
+  "hound_animal": {"distance":14.858,"air":0.158,"dragged":0,"steps":2000,"ended":null},
+  "kangaroo": {"distance":7.018,"air":0.204,"dragged":0,"steps":2000,"ended":null},
+  "kangaroo_animal": {"distance":18.59,"air":0.469,"dragged":0,"steps":2000,"ended":null},
+  "stool": {"distance":11.825,"air":0.818,"dragged":0,"steps":2000,"ended":null},
+  "stool_animal": {"distance":19.849,"air":0.354,"dragged":0,"steps":2000,"ended":null},
+  "tent": {"distance":19.949,"air":0.739,"dragged":0,"steps":2000,"ended":null},
+  "tent_animal": {"distance":19.663,"air":0.284,"dragged":0,"steps":2000,"ended":null},
+  "worm": {"distance":12.762,"air":0.46,"dragged":0,"steps":2000,"ended":null},
+  "worm_animal": {"distance":12.289,"air":0.137,"dragged":0,"steps":2000,"ended":null}
 }

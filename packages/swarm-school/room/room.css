@@ -104,7 +104,7 @@ summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-height:4
 #graphs{display:grid;gap:20px 24px}#graphs svg{display:block;width:100%;height:124px;overflow:hidden}#graphs figcaption{display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}#graphs figcaption b{font-weight:600;color:var(--fg)}#which{display:none}
 svg text{font:500 11px var(--mono);fill:var(--mute)}
 
-dialog{color:var(--fg);background:var(--pan);border:0;padding:16px;gap:12px;margin:0}dialog[open]{display:grid;align-content:start}dialog:modal{width:100%;max-width:none;height:100%;max-height:none}
+dialog{color:var(--fg);background:var(--pan);border:0;padding:16px;gap:12px;margin:0}dialog[open]{display:grid;align-content:start;grid-auto-rows:max-content}dialog:modal{width:100%;max-width:none;height:100%;max-height:none}
 #grid{display:block;width:100%;max-width:min(100%,calc(100svh - 21rem));margin:0 auto;aspect-ratio:1;background:var(--solid);box-shadow:inset 0 0 0 1px var(--line);border-radius:14px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
 #grid .dots{fill:var(--mute);opacity:.6}#grid line{stroke-linecap:round}#grid .muscle{stroke:var(--acc);stroke-width:.24}#grid .plain{stroke:var(--fg);stroke-width:.1}#grid line.picked{stroke:var(--fg)}
 #grid .point{fill:var(--solid);stroke:var(--fg);stroke-width:.14}#grid .point.picked{fill:var(--fg)}#grid .shaky{fill:var(--acc);stroke-width:.3}

@@ -27,6 +27,13 @@ export async function whatIsWrong(id: string, token: string, get: typeof fetch =
 /** The mark on every Worker that this repository puts online. */
 export const MADE_BY = 'nepenthe';
 export const demoName = (id: string) => `plaiground-${id}`;
+/** When a Worker was made and what it holds, so that its owner can recognise it. The names of its settings and secrets stay out of this public log. */
+async function history(name: string, id: string | undefined, headers: Record<string, string>, get: typeof fetch) {
+  const ask = async (path: string) => ((await (await get(`${API}/accounts/${id}/workers/${path}`, { headers })).json()) as { result?: unknown }).result;
+  const all = (await ask('scripts')) as { id: string; created_on?: string; modified_on?: string; last_deployed_from?: string; has_assets?: boolean }[] | undefined;
+  const w = Array.isArray(all) ? all.find((s) => s.id === name) : undefined, kinds = (((await ask(`scripts/${name}/settings`)) as { bindings?: { type: string }[] })?.bindings ?? []).map((b) => b.type);
+  return `Made ${w?.created_on ?? 'on an unknown day'}, last changed ${w?.modified_on ?? 'on an unknown day'} from ${w?.last_deployed_from ?? 'an unknown place'}. Files: ${w?.has_assets ? 'yes' : 'no'}. Connected to: ${[...new Set(kinds)].join(', ') || 'nothing'}.`;
+}
 /** Stops a deploy that would replace a Worker somebody else put in the account. */
 export async function checkNames(names: string[], env = process.env, get: typeof fetch = fetch) {
   const id = env.CLOUDFLARE_ACCOUNT_ID?.trim(), headers = { authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN?.trim()}` };
@@ -35,7 +42,7 @@ export async function checkNames(names: string[], env = process.env, get: typeof
     if (r.status === 404) continue;
     const { result } = (await r.json()) as { result?: { bindings?: { name: string; text?: string }[] } };
     if (!result) throw new Error(`Could not tell whether the account already has a Worker named "${name}" (status ${r.status}). Nothing was deployed.`);
-    if (!result.bindings?.some((b) => b.name === 'MADE_BY' && b.text === MADE_BY)) throw new Error(`The account already has a Worker named "${name}", and this repository did not make it. Nothing was deployed.`);
+    if (!result.bindings?.some((b) => b.name === 'MADE_BY' && b.text === MADE_BY)) throw new Error(`The account already has a Worker named "${name}", and this repository did not make it. Nothing was deployed.\n${await history(name, id, headers, get)}`);
   }
 }
 /** The workers.dev name of the account a key opens. */

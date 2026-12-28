@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-/** Kilobytes for the page: its HTML, its style and all of its code. Then for the fast engine, which a browser without a GPU fetches, for the zoo's champions and lessons, for the Board, and for the drawing sheet, which are fetched when they are opened. */
+/** Kilobytes for the page: its HTML, its style and all of its code. Then for the fast engine, which holds the exam and is fetched after Play, for the zoo's champions and lessons, for the Board, and for the drawing sheet, which are fetched when they are opened. */
 const PAGE = 75, ENGINE = 12, ZOO = 1000, BOARD = 300, DRAWING = 10;
 const folder = process.env['OUT_DIR'] ?? fileURLToPath(new URL('../../../public/play/swarm-school', import.meta.url));
 const files = readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((f) => /\.(html|js|css|wasm)$/.test(f)).map((f) => ({ f, size: gzipSync(readFileSync(join(folder, f)), { level: 9 }).length / 1000 }));

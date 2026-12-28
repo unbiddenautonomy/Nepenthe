@@ -140,7 +140,7 @@ select{font:500 16px var(--sans);color:var(--fg);background:var(--solid);border:
 @media(max-width:719px){
 main{width:100%;margin:0;padding:26px 14px 22px;border-radius:0;box-shadow:none;gap:14px}
 .frame{padding:4px}.hud{--cut:40px}
-#counters{min-height:84px}.gl{padding:6px 4px;gap:4px;flex-direction:column}.gl:last-child:not(:first-child){flex-grow:1.7}.gl:nth-last-child(2){flex-grow:1.35}.rd b{font-size:17px;white-space:nowrap}.rd span{font-size:10.5px}.dial{width:52px;margin-bottom:-8px}
+#counters{min-height:84px}.gl{padding:6px 4px;gap:4px;flex-direction:column}.gl:last-child:not(:first-child){flex-grow:1.55}.gl:nth-last-child(2){flex-grow:1.35}.rd b{font-size:17px;white-space:nowrap}.rd span{font-size:10.5px}.dial{width:52px;margin-bottom:-8px}
 /* The buttons that a thumb needs most stay at the foot of the screen. */
 #dock{position:sticky;bottom:0;z-index:3;margin:0 -14px;padding:8px 14px calc(8px + env(safe-area-inset-bottom));background:var(--pan);box-shadow:0 -1px 0 var(--line);flex-wrap:nowrap;overflow-x:auto}#dock .btn{padding:0 14px}#play{min-width:88px}
 #zoo{grid-template-columns:repeat(3,minmax(0,1fr))}.more{display:none}#which{display:flex;margin-bottom:12px}#which label{padding:0 12px}#graphs figure:not(.on){display:none}#dock .btn{flex:1 1 auto}

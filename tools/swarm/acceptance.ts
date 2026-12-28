@@ -210,7 +210,7 @@ async function draws(): Promise<void> {
     await phone.touchscreen.tap(...at(4.5, 2)); const switched = await phone.textContent('#draft-says'); await phone.tap('#undo');
     if (shots) await phone.screenshot({ path: join(shots, 'draw-phone.png') });
     say(/^6 points/.test(six!) && six!.includes('Ready') && /plain spring/.test(switched!) && (await phone.textContent('#draft-needs')) === six, `six taps on a phone give a body: "${six}" A tap on a spring says "${switched}", and Undo takes it back`);
-    await phone.tap('#teach'); await phone.waitForFunction(() => room.lesson!.curve.length >= 12, undefined, { timeout: PATIENCE });
+    await phone.tap('#teach'); await phone.waitForFunction(() => (room.lesson?.curve.length ?? 0) >= 12, undefined, { timeout: PATIENCE });
     // A floor of its own, so that the link has to carry the floor as well.
     await phone.check('input[name=floor][value=steps]');
     const sent = await race(phone); await phone.tap('#share'); const link = await phone.inputValue('#link');
@@ -379,8 +379,8 @@ async function world(kind: 'gpu' | 'cpu'): Promise<void> {
     // By keyboard, stop by stop. The curve goes on, the change has a line and a name, and the replay still scores what the learner scored.
     const marks: string[] = []; let went = true;
     for (const [what, name] of [['#bar-energy', 'Energy 3'], ['#bar-weight', 'Weight 1.5×'], ['#bar-fragility', 'Falls count'], ['#bar-air', 'Thinner air'], ['#bar-joints', 'Joints rub']] as const) {
-      await page.focus(what); await page.keyboard.press('ArrowRight');
-      const from = await page.evaluate(() => room.lesson!.worlds.at(-1)!.from), before = await page.evaluate(() => room.lesson!.curve.length); await learned(from + 1);
+      await page.focus(what); const before = await page.evaluate(() => room.lesson!.curve.length); await page.keyboard.press('ArrowRight');
+      const from = await page.evaluate(() => room.lesson!.worlds.at(-1)!.from); await learned(from + 1);
       went &&= from > before && await page.waitForFunction((n) => document.querySelector('#curve')!.textContent!.includes(n), name, { timeout: 10_000 }).then(() => true, () => false); marks.push(`${name} from ${from}`);
     }
     const lives = await page.evaluate(() => room.lesson!.worlds.at(-1)!.limits); say(went && lives.energy === 3 && lives.weight === 7 && lives.fragility === 1 && lives.air > 0.99 && lives.joints > 0, `each bar is moved while the swarm learns, the graphs mark it, and learning goes on: ${marks.join(', ')}`);

@@ -32,8 +32,6 @@ export class Pace {
   /** From the start again. */
   again(): void { this.#owed = 0; }
 }
-/** The most creatures that are replayed and drawn. */
-export const SHOWN = 4096;
 
 /** Decides how much work goes to the GPU. It is told what each piece took, and it reads no clock. */
 export class Planner {
@@ -55,7 +53,7 @@ export class Planner {
   constructor(stepsASecond: number, budget: Budget = BUDGET) { const step = 1000 / stepsASecond; this.#budget = budget; this.#cost = { step, show: step, perturb: 20 * step, update: 20 * step }; }
 
   /** How many creatures can be replayed at watching speed in half a frame. An even number, and at least two pairs. */
-  shown(n: number): number { return Math.max(4, Math.min(n, SHOWN, 2 * Math.floor(this.#budget.frame / 4 / this.planned('show', 1, tick)))); }
+  shown(n: number): number { return Math.max(4, Math.min(n, this.#budget.shown, 2 * Math.floor(this.#budget.frame / 4 / this.planned('show', 1, tick)))); }
   frame(): void { this.#frames++; this.left = Math.min(this.#budget.frame, this.left + this.#budget.frame); this.#fresh = this.left === this.#budget.frame; }
   planned(work: Work, creatures: number, steps = 1): number { return this.#cost[work] * creatures * steps; }
   /** The steps of the learner's next slice, or 0 if it has to wait for a later frame. */

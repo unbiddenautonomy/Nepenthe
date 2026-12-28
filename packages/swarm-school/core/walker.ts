@@ -19,6 +19,8 @@ const { dt, episode, tick } = SPEC.world, { seen: SEEN } = GAIT, { cell, start, 
 export const RISE = { after: 200, share: 0.5 } as const;
 /** On a course one thing can hold it up for good. There it is set on its feet once so many steps have brought it on by less than this, in body lengths. */
 export const STUCK = { steps: 750, lengths: 0.5 } as const;
+/** One that eats and finds nothing lies there without strength. After so many steps it gets up again, with as much in its store as at the start. */
+export const STARVED = 500;
 
 export class Walker {
   readonly frame: Frame;
@@ -41,7 +43,7 @@ export class Walker {
   practice = false;
   /** The floor under it now, which on a course has hurdles and bars and no end either: the key that says where they stand, and how many of its cells are left behind. */
   #ground!: Ground; #way = { key: 0, gone: 0 }; #failed = -1;
-  #kind: BrainKind; #run!: Runner; #feet: number[]; #seed: number; #since = 0; #from = 0; #fell = 0; #zero = 0;
+  #kind: BrainKind; #run!: Runner; #feet: number[]; #seed: number; #since = 0; #from = 0; #fell = 0; #starved = 0; #zero = 0;
 
   constructor(frame: Frame, kind: BrainKind, seed: number) {
     this.frame = frame; this.#kind = kind; this.#seed = seed; this.state = new Float32Array(stateSize(frame, 1)); rest(frame, this.state, 0);
@@ -100,6 +102,7 @@ export class Walker {
       if (this.world!.limits.shoves) { const { at, push } = shovesOf(this.#seed, 1 + Math.floor(this.at / episode)); at.forEach((step, i) => { if (step === this.at % episode) this.shove(push[i]!); }); }
       this.#was.set(this.state); this.#run(this.brain, this.state, 0, this.at - this.#zero, tick); this.at += tick;
       if (this.#down) { this.#fell ||= this.at; if (this.at - this.#fell >= RISE.after) this.#stand(); }
+      else if (this.frame.eats && this.full === 0) { this.#starved ||= this.at; if (this.at - this.#starved >= STARVED) this.#stand(); }
       else if (this.at - this.#since >= this.#patience) this.#check();
       this.#wrap();
     }
@@ -111,7 +114,7 @@ export class Walker {
   get #patience(): number { return this.world?.level ? STUCK.steps : episode; }
   /** In its test a creature starts with a full store of energy. This is the share of all that energy that it has when it walks on for good. */
   get #rested(): number { const { energy } = this.world!.limits, back = (energy ?? 0) * episode * dt; return energy === null ? 1 : back / (back + STORE.lasts); }
-  #again(): void { this.#since = this.at; this.#from = this.lengths; this.#fell = 0; }
+  #again(): void { this.#since = this.at; this.#from = this.lengths; this.#fell = this.#starved = 0; }
   /** On its feet and at rest where it is, or just past the pit or the ice that it stood on. Its brain's clock starts again too, so that it sets out as it does in a test. */
   #stand(): void {
     const { frame, state } = this, ground = this.#ground, { hurdles } = ground, under = (p: number, x: number) => floorHeight(ground, x + frame.x[p]!), bad = (x: number) => { const i = Math.floor((x - start) / cell); return hurdles?.loose[i] || ground.slide[i]! > 0.5 || ground.height[i]! < ground.height[i - DEEP]! - PIT; };

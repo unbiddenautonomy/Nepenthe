@@ -105,6 +105,8 @@ test('a link says whether its creature eats, and one from before there was food 
 test('the one in front lives on what it finds for as long as it is watched, and loses its food with a blindfold on', () => {
   const live = (blind: boolean) => { const w = new Walker(frame, 'network', 3); w.live(worldOf(flat, limits)); w.blind = blind; w.learn(taught); let nearest = 1; for (let s = 0; s < 40_000; s += 100) { w.step(100); if (s > 4000) nearest = Math.min(nearest, w.full); if (w.food !== null) assert.ok(Math.abs(w.food - w.x) / frame.length < 60); } return { ...w.eaten, nearest, rose: w.rose, far: w.lengths }; };
   const seeing = live(false), blind = live(true), share = ({ ahead, behind, ateAhead, ateBehind }: typeof seeing) => Math.min(ateAhead / ahead, ateBehind / behind);
+  // Without strength it would lie there for good. It gets up again with some food in its store, and walks on.
+  assert.ok(seeing.rose < 2 && blind.rose > 3 && blind.far > 5, `it was set on its feet ${blind.rose} times`);
   assert.ok(seeing.ahead > 10 && seeing.behind > 10); assert.ok(share(seeing) > 0.8, JSON.stringify(seeing)); assert.ok(share(blind) < 0.5, JSON.stringify(blind));
 });
 

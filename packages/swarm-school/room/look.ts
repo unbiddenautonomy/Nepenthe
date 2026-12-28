@@ -20,7 +20,7 @@ export function readInk(narrow: boolean): RoomInk {
   };
   const inks = { crowd: ink('crowd', 0.1), muscle: ink('acc'), bone: ink('fg'), floor: ink('floor'), edge: ink('floor-edge'), ice: ink('ice'), rival: ink('mute'), words: getComputedStyle(document.body).color, font: getComputedStyle(document.body).fontFamily };
   swatch.remove();
-  return { thick: 1, ...STAR[narrow ? 'narrow' : 'wide'], line: 2, ...inks };
+  return { thick: 1, ...STAR[narrow ? 'narrow' : 'wide'], line: 2, pale: 0.4, ...inks };
 }
 /** The Board's strip charts, in pixels: how tall one is, its dots, and how far the dots are spread so that they can be told apart. Then the share of the width that the scale takes when some runs never got there, and the edge that keeps a dot whole. */
 export const CHART = { strip: 32, dot: 4, spread: 4.5, never: 0.78, edge: 0.03 } as const;
@@ -33,15 +33,15 @@ export const SIZE = {
   exploit: 8, exploitLeast: 0.15,
   /** Body lengths between two lamps on the wall behind the field. The first one stands where walking begins. */
   bay: 5,
-  /** How much of the crowd is left while one creature is followed. */
-  alone: 0.3,
+  /** The swarm's strip: where it begins and how much it shows, in body lengths, how far up it the floor lies, and the room that a creature needs over its floor. The chart of how far they got has the same scale. */
+  strip: { from: -2, wide: 16, floorAt: 0.14, room: 1.2 },
   /** The distance chart: body lengths from, to, and to a bar. */
   bar: { from: -2, to: 14, step: 0.5 },
 } as const;
 export const TIME = {
   /** Frames between two looks at how far the replay has got. */
   look: 6,
-  /** The share of the way to the middle of the swarm that the camera goes in a frame. */
+  /** The share of the way to the walker that the camera goes in a frame. */
   follow: 0.08,
   /** Milliseconds between two writes of the counters, so that they can be read. */
   counters: 250,
@@ -65,7 +65,7 @@ export const FLOOR_NAMES: Record<FloorKind, string> = { flat: 'Flat', tilt: 'Til
 export const SWARMS = [256, 1024, 4096, 16384] as const;
 /** Whether the visitor asked for less motion, on their device or through the site. */
 export interface Still { readonly matches: boolean }
-/** The seed of the opening run. A typical one: at 256 creatures it walks after 25 generations, the middle of seeds 1 to 20. */
-export const SEED = 7;
+/** The seed of the opening run. A typical one: 256 dogs in an animal's world walk after 36 generations, the middle of seeds 1 to 20, which take from 23 to 81. */
+export const SEED = 12;
 /** How see-through a creature of the crowd is made as the swarm grows, so that a large one is still a cloud and a small one can be seen. */
 export const fade = (alpha: number, creatures: number): number => Math.max(0.02, alpha * Math.min(2.5, SWARMS[0] / creatures));

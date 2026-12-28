@@ -9,6 +9,7 @@ import { groundOf } from '../../packages/swarm-school/core/ground.ts';
 import { train } from '../../packages/swarm-school/core/run.ts';
 import { rest, runnerFor, stateSize } from '../../packages/swarm-school/core/sim.ts';
 import { SPEC } from '../../packages/swarm-school/core/spec.ts';
+import { FREE } from '../../packages/swarm-school/core/world.ts';
 import { sliceFor, speedOf, type Speed } from '../../packages/swarm-school/gpu/bench.ts';
 import { BUDGET } from '../../packages/swarm-school/gpu/budget.ts';
 import { compile, GpuEngine, openDevice, roomFor } from '../../packages/swarm-school/gpu/engine.ts';
@@ -84,6 +85,20 @@ async function bench() {
   }
   if (best) row('more', ['Million steps a second, by workgroup size', groups.map((g) => `${g.workgroup}: ${millions(g.stepsASecond)}`).join(', ')]);
 
+  // The second program, which adds up work and looks for falls. Nothing ends a run here, so that both programs do all of their steps.
+  let limited: { stepsASecond: number; more: number } | null = null;
+  if (best) {
+    say('The same under limits');
+    const speeds: number[] = [];
+    // Turn and turn about, because a phone slows down as it warms.
+    for (const on of [false, true, false, true]) {
+      await engine.setup({ ...setup(benchBody, best.creatures), ...(on ? { limits: { ...FREE, energy: 1e6, shoves: true } } : {}) }); engine.perturb(1); engine.reset();
+      speeds.push((await speedOf(engine, best.creatures, sliceFor(best.stepsASecond, best.creatures) ?? tick, 800)).own);
+    }
+    limited = { stepsASecond: (speeds[1]! + speeds[3]!) / 2, more: (speeds[0]! + speeds[2]!) / (speeds[1]! + speeds[3]!) - 1 };
+    row('more', ['The same under limits', `${millions(limited.stepsASecond)} million steps a second. A step takes ${(100 * limited.more).toFixed(0)}% longer`]);
+  }
+
   // Whole generations: brains made, episode run, scores read back, middle brain moved.
   const generations: { creatures: number; aSecond: number }[] = [];
   for (const n of [256, 1024, 4096]) {
@@ -120,7 +135,7 @@ async function bench() {
   row('more', ['The same answers as the processor', checks.every((c) => c.ok) ? `yes, all ${checks.length} checks pass` : `not all: ${checks.filter((c) => !c.ok).map((c) => c.name.toLowerCase()).join('. ')}`]);
 
   engine.dispose(); device.destroy(); void awake?.release();
-  return { v: 1, about, idle, sizes, skipped, passes, times, groups, generations, opening, learned, twin, checks, wrong, hidden, seconds: (performance.now() - began) / 1000 };
+  return { v: 1, about, idle, sizes, skipped, passes, times, groups, limited, generations, opening, learned, twin, checks, wrong, hidden, seconds: (performance.now() - began) / 1000 };
 }
 export type Report = Awaited<ReturnType<typeof bench>>;
 
@@ -155,7 +170,7 @@ const asText = (r: Report): string => [
   `Swarm school bench, ${r.seconds.toFixed(0)} seconds`, `Browser: ${r.about.browser}`, `GPU: ${r.about.gpu}, timed by ${r.about.clock}. Programs compiled in ${ms(r.about.compiled)}. Screen ${r.about.screen}, ${r.about.cores} cores`,
   `Idle frames: ${ms(r.idle.usual)}`, ...r.sizes.map((s) => `${count(s.creatures)} creatures: ${millions(s.stepsASecond)} million creature-steps a second, slices of ${s.slice} steps, longest ${ms(s.longest)}, brains made in ${ms(s.perturb)}, longest frame ${ms(s.frames.longest)}, ${s.frames.stalled} of ${s.frames.frames} frames over ${STALL} ms`),
   ...r.skipped, `Test at 4,096: ${r.passes ? 'passes' : 'falls short'}, ${r.times.toFixed(2)} times watching speed`, `Workgroups: ${r.groups.map((g) => `${g.workgroup}: ${millions(g.stepsASecond)}`).join(', ')}`,
-  `Generations a second: ${r.generations.map((g) => `${count(g.creatures)}: ${g.aSecond.toFixed(1)}`).join(', ')}. Opening swarm ${count(r.opening)}`, `Dog: ${r.learned.reached ?? 'not reached'} of ${r.learned.generations} generations, ${r.learned.seconds.toFixed(1)} seconds, ${count(r.learned.creatures)} creatures`,
+  ...(r.limited ? [`Under limits: ${millions(r.limited.stepsASecond)} million, ${(100 * r.limited.more).toFixed(1)}% more time a step`] : []), `Generations a second: ${r.generations.map((g) => `${count(g.creatures)}: ${g.aSecond.toFixed(1)}`).join(', ')}. Opening swarm ${count(r.opening)}`, `Dog: ${r.learned.reached ?? 'not reached'} of ${r.learned.generations} generations, ${r.learned.seconds.toFixed(1)} seconds, ${count(r.learned.creatures)} creatures`,
   `Twin: ${millions(r.twin)} million`, ...r.checks.map((c) => `${c.ok ? 'pass' : 'FAIL'}  ${c.name}: ${c.found}`), ...r.wrong.map((w) => `The GPU complained: ${w}`), ...(r.hidden ? ['The page was hidden for a while, so the speeds are not to be trusted.'] : []),
 ].join('\n');
 

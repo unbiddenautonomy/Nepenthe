@@ -2,9 +2,11 @@
 import type { Body } from '../../packages/swarm-school/core/body.ts';
 import { groundOf } from '../../packages/swarm-school/core/ground.ts';
 import { train } from '../../packages/swarm-school/core/run.ts';
+import { house } from '../../packages/swarm-school/zoo/house.ts';
 import { compile, GpuEngine, openDevice } from '../../packages/swarm-school/gpu/engine.ts';
 import { Lesson } from '../../packages/swarm-school/gpu/scheduler.ts';
 import { parity } from '../../packages/swarm-school/gpu/parity.ts';
+import { gaitNumbers } from './gaits.ts';
 
 async function open(workgroup?: number) {
   const device = await openDevice(navigator.gpu);
@@ -14,6 +16,8 @@ async function open(workgroup?: number) {
   return { device, wrong, pipelines: await compile(device, workgroup) };
 }
 const checks = {
+  /** The gait of each trained house creature, measured in the browser. */
+  gaits: () => house.map(gaitNumbers),
   async parity(bodies: Body[]) {
     const { device, wrong, pipelines } = await open(), found = await parity(device, pipelines, bodies);
     return { found, wrong, adapter: [device.adapterInfo?.vendor, device.adapterInfo?.architecture, device.adapterInfo?.description].filter(Boolean).join(' ') };

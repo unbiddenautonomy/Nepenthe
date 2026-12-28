@@ -3,8 +3,10 @@
  *   npm run parity -w @nepenthe/swarm-school
  */
 import { benchBody } from '../../packages/swarm-school/zoo/bench-body.ts';
+import { house } from '../../packages/swarm-school/zoo/house.ts';
 import { bundle, pageOf, withPage } from './browser.ts';
 import { candidates } from './candidates.ts';
+import { gaitNumbers } from './gaits.ts';
 import type { Checks } from './parity-page.ts';
 import { onEveryCore } from './pool.ts';
 import type { Job, RunRecord } from './record.ts';
@@ -19,6 +21,9 @@ const began = performance.now(), { found, wrong, adapter } = await withPage(html
 console.log(`On ${adapter || 'an adapter with no name'}, ${seconds(began)}`);
 for (const c of found) say(c.ok, `${c.name}: ${c.found}`);
 for (const message of wrong) say(false, `The GPU complained: ${message}`);
+
+const here = house.map(gaitNumbers), there = await withPage(html, (page) => page.evaluate(() => checks.gaits()));
+say(JSON.stringify(here) === JSON.stringify(there), `The gait of ${house.length} trained creatures, measured in Node and in the browser: ${here.flat().filter((n, i) => n === there.flat()[i]).length} of ${here.flat().length} numbers are the same to the bit`);
 
 // Learning from start to finish on both, seed by seed. A run that never gets there counts as one past the limit.
 const middleHalf = (all: readonly number[]) => { const s = all.toSorted((a, b) => a - b), at = (q: number) => { const i = (s.length - 1) * q, low = Math.floor(i); return s[low]! + (s[Math.min(low + 1, s.length - 1)]! - s[low]!) * (i - low); }; return [at(0.25), at(0.75)] as const; };

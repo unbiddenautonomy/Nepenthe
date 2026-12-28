@@ -4,6 +4,7 @@ import type { Body } from '../core/body.ts';
 import type { Setup, Swarm, Work } from '../core/engine.ts';
 import { groundOf } from '../core/ground.ts';
 import { SPEC } from '../core/spec.ts';
+import { FREE } from '../core/world.ts';
 import { BUDGET } from '../gpu/budget.ts';
 import { Lesson, Planner, type Pair } from '../gpu/scheduler.ts';
 import { CpuEngine } from '../twin/engine.ts';
@@ -133,8 +134,8 @@ test('a lost device is replaced, and learning carries on from the last checkpoin
   await lesson.start();
   let now = 0;
   const until = async (g: number) => { for (let f = 0; f < 5000 && lesson.generation < g; f++) await benches.at(-1)!.frame(lesson, (now += 16)); };
-  await until(6); lesson.setGround(groundOf({ kind: 'steps' }));
-  await until(10); lesson.setGround(groundOf({ kind: 'tilt', degrees: 5 }));
+  await until(6); lesson.setWorld({ ground: groundOf({ kind: 'steps' }) });
+  await until(10); lesson.setWorld({ ground: groundOf({ kind: 'tilt', degrees: 5 }) });
   await until(11);
   const before = lesson.curve.slice(0, 8);
   benches[0]!.lose(); await settle(); await settle();
@@ -145,23 +146,23 @@ test('a lost device is replaced, and learning carries on from the last checkpoin
   const whole = new Lesson(async () => (benches.push(new Bench(1e-4)), benches.at(-1)!.pair()), setup({ method: 'random' }));
   await whole.start(); now = 0;
   for (let f = 0; f < 5000 && whole.generation < 14; f++) {
-    for (const { from, ground } of lesson.floors.slice(1)) if (whole.generation === from - 1 && whole.floors.at(-1)!.from < from) whole.setGround(ground);
+    for (const { from, ground } of lesson.worlds.slice(1)) if (whole.generation === from - 1 && whole.worlds.at(-1)!.from < from) whole.setWorld({ ground });
     await benches.at(-1)!.frame(whole, (now += 16));
   }
   // The second change of floor came after the checkpoint, so the new device had to find it again by itself.
-  assert.ok(lesson.floors.length === 3 && lesson.floors[2]!.from > 9);
-  assert.deepEqual(whole.floors.map((f) => f.from), lesson.floors.map((f) => f.from));
+  assert.ok(lesson.worlds.length === 3 && lesson.worlds[2]!.from > 9);
+  assert.deepEqual(whole.worlds.map((f) => f.from), lesson.worlds.map((f) => f.from));
   assert.deepEqual(lesson.curve.slice(0, 13), whole.curve.slice(0, 13));
 });
 
-test('a past generation is rebuilt from its checkpoint, on the floor it ran on', async () => {
+test('a past generation is rebuilt from its checkpoint, in the world it lived in', async () => {
   const bench = new Bench(1e-4), lesson = new Lesson(async () => bench.pair(), setup());
   await lesson.start();
   let now = 0;
   const frames = async (n: number) => { for (let f = 0; f < n; f++) await bench.frame(lesson, (now += 16)); };
   const until = async (done: () => boolean) => { for (let f = 0; f < 5000 && !done(); f++) await bench.frame(lesson, (now += 16)); };
   await until(() => lesson.generation >= 6);
-  lesson.setGround(groundOf({ kind: 'steps' }));
+  lesson.setWorld({ ground: groundOf({ kind: 'steps' }) });
   await until(() => lesson.generation >= 10);
   lesson.show(5); await frames(1);
   assert.equal(lesson.showing!.generation, 5);
@@ -170,6 +171,12 @@ test('a past generation is rebuilt from its checkpoint, on the floor it ran on',
   // And one from after the floor changed.
   lesson.show(9); await until(() => lesson.proven?.generation === 9);
   assert.deepEqual(lesson.proven, { generation: 9, same: true });
+  // Then one from after limits came, a muscle went slack and shoves began. The floor stays as it was.
+  lesson.setWorld({ limits: { ...FREE, energy: 1, fragility: 1, weight: 12, shoves: true, joints: 0.1 } }); lesson.setWorld({ pull: Float32Array.of(1, 0, 0.5) });
+  const { from, ground } = lesson.worlds.at(-1)!; assert.equal(lesson.worlds.length, 3); assert.equal(ground.floor.kind, 'steps');
+  const later = 8 * Math.ceil(from / 8) + 1; await until(() => lesson.generation > later);
+  lesson.show(later); await until(() => lesson.proven?.generation === later);
+  assert.deepEqual(lesson.proven, { generation: later, same: true });
 });
 
 test('a generation that is held walks again and again, and learning goes on beside it', async () => {

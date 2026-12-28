@@ -7,6 +7,7 @@ import { groundOf } from './ground.ts';
 import { stream } from './rng.ts';
 import { PLACE, rest, runnerFor, stateSize, STEP } from './sim.ts';
 import { SPEC } from './spec.ts';
+import { FREE, type Limits } from './world.ts';
 
 /** `clamped` is the share of point-steps that may be at the speed limit, and `grown` how many times its length a body may reach. */
 export const WOBBLE = { copies: 16, steps: 500, seed: 1, clamped: 0.01, grown: 3 } as const;
@@ -18,7 +19,7 @@ export interface Wobble {
   busiest: number;
 }
 
-export function wobble(body: Body): Wobble {
+export function wobble(body: Body, limits: Limits = FREE): Wobble {
   const frame = frameOf(body), { points } = frame, next = stream(WOBBLE.seed), hits = new Uint32Array(points), state = new Float32Array(stateSize(frame, 1));
   let hold = 1, grown = 0, far = 0, finite = true;
   // Every muscle pulls or pushes with all it has. The first copy changes its mind at every tick, and the last at every sixteenth.
@@ -38,7 +39,7 @@ export function wobble(body: Body): Wobble {
       for (let p = 0, o = 0; p < points; p++, o += PLACE) { const d = Math.max(Math.abs(state[o]! - (left + right) / 2), Math.abs(state[o + 1]! - (low + high) / 2)); if (d > most) { most = d; far = p; } }
     }
   };
-  const run = runnerFor(frame, groundOf({ kind: 'flat' }), 'one-layer', { after, drive }), none = new Float32Array(0);
+  const run = runnerFor(frame, groundOf({ kind: 'flat' }), 'one-layer', { after, drive }, { ...STEP, limits }), none = new Float32Array(0);
   for (let copy = 0; copy < WOBBLE.copies && finite; copy++) { hold = copy + 1; rest(frame, state, 0); run(none, state, 0, 0, WOBBLE.steps); }
   const clamped = hits.reduce((a, b) => a + b, 0) / (points * WOBBLE.steps * WOBBLE.copies), calm = clamped < WOBBLE.clamped;
   return { ok: finite && calm && grown <= WOBBLE.grown, clamped, grown, busiest: calm ? far : hits.indexOf(Math.max(...hits)) };

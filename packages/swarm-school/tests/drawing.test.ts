@@ -9,8 +9,7 @@ import { Race, RACE_STEPS } from '../core/race.ts';
 import { fingerprint, stream } from '../core/rng.ts';
 import { WOBBLE, wobble } from '../core/wobble.ts';
 import { randomBody } from '../scripts/random-body.ts';
-import { houseRacer } from '../zoo/champions.ts';
-import { dog } from '../zoo/dog.ts';
+import { champion, dog } from './bounder.ts';
 
 const drawn = (...at: [number, number][]) => at.reduce((d, [x, y]) => addPoint(d, x, y), BLANK as Draft);
 const square = drawn([2, 2], [2, 7], [7, 7], [7, 2]);
@@ -64,8 +63,8 @@ test('the wobble test passes the dog and always says the same, and it stops a bo
 });
 
 test('a link carries the same creature and the same race, on the floor it was run on', () => {
-  const house = houseRacer(dog), brain = packBrain(Float32Array.from(house.brain, (n, i) => n * (i % 7 ? 1 : 0.8))), floor: Floor = { kind: 'tilt', degrees: -4 };
-  const race = (body: Body, small: typeof brain, on: Floor) => { const r = new Race([{ body, kind: 'network', brain: unpackBrain(small) }, house], groundOf(on)); while (!r.over) r.step(5); return r; };
+  const brain = packBrain(Float32Array.from(champion, (n, i) => n * (i % 7 ? 1 : 0.8))), floor: Floor = { kind: 'tilt', degrees: -4 };
+  const race = (body: Body, small: typeof brain, on: Floor) => { const r = new Race([{ body, kind: 'network', brain: unpackBrain(small) }, { body: dog, kind: 'network', brain: champion }], groundOf(on)); while (!r.over) r.step(5); return r; };
   const sent = race(dog, brain, floor), read = readLink(writeLink({ floor, points: dog.points, springs: dog.springs, brain: { kind: 'network', ...brain } }));
   assert.ok(read.ok && read.shared.brain);
   const { points, springs, brain: arrived } = read.shared, opened = race({ v: 1, id: 'shared', name: 'Shared', points, springs }, arrived, read.shared.floor);

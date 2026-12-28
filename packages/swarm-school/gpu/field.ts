@@ -1,4 +1,5 @@
-/** Draws the replay and its floor from the GPU's own memory. */
+/** Draws the replay from the GPU's own memory, and the floor under it. */
+import { STRETCH, type Track } from '../core/ground.ts';
 import { SPEC } from '../core/spec.ts';
 import type { GpuEngine } from './engine.ts';
 import { drawingSource } from './shaders.ts';
@@ -9,20 +10,21 @@ export interface View {
   /** The place in the middle of the canvas, in the world's units, and how many units the canvas is wide. */
   x: number; y: number; wide: number;
 }
-/** The crowd is drawn thin in one colour. The star, which is one creature of it, is drawn thick: its muscles, then its plain springs and joints. */
-export interface Ink { thick: number; thickStar: number; line: number; crowd: Colour; muscle: Colour; bone: Colour; floor: Colour; edge: Colour; ice: Colour }
-type Pens = Record<'surface' | 'spring' | 'joint', GPURenderPipeline>;
+/** The swarm is drawn thin in one colour. The star is drawn thick, with a pen of its own: its muscles, then its plain springs and joints. */
+export interface Ink { thick: number; thickStar: number; line: number; /** How much of a creature is left once its run is over. */ pale: number; crowd: Colour; muscle: Colour; bone: Colour; floor: Colour; edge: Colour; ice: Colour }
+type Pens = Record<'surface' | 'spring', GPURenderPipeline>;
 const SAMPLES = 4;
 
 export class GpuField {
-  #device: GPUDevice; #context: GPUCanvasContext; #pipelines: Pens; #view: GPUBuffer;
+  #device: GPUDevice; #context: GPUCanvasContext; #pipelines: Pens; #view: GPUBuffer; #stretch: GPUBuffer; #track: Track | null = null;
   /** Pictures sent and not finished. */
   #waiting = 0; #creatures = 0;
   #smooth: GPUTexture | null = null; #of: GpuEngine | null = null; #binds!: Record<keyof Pens, GPUBindGroup>;
 
   private constructor(device: GPUDevice, context: GPUCanvasContext, pipelines: Pens) {
     this.#device = device; this.#context = context; this.#pipelines = pipelines;
-    this.#view = device.createBuffer({ label: 'view', size: 144, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.#view = device.createBuffer({ label: 'view', size: 128, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.#stretch = device.createBuffer({ label: 'stretch', size: 16 * STRETCH.long, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   }
 
   /** The canvas can be handed from a lost device to its successor. */
@@ -33,27 +35,31 @@ export class GpuField {
     context.configure({ device, format, alphaMode: 'premultiplied' });
     const over: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
     const pipeline = (entryPoint: string, paint = 'paint') => device.createRenderPipelineAsync({ label: entryPoint, layout: 'auto', vertex: { module, entryPoint }, fragment: { module, entryPoint: paint, targets: [{ format, blend: { color: over, alpha: over } }] }, primitive: { topology: 'triangle-list' }, multisample: { count: SAMPLES } });
-    const [surface, spring, joint] = await Promise.all([pipeline('surface', 'lay'), pipeline('spring'), pipeline('joint')]);
-    return new GpuField(device, context, { surface, spring, joint });
+    const [surface, spring] = await Promise.all([pipeline('surface', 'lay'), pipeline('spring')]);
+    return new GpuField(device, context, { surface, spring });
   }
 
   /** Draws nothing while two pictures are still being drawn, so that a slow GPU drops frames and does not fall behind. */
-  draw(replay: GpuEngine, creatures: number, star: number, view: View, ink: Ink): void {
+  draw(replay: GpuEngine, creatures: number, track: Track, view: View, ink: Ink): void {
     const { canvas } = this.#context, { width, height } = canvas;
     if (!width || !height || this.#waiting > 1) return;
     if (this.#of !== replay) {
       this.#of = replay;
       const b = replay.buffers, bind = (pen: keyof Pens, names: Record<number, GPUBuffer>) => this.#device.createBindGroup({ layout: this.#pipelines[pen].getBindGroupLayout(0), entries: Object.entries(names).map(([binding, buffer]) => ({ binding: Number(binding), resource: { buffer } })) });
-      this.#binds = { surface: bind('surface', { 2: this.#view, 4: b['ground']! }), spring: bind('spring', { 0: b['shape']!, 1: b['body']!, 2: this.#view, 3: b['state']! }), joint: bind('joint', { 0: b['shape']!, 2: this.#view, 3: b['state']! }) };
+      this.#binds = { surface: bind('surface', { 2: this.#view, 4: this.#stretch }), spring: bind('spring', { 0: b['shape']!, 1: b['body']!, 2: this.#view, 3: b['state']! }) };
     }
     if (this.#smooth?.width !== width || this.#smooth.height !== height) {
       this.#smooth?.destroy();
       this.#smooth = this.#device.createTexture({ size: [width, height], sampleCount: SAMPLES, format: this.#context.getConfiguration()!.format, usage: GPUTextureUsage.RENDER_ATTACHMENT });
     }
     this.#creatures = creatures;
-    const numbers = new Float32Array(36), across = 2 / view.wide, flat = ([r, g, b, a]: Colour) => [r * a, g * a, b * a, a];
-    numbers.set([view.x, view.y, across, (across * width) / height, width, height, ink.thick, ink.thickStar, ...[ink.crowd, ink.muscle, ink.bone, ink.floor, ink.edge, ink.ice].flatMap(flat)]);
-    numbers[34] = ink.line; new Uint32Array(numbers.buffer).set([creatures, star], 32);
+    if (this.#track !== track) {
+      this.#track = track; const { ground } = track;
+      this.#device.queue.writeBuffer(this.#stretch, 0, Float32Array.from({ length: 4 * STRETCH.long }, (_, k) => { const i = STRETCH.from + (k >> 2); return [ground.height[i]!, ground.rise[i]!, Number(ground.slide[i]! > 0.5), 0][k % 4]!; }));
+    }
+    const numbers = new Float32Array(32), across = 2 / view.wide, flat = ([r, g, b, a]: Colour) => [r * a, g * a, b * a, a], { start, cell } = SPEC.floor;
+    numbers.set([view.x, view.y, across, (across * width) / height, width, height, 0, 0, ...[ink.crowd, ink.floor, ink.edge, ink.ice].flatMap(flat)]);
+    numbers.set([ink.thick, ink.line, ink.pale, start + STRETCH.from * cell, track.long, track.climb], 25); new Uint32Array(numbers.buffer)[24] = creatures;
     this.#device.queue.writeBuffer(this.#view, 0, numbers);
     this.again();
     this.#waiting++; void this.#device.queue.onSubmittedWorkDone().then(() => { this.#waiting--; }, () => {});
@@ -63,8 +69,8 @@ export class GpuField {
   again(): void {
     if (!this.#of || !this.#smooth) return;
     const encoder = this.#device.createCommandEncoder(), pass = encoder.beginRenderPass({ colorAttachments: [{ view: this.#smooth.createView(), resolveTarget: this.#context.getCurrentTexture().createView(), clearValue: [0, 0, 0, 0], loadOp: 'clear', storeOp: 'discard' }] });
-    const { springs, points } = this.#of.frame, corners = { surface: 6 * SPEC.floor.cells, spring: 6 * this.#creatures * springs, joint: 6 * points };
-    for (const pen of ['surface', 'spring', 'joint'] as const) { pass.setPipeline(this.#pipelines[pen]); pass.setBindGroup(0, this.#binds[pen]); pass.draw(corners[pen]); }
+    const runs = { surface: { corners: 6 * STRETCH.long, times: 3 }, spring: { corners: 6 * this.#creatures * this.#of.frame.springs, times: 1 } };
+    for (const pen of ['surface', 'spring'] as const) { pass.setPipeline(this.#pipelines[pen]); pass.setBindGroup(0, this.#binds[pen]); pass.draw(runs[pen].corners, runs[pen].times); }
     pass.end(); this.#device.queue.submit([encoder.finish()]);
   }
 }

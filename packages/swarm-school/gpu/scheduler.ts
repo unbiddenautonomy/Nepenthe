@@ -4,10 +4,10 @@
  */
 import type { Generation } from '../core/run.ts';
 import { keepsCheckpoint, sumUp } from '../core/run.ts';
-import type { Setup, Swarm, Work } from '../core/engine.ts';
-import type { Ground } from '../core/ground.ts';
+import { worldIn, type Setup, type Swarm, type Work } from '../core/engine.ts';
 import { noMemory, weighPairs } from '../core/learners.ts';
 import { SPEC } from '../core/spec.ts';
+import { worldAt, type Laid, type World } from '../core/world.ts';
 import { BUDGET, type Budget } from './budget.ts';
 
 const { dt, tick, episode } = SPEC.world;
@@ -24,6 +24,8 @@ export class Pace {
     this.#owed -= steps;
     return steps;
   }
+  /** How much of the next tick has passed, from 0 to 1. */
+  get part(): number { return Math.min(1, this.#owed / tick); }
   /** Time passes without anybody watching. */
   rest(): void { this.#last = 0; }
   /** From the start again. */
@@ -98,10 +100,8 @@ export interface Pair {
   n?: number;
 }
 export interface Showing { generation: number; at: number }
-/** A floor, and the first generation that walked on it. */
-export interface Laid { from: number; ground: Ground }
 /** One generation's scores from both swarms. They should be the same bits. */
-interface Proof { generation: number; learner: Float32Array | null; replay: Float32Array | null }
+interface Proof { generation: number; learner: Float32Array | null; replay: Float32Array | null; }
 type Phase = 'make' | 'run' | 'read' | 'move';
 export interface LessonOptions {
   /** Nobody watches a replay, so the learner gets the whole of the frame's budget. */
@@ -125,15 +125,17 @@ export class Lesson {
   losses = 0; trouble: Error | null = null;
   #open: (losses: number) => Promise<Pair>; #setup: Setup; #pair: Pair | null = null; #life = 0;
   #generation = 1; #phase: Phase = 'make'; #at = 0; #scores: Float32Array | null = null; #memory = noMemory();
-  #checkpoints = new Map<number, Float32Array>(); #floors: Laid[]; #under: Ground | null = null;
+  #checkpoints = new Map<number, Float32Array>(); #worlds: Laid[]; #under: World | null = null;
+  /** The champion's brain in some of the generations: those on screen, and those that can be rebuilt. */
+  readonly brains = new Map<number, Float32Array>();
   /** The learner's scores for each generation that can be rebuilt, so that a rebuilt one is proven too. */
   #scored = new Map<number, Float32Array>(); #proof: Proof | null = null; #shown = 0;
   #pace = new Pace(); #asked: number | null = null; #unwatched: boolean;
 
   /** `open` makes both swarms on a new device. It is told how many were lost, and may answer with the twin. */
   constructor(open: (losses: number) => Promise<Pair>, setup: Setup, { unwatched = false, from }: LessonOptions = {}) {
-    this.#open = open; this.#setup = setup; this.#floors = [{ from: 1, ground: setup.ground }]; this.#unwatched = unwatched;
-    if (from) { this.curve = [...from.curve]; this.#checkpoints.set(from.curve.length, from.middle); }
+    this.#open = open; this.#setup = setup; this.#worlds = [{ from: 1, ...worldIn(setup) }]; this.#unwatched = unwatched;
+    if (from) { this.curve = [...from.curve]; this.#hold(from.curve.length, from.middle); }
   }
 
   get generation(): number { return this.#generation; }
@@ -153,14 +155,14 @@ export class Lesson {
   pause(): void { this.playing = false; }
   /** The page was hidden or shown again. Learning carries on only if it was playing. */
   hide(hidden: boolean): void { this.hidden = hidden; this.#pace.rest(); }
-  get floors(): readonly Laid[] { return this.#floors; }
-  /** The floor of generation g. */
-  floorOf(g: number): Laid { return this.#floors.findLast((f) => f.from <= g)!; }
-  /** Applies from the next generation. */
-  setGround(ground: Ground): void {
-    const from = this.#generation + (this.#phase === 'make' ? 0 : 1);
-    if (this.#floors.at(-1)!.from === from) this.#floors.pop();
-    this.#floors.push({ from, ground });
+  /** Every world that a generation of this lesson lived in, in order. */
+  get worlds(): readonly Laid[] { return this.#worlds; }
+  worldAt(g: number): Laid { return worldAt(this.#worlds, g)!; }
+  /** Changes some of the world, from the next generation on. */
+  setWorld(change: Partial<World>): void {
+    const from = this.#generation + (this.#phase === 'make' ? 0 : 1), world = { ...this.#worlds.at(-1)!, ...change, from };
+    if (this.#worlds.at(-1)!.from === from) this.#worlds.pop();
+    this.#worlds.push(world);
   }
   /** Replays the generation nearest to g that can be rebuilt. */
   show(g: number): void { this.#asked = [...this.#checkpoints.keys()].reduce((best, c) => (Math.abs(c + 1 - g) < Math.abs(best + 1 - g) ? c : best), 0); }
@@ -176,7 +178,7 @@ export class Lesson {
   #replay({ replay }: Pair, now: number): void {
     if (this.#asked !== null) {
       const from = this.#asked, brain = this.#checkpoints.get(from)!; this.#asked = null;
-      replay.setMiddle(brain); replay.setGround(this.floorOf(from + 1).ground); this.#send('perturb', replay, this.#shown, 1, () => replay.perturb(from + 1)); replay.reset();
+      replay.setMiddle(brain); replay.setWorld(this.worldAt(from + 1)); this.#send('perturb', replay, this.#shown, 1, () => replay.perturb(from + 1)); replay.reset();
       this.#show(from + 1);
     }
     if (this.held && this.showing?.at === episode) { replay.reset(); this.#show(this.showing.generation); }
@@ -192,11 +194,11 @@ export class Lesson {
     const { n, method } = this.#setup, { planner } = this;
     if (this.#phase === 'make') {
       if (!planner.fits('perturb', n)) return false;
-      // Asked for each generation and not once at the change, so that a run taken up again from a checkpoint finds its floors.
-      const { ground } = this.floorOf(this.#generation);
-      if (ground !== this.#under) { learner.setGround(ground); this.#under = ground; }
+      // Asked for each generation and not once at the change, so that a run taken up again from a checkpoint finds its changes.
+      const world = this.worldAt(this.#generation);
+      if (world !== this.#under) { learner.setWorld(world); this.#under = world; }
       this.#send('perturb', learner, n, 1, () => learner.perturb(this.#generation)); learner.reset();
-      if (!this.showing || (this.showing.at >= episode && !this.held)) { replay.take(learner); replay.reset(); this.#show(this.#generation); }
+      if (!this.showing || (this.showing.at >= episode && !this.held)) { replay.take(learner); replay.reset(); this.#show(this.#generation); this.#keep(this.#generation - 1, false); }
       this.#phase = 'run'; this.#at = 0;
       return true;
     }
@@ -225,8 +227,10 @@ export class Lesson {
     to.spent = (ms) => { if (life === this.#life) this.planner.took(work, creatures, steps, planned, ms); };
     go(); to.spent = null;
   }
-  #keep(g: number): void { const life = this.#life; void this.#pair!.learner.middle().then((brain) => { if (life === this.#life) this.#checkpoints.set(g, brain); }, () => {}); }
-  #show(generation: number): void { this.showing = { generation, at: 0 }; this.#proof = { generation, learner: this.#scored.get(generation) ?? null, replay: null }; this.#pace.again(); }
+  /** Reads the middle brain after g generations, which leads generation g + 1. */
+  #keep(g: number, checkpoint = true): void { const life = this.#life; void this.#pair!.learner.middle().then((brain) => { if (life !== this.#life) return; if (checkpoint) this.#hold(g, brain); else this.brains.set(g + 1, brain); }, () => {}); }
+  #hold(g: number, brain: Float32Array): void { this.#checkpoints.set(g, brain); this.brains.set(g + 1, brain); }
+  #show(generation: number): void { this.showing = { generation, at: 0 }; this.#proof = { generation, learner: this.#scored.get(generation) ?? (this.#proof?.generation === generation ? this.#proof.learner : null), replay: null }; this.#pace.again(); }
   #compare({ generation, learner, replay }: Proof): void {
     if (!learner || !replay) return;
     const a = new Uint32Array(replay.buffer, replay.byteOffset, replay.length), b = new Uint32Array(learner.buffer, learner.byteOffset, replay.length);
@@ -237,14 +241,16 @@ export class Lesson {
   async #begin(): Promise<void> {
     const life = ++this.#life, pair = await this.#open(this.losses);
     if (life !== this.#life) { pair.learner.dispose(); pair.replay.dispose(); return; }
-    const from = Math.max(0, ...this.#checkpoints.keys()), { ground } = this.floorOf(from + 1);
+    const from = Math.max(0, ...this.#checkpoints.keys()), world = this.worldAt(from + 1);
     if (pair.n) this.#setup = { ...this.#setup, n: pair.n };
     this.planner = new Planner(pair.stepsASecond, pair.budget); this.#shown = this.#unwatched ? 4 : this.planner.shown(this.#setup.n);
-    await pair.learner.setup({ ...this.#setup, ground }); await pair.replay.setup({ ...this.#setup, ground, n: this.#shown });
+    await pair.learner.setup({ ...this.#setup, ...world }); await pair.replay.setup({ ...this.#setup, ...world, n: this.#shown });
     if (life !== this.#life) { pair.learner.dispose(); pair.replay.dispose(); return; }
-    if (from) pair.learner.setMiddle(this.#checkpoints.get(from)!); else this.#checkpoints.set(0, await pair.learner.middle());
+    if (from) pair.learner.setMiddle(this.#checkpoints.get(from)!); else this.#hold(0, await pair.learner.middle());
     this.#generation = from + 1; this.#phase = 'make'; this.#at = 0; this.#scores = null; this.#proof = null; this.showing = null;
-    this.#under = ground; this.curve.length = from; this.#memory = noMemory();
+    this.#under = world; this.curve.length = from; this.#memory = noMemory();
+    // What was learned after the checkpoint is learned again, and not by the same steps.
+    for (const g of this.brains.keys()) if (g > from + 1) this.brains.delete(g);
     if (this.#setup.method === 'random' && from) this.#memory.best = this.curve[from - 1]!.champion;
     this.#pair = pair;
     void pair.lost.then(() => { if (this.#pair !== pair) return; this.#pair = null; this.losses++; this.#begin().catch((e: Error) => { this.trouble = e; this.playing = false; }); });

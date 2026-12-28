@@ -66,6 +66,7 @@ const book: Panel = { id: 'ledger', title: 'The Ledger', open(into) {
   into.replaceChildren(facts(
     ['GPU hours', `${ledger.gpu_hours}. The only GPU at work here is yours.`],
     ['Recording the Board', `${count(ledger.runs)} runs, which took ${count(ledger.core_hours)} hours of one processor core on GitHub's machines.`],
+    ['Settling the bars', `${count(ledger.bars.runs)} more runs, and ${count(ledger.bars.core_hours)} hours.`],
     ['Tests and builds', `${count(ledger.github_minutes)} minutes of the same machines.`],
     ['Days of work', count(ledger.days)],
     ['Money spent', `$${ledger.dollars}`]), html('p', { class: 'soft' }, `Counted by a tool on ${day}, from the records, the machines' own log and the history of the code.`));

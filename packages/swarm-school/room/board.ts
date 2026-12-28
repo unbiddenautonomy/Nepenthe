@@ -4,7 +4,7 @@ import type { Results } from '../board/results.ts';
 import { num, rowsOf, type Choice, type Ran, type Row } from '../board/rows.ts';
 import type { Body } from '../core/body.ts';
 import type { Pair } from '../gpu/scheduler.ts';
-import { house } from '../zoo/house.ts';
+import { drawn } from '../zoo/house.ts';
 import { curveChart, stripChart } from './board-charts.ts';
 import { gallery } from './gallery.ts';
 import { html } from './make.ts';
@@ -30,7 +30,7 @@ const keyOf = ({ body, method, brain, n, generations, floor, untilHalfWalks }: C
 export function openBoard(into: HTMLElement, host: Host): OpenBoard {
   const rows = rowsOf(told), ran = new Map<string, Ran>(), made: Ran[] = []; let creature = host.creature, going: AbortController | null = null, seed = 0;
   const picker = html('fieldset', { id: 'board-creature' }, html('legend', {}, 'Show the runs of'), ...told.creatures.map(({ id, name }) => { const input = html('input', { type: 'radio', name: 'board-creature', value: id, checked: id === creature }); return html('label', {}, input, name); }));
-  const bodyOf = (id: string) => house.find((b) => b.id === id)!;
+  const bodyOf = (id: string) => drawn.find((b) => b.id === id)!;
 
   /** One run at a time. Starting another stops the one before it. */
   async function take<T>(work: (stop: AbortSignal) => Promise<T>): Promise<T | null> {
@@ -74,7 +74,7 @@ export function openBoard(into: HTMLElement, host: Host): OpenBoard {
   const shown = [speed(), ...rows.map(show)], day = new Date(`${told.recorded}T12:00`).toLocaleDateString('en-GB', { dateStyle: 'long' });
   picker.addEventListener('change', (e) => { creature = (e.target as HTMLInputElement).value; for (const { draw } of shown) draw(); });
   into.replaceChildren(
-    html('p', {}, `${count(told.runs)} runs, recorded on ${day}. They took ${num(told.hours)} hours of one processor core${told.onGithub === told.runs ? ', on GitHub\'s machines' : ''}. Each line stands for ${told.seeds.length} runs that differ only in their seed, which is the number their luck comes from. The words take all ${told.creatures.length} creatures together, and the charts show the one you pick.`),
+    html('p', {}, `${count(told.runs)} runs, recorded on ${day}. They took ${num(told.hours)} hours of one processor core${told.onGithub === told.runs ? ', on GitHub\'s machines' : ''}. Each line stands for ${told.seeds.length} runs that differ only in their seed, which is the number their luck comes from. The words take all ${told.creatures.length} creatures together, and the charts show the one you pick. They are the room's first drawings, and that dog, camel and hopper were muscle all through, without a bone.`),
     html('p', { class: 'soft' }, 'A dot is one run. The upright mark is the mean of the middle half of the runs, and the bar through it is the 95% interval of that mean. A run that never got there is counted as a failure and is never left out.'),
     picker, ...shown.map((s) => s.section),
     html('section', { id: 'exploits', 'aria-labelledby': 'title-exploits' }, html('h3', { id: 'title-exploits' }, 'How did it cheat?'), html('p', {}, 'Learning finds the faults of a world before its makers do. Each of these creatures scored well by breaking something, and was kept from before the fault was mended.'), gallery(host.ink, host.still, host.resting)));

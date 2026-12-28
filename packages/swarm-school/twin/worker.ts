@@ -8,7 +8,7 @@ addEventListener('message', ({ data }: MessageEvent<Asked>) => {
   const swarm = swarms[data.swarm], { id } = data, from = performance.now();
   switch (data.go) {
     case 'setup': void swarm.setup(data.setup).then(() => tell({ id })); break;
-    case 'ground': swarm.setGround(data.ground); break;
+    case 'world': swarm.setWorld(data.world); break;
     case 'perturb': swarm.perturb(data.generation); break;
     case 'reset': swarm.reset(); break;
     case 'step': swarm.step(data.steps); break;

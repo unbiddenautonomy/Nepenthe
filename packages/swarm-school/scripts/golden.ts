@@ -9,7 +9,7 @@ import { brainSize, BRAINS } from '../core/brain.ts';
 import { FLOORS, groundOf } from '../core/ground.ts';
 import { f32 } from '../core/maths.ts';
 import { fingerprint, noise } from '../core/rng.ts';
-import { rest, runnerFor, score, stateSize } from '../core/sim.ts';
+import { marksAt, rest, runnerFor, score, stateSize } from '../core/sim.ts';
 import { SPEC, specText } from '../core/spec.ts';
 import { randomBody } from './random-body.ts';
 
@@ -23,7 +23,7 @@ export function goldenScores(): Golden {
     const numbers = Float32Array.from({ length: brainSize(brain, frame) }, (_, j) => f32(noise(i, 1, 1, j) * 0.5)), state = new Float32Array(stateSize(frame, 1));
     rest(frame, state, 0);
     runnerFor(frame, groundOf(floor), brain)(numbers, state, 0, 0, SPEC.world.episode);
-    return { body: body.id, brain, floor: floor.kind, score: score(frame, state, 0), ended: fingerprint(state) };
+    return { body: body.id, brain, floor: floor.kind, score: score(frame, state, 0), ended: fingerprint(state.subarray(0, marksAt(frame))) };
   });
   return { spec: fingerprint(specText()), scores };
 }

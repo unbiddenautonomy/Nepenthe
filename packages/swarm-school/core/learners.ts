@@ -13,16 +13,24 @@ export const spreadOf = (method: Method): number => ({ es: es.spread, ars: ars.s
 
 /**
  * Creature 2p is the middle brain plus the pair's noise, and creature 2p + 1 is the middle brain minus it. Pair 0
- * has no noise, so creatures 0 and 1 are the champion itself. Blind guessing leaves the middle brain out.
+ * has no noise, so creatures 0 and 1 are the champion itself. Blind guessing leaves the middle brain out. `at` is
+ * where in `brains` the pair goes, if that is not its own place.
  */
-export function perturbPair(method: Method, middle: Float32Array, brains: Float32Array, seed: number, generation: number, pair: number): void {
-  const size = middle.length, plus = 2 * pair * size, minus = plus + size, spread = f32(spreadOf(method)), fresh = method === 'random';
+export function perturbPair(method: Method, middle: Float32Array, brains: Float32Array, seed: number, generation: number, pair: number, at = pair): void {
+  const size = middle.length, plus = 2 * at * size, minus = plus + size, spread = f32(spreadOf(method)), fresh = method === 'random';
   if (pair === 0) { brains.set(middle, plus); brains.set(middle, minus); return; }
   const key = pairKey(seed, generation, pair);
   for (let j = 0; j < size; j++) {
     const nudge = f32(spread * noiseAt(key, j)), from = fresh ? 0 : middle[j]!;
     brains[plus + j] = from + nudge; brains[minus + j] = from - nudge;
   }
+}
+
+/** The brain of one creature of a generation, made again from the middle brain. */
+export function brainOf(method: Method, middle: Float32Array, seed: number, generation: number, creature: number): Float32Array {
+  const pair = new Float32Array(2 * middle.length);
+  perturbPair(method, middle, pair, seed, generation, creature >> 1, 0);
+  return pair.slice((creature % 2) * middle.length, (creature % 2 + 1) * middle.length);
 }
 
 /** The best score that blind guessing has seen. The other methods do not use it. */

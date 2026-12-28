@@ -2,8 +2,12 @@
   "counted": "2026-12-27",
   "runs": 720,
   "core_hours": 30.5,
-  "recording_minutes": 521,
-  "github_minutes": 43,
+  "bars": {
+    "runs": 1080,
+    "core_hours": 23.7
+  },
+  "recording_minutes": 1496,
+  "github_minutes": 519,
   "gpu_hours": 0,
   "dollars": 0,
   "days": 1

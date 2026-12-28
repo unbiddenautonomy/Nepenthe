@@ -16,7 +16,7 @@ struct Shape {
 struct Body {
   rest: array<vec4f, MOST_POINTS>,       // x and y at rest
   ends: array<vec4u, MOST_SPRINGS>,      // the two points, and the muscle's number or NO_MUSCLE
-  pull: array<vec4f, MOST_SPRINGS>,      // length at rest, and how far the muscle moves it
+  pull: array<vec4f, MOST_SPRINGS>,      // length at rest, how far the muscle moves it, and how much the spring rubs
   beat: array<vec4f, BEAT>,              // the metronome, one row a tick
 }
 

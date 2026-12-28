@@ -12,7 +12,7 @@ import { estimate, TIMES } from '../../packages/swarm-school/board/stats.ts';
 import { fingerprint } from '../../packages/swarm-school/core/rng.ts';
 import { SPEC } from '../../packages/swarm-school/core/spec.ts';
 import { floorName } from '../../packages/swarm-school/zoo/lesson.ts';
-import { house } from '../../packages/swarm-school/zoo/house.ts';
+import { drawn } from '../../packages/swarm-school/zoo/house.ts';
 import { readRecords } from './board.ts';
 import { spec } from './record.ts';
 
@@ -30,16 +30,16 @@ function band(...rows: (readonly (readonly number[])[])[]): Band {
   return { mean: list('mean'), low: list('low'), high: list('high') };
 }
 const reached = (runs: readonly BoardRecord[]): Reached => ({ reached: runs.map((r) => r.reached), generations: middle(runs.map((r) => r.reached ?? Infinity)) });
-const each = <T>(of: (id: string) => T): Record<string, T> => Object.fromEntries(house.map(({ id }) => [id, of(id)]));
+const each = <T>(of: (id: string) => T): Record<string, T> => Object.fromEntries(drawn.map(({ id }) => [id, of(id)]));
 const two = (runs: readonly BoardRecord[], a: (r: BoardRecord) => number, b: (r: BoardRecord) => number): Two => { const values: Two['values'] = [runs.map(a), runs.map(b)]; return { values, middles: [middle(values[0]), middle(values[1])] }; };
 /** The champion of each run at every generation, and the one it ended with. */
-const compare = (method: string, brain: string) => ({ all: middle(...house.map(({ id }) => group(id, method, brain).map((r) => r.last.score))), each: each((id): Runs => { const runs = group(id, method, brain), ends = runs.map((r) => r.last.score); return { band: band(runs.map((r) => r.champion)), ends, middle: middle(ends) }; }) });
+const compare = (method: string, brain: string) => ({ all: middle(...drawn.map(({ id }) => group(id, method, brain).map((r) => r.last.score))), each: each((id): Runs => { const runs = group(id, method, brain), ends = runs.map((r) => r.last.score); return { band: band(runs.map((r) => r.champion)), ends, middle: middle(ends) }; }) });
 
-const strategy = compare('es', 'network'), main = each((id) => group(id)), pooled = (of: (r: BoardRecord) => number) => middle(...house.map(({ id }) => main[id]!.map(of))), worst = records.reduce((a, b) => (b.last.clamped > a.last.clamped ? b : a));
+const strategy = compare('es', 'network'), main = each((id) => group(id)), pooled = (of: (r: BoardRecord) => number) => middle(...drawn.map(({ id }) => main[id]!.map(of))), worst = records.reduce((a, b) => (b.last.clamped > a.last.clamped ? b : a));
 const results: Results = {
   v: 1, spec: spec(), from: fingerprint(records.map((r) => r.hash).join(' ')), recorded: new Date().toISOString().slice(0, 10), runs: records.length, onGithub: records.filter((r) => r.on === 'github').length, hours: short(records.reduce((sum, r) => sum + r.seconds, 0) / 3600, 1), node: [...new Set(records.map((r) => r.node))].sort(),
   twin: each((id) => { const made = main[id]!.filter((r) => r.on === 'github'), steps = BOARD.n * SPEC.world.episode * (BOARD.generations + BOARD.floors.length * BOARD.relearn); return made.length ? Math.round((made.length * steps) / made.reduce((sum, r) => sum + r.seconds, 0)) : null; }),
-  seeds: [...seeds], n: BOARD.n, generations: BOARD.generations, relearn: BOARD.relearn, creatures: house.map(({ id, name }) => ({ id, name })),
+  seeds: [...seeds], n: BOARD.n, generations: BOARD.generations, relearn: BOARD.relearn, creatures: drawn.map(({ id, name }) => ({ id, name })),
   learning: each((id) => ({ ...reached(main[id]!), band: band(main[id]!.map((r) => r.median)) })),
   rivals: { es: strategy, ars: compare('ars', 'one-layer'), random: compare('random', 'network') },
   brains: { network: strategy, 'one-layer': compare('es', 'one-layer'), 'no-metronome': compare('es', 'no-metronome') },

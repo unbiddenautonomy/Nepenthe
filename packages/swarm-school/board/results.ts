@@ -1,4 +1,5 @@
 /** What the page shows of the Board. `tools/swarm/board-results.ts` works it out from the records, and nothing in it is typed by hand. */
+import type { Life, LifeMeasure } from './life.ts';
 
 /** An interquartile mean and its 95% interval. Null means that too many runs never got there for the number to exist. */
 export interface Middle { mean: number | null; low: number | null; high: number | null }
@@ -43,6 +44,8 @@ export interface Results {
   food: { generations: number; practice: number; good: number; blind: number; each: Record<string, { good: number; blind: number; reached: (number | null)[]; bands: [ahead: Band, behind: Band]; lines: [ahead: Fed, behind: Fed, aheadBlind: Fed, behindBlind: Fed] }> };
   /** Creatures on a course, by their last champion's exam. `good` counts the runs that ended with one good at it. `gain` is what the course adds to the same swarm without one, and `eyes` what open eyes add to the same champion with its eyes shut: to how high it climbs, and to how low it ducks. The last two lines are the swarms without a course. */
   course: { generations: number; walks: number; good: number; gain: [climbs: Middle, ducks: Middle]; eyes: [climbs: Middle, ducks: Middle]; each: Record<string, { good: number; reached: (number | null)[]; bands: [climbs: Band, ducks: Band]; lines: [climbs: Fed, ducks: Fed, climbsWalked: Fed, ducksWalked: Fed] }> };
+  /** Creatures as built and like an animal, by their last champion: how far it goes in the exam, its time in the air in %, its energy per distance and its jolts. */
+  lives: { good: Record<Life, number>; all: Record<Life, Record<LifeMeasure, Middle>>; each: Record<string, Record<Life, { good: number; of: Record<LifeMeasure, { values: (number | null)[]; middle: Middle }> }>> };
   /** The most that any champion of any run touched the world's speed limit, as a share of its points and steps. */
   mostClamped: { share: number; group: string; seed: number };
 }

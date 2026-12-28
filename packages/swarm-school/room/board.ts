@@ -29,7 +29,7 @@ export interface Host {
 export interface OpenBoard { /** Gives the engine back to the room. */ stop(): void; readonly running: boolean; readonly ran: readonly Ran[] }
 
 const told = results as unknown as Results, count = (n: number) => n.toLocaleString('en-GB'), million = (n: number) => (n / 1e6).toPrecision(2);
-const keyOf = ({ body, method, brain, n, generations, floor, untilPassed, eats, sees }: Choice) => [body, method, brain, n, generations, untilPassed, eats, sees, floor?.kind, floor?.degrees].join(' ');
+const keyOf = ({ body, method, brain, n, generations, floor, untilPassed, eats, sees, life }: Choice) => [body, method, brain, n, generations, untilPassed, eats, sees, life, floor?.kind, floor?.degrees].join(' ');
 
 /** How the last champion did, while a run is on its way. */
 const so = (exam?: Exam) => (exam?.ate ? `In the exam the champion takes ${num(100 * exam.ate.ahead, 0)}% of the food ahead and ${num(100 * exam.ate.behind, 0)}% of the food behind.` : exam?.past ? `In the exam the champion climbs ${num(100 * exam.past.climbs, 0)}% of its height and ducks to ${num(100 * exam.past.ducks, 0)}%.` : `In the exam the champion goes ${num(exam?.lengths ?? 0)} body lengths.`);
@@ -50,7 +50,7 @@ export function openBoard(into: HTMLElement, host: Host): OpenBoard {
     const charts = html('div', { class: 'charts' }), pick = html('select', { id: `pick-${row.id}` }), run = html('button', { type: 'button', class: 'btn run' }, 'Run it here'), said = html('p', { class: 'ran', role: 'status' });
     let choices: Choice[] = [];
     const chosen = () => choices[pick.selectedIndex]!;
-    const paint = () => { const choice = chosen(), mine = ran.get(keyOf(choice)) ?? ran.get(keyOf({ ...choice, untilPassed: false })), is = mine ? row.mine(mine, choice) : null; charts.replaceChildren(stripChart(row.strips(creature), is?.dots ?? []), ...(row.curve ? [curveChart(row.curve(creature, choice), is?.curves ?? [])] : [])); if (run.dataset['going'] === undefined) said.textContent = is?.says ?? ''; };
+    const paint = () => { const choice = chosen(), mine = ran.get(keyOf(choice)) ?? ran.get(keyOf({ ...choice, untilPassed: false })), is = mine ? row.mine(mine, choice) : null; charts.replaceChildren(stripChart(row.strips(creature), is?.dots ?? []), ...(row.more?.(creature) ?? []).map((strips, i) => stripChart(strips, is?.more?.[i] ?? [])), ...(row.curve ? [curveChart(row.curve(creature, choice), is?.curves ?? [])] : [])); if (run.dataset['going'] === undefined) said.textContent = is?.says ?? ''; };
     const draw = () => { const was = pick.selectedIndex; choices = row.choices(creature); pick.replaceChildren(...choices.map((c) => html('option', {}, c.name))); pick.selectedIndex = Math.min(Math.max(0, was), choices.length - 1); paint(); };
     pick.addEventListener('change', paint);
     run.addEventListener('click', () => {
@@ -84,7 +84,7 @@ export function openBoard(into: HTMLElement, host: Host): OpenBoard {
     html('p', {}, `${count(told.runs)} runs, recorded on ${day}. They took ${num(told.hours)} hours of one processor core${told.onGithub === told.runs ? ', on GitHub\'s machines' : ''}. Each line stands for ${told.seeds.length} runs that differ only in their seed, which is the number their luck comes from. Every creature lives like an animal here, at its own weight. The words take all ${told.creatures.length} of them together, and the charts show the one you pick.`),
     html('p', { class: 'soft' }, 'A dot is one run. The upright mark is the mean of the middle half of the runs, and the bar through it is the 95% interval of that mean. A run that never got there is counted as a failure and is never left out.'),
     picker, ...shown.map((s) => s.section),
-    html('section', { id: 'exploits', 'aria-labelledby': 'title-exploits' }, html('h3', { id: 'title-exploits' }, 'How did it cheat?'), html('p', {}, 'Learning finds the faults of a world before its makers do. Each of these creatures scored well by breaking something, and was kept from before the fault was mended.'), gallery(host.ink, host.still, host.resting)));
+    html('section', { id: 'exploits', 'aria-labelledby': 'title-exploits' }, html('h3', { id: 'title-exploits' }, 'How did it cheat?'), html('p', {}, 'Learning finds the faults of a world before its makers do. Each of these creatures scored well by breaking something, and was kept from before the fault was mended. The last one broke nothing. It was paid for the wrong thing.'), gallery(host.ink, host.still, host.resting)));
   for (const { draw } of shown) draw();
   return { stop: () => going?.abort(), get running() { return going !== null; }, ran: made };
 }

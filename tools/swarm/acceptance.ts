@@ -345,7 +345,7 @@ async function board(kind: 'gpu' | 'cpu'): Promise<void> {
     const fetched: string[] = []; page.on('request', (r) => fetched.push(new URL(r.url()).pathname));
     await page.focus('#board-open'); await page.keyboard.press('Enter'); await page.waitForSelector('#row-shrink table');
     const rows = await page.locator('#board-rows > section').count(), dots = await page.locator('#row-rivals .dot').count(), wide = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-    say(rows === 11 && dots === 60 && wide && fetched.some((f) => f.includes('/board/')) && await page.evaluate(() => sent.threads === 0 && sent.gpu === 0 && document.activeElement?.id === 'board-title'), `it is fetched when it is opened, by keyboard, and nothing runs. It has ${rows - 1} rows and a gallery, ${dots} dots in the rivals' row, and fits the screen`);
+    say(rows === 12 && dots === 60 && wide && fetched.some((f) => f.includes('/board/')) && await page.evaluate(() => sent.threads === 0 && sent.gpu === 0 && document.activeElement?.id === 'board-title'), `it is fetched when it is opened, by keyboard, and nothing runs. It has ${rows - 1} rows and a gallery, ${dots} dots in the rivals' row, and fits the screen`);
     if (shots) await page.screenshot({ path: join(shots, `board-${kind}.png`), fullPage: true });
 
     if (kind === 'gpu') {
@@ -367,10 +367,10 @@ async function board(kind: 'gpu' | 'cpu'): Promise<void> {
     if (shots) await page.locator(`#row-${row}`).screenshot({ path: join(shots, `board-${kind}-ran.png`) });
 
     if (kind === 'cpu') {
-      for (const id of ['buzz', 'hover', 'speck']) { await page.locator(`#exploit-${id} button`).click(); await page.waitForFunction((e) => document.querySelector(`#exploit-${e} button`)!.textContent === 'Watch it again', id, { timeout: PATIENCE }); }
+      for (const id of ['buzz', 'hover', 'speck', 'waiter']) { await page.locator(`#exploit-${id} button`).click(); await page.waitForFunction((e) => document.querySelector(`#exploit-${e} button`)!.textContent === 'Watch it again', id, { timeout: PATIENCE }); }
       if (shots) await page.locator('#exploits').screenshot({ path: join(shots, 'board-exploits.png') });
       const names = await page.locator('#board').ariaSnapshot();
-      say(!/^\s*- (button|slider|radio|img|combobox)\s*$/m.test(names) && names.includes('row "Tent'), 'the three exploits play to their end, and every control and picture has a name');
+      say(!/^\s*- (button|slider|radio|img|combobox)\s*$/m.test(names) && names.includes('row "Tent'), 'all four of the gallery play to their end, and every control and picture has a name');
       const slider = page.locator('#row-rivals .reads input'); await slider.focus(); await page.keyboard.press('Home'); say((await page.textContent('#row-rivals .reads span')) === 'Generation 1', 'a curve is read out by keyboard');
       await page.click('#board-open'); say(!(await page.isVisible('#board')), 'and the Board closes again');
     }

@@ -6,8 +6,10 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import type { BarRecord } from '../../packages/swarm-school/board/bars.ts';
 import { COURSE_GROUPS, courseGroup, crosses, topOf, type CourseRecord } from '../../packages/swarm-school/board/course.ts';
 import { endOf, finds, FOOD_GROUPS, foodGroup, type FoodRecord } from '../../packages/swarm-school/board/food.ts';
+import { LIFE_GROUPS, LIFE_MEASURES, lifeGroup, LIVES, type Life, type LifeMeasure } from '../../packages/swarm-school/board/life.ts';
 import { BOARD, groupId, GROUPS, SEEDS, type BoardRecord } from '../../packages/swarm-school/board/plan.ts';
 import type { Band, Fed, Middle, Reached, Results, Runs, Side, Two } from '../../packages/swarm-school/board/results.ts';
 import { estimate, TIMES } from '../../packages/swarm-school/board/stats.ts';
@@ -27,7 +29,8 @@ const { values: o } = parseArgs({ options: { from: { type: 'string' }, check: { 
 const records = readRecords(o.from).filter((r) => r.spec === spec()), seeds = SEEDS.slice(0, Number(o.seeds)), by = new Map(records.map((r) => [`${r.group} ${r.seed}`, r]));
 const fed = readRecords<FoodRecord>(PLANS['food']!.home).filter((r) => r.spec === spec({ eats: true })), eater = new Map(fed.map((r) => [`${r.group} ${r.seed}`, r]));
 const sent = readRecords<CourseRecord>(PLANS['course']!.home).filter((r) => r.spec === spec({ sees: true })), climber = new Map(sent.map((r) => [`${r.group} ${r.seed}`, r]));
-const lacks = (of: ReadonlyMap<string, unknown>, groups: readonly { id: string }[]) => groups.flatMap((g) => seeds.map((s) => `${g.id} ${s}`).filter((k) => !of.has(k))), missing = [...lacks(by, GROUPS), ...lacks(eater, FOOD_GROUPS), ...lacks(climber, COURSE_GROUPS)];
+const lived = readRecords<BarRecord>(PLANS['life']!.home).filter((r) => r.spec === spec()), liver = new Map(lived.map((r) => [`${r.group} ${r.seed}`, r]));
+const lacks = (of: ReadonlyMap<string, unknown>, groups: readonly { id: string }[]) => groups.flatMap((g) => seeds.map((s) => `${g.id} ${s}`).filter((k) => !of.has(k))), missing = [...lacks(by, GROUPS), ...lacks(eater, FOOD_GROUPS), ...lacks(climber, COURSE_GROUPS), ...lacks(liver, LIFE_GROUPS)];
 if (missing.length) { console.error(`${missing.length} runs have no record yet, such as ${missing[0]}. A Board with holes in it is not shown.`); process.exit(1); }
 
 const runsOf = (id: string): BoardRecord[] => seeds.map((s) => by.get(`${id} ${s}`)!), group = (body: string, method?: Method, brain?: BrainKind, n?: number) => runsOf(groupId(body, method, brain, n)), ended = (r: BoardRecord) => ({ upright: last(r.upright), lengths: last(r.lengths) }), good = (runs: readonly BoardRecord[]) => runs.filter((r) => passes(ended(r))).length;
@@ -52,7 +55,9 @@ const { up, under } = HURDLES.good, went = (runs: readonly CourseRecord[], of: (
 const climbers = each((id) => { const runs = seeds.map((s) => climber.get(`${courseGroup(id)} ${s}`)!); return { good: runs.filter((r) => crosses(topOf(r))).length, reached: runs.map((r) => r.reached), bands: [band(runs.map((r) => r.climbs.map((n) => 100 * n))), band(runs.map((r) => r.ducks.map((n) => 100 * n)))], lines: [went(runs, (r) => topOf(r)[0], high), went(runs, (r) => topOf(r)[1], low), went(runs, (r) => r.walked[0], high), went(runs, (r) => r.walked[1], low)] } satisfies Results['course']['each'][string]; });
 /** What the last champions have over others of the same seeds, for how high they climb and how low they duck. */
 const over = (than: (r: CourseRecord) => CourseRecord['shut']): [Middle, Middle] => { const by = (k: 0 | 1) => middle(...house.map(({ id }) => seeds.map((s) => { const r = climber.get(`${courseGroup(id)} ${s}`)!; return short(100 * (topOf(r)[k] - than(r)[k]), 1); }))); return [by(0), by(1)]; };
-const everyRun = [...records, ...fed, ...sent], total = (k: 'good' | 'blind') => Object.values(eaters).reduce((sum, e) => sum + e[k], 0);
+/** What a life like an animal's changes. A champion that went nowhere has no energy per distance. */
+const LIFE: Record<LifeMeasure, (r: BarRecord) => number | null> = { lengths: (r) => r.exam.lengths, air: (r) => short(100 * r.gait.air, 1), cost: (r) => r.gait.cost, jolt: (r) => r.gait.jolt }, lifeOf = (id: string, life: Life) => seeds.map((s) => liver.get(`${lifeGroup(id, life)} ${s}`)!), inBoth = <T>(of: (life: Life) => T) => Object.fromEntries(LIVES.map((life) => [life, of(life)])) as Record<Life, T>, byMeasure = <T>(of: (m: LifeMeasure) => T) => Object.fromEntries(LIFE_MEASURES.map((m) => [m, of(m)])) as Record<LifeMeasure, T>, ends = (runs: readonly BarRecord[], m: LifeMeasure) => runs.map((r) => LIFE[m](r) ?? Infinity), walkers = (runs: readonly BarRecord[]) => runs.filter((r) => passes(r.exam)).length;
+const everyRun = [...records, ...fed, ...sent, ...lived], total = (k: 'good' | 'blind') => Object.values(eaters).reduce((sum, e) => sum + e[k], 0);
 const own = compare(), main = each((id) => group(id)), pooled = (of: (r: BoardRecord) => number) => middle(...house.map(({ id }) => main[id]!.map(of))), worst = records.reduce((a, b) => (b.clamped > a.clamped ? b : a));
 const results: Results = {
   v: 2, spec: spec(), from: fingerprint(everyRun.map((r) => r.hash).join(' ')), recorded: new Date().toISOString().slice(0, 10), runs: everyRun.length, onGithub: everyRun.filter((r) => r.on === 'github').length, hours: short(everyRun.reduce((sum, r) => sum + r.seconds, 0) / 3600, 1), node: [...new Set(everyRun.map((r) => r.node))].sort(),
@@ -67,6 +72,7 @@ const results: Results = {
   shrink: { full: pooled((r) => last(r.lengths)), eight: pooled((r) => r.eight!.lengths), change: pooled((r) => r.eight!.lengths - last(r.lengths)), each: each((id) => two(main[id]!, (r) => last(r.lengths), (r) => r.eight!.lengths)) },
   food: { generations: FOOD.lesson.generations, practice: FOOD.practice.generations, good: total('good'), blind: total('blind'), each: eaters },
   course: { generations: HURDLES.lesson.generations, walks: HURDLES.lesson.walks, good: Object.values(climbers).reduce((n, c) => n + c.good, 0), gain: over((r) => r.walked), eyes: over((r) => r.shut), each: climbers },
+  lives: { good: inBoth((life) => walkers(house.flatMap(({ id }) => lifeOf(id, life)))), all: inBoth((life) => byMeasure((m) => middle(...house.map(({ id }) => ends(lifeOf(id, life), m))))), each: each((id) => inBoth((life) => { const runs = lifeOf(id, life); return { good: walkers(runs), of: byMeasure((m) => ({ values: runs.map(LIFE[m]), middle: middle(ends(runs, m)) })) }; })) },
   mostClamped: { share: worst.clamped, group: worst.group, seed: worst.seed },
 };
 const file = new URL('../../packages/swarm-school/board/results.json', import.meta.url), text = (r: Results) => `${JSON.stringify(r)}\n`;
@@ -85,5 +91,6 @@ console.log(`flat: ${say(results.floors.flat)}`); for (const [k, v] of Object.en
 console.log(`champion ${say(results.champion.champion)}, middle of the swarm ${say(results.champion.median)}`); console.log(`8 bits: ${say(results.shrink.eight)} against ${say(results.shrink.full)}, a change of ${say(results.shrink.change)}`);
 for (const { id, name } of results.creatures) { const { good, blind, lines: [ahead, behind] } = results.food.each[id]!; console.log(`${name}, with food: ${good} of ${seeds.length} find it, and ${blind} with a blindfold on. Ahead ${say(ahead.middle)}%, behind ${say(behind.middle)}%`); }
 for (const { id, name } of results.creatures) { const { good, lines: [climbs, ducks, climbsWalked, ducksWalked] } = results.course.each[id]!; console.log(`${name}, on a course: ${good} of ${seeds.length} are good at it. It climbs ${say(climbs.middle)}% and ducks to ${say(ducks.middle)}%, and without a course ${say(climbsWalked.middle)}% and ${say(ducksWalked.middle)}%`); }
+for (const life of LIVES) console.log(`${life}: ${results.lives.good[life]} good walkers, ${LIFE_MEASURES.map((m) => `${m} ${say(results.lives.all[life][m])}`).join(', ')}`);
 for (const [what, [climbs, ducks]] of [['The course', results.course.gain], ['Open eyes', results.course.eyes]] as const) console.log(`${what} adds ${say(climbs)} to how high they climb, and ${say(ducks)} to how low they duck, in % of their height`);
 console.log(`The most at the speed limit: ${(100 * worst.clamped).toFixed(2)}%, ${worst.group} ${worst.seed}`);

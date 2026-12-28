@@ -74,6 +74,7 @@ const book: Panel = { id: 'ledger', title: 'The Ledger', open(into) {
     ['Settling the bars', `${count(ledger.bars.runs)} more runs, and ${count(ledger.bars.core_hours)} hours.`],
     ['Creatures that eat', `${count(ledger.food.runs)} more runs, and ${count(ledger.food.core_hours)} hours.`],
     ['Hurdles and bars', `${count(ledger.course.runs)} more runs, and ${count(ledger.course.core_hours)} hours.`],
+    ['As built and like an animal', `${count(ledger.life.runs)} more runs, and ${count(ledger.life.core_hours)} hours.`],
     ['Tests and builds', `${count(ledger.github_minutes)} minutes of the same machines.`],
     ['Days of work', count(ledger.days)],
     ['Money spent', `$${ledger.dollars}`]), html('p', { class: 'soft' }, `Counted by a tool on ${day}, from the records, the machines' own log and the history of the code.`));

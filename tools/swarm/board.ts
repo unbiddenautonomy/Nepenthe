@@ -1,11 +1,12 @@
 /**
  * Records the Board, on any machine: every run in `board/plan.ts` that has no record from this world yet. Or, with
  * `--plan bars`, the runs behind the bars, which are in `board/bars.ts`, with `--plan food` those of creatures that eat,
- * in `board/food.ts`, or with `--plan course` those over hurdles and under bars, in `board/course.ts`.
+ * in `board/food.ts`, with `--plan course` those over hurdles and under bars, in `board/course.ts`, or with `--plan life`
+ * those as built and like an animal, in `board/life.ts`.
  *   npm run board -w @nepenthe/swarm-school
  *
  * It can be stopped at any time and started again, and split across machines.
- * --plan bars      the runs behind the bars, in place of the Board's. `--plan weights` is the first part of them, which settles the weights. `--plan food` has the creatures that eat, and `--plan course` those that learn on a course
+ * --plan bars      the runs behind the bars, in place of the Board's. `--plan weights` is the first part of them, which settles the weights. `--plan food` has the creatures that eat, `--plan course` those that learn on a course, and `--plan life` those as built and like an animal
  * --only text      only the groups whose name has this in it
  * --seeds n        only the first n seeds of each group
  * --part 3/18      one share of the work out of so many, all of about the same length
@@ -25,6 +26,7 @@ import { isMainThread, parentPort } from 'node:worker_threads';
 import { BAR_GROUPS, BAR_SEEDS, barGroup, BARS, good, settle, WEIGHT_GROUPS, type BarRecord } from '../../packages/swarm-school/board/bars.ts';
 import { ateIn, FOOD_GROUPS, FOOD_SEEDS, foodGroup, settleEater, type FoodRecord } from '../../packages/swarm-school/board/food.ts';
 import { COURSE_GROUPS, COURSE_SEEDS, courseGroup, pastIn, settleClimber, type CourseRecord } from '../../packages/swarm-school/board/course.ts';
+import { LIFE_GROUPS, LIFE_SEEDS } from '../../packages/swarm-school/board/life.ts';
 import { BOARD, GROUPS, SEEDS, type BoardRecord, type Group } from '../../packages/swarm-school/board/plan.ts';
 import { frameOf } from '../../packages/swarm-school/core/body.ts';
 import { packBrain, unpackBrain } from '../../packages/swarm-school/core/brain.ts';
@@ -47,7 +49,7 @@ import { onEveryCore } from './pool.ts';
 import { spec } from './record.ts';
 
 const at = (path: string) => fileURLToPath(new URL(`../../packages/swarm-school/board/${path}`, import.meta.url));
-export const PLANS: Readonly<Record<string, { home: string; groups: readonly Group[]; seeds: readonly number[] }>> = { board: { home: at('records'), groups: GROUPS, seeds: SEEDS }, weights: { home: at('bars'), groups: WEIGHT_GROUPS, seeds: BAR_SEEDS }, bars: { home: at('bars'), groups: BAR_GROUPS, seeds: BAR_SEEDS }, food: { home: at('food'), groups: FOOD_GROUPS, seeds: FOOD_SEEDS }, course: { home: at('course'), groups: COURSE_GROUPS, seeds: COURSE_SEEDS } };
+export const PLANS: Readonly<Record<string, { home: string; groups: readonly Group[]; seeds: readonly number[] }>> = { board: { home: at('records'), groups: GROUPS, seeds: SEEDS }, weights: { home: at('bars'), groups: WEIGHT_GROUPS, seeds: BAR_SEEDS }, bars: { home: at('bars'), groups: BAR_GROUPS, seeds: BAR_SEEDS }, food: { home: at('food'), groups: FOOD_GROUPS, seeds: FOOD_SEEDS }, course: { home: at('course'), groups: COURSE_GROUPS, seeds: COURSE_SEEDS }, life: { home: at('life'), groups: LIFE_GROUPS, seeds: LIFE_SEEDS } };
 const flat = groundOf({ kind: 'flat' }), lanes = compiled().module, twin = () => new CpuEngine({ lanes, brief: true });
 interface Job { group: Group; seed: number; bars: boolean }
 type Kept = BoardRecord | BarRecord | FoodRecord | CourseRecord;
@@ -115,7 +117,7 @@ else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { values: o } = parseArgs({ options: { plan: { type: 'string', default: 'board' }, only: { type: 'string', default: '' }, seeds: { type: 'string', default: '1000' }, part: { type: 'string', default: '1/1' }, minutes: { type: 'string', default: '100000' }, cores: { type: 'string', default: String(availableParallelism()) }, to: { type: 'string' }, check: { type: 'string' }, join: { type: 'string' }, settle: { type: 'boolean' } } });
   const plan = PLANS[o.plan]; if (!plan) throw new Error(`There is no plan called ${o.plan}.`);
   const { home, groups, seeds } = plan, to = o.to ?? home, began = performance.now(), minutes = () => (performance.now() - began) / 60_000, now = spec({ eats: o.plan === 'food', sees: o.plan === 'course' }), kept = readRecords<Kept>(to).filter((r) => r.spec === now), cores = Number(o.cores);
-  const jobs: Job[] = groups.filter((g) => g.id.includes(o.only)).flatMap((group) => seeds.slice(0, Number(o.seeds)).map((seed) => ({ group, seed, bars: home === PLANS['bars']!.home })));
+  const jobs: Job[] = groups.filter((g) => g.id.includes(o.only)).flatMap((group) => seeds.slice(0, Number(o.seeds)).map((seed) => ({ group, seed, bars: home === PLANS['bars']!.home || home === PLANS['life']!.home })));
   if (o.settle && (o.plan === 'food' || o.plan === 'course')) {
     const food = o.plan === 'food', lines = house.map(({ id }) => { const has = kept.filter((r) => r.group === (food ? foodGroup : courseGroup)(id)).length, one = food ? settleEater(kept as FoodRecord[], id) : settleClimber(kept as CourseRecord[], id); if (has !== seeds.length) throw new Error(`${id} has ${has} of ${seeds.length} runs.`); console.log(`${id.padEnd(9)} ${'good' in one ? `${one.good} of ${one.of} swarms find their food.${one.suits ? '' : ' That is not enough.'}` : `climbs ${one.climbs} of its height and ducks to ${one.ducks}`}`); return `  ${JSON.stringify(id)}: ${JSON.stringify(one)}`; });
     writeFileSync(at(`../zoo/${food ? 'eaters' : 'climbers'}.json`), `{\n${lines.join(',\n')}\n}\n`);

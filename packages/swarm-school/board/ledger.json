@@ -14,6 +14,10 @@
     "runs": 0,
     "core_hours": 0
   },
+  "life": {
+    "runs": 0,
+    "core_hours": 0
+  },
   "recording_minutes": 1745,
   "github_minutes": 743,
   "gpu_hours": 0,

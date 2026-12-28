@@ -122,10 +122,14 @@
 <p id="past" hidden><label for="time">Replay generation</label> <span id="past-now"></span><input id="time" type="range" min="1" value="1"></p>
 </section>
 </div>
-<nav id="panels" aria-label="Behind the room"><button id="board-open" type="button" class="btn" aria-expanded="false" aria-controls="board">The Board</button></nav>
+<nav id="panels" aria-label="Behind the room"><button id="board-open" type="button" class="btn" aria-expanded="false" aria-controls="board">The Board</button><button id="evolved-open" type="button" class="btn" aria-expanded="false" aria-controls="evolved">The Wall</button></nav>
 <section id="board" class="plate" aria-labelledby="board-title" hidden>
 <h2 id="board-title" tabindex="-1">The Board</h2>
 <div id="board-rows"></div>
+</section>
+<section id="evolved" class="plate" aria-labelledby="evolved-title" hidden>
+<h2 id="evolved-title" tabindex="-1">Bodies that evolve</h2>
+<div id="evolved-body"></div>
 </section>
 <section id="panel" class="plate" aria-labelledby="panel-title" hidden>
 <h2 id="panel-title" tabindex="-1"></h2>

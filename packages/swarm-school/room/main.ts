@@ -25,6 +25,7 @@ import { homeOf, lessonId, recordedOf, type Kind } from '../zoo/lesson.ts';
 import { DistanceChart, drawCurves, percent } from './charts.ts';
 import { courseOf, CoursePanel, lineUp } from './course.ts';
 import { dress } from './dress.ts';
+import type { OpenWall } from './evolve.ts';
 import type { Editor } from './editor.ts';
 import { FoodPanel, isPractice, worthWords } from './food.ts';
 import { GaitPanel, GRAPH_NAMES } from './gait.ts';
@@ -41,13 +42,13 @@ import { Recording } from './recording.ts';
 import { fetchSetting, readSetting } from './setting.ts';
 import { joined } from './site.ts';
 import { nearest, placeOf, Traces } from './solo.ts';
-import { cpuPair, examinerFor, gpuPair, measure, note, openGpu, player, swarmsFor, twinSpeed, type Stage, type Swarms } from './stage.ts';
+import { cpuPair, examinerFor, gpuPair, measure, newThread, note, openGpu, player, swarmsFor, twinSpeed, type Stage, type Swarms } from './stage.ts';
 import { canDo, sensesFor, WORDS, type Task } from './task.ts';
 import { Wall } from './wall.ts';
 import { changes, floorWords, settingOf } from './words.ts';
 import { WorldPanel, type Lives } from './world.ts';
 
-export interface Room { readonly lesson: Lesson | Recording | null; readonly stage: Stage; readonly race: RaceView | null; readonly board: OpenBoard | null; /** The creature that is followed alone. */ readonly solo: number | null; /** The one that walks on. */ readonly walker: Walker; readonly gait: GaitPanel }
+export interface Room { readonly lesson: Lesson | Recording | null; readonly stage: Stage; readonly race: RaceView | null; readonly board: OpenBoard | null; /** The wall of bodies that evolve. */ readonly evolved: OpenWall | null; /** The creature that is followed alone. */ readonly solo: number | null; /** The one that walks on. */ readonly walker: Walker; readonly gait: GaitPanel }
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T, button = (id: string) => $<HTMLButtonElement>(id);
 const play = button('play'), again = button('again'), racing = button('race'), back = button('back'), share = button('share'), watch = button('watch'), follow = button('follow'), another = button('another'), restart = button('restart'), shoving = button('shove'), short = $<HTMLInputElement>('short'), dial = $<HTMLFieldSetElement>('dial'), floors = $<HTMLFieldSetElement>('floors'), zoo = $<HTMLFieldSetElement>('zoo');
 const field = $('field'), strip = $('swarm'), plain = $<HTMLCanvasElement>('plain'), crowd = $<HTMLCanvasElement>('crowd'), time = $<HTMLInputElement>('time'), tilt = $<HTMLInputElement>('tilt');
@@ -380,6 +381,23 @@ async function openBoard(): Promise<void> {
   });
   $('board-title').scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' }); $('board-title').focus({ preventScroll: true });
 }
+/** Puts the creature that a link holds on the field, or says what is wrong with the link. */
+function bring(link: string, name: string, says: string): string {
+  const read = readLink(link); if (!read.ok) return read.says;
+  const { points, springs, brain, floor, limits, pull, eats, sees } = read.shared; task = eats ? 'food' : sees ? 'course' : 'walk'; put({ v: 1, id: 'shared', name, points, springs }, brain, floor, { limits, pull });
+  counters.say(`${says}${brain ? ' Race it as it came, or press' : ' Press'} Play and a new swarm learns its body from nothing.`); return '';
+}
+/** The wall of bodies that evolve. While a run goes, the room's own lesson rests. */
+let evolved: OpenWall | null = null;
+async function openEvolved(): Promise<void> {
+  const at = $('evolved'), shut = !at.hidden; at.hidden = shut; button('evolved-open').setAttribute('aria-expanded', String(!shut)); if (shut) { evolved?.stop(); return; }
+  $('evolved-title').scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' }); $('evolved-title').focus({ preventScroll: true });
+  evolved ??= await (await import('./evolve.ts')).openWall($('evolved-body'), {
+    live: setting.runs === 'live', begins: () => { board?.stop(); lesson?.pause(); rest(); }, ends: show, thread: newThread, threads: Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1)), ink: () => ink, still, resting: () => resting,
+    take: (link) => { evolved?.stop(); bring(link, 'Evolved creature', 'This body evolved.'); field.scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth', block: 'center' }); play.focus({ preventScroll: true }); },
+  });
+}
+button('evolved-open').addEventListener('click', () => void openEvolved());
 let boards: ReturnType<typeof opener> | null = null;
 button('board-open').addEventListener('click', () => void openBoard());
 
@@ -505,7 +523,7 @@ addEventListener('pagehide', () => note.write(false));
 addEventListener('hashchange', () => location.reload());
 
 /** For the acceptance run, which looks at the lesson and not only at the words about it. */
-(globalThis as unknown as { room: Room }).room = { get lesson() { return lesson; }, get stage() { return stage; }, get race() { return race?.view ?? null; }, get board() { return board; }, get solo() { return solo?.creature ?? null; }, get walker() { return walker; }, gait };
+(globalThis as unknown as { room: Room }).room = { get lesson() { return lesson; }, get stage() { return stage; }, get race() { return race?.view ?? null; }, get board() { return board; }, get evolved() { return evolved; }, get solo() { return solo?.creature ?? null; }, get walker() { return walker; }, gait };
 const wear = dress($('dress'), () => { ink = readInk(narrow.matches); fit(); });
 
 /** What the site may ask. None of it starts a lesson: only the visitor's Play does. */
@@ -533,10 +551,6 @@ stage = gpu ?? { kind: 'cpu', why: died ? 'This page closed without warning whil
 introduce();
 if (setting.level === 'recorded') { giveUp('Nothing learns here for now. These are recorded lessons, worked out again on your device as you watch.'); }
 else if (stage.kind === 'cpu') { tell(`${stage.why}, so the swarm learns on the processor.`); again.hidden = !died; }
-if (location.hash.startsWith('#s=')) {
-  const read = readLink(location.hash);
-  if (read.ok) { task = read.shared.eats ? 'food' : read.shared.sees ? 'course' : 'walk'; put({ v: 1, id: 'shared', name: 'Shared creature', points: read.shared.points, springs: read.shared.springs }, read.shared.brain, read.shared.floor, { limits: read.shared.limits, pull: read.shared.pull }); counters.say(`A creature that somebody shared.${read.shared.brain ? ' Race it as it came, or press' : ' Press'} Play and a new swarm learns its body from nothing.`); }
-  else counters.say(`${read.says} So here is ${the(body)}. Press Play and ${setting.level === 'live' ? 'it learns to walk, on your own device' : 'watch how it learned to walk'}.`);
-}
+if (location.hash.startsWith('#s=')) { const wrong = bring(location.hash, 'Shared creature', 'A creature that somebody shared.'); if (wrong) counters.say(`${wrong} So here is ${the(body)}. Press Play and ${setting.level === 'live' ? 'it learns to walk, on your own device' : 'watch how it learned to walk'}.`); }
 show();
 ready = true; waiting.forEach(obey);

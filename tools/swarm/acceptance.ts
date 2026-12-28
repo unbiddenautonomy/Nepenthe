@@ -419,16 +419,16 @@ async function food(kind: 'gpu' | 'cpu'): Promise<void> {
   const say = says(kind === 'gpu' ? 'Food on the software GPU' : 'Food on the twin');
   await withBrowser(serve, async (browser, address) => {
     const open = async (hash = '') => { const page = await browser.newPage(kind === 'gpu' ? { viewport: { width: 700, height: 600 }, reducedMotion: 'reduce' } : { viewport: { width: 1280, height: 800 } }); page.on('pageerror', (e) => say(false, e.message)); page.on('console', (m) => { if (m.type() === 'error') say(false, m.text()); }); await page.goto(address + PATH + hash); await page.waitForFunction(() => document.querySelector('#play')?.textContent === 'Play'); return page; };
-    const page = await open(), before = await page.isVisible('#larder'); await page.check('#food');
+    const page = await open(), before = await page.isVisible('#larder'); if (!(await page.isVisible('#food'))) await page.click('#world summary'); await page.check('#food');
     const put = await page.evaluate(() => ({ lesson: room.lesson === null, now: document.querySelector('#world-now')!.textContent!, says: document.querySelector('#counters')!.textContent! }));
     say(!before && put.lesson && await page.isVisible('#larder') && put.now.includes('it has to eat') && put.says.includes('learns to find its food'), `the switch shows its store and starts nothing: "${put.now}"`);
     if (kind === 'cpu') {
       await page.click('#watch'); await page.waitForFunction(() => room.lesson?.recorded && room.lesson.playing, undefined, { timeout: PATIENCE });
       for (const g of [80, 200]) { await page.fill('#time', String(g)); await page.waitForFunction((n) => room.lesson!.showing!.generation === n && room.lesson!.proven?.generation === n, g, { timeout: PATIENCE }); say(await page.evaluate(() => room.lesson!.proven!.same), `generation ${g} of its recorded lesson scored what the record says, to the bit, ${await page.textContent('#long')} seconds long`); }
-      // The one in front lives on for fifty seconds at once, first as it is and then with a blindfold on.
-      const live = () => page.evaluate(() => { const { eaten: a } = room.walker; room.walker.step(12_500); const { eaten: b } = room.walker; return { ahead: b.ahead - a.ahead, behind: b.behind - a.behind, ateAhead: b.ateAhead - a.ateAhead, ateBehind: b.ateBehind - a.ateBehind }; });
+      // The one in front lives on for 200 seconds at once, first as it is and then with a blindfold on.
+      const live = () => page.evaluate(() => { const { eaten: a } = room.walker; room.walker.step(50_000); const { eaten: b } = room.walker; return { ahead: b.ahead - a.ahead, behind: b.behind - a.behind, ateAhead: b.ateAhead - a.ateAhead, ateBehind: b.ateBehind - a.ateBehind }; });
       const least = (e: Awaited<ReturnType<typeof live>>) => Math.min(e.ateAhead / e.ahead, e.ateBehind / e.behind), seeing = await live(); await page.waitForTimeout(400); const store = await page.textContent('#larder'); await page.check('#blind'); const blind = await live(); await page.waitForTimeout(400);
-      say(least(seeing) >= FOOD.exam.share && least(blind) < FOOD.exam.share && /Its store is \d+% full/.test(store!) && (await page.textContent('#larder-says'))!.includes('blindfolded'), `in fifty seconds the champion eats ${seeing.ateAhead} of ${seeing.ahead} pieces ahead and ${seeing.ateBehind} of ${seeing.behind} behind. With a blindfold on it eats ${blind.ateAhead} of ${blind.ahead} and ${blind.ateBehind} of ${blind.behind}`);
+      say(least(seeing) >= FOOD.exam.share && least(blind) < FOOD.exam.share && /Its store is \d+% full/.test(store!) && (await page.textContent('#larder-says'))!.includes('blindfolded'), `in 200 seconds the champion eats ${seeing.ateAhead} of ${seeing.ahead} pieces ahead and ${seeing.ateBehind} of ${seeing.behind} behind. With a blindfold on it eats ${blind.ateAhead} of ${blind.ahead} and ${blind.ateBehind} of ${blind.behind}`);
       if (shots) await page.screenshot({ path: join(shots, 'food.png'), fullPage: true });
       await page.click('#watch');
     }

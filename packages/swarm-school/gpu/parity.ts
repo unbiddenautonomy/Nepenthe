@@ -6,6 +6,7 @@ import { frameOf, type Body } from '../core/body.ts';
 import type { Method, Setup } from '../core/engine.ts';
 import { FLOORS, groundOf, type Floor } from '../core/ground.ts';
 import { brainSize, sensesOf, type BrainKind } from '../core/brain.ts';
+import { noMemory, weighPairs } from '../core/learners.ts';
 import { noise } from '../core/rng.ts';
 import { FOOD, stepsIn } from '../core/food.ts';
 import { MARK, marksAt, MEAL, mealsAt, stride } from '../core/sim.ts';
@@ -78,7 +79,7 @@ export async function parity(device: GPUDevice, pipelines: Pipelines, bodies: re
     const frame = frameOf(body), pull = i ? Float32Array.from({ length: frame.muscles }, (_, m) => { const s = frame.muscle.indexOf(m); return frame.a[s] === 0 || frame.b[s] === 0 ? 0.35 : 1; }) : null;
     return { ...setup(body, 'ars', 'network'), limits: { energy: 1, fragility: 1, weight, shoves: true, air: STOPS.air[weight === 12 ? 2 : 3], joints: STOPS.joints[1], grip: weight === 12 ? 1 : 0.3 }, pull };
   })).map((s) => ({ s, g: 3 })), ...[3, FOOD.practice.generations + 1].map((g) => ({ s: { ...setup(bodies[1]!, 'ars', 'network'), eats: true, limits: { ...FREE, weight: 12, fragility: 1 as const, air: STOPS.air[2], joints: STOPS.joints[2] } }, g }))];
-  let apartOne = 0, meals = 0, eaten = 0, apartFifty = 0, spent = 0, wrongEnds = 0, ended = 0, whole = 0; const equal: number[] = [];
+  let apartOne = 0, meals = 0, eaten = 0, fed = 0, apartFifty = 0, spent = 0, wrongEnds = 0, ended = 0, whole = 0; const equal: number[] = [];
   for (const { s, g } of limited) {
     const frame = frameOf(s.body, [], s.eats), food = mealsAt(frame), long = stepsIn(s.eats, g), wide = stride(frame), marks = marksAt(frame), kind = (i: number) => i % wide, place = (i: number) => kind(i) >= frame.points * 4 || i % 4 > 1;
     await both(s); stir(s.body, 'network', s.eats); cpu.perturb(g); gpu.perturb(g); gpu.write('brains', cpu.brains); cpu.reset(); gpu.reset(); cpu.step(200);
@@ -98,11 +99,15 @@ export async function parity(device: GPUDevice, pipelines: Pipelines, bodies: re
     const ours = await gpu.scores(), theirs = await cpu.scores(), sorted = theirs.toSorted((a, b) => a - b), spread = sorted[Math.floor(N * 0.9)]! - sorted[Math.floor(N * 0.1)]!;
     whole = Math.max(whole, Math.abs(sumUp(ours, 0, 0).median - sumUp(theirs, 0, 0).median) / spread); equal.push(ours.filter((score, i) => score === theirs[i]).length);
     for (let i = marks; i < cpu.state.length; i += wide) ended += cpu.state[i + MARK.over]!;
-    if (s.eats) for (let i = food; i < cpu.state.length; i += wide) eaten += cpu.state[i + MEAL.ateAhead]! + cpu.state[i + MEAL.ateBehind]!;
+    if (s.eats) {
+      for (let i = food; i < cpu.state.length; i += wide) eaten += cpu.state[i + MEAL.ateAhead]! + cpu.state[i + MEAL.ateBehind]!;
+      const pairs = weighPairs(s.method, theirs, noMemory()); cpu.update(pairs); gpu.update(pairs); fed = Math.max(fed, furthest(await gpu.middle(), await cpu.middle()));
+    }
   }
   say('Under limits: one step from the same state, then fifty', apartOne <= 1e-5 && apartFifty <= 1e-3, `${shown(apartOne)}, then ${shown(apartFifty)}`);
   say('Under limits: the work done, and whose run is over', spent <= 1e-4 && wrongEnds === 0, `the work differs by ${(100 * spent).toFixed(4)}% at most, and ${wrongEnds} runs ended on one side alone`);
   say('With food: what a creature keeps of its meals after a step', meals <= 1e-4 && eaten > 50, `${shown(meals)}. ${eaten} pieces were eaten`);
+  say('With food: the next middle brain, whose two new senses keep their scale', fed <= 1e-4, shown(fed));
   say('Under limits: whole episodes', whole < 0.05, `the medians are ${(100 * whole).toFixed(2)}% of the swarm's spread apart at most. ${ended} of ${N * limited.length} runs ended early. Creatures with the very same score: ${equal.join(', ')} of ${N}`);
 
   // The same episode cut into slices of three lengths, and against the twin.

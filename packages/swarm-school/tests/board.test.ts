@@ -56,7 +56,7 @@ const results = read<Results>('../board/results.json'), rows = rowsOf(results), 
 
 test('a verdict follows from the intervals alone', () => {
   assert.equal(ranking([{ name: 'the cat', middle: m(3, 2.5, 3.5) }, { name: 'the dog', middle: m(5, 4, 6) }, { name: 'the hen', middle: m(1, 0.5, 1.5) }]), 'The dog went 5.0 body lengths, the cat 3.0 and the hen 1.0. No two of the intervals overlap.');
-  assert.equal(ranking([{ name: 'the cat', middle: m(4.5, 3.9, 5) }, { name: 'the dog', middle: m(5, 4, 6) }, { name: 'the hen', middle: m(1, 0.5, 1.5) }]), 'The dog went 5.0 body lengths, the cat 4.5 and the hen 1.0. The dog and the cat are too close to call, because the intervals overlap.');
+  assert.equal(ranking([{ name: 'the cat', middle: m(4.5, 3.9, 5) }, { name: 'the dog', middle: m(5, 4, 6) }, { name: 'the hen', middle: m(1, 0.5, 1.5) }]), 'The dog went 5.0 body lengths, the cat 4.5 and the hen 1.0. The dog and the cat are too close to call by distance, because the intervals overlap.');
   // The room admits it when its own method is beaten, and only then.
   const of = (ars: Middle, es: Middle) => owned({ rivals: { es: { all: es }, ars: { all: ars } } });
   assert.match(of(m(5, 4.8, 5.2), m(6, 5.8, 6.2)), /its own method is not the best one here/); assert.equal(of(m(5, 4.8, 5.9), m(6, 5.8, 6.2)), ''); assert.equal(of(m(7, 6.8, 7.2), m(6, 5.8, 6.2)), '');

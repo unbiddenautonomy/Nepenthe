@@ -28,7 +28,7 @@ export function stripChart({ title, unit, places, log, lines }: Strips, mine: Mi
     return html('tr', ROW, html('th', { scope: 'row', role: 'rowheader' }, name), html('td', { ...CELL, class: 'strip' }, picture), html('td', CELL, reads(middle.mean)), html('td', CELL, `${reads(middle.low)} to ${reads(middle.high)}`), html('td', CELL, ended), ...(mine.length ? [html('td', CELL, here.length ? here.map((m) => reads(m.value)).join(', ') : '')] : []));
   });
   const axis = svg('svg', { height: 18, 'aria-hidden': 'true' }, ...ticks.slice(0, never ? -1 : undefined).map((t) => svg('text', { x: x(t), y: 13, 'text-anchor': 'middle' }, num(t, Number.isInteger(t) ? 0 : 1))), ...(never ? [svg('text', { x: '100%', y: 13, 'text-anchor': 'end' }, 'never')] : []));
-  const heads = [`Each run, in ${unit}`, 'Middle', '95% interval', lines[0]!.good === undefined ? 'Failed' : 'Good walkers', ...(mine.length ? ['Here'] : [])].map((text, i) => html('th', { scope: 'col', role: 'columnheader', class: i ? '' : 'strip' }, text));
+  const heads = [`Each run, in ${unit}`, 'Middle', '95% interval', lines[0]!.good === undefined ? 'Failed' : 'Passed', ...(mine.length ? ['Here'] : [])].map((text, i) => html('th', { scope: 'col', role: 'columnheader', class: i ? '' : 'strip' }, text));
   return html('table', { class: mine.length ? 'strips with-mine' : 'strips', role: 'table' }, html('caption', {}, title), html('thead', { role: 'rowgroup' }, html('tr', ROW, html('td', CELL), ...heads)),
     html('tbody', { role: 'rowgroup' }, ...rows, html('tr', { class: 'axis', 'aria-hidden': 'true' }, html('td'), html('td', { class: 'strip' }, axis))));
 }

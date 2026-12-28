@@ -116,11 +116,14 @@ function fit(): void {
 /** The lamps stand at body lengths, and two racers have two of those, so the wall is bare during a race. */
 const drawRace = (one: RaceView) => one.draw(plain, ink, across(), SIZE.floorAt, sharp());
 function drawOne(): void { const seen = view(); slide(seen); drawPlainly(plain, frame, still.matches ? walker.state : walker.between(pace.part), seen, inkFor(1), walker.track); }
-/** With less motion there is one picture a generation, and `again` puts it back on a canvas that has a new size. */
+/** Whether any of the field or the strip is on the screen. While neither is, nobody pays for their pictures. */
+let seen = true;
+/** With less motion there is one picture a generation, and `again` puts it back on a canvas that is seen again or has a new size. */
 function draw(again = false): void {
   const replay = lesson?.replay, showing = lesson?.showing;
   if (race || !replay || !showing || (still.matches && ended !== showing.generation && !again)) return;
   if (solo) traces.add(walker.at % GAIT.seen, walker.state.slice(PLACE * frame.points, PLACE * frame.points + frame.muscles));
+  if (!seen && !again) return;
   drawOne();
   if (stage.kind === 'gpu' && replay instanceof GpuEngine) { stage.field.draw(replay, lesson!.shown, walker.track, stripView(), inkFor(lesson!.shown)); return; }
   if (drawing) return;
@@ -203,7 +206,7 @@ function tick(now: number): void {
   if (resting) return;
   if (race) {
     race.view.frame(now);
-    if (!still.matches || race.view.race.over) drawRace(race.view);
+    if ((seen && !still.matches) || race.view.race.over) drawRace(race.view);
     if (race.view.race.over) { say('showing', race.view.result); say('spoken', race.view.result); show(); } else run();
     return;
   }
@@ -488,6 +491,7 @@ const signals = joined((message) => {
 });
 narrow.addEventListener('change', () => { ink = readInk(narrow.matches); fit(); });
 new ResizeObserver(fit).observe(field);
+const sight = new Set<Element>(), eye = new IntersectionObserver((all) => { for (const { target, isIntersecting } of all) if (isIntersecting) sight.add(target); else sight.delete(target); const was = seen; seen = sight.size > 0; if (seen && !was) fit(); }); eye.observe(field); eye.observe(strip);
 greet();
 setting = await fetchSetting();
 const died = note.read(), gpu = died || setting.level === 'recorded' ? null : await openGpu(canvas);

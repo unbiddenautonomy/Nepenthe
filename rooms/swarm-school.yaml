@@ -25,7 +25,7 @@ back:
   tests: 102
   notes: >-
     Each generation on screen is worked out twice, once to learn from and once to be watched, and both must score the same to the last bit.
-    Its Board holds 720 recorded runs, 20 for every result. They say that simple random search goes further than the method the room teaches with.
+    Its Board holds 720 recorded runs, 20 for every result. In 114 of 120 the room's own learner ends with a creature that stays up from starts it never practised. The best rival does so in 86.
     The GPU program has been checked on a software GPU, and not yet on a range of real ones.
   flow:
     nodes:

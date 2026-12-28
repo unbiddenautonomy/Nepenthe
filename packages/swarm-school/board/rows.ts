@@ -37,6 +37,7 @@ export interface Row {
 
 export const num = (n: number, places = 1): string => n.toFixed(places).replace(/^-(?=.*[1-9])/, '−').replace(/^-/, '');
 const count = (n: number) => n.toLocaleString('en-GB'), list = (words: readonly string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`), start = (text: string) => text[0]!.toUpperCase() + text.slice(1);
+const seconds = (s: number) => (Math.round(s) === 1 ? '1 second' : `${num(s, 0)} seconds`);
 const range = ({ low, high }: Middle, places = 1) => `${low === null ? 'never' : num(low, places)} to ${high === null ? 'never' : num(high, places)}`;
 /** A mean and its interval. "Never" stands for a middle that includes runs that never got there. */
 export const said = (m: Middle, places = 1): string => (m.mean === null ? 'never' : `${num(m.mean, places)} (${range(m, places)})`);
@@ -45,7 +46,7 @@ const at = (m: Middle) => m.mean ?? Infinity, overlap = (a: Middle, b: Middle) =
 /** Who went furthest, and which neighbours are too close to call. */
 export function ranking(of: readonly { name: string; middle: Middle }[]): string {
   const [first, ...rest] = of.toSorted((a, b) => at(b.middle) - at(a.middle)), order = [first!, ...rest], close = order.slice(1).flatMap((b, i) => (overlap(order[i]!.middle, b.middle) ? [`${order[i]!.name} and ${b.name}`] : []));
-  return `${start(first!.name)} went ${num(at(first!.middle))} body lengths, ${list(rest.map((r) => `${r.name} ${num(at(r.middle))}`))}. ${close.length ? `${start(list(close))} are too close to call, because the intervals overlap.` : 'No two of the intervals overlap.'}`;
+  return `${start(first!.name)} went ${num(at(first!.middle))} body lengths, ${list(rest.map((r) => `${r.name} ${num(at(r.middle))}`))}. ${close.length ? `${start(list(close))} are too close to call by distance, because the intervals overlap.` : 'No two of the intervals overlap.'}`;
 }
 
 const METHODS = { ars: 'simple random search', es: 'the evolution strategy', random: 'blind guessing' } as const satisfies Record<Method, string>;
@@ -75,11 +76,11 @@ export function rowsOf(results: Results): Row[] {
   const contest = <K extends string>(id: string, question: string, note: string, names: Record<K, string>, of: Record<string, Side>, setup: (key: K) => Partial<Choice>, more = ''): Row => {
     const keys = Object.keys(names) as K[];
     return {
-      id, question, note, says: `${ranking(keys.map((k) => ({ name: names[k], middle: of[k]!.all })))} Of ${all} runs each, ${list(keys.map((k) => `${names[k]} ended with a good walker in ${of[k]!.good}`).map((words, i) => (i ? words.replace(' ended with a good walker', '') : words)))}.${more}`,
+      id, question, note, says: `Of ${all} runs each, ${list(keys.map((k) => `${names[k]} ended with a good walker in ${of[k]!.good}`).map((words, i) => (i ? words.replace(' ended with a good walker', '') : words)))}. ${ranking(keys.map((k) => ({ name: names[k], middle: of[k]!.all })))}${more}`,
       strips: (creature) => ({ title: `${start(named(creature))}'s last champion in the exam`, unit: 'body lengths', places: 1, lines: keys.map((k, i) => { const { ends, middle, good } = of[k]!.each[creature]!; return { name: start(names[k]), values: ends, middle, good, series: i }; }) }),
       curve: (creature) => ({ title: `${start(named(creature))}'s champion, generation by generation`, from: 1, mark: GOOD, lines: keys.map((k, i) => ({ name: start(names[k]), series: i, band: of[k]!.each[creature]!.band })) }),
       choices: (body) => keys.map((k) => ({ ...usual, name: start(names[k]), body, ...setup(k) })),
-      mine: (ran, choice) => { const line = keys.findIndex((k) => { const s = { ...usual, ...setup(k) }; return s.method === choice.method && s.brain === choice.brain; }); return { curves: [{ name: 'This device', values: ran.lengths }], dots: [{ line, value: ran.last.lengths }], says: `${on(ran)}, ${names[keys[line]!]} made a champion that went ${marked(ran.last)}, after ${count(millions(choice.n, choice.generations))} million creature-steps and ${num(ran.seconds, 0)} seconds.${beside(ran.last.lengths, seedsAt(ran, of[keys[line]!]!.each[choice.body]!.ends), ran, 'went %', 3)}` }; },
+      mine: (ran, choice) => { const line = keys.findIndex((k) => { const s = { ...usual, ...setup(k) }; return s.method === choice.method && s.brain === choice.brain; }); return { curves: [{ name: 'This device', values: ran.lengths }], dots: [{ line, value: ran.last.lengths }], says: `${on(ran)}, ${names[keys[line]!]} made a champion that went ${marked(ran.last)}, after ${count(millions(choice.n, choice.generations))} million creature-steps and ${seconds(ran.seconds)}.${beside(ran.last.lengths, seedsAt(ran, of[keys[line]!]!.each[choice.body]!.ends), ran, 'went %', 3)}` }; },
     };
   };
 
@@ -95,7 +96,7 @@ export function rowsOf(results: Results): Row[] {
       strips: () => ({ title: 'Generations until the champion is a good walker', unit: 'generations', places: 0, lines: creatures.map(({ id, name }) => ({ name, values: results.learning[id]!.reached, middle: results.learning[id]!.generations, series: 0 })) }),
       curve: (creature) => ({ title: `${start(named(creature))}'s champion, generation by generation`, from: 1, mark: GOOD, lines: [{ name: 'The champion', series: 0, band: own.each[creature]!.band }] }),
       choices: (body) => [{ ...usual, name: start(named(body)), body, untilPassed: true }],
-      mine: (ran, { body }) => ({ curves: [{ name: 'This device', values: ran.lengths }], dots: [{ line: creatures.findIndex((c) => c.id === body), value: ran.reached }], says: `${on(ran)}, ${ran.reached === null ? `the champion was never a good walker in ${BOARD.generations} generations` : `the champion was a good walker after ${ran.reached} generations and ${num(ran.untilPassed, 0)} seconds`}.${beside(ran.reached, seedsAt(ran, results.learning[body]!.reached), ran, 'took %', 0)}` }),
+      mine: (ran, { body }) => ({ curves: [{ name: 'This device', values: ran.lengths }], dots: [{ line: creatures.findIndex((c) => c.id === body), value: ran.reached }], says: `${on(ran)}, ${ran.reached === null ? `the champion was never a good walker in ${BOARD.generations} generations` : `the champion was a good walker after ${ran.reached} generations and ${seconds(ran.untilPassed)}`}.${beside(ran.reached, seedsAt(ran, results.learning[body]!.reached), ran, 'took %', 0)}` }),
     },
     contest('rivals', 'Does it beat its rivals?', `Each spends the same ${count(millions(BOARD.n, BOARD.generations))} million creature-steps a run, and a champion's mark is its exam. The evolution strategy is what this room taught with at first. Here it feels the world on the same scale as its rival, and has the best step that we found for it. Blind guessing keeps the best of all the brains it has tried.`, METHODS, results.rivals, (method) => ({ method }), owned(results)),
     contest('brains', 'Does the brain matter?', `All three learn by ${METHODS[MAIN]}. The network has ${SPEC.brain.hidden} cells between what it feels and its muscles, and the one-layer brain has none. The metronome is a steady beat that the brain can hear.`, BRAINS, results.brains, (brain) => ({ brain })),
@@ -103,7 +104,7 @@ export function rowsOf(results: Results): Row[] {
       id: 'sizes', question: 'How large should a swarm be?', says: cheapest.join(' '), note: `A creature-step is one creature for ${SPEC.world.dt * 1000} thousandths of a second. A processor pays for each one, and a GPU works out thousands at a time, so there a large swarm costs less time than its creature-steps say.`,
       strips: (creature) => ({ title: `${start(named(sized(creature)))}: millions of creature-steps until the champion is a good walker`, unit: 'millions', places: 1, log: true, lines: swarms.map((n) => { const of = results.sizes[sized(creature)]![n]!; return { name: `${count(n)} creatures`, values: of.reached.map((g) => (g === null ? null : millions(n, g))), middle: of.steps, series: 0 }; }) }),
       choices: (creature) => swarms.map((n) => ({ ...usual, name: `${count(n)} creatures`, body: sized(creature), n, generations: results.sizes[sized(creature)]![n]!.most, untilPassed: true })),
-      mine: (ran, { body, n }) => ({ curves: [], dots: [{ line: swarms.indexOf(n), value: ran.reached === null ? null : millions(n, ran.reached) }], says: `${on(ran)}, ${ran.reached === null ? `${count(n)} creatures never made a good walker` : `${count(n)} creatures made a good walker after ${num(millions(n, ran.reached))} million creature-steps and ${num(ran.untilPassed, 0)} seconds`}.${beside(ran.reached, seedsAt(ran, results.sizes[body]![n]!.reached), ran, 'took % generations', 0)}` }),
+      mine: (ran, { body, n }) => ({ curves: [], dots: [{ line: swarms.indexOf(n), value: ran.reached === null ? null : millions(n, ran.reached) }], says: `${on(ran)}, ${ran.reached === null ? `${count(n)} creatures never made a good walker` : `${count(n)} creatures made a good walker after ${num(millions(n, ran.reached))} million creature-steps and ${seconds(ran.untilPassed)}`}.${beside(ran.reached, seedsAt(ran, results.sizes[body]![n]!.reached), ran, 'took % generations', 0)}` }),
     },
     {
       id: 'floors', question: 'Does it cope with a floor it has never met?',

@@ -347,6 +347,10 @@ async function board(kind: 'gpu' | 'cpu'): Promise<void> {
     await page.focus('#board-open'); await page.keyboard.press('Enter'); await page.waitForSelector('#row-shrink table');
     const rows = await page.locator('#board-rows > section').count(), dots = await page.locator('#row-rivals .dot').count(), wide = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     say(rows === 12 && dots === 60 && wide && fetched.some((f) => f.includes('/board/')) && await page.evaluate(() => sent.threads === 0 && sent.gpu === 0 && document.activeElement?.id === 'board-title'), `it is fetched when it is opened, by keyboard, and nothing runs. It has ${rows - 1} rows and a gallery, ${dots} dots in the rivals' row, and fits the screen`);
+    if (kind === 'gpu') {
+      const past = async (width: number) => { await page.setViewportSize({ width, height: 800 }); return page.evaluate(() => [...document.querySelectorAll('#board-rows > section')].filter((s) => [...s.querySelectorAll('.strips *')].some((e) => e.getBoundingClientRect().right > s.getBoundingClientRect().right + 1)).map((s) => s.id)); };
+      const widths = [960, 1199, 1200, 1280], out: string[] = []; for (const width of widths) out.push(...await past(width)); say(!out.length, `its tables stay inside their rows in windows ${widths.join(', ')} pixels wide${out.length ? `, but not ${out.join(', ')}` : ''}`);
+    }
     if (shots) await page.screenshot({ path: join(shots, `board-${kind}.png`), fullPage: true });
 
     if (kind === 'gpu') {

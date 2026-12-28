@@ -54,7 +54,10 @@ export async function checkAccount(expected: string, env = process.env, get: typ
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const expected = loadAll().site.workers_dev;
+  const names = ['plaiground', ...loadAll().projects.filter((p) => p.way === 'demo' && p.status === 'live').map((p) => demoName(p.id))];
   if (expected) await checkAccount(expected);
   console.log(expected ? 'The key belongs to the site\'s account.' : `The key opens the account "${await accountName()}". Set workers_dev in site.yaml to that name to go online. Nothing was deployed.`);
+  await checkNames(names);
+  console.log(`Free, or already ours: ${names.join(', ')}.`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `deploy=${!!expected}\n`);
 }

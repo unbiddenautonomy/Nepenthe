@@ -16,6 +16,7 @@ import { examiner } from '../twin/examiner.ts';
 import { raise } from '../twin/raise.ts';
 import { BREED, Breeding, breedText, goodAgain, KINDS, kindOf, lessonFor, seedAgain, seedOf, takesPart, worthOf, type BreedRecord, type Grade, type Shape, type StoredWall } from '../zoo/breed.ts';
 import { house, likeAnAnimal } from '../zoo/house.ts';
+import { added } from '../../../tools/swarm/breed.ts';
 
 const { module: lanes } = compiled();
 /** A mark that follows from the body alone, so that a run needs no lessons. */
@@ -79,6 +80,11 @@ test('three recorded runs stand behind the wall, and every body on it learned to
     const run = Breeding.from({ seed, upright, lengths, struck }); for (const place of run.places.values()) assert.ok(goodAgain(again.find((a) => a.at === place)!) >= BREED.again.good);
     for (const lucky of struck) assert.ok(goodAgain(again.find((a) => a.at === lucky)!) < BREED.again.good); assert.ok(run.walking >= 14, `run ${seed} has ${run.walking} good walkers`);
   }
+  for (const { seed } of runs) {
+    const { spec: by, again, hash, tangles, upright, lengths, struck } = read<BreedRecord>(`board/breeds/random-${seed}.json`); assert.equal(by, spec); assert.deepEqual([tangles, upright.length], [2000, 2000]); assert.equal(hash, fingerprint(JSON.stringify([{ seed, tangles, upright, lengths, struck }, again])));
+    const run = Breeding.from({ seed, upright, lengths, struck, tangles: 2000 }); assert.ok(run.made.every((body) => body.parent === null)); assert.deepEqual(run.made.slice(0, BREED.tangles), Breeding.from(runs.find((r) => r.seed === seed)!).made.slice(0, BREED.tangles), 'both runs of a pair start with the same bodies');
+  }
+  assert.deepEqual(wall.against, added());
   const of = runs.find((r) => r.seed === wall.seed)!, run = Breeding.from(wall); assert.equal(wall.spec, spec); assert.deepEqual([wall.upright, wall.lengths, wall.struck], [of.upright, of.lengths, of.struck]); assert.deepEqual(wall.places.map((p) => p.at), [...run.places.values()].sort((a, b) => a - b));
   const limits = likeAnAnimal('evolved');
   for (const { at: place, link } of wall.places) {

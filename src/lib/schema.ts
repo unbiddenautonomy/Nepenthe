@@ -85,6 +85,8 @@ export const SiteFile = z.strictObject({
   words: z.string().regex(/^[a-z0-9-]+$/, 'the name of a file in words/, without .yaml'),
   house: z.boolean(),
   workers_dev: z.string().regex(/^[a-z0-9-]*$/),
+  /** A name that may show in the workers.dev address and nowhere else. */
+  address_shows: z.string().regex(/^[a-z0-9-]*$/).default(''),
   /** The site's own domain. Empty: its workers.dev address. */
   address: z.string().regex(/^(https:\/\/[a-z0-9.-]+)?$/, 'https:// and a domain, with nothing after it'),
 });

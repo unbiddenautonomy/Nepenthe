@@ -78,7 +78,7 @@ node tools/train-backgammon/train.ts             # trains the first three backga
 
 1. Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as Actions secrets. The key needs Workers Scripts (edit), D1 (edit), Workers KV Storage (edit) and Account Settings (read). The first deploy makes the graded forecast's store, and its daily job fills it. `DESK_KEY` is optional: it is the password for `/desk`, where notes are read. Until it exists that page does not.
 2. Push to `main`, or run the Site workflow. Its "Check the account" step says which workers.dev name the key opens, and deploys nothing yet.
-3. Set `workers_dev` in `site.yaml` to that name. Visitors see it in every address, so the build refuses one with a personal name in it. The graded forecast's daily job reads the address from there too, and asks the site what its visitors bet.
+3. Set `workers_dev` in `site.yaml` to that name. Visitors see it in every address, so the build refuses one with a personal name in it, unless `address_shows` names it too: that lets it through in the workers.dev address and nowhere else. The graded forecast's daily job reads the address from there too, and asks the site what its visitors bet.
 
 From then on every push to `main` deploys, and the deploy stops if the key opens any other account. It also stops if the account already holds a Worker, a store or a database with one of this site's names that this repository did not make: ours carry the mark `MADE_BY`, and a demo copy is called `plaiground-<id>`, never the project's own name. `scripts/check-live.ts` then asks the real address for every page and file, the note form and the desk, and `scripts/visit-live.ts` opens every page and app there in a browser, on a laptop and a phone size.
 

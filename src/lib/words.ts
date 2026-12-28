@@ -78,6 +78,9 @@ export const OWNER = /nachi|unbidden/i;
 /** On the site's own pages, talk of consulting too. A project may need the word: a market lists Tata Consultancy Services. */
 export const PERSONAL = new RegExp(`${OWNER.source}|consult`, 'i');
 
+/** The owner may agree to one such name in the workers.dev address. It is let through there and nowhere else. */
+export const withoutAddressName = (text: string, name: string) => (name ? text.replaceAll(`${name}.workers.dev`, 'workers.dev') : text);
+
 const LATER = ['project', 'visitor', 'email'];
 const capital = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 /** Fills the names in, everywhere in the file. Throws on a name nobody knows. */

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 import { z } from 'zod';
 import { ChartFile, Floor, RoomFile, SiteFile, Theme } from './schema.ts';
-import { fill, PERSONAL, WordsFile } from './words.ts';
+import { fill, PERSONAL, withoutAddressName, WordsFile } from './words.ts';
 import { resolvePair, type Pair } from './paint.ts';
 
 export type Project = RoomFile & {
@@ -47,7 +47,7 @@ export function loadAll(root = process.cwd(), env: Env = process.env) {
   if (!wordsPath) throw new DataError(`site.yaml: words/${site.words}.yaml does not exist here. README, "The words", says where the other files are kept`);
   const words = read(wordsPath, WordsFile, fill);
   const address = env.SITE_ADDRESS?.replace(/\/$/, '') ?? (site.address || (site.workers_dev ? `https://plaiground.${site.workers_dev}.workers.dev` : ''));
-  if (words.voice === 'we' && PERSONAL.test(`${site.workers_dev} ${address}`)) throw new DataError(`site.yaml: visitors would see a personal name in the address ${address}`);
+  if (words.voice === 'we' && PERSONAL.test(withoutAddressName(`${site.workers_dev}.workers.dev ${address}`, site.address_shows))) throw new DataError(`site.yaml: visitors would see a personal name in the address ${address}`);
   const chart = read(at('paint.yaml'), ChartFile);
   const floors = read(at('floors.yaml'), z.array(Floor));
   const themes = read(at('themes.yaml'), z.array(Theme)).map((t) => ({ ...t, name: words.grid.names[t.id] ?? t.name }));

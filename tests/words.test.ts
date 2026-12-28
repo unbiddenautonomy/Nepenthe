@@ -32,6 +32,9 @@ test('names are filled in at build, later ones are left alone, and an unknown on
 });
 test('while the site says "we", its address cannot carry a personal name', () => {
   assert.throws(() => loadAll(undefined, { SITE_ADDRESS: 'https://plaiground.nachi-x.workers.dev' }), /personal name/);
+  // The one name the owner agreed to passes in the workers.dev address, and nowhere else.
+  assert.doesNotThrow(() => loadAll(undefined, {}));
+  assert.throws(() => loadAll(undefined, { SITE_ADDRESS: 'https://unbidden.example.com' }), /personal name/);
   assert.doesNotThrow(() => loadAll(undefined, { ...other, SITE_ADDRESS: 'https://plaiground.nachi-x.workers.dev' }));
 });
 test('the Worker has the name the site\'s address is made from', () => {

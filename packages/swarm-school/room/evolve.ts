@@ -44,7 +44,7 @@ function still({ points, springs }: Pick<Child, 'points' | 'springs'>): SVGSVGEl
 }
 
 export async function openWall(into: HTMLElement, host: Host): Promise<OpenWall> {
-  const stored = (await import('../zoo/wall.json')).default as unknown as StoredWall, day = new Date(`${stored.recorded}T12:00`).toLocaleDateString('en-GB', { dateStyle: 'long' });
+  const stored = (await import('../zoo/wall.json')).default as unknown as StoredWall, { against } = stored, percent = (share: number) => `${Math.round(100 * share)}%`, day = new Date(`${stored.recorded}T12:00`).toLocaleDateString('en-GB', { dateStyle: 'long' });
   let run = new Breeding(stored.seed), recorded = true, picked: string | null = null, crew: { thread: Worker; at: number | null }[] = [], spent = 0, since = 0, before = 0;
   /** The champion of each body that has a place. */
   const brains = new Map<number, Float32Array>(), pace = new Pace();
@@ -123,7 +123,8 @@ export async function openWall(into: HTMLElement, host: Host): Promise<OpenWall>
   into.replaceChildren(
     html('p', {}, `Here the bodies evolve too. Each place holds the best body of its kind so far. A new body is a changed copy of one of these: a point or a muscle is moved, added or taken away. Each one starts with a brain that has never moved, and gets a lesson of ${BREED.lesson.generations} generations with ${BREED.lesson.n} creatures. If its champion gets further for its size than the best of its kind, it takes the place.`),
     says, ...(host.live ? [html('div', { class: 'row' }, go, fresh)] : []), html('div', { id: 'evolved-places' }, ...rows), one,
-    html('p', { class: 'soft' }, `A length is how far the champion got in ${EXAM.steps * dt} seconds, in lengths of its own body. To be fair to large bodies the places go by speed for size, which is that number times the square root of the body's length. The recorded wall has had a second look: each of its bodies was taught ${BREED.again.lessons} times more from new seeds, and at least ${BREED.again.good} of those lessons made a good walker.`));
+    html('p', { class: 'soft' }, `A length is how far the champion got in ${EXAM.steps * dt} seconds, in lengths of its own body. To be fair to large bodies the places go by speed for size, which is that number times the square root of the body's length. The recorded wall has had a second look: each of its bodies was taught ${BREED.again.lessons} times more from new seeds, and at least ${BREED.again.good} of those lessons made a good walker.`),
+    html('p', { class: 'soft', id: 'evolved-against' }, `To see what evolution adds, three more runs had as many bodies that were all random tangles. Of the ${against.places} places in the three pairs, the evolved body goes further for its size in ${against.further}, and in the middle one ${against.times} times as far. ${percent(against.good)} of the evolved bodies learned to walk well, and ${percent(against.goodRandom)} of the random ones.`));
   for (const { at, link } of stored.places) { const read = readLink(link); if (read.ok && read.shared.brain) brains.set(at, unpackBrain(read.shared.brain)); }
   // The bodies follow from the seed and the marks. That takes a slow phone a second, so it is done bit by bit.
   tell(); go.disabled = fresh.disabled = true;

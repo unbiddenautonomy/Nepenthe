@@ -4,18 +4,23 @@ import { BAR_SEEDS, barGroup, good, type BarRecord } from '../board/bars.ts';
 import { besides, MEASURES, type Bar, type Effects } from '../board/effects.ts';
 import stored from '../board/effects.json' with { type: 'json' };
 import { frameOf, type Body } from '../core/body.ts';
-import { mayTopple, standsOn } from '../core/draft.ts';
+import { isSlender, SLENDER, standsOn } from '../core/draft.ts';
+import { passes } from '../core/exam.ts';
 import { pushOf } from '../core/gait.ts';
 import { fingerprint } from '../core/rng.ts';
 import { FREE, STOPS, STRENGTH } from '../core/world.ts';
 import { pushesLike } from '../room/words.ts';
 import { ANIMALS, closest, weightLike } from '../zoo/animals.ts';
+import { Breeding, type BreedRecord } from '../zoo/breed.ts';
 import { drawn, house, likeAnAnimal } from '../zoo/house.ts';
 import { readRecords } from '../../../tools/swarm/board.ts';
 import { spec } from '../../../tools/swarm/record.ts';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dog } from './bounder.ts';
 
+/** The recorded runs of bodies that evolve, and those of as many random ones. */
+const runs = ['run', 'random'].flatMap((kind) => [1, 2, 3].map((seed) => Breeding.from(JSON.parse(readFileSync(new URL(`../board/breeds/${kind}-${seed}.json`, import.meta.url), 'utf8')) as BreedRecord)));
 const at = (weight: number = FREE.weight, pull: Float32Array | null = null) => ({ limits: { ...FREE, weight }, pull }), name = (body: Body, weight?: number) => { const like = closest(frameOf(body), at(weight)); return typeof like === 'string' ? like : like.name; };
 const effects = stored as unknown as Effects, records = readRecords<BarRecord>(fileURLToPath(new URL('../board/bars', import.meta.url)));
 
@@ -39,8 +44,10 @@ test('the drawing sheet answers for a body that was worked out by hand', () => {
   // The same triangle as in the test of the gait: two feet, and 30000 x 0.15 x 0.3 / 14.4 times its weight.
   const wedge: Body = { v: 1, id: 'wedge', name: 'Wedge', points: [[0, 0], [8, 0], [0, 6]], springs: [[0, 1, 0], [0, 2, 1], [1, 2, 1]] }, lifted = { points: wedge.points.map(([x, y]) => [x, y + 3] as const) };
   assert.deepEqual(standsOn(wedge), [0, 1]); assert.deepEqual(standsOn(lifted), [0, 1], 'it is set down on its lowest points'); assert.ok(Math.abs(pushOf(frameOf(wedge), at()) - 93.75) < 0.01); assert.equal(name(wedge, 25), 'Bushbaby');
-  assert.deepEqual([...house, ...drawn].filter(mayTopple).map((b) => b.id), ['hopper'], 'only the hopper is tall for the little that it stands on');
-  assert.ok(mayTopple({ points: [[4, 0], [3, 3], [5, 3]] }), 'one on a single foot'); assert.ok(!mayTopple({ points: [] }));
+  assert.deepEqual([...house, ...drawn].filter(isSlender).map((b) => b.id), ['kangaroo', 'hopper'], 'only these two are tall for the little that they stand on');
+  assert.ok(isSlender({ points: [[4, 0], [3, 3], [5, 3]] }), 'one on a single foot'); assert.ok(!isSlender({ points: [] }));
+  const share = (slender: boolean) => { const all = runs.flatMap((run) => run.made.filter((one) => isSlender(one) === slender).map((one) => Number(passes(run.grades[one.at]!)))); return Math.round((100 * all.reduce((sum, one) => sum + one, 0)) / all.length) / 100; };
+  assert.deepEqual([share(true), share(false)], [SLENDER.good, SLENDER.others], 'and what the sheet says of slender bodies is in the recorded runs');
 });
 
 test('what the page says about each bar is what the runs behind the bars say', () => {

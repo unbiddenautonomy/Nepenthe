@@ -57,9 +57,12 @@ export function hitAt(draft: Draft, x: number, y: number, reach: number): Hit {
 
 /** The points that the body stands on: its lowest ones, from hind to fore. */
 export function standsOn({ points }: Pick<Draft, 'points'>): number[] { const low = Math.min(...points.map(([, y]) => y)); return [...points.keys()].filter((p) => points[p]![1] === low).sort((a, b) => points[a]![0] - points[b]![0]); }
-/** Whether a body is likely to fall over: it stands on two feet or fewer, and it is more than this many times as tall as its feet are apart. */
-export const SLENDER = 2;
-export function mayTopple({ points }: Pick<Draft, 'points'>): boolean {
+/**
+ * A body more than this many times as tall as its feet are apart is slender. Of the slender bodies in the recorded runs
+ * of evolution this share learned to walk well, and of the others that one. A test works both out from the records again.
+ */
+export const SLENDER = { over: 1.5, good: 0, others: 0 } as const;
+export function isSlender({ points }: Pick<Draft, 'points'>): boolean {
   const feet = standsOn({ points }), apart = feet.length ? points[feet.at(-1)!]![0] - points[feet[0]!]![0] : 0, tall = Math.max(...points.map(([, y]) => y)) - Math.min(...points.map(([, y]) => y));
-  return feet.length > 0 && feet.length <= 2 && tall > SLENDER * apart;
+  return feet.length > 0 && tall > SLENDER.over * apart;
 }

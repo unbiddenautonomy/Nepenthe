@@ -19,7 +19,7 @@ import { FOOD } from '../../packages/swarm-school/core/food.ts';
 import { gaitOf } from '../../packages/swarm-school/core/gait.ts';
 import { groundOf } from '../../packages/swarm-school/core/ground.ts';
 import { worldOf } from '../../packages/swarm-school/core/world.ts';
-import { ACCENTS } from '../../packages/swarm-school/room/look.ts';
+import { ACCENTS, SIZE } from '../../packages/swarm-school/room/look.ts';
 import type { Room } from '../../packages/swarm-school/room/main.ts';
 import { house, likeAnAnimal } from '../../packages/swarm-school/zoo/house.ts';
 import type { StoredLesson } from '../../packages/swarm-school/zoo/lesson.ts';
@@ -136,15 +136,16 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     const again = await page.evaluate(() => room.lesson!.showing!.generation), traced = await inkOf('#traces'), alone = await page.textContent('#solo-says'); if (shots) await page.screenshot({ path: join(shots, `${kind}-solo.png`), fullPage: true });
     await page.click('#back'); const free = await page.evaluate(() => room.solo === null && !room.lesson!.held && document.activeElement?.id === 'follow');
     // What a finger aims at walks on until the tap arrives, and that takes a slow machine a while. So a miss is tried again twice, as anybody would.
-    const tap = async (box: string, x: number, y: number) => {
+    const tap = async (box: string, x: number, y: () => Promise<number>) => {
       for (let tries = 1; tries <= 3; tries++) {
-        await page.waitForFunction(() => room.lesson!.showing!.at < 200, undefined, { timeout: PATIENCE }); const { width, height } = (await page.locator(box).boundingBox())!; await page.locator(box).click({ position: { x: width * x, y: height * y } });
+        await page.waitForFunction(() => room.lesson!.showing!.at < 200, undefined, { timeout: PATIENCE }); const { width, height } = (await page.locator(box).boundingBox())!; await page.locator(box).click({ position: { x: width * x, y: height * Math.max(0.05, await y()) } });
         if (await page.waitForFunction(() => room.solo !== null, undefined, { timeout: 5000 }).then(() => true, () => false)) { await page.click('#back'); return true; }
       }
       return false;
     };
-    // The one in front is in the middle of the field, a little above the floor. The swarm begins its test near the start line of its strip.
-    const tapped = await tap('#field', 1 / 2, 0.74), other = await tap('#swarm', 2 / 24 + 0.02, 0.6);
+    // The one in front is in the middle of the field, as high as it has leapt just now. The swarm begins its test near the start line of its strip.
+    const leapt = () => page.evaluate(({ floorAt, wide }) => { const { walker: { state, frame } } = room, { clientWidth, clientHeight } = document.querySelector('#field')!; let y = 0; for (let p = 0; p < frame.points; p++) y += state[4 * p + 1]! / frame.points; return 1 - floorAt - (y * clientWidth) / (wide * frame.length * clientHeight); }, SIZE);
+    const tapped = await tap('#field', 1 / 2, leapt), other = await tap('#swarm', 2 / 24 + 0.02, async () => 0.6);
     say(held.solo === 0 && held.focus === 'back' && again === held.generation && traced && free && tapped && other, `one creature can be followed, by keyboard, with a tap on the one that walks or with a tap in the swarm's strip, and its generation walks again: "${alone}"${tapped && other ? '' : ` A tap ${tapped ? 'in the strip' : 'on the one that walks'} found nobody.`}`);
 
     // Another floor, by keyboard: past the tilt, whose slider shows itself, and on to the steps.

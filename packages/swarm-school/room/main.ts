@@ -398,7 +398,8 @@ async function followOne(creature: number | null): Promise<void> {
 }
 /** The place in the world under a finger, and how much of the world a pixel is. */
 function under(box: HTMLElement, { x, y, wide }: View, e: MouseEvent) { const { left, top, width, height } = box.getBoundingClientRect(), one = wide / width; return { x: x + (e.clientX - left - width / 2) * one, y: y - (e.clientY - top - height / 2) * one, one }; }
-field.addEventListener('click', (e) => { const { x, y, one } = under(field, view(), e); if (nearest(frame, walker.state, x, y, TOUCH.finger * one) !== null) void followOne(0); });
+// It leaps about and nobody else is on the field, so a tap within a body length of it is meant for it.
+field.addEventListener('click', (e) => { const { x, y, one } = under(field, view(), e); if (nearest(frame, walker.state, x, y, Math.max(frame.length, TOUCH.finger * one)) !== null) void followOne(0); });
 strip.addEventListener('click', (e) => {
   const replay = lesson?.replay, at = lesson?.showing?.generation, { x, y, one } = under(strip, stripView(), e);
   if (!replay || race) return;

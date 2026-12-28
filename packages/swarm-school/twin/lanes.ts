@@ -1,6 +1,6 @@
 /**
- * The twin's fast lanes: `lanes.c`, compiled for WebAssembly, walks sixteen creatures side by side, in about a
- * twentieth of the time that `core/sim.ts` takes and to the same bits. Whoever has the compiled module hands it to a
+ * The twin's fast lanes: `lanes.c`, compiled for WebAssembly, walks four creatures side by side, in about a
+ * thirtieth of the time that `core/sim.ts` takes and to the same bits. Whoever has the compiled module hands it to a
  * `CpuEngine`. Without it, or in a browser that refuses it, the twin does the same work in plain code.
  */
 import { brainSize, metronome, weightsIn, type BrainKind } from '../core/brain.ts';

@@ -1,18 +1,19 @@
-// The twin, sixteen creatures at a time. It is written in C for WebAssembly, whose vectors do the very sums that
+// The twin, four creatures at a time. It is written in C for WebAssembly, whose vectors do the very sums that
 // core/sim.ts and core/learners.ts do, in the same order, so both give the same bits. tests/lanes.test.ts holds it to
 // that. `npm run lanes` compiles it. The names in capitals come from core/spec.ts, in front of this text.
+// Eight or sixteen at a time are slower: their brains do not fit into the part of the memory that is nearest.
 #include <stdint.h>
-#define W 16
+#define W 4
 #define MOST_SENSES (MOST_INPUTS - METRONOME)
 #define MOST_NUMBERS (HIDDEN * MOST_INPUTS + HIDDEN + MOST_SPRINGS * HIDDEN + MOST_SPRINGS + 2 * MOST_SENSES)
 #define FAR 1e9f
 #define OUT(name) __attribute__((export_name(#name))) name
 
-typedef float V __attribute__((vector_size(64)));
-typedef int32_t I __attribute__((vector_size(64)));
-typedef uint32_t U __attribute__((vector_size(64)));
-typedef float loose __attribute__((vector_size(64), aligned(4)));
-static inline V all(float a) { return (V){ a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a }; }
+typedef float V __attribute__((vector_size(4 * W)));
+typedef int32_t I __attribute__((vector_size(4 * W)));
+typedef uint32_t U __attribute__((vector_size(4 * W)));
+typedef float loose __attribute__((vector_size(4 * W), aligned(4)));
+static inline V all(float a) { return (V){ a, a, a, a }; }
 static inline V pick(I which, V yes, V no) { return (V)((which & (I)yes) | (~which & (I)no)); }
 static inline V root(V a) { return __builtin_elementwise_sqrt(a); }
 static inline int any(I which) { return __builtin_reduce_or(which) != 0; }
@@ -67,7 +68,7 @@ void OUT(live)(void) {
 }
 
 static inline I cell_of(V along) { V cell = __builtin_elementwise_floor(along); return __builtin_convertvector(pick(cell < all(0), all(0), pick(cell > all(LAST_CELL), all(LAST_CELL), cell)), I); }
-// What is under or over sixteen places: how high it is there, and its normal.
+// What is under or over four places: how high it is there, and its normal.
 typedef struct { V high, x, y; I cell; } Spot;
 static inline Spot spot_of(const Q *of, V x) {
   V along = (x - all(FLOOR_START)) * all(CELLS_A_UNIT), h, r; Spot at; at.cell = cell_of(along);
@@ -129,7 +130,7 @@ static __attribute__((noinline, minsize)) void look(V cx, V *in) {
   in[0] = pick(seen, all(EYES_LOUD) * (all(1) - pick(far < all(-1), all(-1), far)), none); in[1] = pick(seen, up, none); in[2] = pick(seen, down, none);
 }
 
-/* Follows runnerFor() for the creatures from `first` on, `count` of them and at most sixteen. `phase` is how many ticks each one's metronome is ahead, and `keys` says where its food falls. With `brief`, a group whose runs are all over is left where it is. */
+/* Follows runnerFor() for the creatures from `first` on, `count` of them and at most four. `phase` is how many ticks each one's metronome is ahead, and `keys` says where its food falls. With `brief`, a group whose runs are all over is left where it is. */
 static void group(const float *brains, float *states, float *felt, const int *phase, const uint32_t *keys, int first, int count, int from, int steps, int brief) {
   const int slack = 4 * points, larder = 4 * (points + (muscles + 3) / 4), marks = larder + (eats ? MEAL_ALL : 0), stride = marks + 4, senses = inputs - METRONOME;
   const V none = all(0), half = all(0.5f), DTs = all(DT), one = all(1), long_ = all(length), stored = all(store), weakly = all(weak);
@@ -239,7 +240,7 @@ static inline V log_of_part(U n) {
 }
 /* Follows perturbPair(): the two brains of one pair, which hold the middle brain already. */
 void OUT(perturb)(const float *middle, float *plus, float *minus, uint32_t key, float spread, int fresh) {
-  const U count = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+  const U count = { 0, 1, 2, 3 };
   for (int j = 0; j < weights; j += W) {
     U k = pcg(key + (uint32_t)j + count), n = ((pcg(k) >> 9) << 1) | 1, turn = ((pcg(k ^ SECOND) >> 9) << 1) | 1;
     V nudge = all(spread) * (root(all(-2) * log_of_part(n)) * cosine_of_turn(__builtin_convertvector((I)turn, V) / all(16777216)));

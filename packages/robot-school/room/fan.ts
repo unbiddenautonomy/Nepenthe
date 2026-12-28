@@ -13,9 +13,9 @@ function line(pen: CanvasRenderingContext2D, x: number, y: number, at: (j: numbe
 }
 
 export type Place = readonly [number, number];
-export interface Shown { plan: Plan; origin: Place; look: { plan: Plan; origin: Place }; steps: number; formed: number; since: number }
+export interface Shown { plan: Plan; origin: Place; look: { plan: Plan; origin: Place }; steps: number; carries: number; formed: number; since: number }
 /** `plan` is the one that is followed now, and `look` the last one that was shown with all the others beside it. `formed` runs from the first noise at 0 to the finished plans at 1. `since` is how many moves have been shown since that look. */
-export function drawFan(pen: CanvasRenderingContext2D, { plan: { moves }, origin: [px, py], look: { plan: { fan }, origin: [x, y] }, steps, formed, since }: Shown): void {
+export function drawFan(pen: CanvasRenderingContext2D, { plan: { moves }, origin: [px, py], look: { plan: { fan }, origin: [x, y] }, steps, carries, formed, since }: Shown): void {
   const done = formed >= 1, fade = done ? Math.max(0, 1 - since / LOOK.fan.fades) : 1;
   pen.lineCap = pen.lineJoin = 'round';
   if (fan && fade > 0) {
@@ -26,9 +26,10 @@ export function drawFan(pen: CanvasRenderingContext2D, { plan: { moves }, origin
   }
   if (done || !fan) {
     // Its next few moves are solid, and the rest of the plan is dashed. It plans again before it gets there.
+    const next = Math.max(LOOKS, carries);
     pen.globalAlpha = fan ? 1 : formed; pen.strokeStyle = INK.taken; pen.lineWidth = LOOK.fan.thick;
-    line(pen, px, py, (j) => moves[j]!, 0, LOOKS);
-    pen.globalAlpha *= 0.6; pen.lineWidth = LOOK.fan.thin; pen.setLineDash(LOOK.dash as unknown as number[]); line(pen, px, py, (j) => moves[j]!, LOOKS, plans); pen.setLineDash([]);
+    line(pen, px, py, (j) => moves[j]!, 0, next);
+    if (next < plans) { pen.globalAlpha *= 0.6; pen.lineWidth = LOOK.fan.thin; pen.setLineDash(LOOK.dash as unknown as number[]); line(pen, px, py, (j) => moves[j]!, next, plans); pen.setLineDash([]); }
   }
   pen.globalAlpha = 1;
 }

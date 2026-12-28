@@ -21,14 +21,16 @@ export interface BoardFile {
   dropped: { move: number; rows: Row[] };
   steps: { method: 'flow' | 'diffusion'; steps: number; bar: Bar }[];
   teaching: { demos: number; bar: Bar }[];
-  commits: { carries: number; bar: Bar }[];
+  /** How many moves of a plan are carried out before the next, for the policy that picks a way and the one that averages them. */
+  commits: { carries: number; flow: Bar; regression: Bar }[];
   /** The same two rules, asked for the finished plan or for what their papers ask for. */
   naming: { method: 'flow' | 'diffusion'; names: 'the plan' | 'the direction' | 'the noise'; steps: number; bar: Bar }[];
   shrink: { method: Method; small: number; full: number; layouts: number }[];
   pusht: { rows: { method: Method; steps: number; success: Bar; coverage: Bar }[]; episodes: number; training: number; minutes: number; networks: number } | null;
   replay: Partial<Record<Method, Partial<Record<Lesson, Recorded>>>>;
   misses: { method: Method; kept: Kept[] }[];
-  forks: { layouts: number; tipped: { flow: number; regression: number }; split: number; flowPasses: Kept[]; regressionPasses: Kept[] };
+  /** `tipped` is for each commitment, and the galleries are of episodes at the one in `carries`. */
+  forks: { layouts: number; carries: number; tipped: { carries: number; flow: number; regression: number }[]; split: number; flowPasses: Kept[]; regressionPasses: Kept[] };
 }
 
 export interface CardFile {
@@ -36,6 +38,6 @@ export interface CardFile {
   demos: { planner: number; human: number }; steps: number; batch: number;
 }
 /** What the room is doing now. */
-export interface TraceNow { move: number; why: string; ms: number; steps: number; candidates: number; fast: boolean; layout: string; seed: number }
+export interface TraceNow { move: number; why: string; ms: number; steps: number; carries: number; candidates: number; fast: boolean; layout: string; seed: number }
 /** Minutes are of one processor core. `person` is what somebody spent teaching by hand. */
 export interface LedgerFile { v: 1; gpu: 0; training: number; recording: number; person: number; dollars: 0; machines: string[] }

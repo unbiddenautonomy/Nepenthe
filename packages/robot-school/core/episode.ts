@@ -103,4 +103,6 @@ export function play(episode: Episode, cast: Cast | Actor, onMove?: (world: Worl
 export const OPENING = { steps: 4, carries: 1 } as const;
 /** The plans that are weighed are shown every so many moves. In between, the policy plans with the one candidate that it needs. */
 export const LOOKS = 4;
+/** How many moves of a plan it can be told to carry out before it plans again. */
+export const COMMITS = [1, 2, 4, 8, 16] as const;
 export const episodeOf = (some: Pick<Episode, 'lesson' | 'layout' | 'method'> & Partial<Episode>): Episode => ({ ...OPENING, seed: some.layout, changes: [], switches: [], ...some });

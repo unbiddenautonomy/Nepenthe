@@ -1,5 +1,5 @@
 /** The room: the table, the plans that are weighed, and everything a visitor can change. */
-import { episodeOf, type Actor, type Outcome, type Plan } from '../core/episode.ts';
+import { COMMITS, episodeOf, OPENING, type Actor, type Outcome, type Plan } from '../core/episode.ts';
 import type { Floor } from '../core/floor.ts';
 import { MOST_CHANGES, readLink, writeLink, type Episode } from '../core/link.ts';
 import type { ToProject } from '../../../src/lib/messages.ts';
@@ -21,7 +21,7 @@ import { actorFor } from './weights.ts';
 
 const PACE_NAMES: Record<Pace, string> = { slow: 'Slow', live: 'Live', step: 'Step by step' };
 /** The settings that a page opens with. The layouts are the test's own, which nothing was taught on. */
-const OPENS = { lesson: 'D', layout: 0, method: 'flow', steps: 4 } as const;
+const OPENS = { lesson: 'D', layout: 0, method: 'flow', ...OPENING } as const;
 const [FIRST, END] = SPEC.sets.test, MANY = END - FIRST;
 /** What the dial offers. A hundred steps are for the Board alone. */
 export const dial = (method: Method): readonly number[] => STEPS[method].filter((k) => k <= 16);
@@ -33,17 +33,17 @@ const manyIn = ({ look, run }: Player): number => (look?.plan.fan ? look.plan.fa
 function choices<T extends string>(name: string, all: readonly T[], label: (one: T) => string, pick: (one: T) => void): { box: HTMLFieldSetElement; show(one: T, enabled?: boolean): void } {
   const inputs = new Map<T, HTMLInputElement>(), labels = all.map((one) => { const input = el('input', { type: 'radio', name, value: one }); input.addEventListener('change', () => pick(one)); inputs.set(one, input); return el('label', {}, input, el('span', {}, label(one))); });
   const box = el('fieldset', { className: 'choices' }, el('legend', {}, name), el('div', {}, ...labels));
-  return { box, show(one, enabled = true) { box.disabled = !enabled; inputs.get(one)!.checked = true; } };
+  return { box, show(one, enabled = true) { box.disabled = !enabled; for (const [each, input] of inputs) input.checked = each === one; } };
 }
 
-export interface Probe { world: World; phase: string; move: number; method: Method; steps: number; lesson: Lesson; layout: number; candidates: number; drawn: number; ended: number; last: Outcome | null; ms: number; why: Why; changes: number; link: string }
+export interface Probe { world: World; phase: string; move: number; method: Method; steps: number; carries: number; lesson: Lesson; layout: number; candidates: number; drawn: number; ended: number; last: Outcome | null; ms: number; why: Why; changes: number; link: string }
 
 /** With a `floor`, everything plays from a recording: no network is fetched, and a picker takes the place of a hand on the table. */
 export function roomMode(root: HTMLElement, setting: Setting, floor: Floor | null, { signals, listen }: Line): void {
   const less = matchMedia('(prefers-reduced-motion: reduce)');
   /** `calm`: the visitor wants less motion, which their device or the site says. `resting`: the site has the room wait. */
   let calm = less.matches, resting = false;
-  let lesson: Lesson = OPENS.lesson, layout: number = FIRST + OPENS.layout, method: Method = OPENS.method, steps: number = OPENS.steps, pace: Pace = setting.thinking;
+  let lesson: Lesson = OPENS.lesson, layout: number = FIRST + OPENS.layout, method: Method = OPENS.method, steps: number = OPENS.steps, carries: number = OPENS.carries, pace: Pace = setting.thinking;
   /** How many layouts there are to pick from, and how many plans are drawn. */
   const many = floor ? new Set(floor.episodes.map((e) => e.episode.layout)).size : MANY, weighed = setting.candidates[matchMedia(`(max-width: ${LOOK.phone}px)`).matches ? 'phone' : 'laptop'];
   let player: Player | null = null, episode: Episode, held: Held | null = null, asked = 0, rested = 0, drawn = 0, ended = 0, last: Outcome | null = null, thought = { ms: 0, why: 'the episode began' as Why };
@@ -57,6 +57,8 @@ export function roomMode(root: HTMLElement, setting: Setting, floor: Floor | nul
   const methods = choices('Method', METHODS, (m) => NAMES[m], (m) => void change(m, dial(m).includes(steps) ? steps : 4));
   const dials = Object.fromEntries((['flow', 'diffusion'] as const).map((m) => [m, choices(`Steps, ${NAMES[m].toLowerCase()}`, dial(m).map(String), (k) => k, (k) => void change(method, Number(k)))])) as Record<'flow' | 'diffusion', ReturnType<typeof choices<string>>>;
   for (const d of Object.values(dials)) d.box.querySelector('legend')!.textContent = 'Steps';
+  // How long it commits belongs to the whole episode, so another choice plays the layout again.
+  const commits = choices('Moves before it plans again', COMMITS.map(String), (k) => k, (k) => { carries = Number(k); void begin(); });
   const lessons = choices('On the table', LESSONS, (l) => LESSON_NAMES[l], (l) => { lesson = l; void begin(); });
   const paces = choices('Thinking pace', PACES, (p) => PACE_NAMES[p], (p) => { pace = p; if (player) { player.pace = p; player.hold = calm ? 0 : LOOK.hold; } refresh(); wake(); });
   const scrub = el('input', { type: 'range', min: '0', max: '1', step: '0.01', value: '1' }), scrubSays = el('output'), go = button('Carry it out', () => { player?.go(); refresh(); wake(); });
@@ -82,7 +84,7 @@ export function roomMode(root: HTMLElement, setting: Setting, floor: Floor | nul
   const key = el('ul', { className: 'key' }, el('li', { className: 'takes' }, 'Where it goes next'), el('li', { className: 'later' }, 'The rest of that plan'), el('li', {}, 'Other plans it weighs'));
   const main = el('main', { className: 'room' }, el('header', {}, el('p', { className: 'kicker' }, 'A robot policy, on your own device'), el('h1', {}, 'Robot school'), el('p', { className: 'lead' }, 'One fingertip has to set the tray. Before it moves, it draws many plans out of noise and follows one. Move anything on the table, and it plans again.')),
     el('div', { className: 'wide' }, el('section', { className: 'stage', ariaLabel: 'The table' }, el('div', { className: 'hud' }, el('div', { className: 'top' }, canvas), el('i', { className: 'fold', ariaHidden: 'true' })), says, key, described),
-      el('section', { className: 'controls', ariaLabel: 'Controls' }, glass, el('div', { className: 'row' }, tumbler, copied), methods.box, el('div', { className: 'pair' }, dials.flow.box, dials.diffusion.box, paces.box), stepper, same, lessons.box, layoutRow, el('details', { className: 'keys' }, el('summary', {}, 'Move things with the keyboard'), el('div', { className: 'row' }, ...handles.map(({ b }) => b))))));
+      el('section', { className: 'controls', ariaLabel: 'Controls' }, glass, el('div', { className: 'row' }, tumbler, copied), methods.box, el('div', { className: 'pair' }, dials.flow.box, dials.diffusion.box, commits.box), paces.box, stepper, same, lessons.box, layoutRow, el('details', { className: 'keys' }, el('summary', {}, 'Move things with the keyboard'), el('div', { className: 'row' }, ...handles.map(({ b }) => b))))));
   tumbler.classList.add('fill'); root.append(main);
   if (floor) { same.hidden = true; root.querySelector<HTMLElement>('.keys')!.hidden = true; says.before(el('p', { className: 'recorded' }, `Recorded on ${new Date(`${floor.recorded}T12:00`).toLocaleDateString('en-GB', { dateStyle: 'long' })}. The room is resting, so these are real episodes that were played before.`)); }
 
@@ -101,6 +103,7 @@ export function roomMode(root: HTMLElement, setting: Setting, floor: Floor | nul
     methods.show(method); lessons.show(lesson); paces.show(pace); which.value = layout >= FIRST && layout < END ? String(layout - FIRST + 1) : '';
     const learned = method === 'diffusion' ? 'diffusion' : 'flow', stepping = !floor && (method === 'flow' || method === 'diffusion');
     dials.flow.box.hidden = learned !== 'flow'; dials.diffusion.box.hidden = learned !== 'diffusion'; dials[learned].show(String(dial(learned).includes(steps) ? steps : 4), stepping);
+    commits.show(String(carries), !floor);
     stepper.hidden = pace !== 'step'; scrub.disabled = method !== 'flow' && method !== 'diffusion'; go.disabled = !player || player.phase !== 'thinking';
     if (pace === 'step') tellScrub();
     const w = player?.run.world, free = !!player && canTouch();
@@ -131,7 +134,7 @@ export function roomMode(root: HTMLElement, setting: Setting, floor: Floor | nul
   function trace(): void {
     if (!player) return; const { run } = player, stepping = run.method === 'flow' || run.method === 'diffusion', actor = ready.get(run.method), weighs = manyIn(player), d = [thaliDone(run.world), ...(has(lesson, 'spoon') ? [spoonDone(run.world)] : [])];
     [String(run.move), `${d.filter(Boolean).length} of ${d.length}`, String(weighs), floor ? 'recorded' : thought.ms ? `${thought.ms.toFixed(thought.ms < 10 ? 1 : 0)} ms` : '\u2013'].forEach((text, i) => { const { b } = cells[i]!; if (b.textContent !== text) b.textContent = text; });
-    panels.tell({ move: run.move, why: thought.why, ms: thought.ms, steps: stepping ? run.steps : 0, candidates: weighs, fast: !actor || !('fast' in actor) || !!actor.fast, layout: named(), seed: episode.seed });
+    panels.tell({ move: run.move, why: thought.why, ms: thought.ms, steps: stepping ? run.steps : 0, carries: episode.carries, candidates: weighs, fast: !actor || !('fast' in actor) || !!actor.fast, layout: named(), seed: episode.seed });
   }
 
   // An episode.
@@ -157,8 +160,8 @@ export function roomMode(root: HTMLElement, setting: Setting, floor: Floor | nul
     held = null; settled(null); refresh();
     for (const m of new Set(once ? [once.method, ...once.switches.map((s) => s.method)] : [method])) if (!await fetchFor(m) || mine !== asked) return;
     const kept = floor?.episodes.find(({ episode: e }) => e.lesson === lesson && e.layout === layout && e.method === method);
-    episode = kept ? { ...kept.episode } : once ?? episodeOf({ lesson, layout, method, steps }); player = null;
-    ({ lesson, layout } = episode); ({ method, steps } = episode);
+    episode = kept ? { ...kept.episode } : once ?? episodeOf({ lesson, layout, method, steps, carries }); player = null;
+    ({ lesson, layout } = episode); ({ method, steps, carries } = episode);
     const made = new Player(episode, (m) => kept?.actor ?? ready.get(m)!, pace, calm ? 0 : LOOK.hold, candidates(), told, at);
     player = made; ({ method, steps } = made.run); rested = 0; say(saying || `${named()}. ${NAMES[method]}.`); describe(made.run.world); refresh(); trace(); wake();
   }
@@ -232,13 +235,13 @@ export function roomMode(root: HTMLElement, setting: Setting, floor: Floor | nul
   function draw(): void {
     if (!player) return;
     const { run, origin, phase } = player, w = held ? withHeld(run.world, held) : player.shown, plan = run.plan;
-    view.draw(w, plan && phase !== 'over' && !held ? (pen) => drawFan(pen, { plan, origin, look: player!.look!, steps: run.steps, formed: pace === 'step' && phase === 'thinking' && player!.waits ? Number(scrub.value) : player!.formed, since: player!.since }) : undefined);
+    view.draw(w, plan && phase !== 'over' && !held ? (pen) => drawFan(pen, { plan, origin, look: player!.look!, steps: run.steps, carries: episode.carries, formed: pace === 'step' && phase === 'thinking' && player!.waits ? Number(scrub.value) : player!.formed, since: player!.since }) : undefined);
     drawn++;
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
   new ResizeObserver(() => draw()).observe(canvas);
   const move = (still: boolean) => { calm = still; if (player) player.hold = calm ? 0 : LOOK.hold; };
   less.addEventListener('change', () => move(less.matches));
-  Object.defineProperty(globalThis, 'robotSchool', { configurable: true, get: (): Probe | null => player && { world: player.run.world.slice(), phase: player.phase, move: player.run.move, method: player.run.method, steps: player.run.steps, lesson, layout: episode.layout, candidates: manyIn(player), drawn, ended, last, ms: thought.ms, why: thought.why, changes: episode.changes.length, link: writeLink(episode) } });
+  Object.defineProperty(globalThis, 'robotSchool', { configurable: true, get: (): Probe | null => player && { world: player.run.world.slice(), phase: player.phase, move: player.run.move, method: player.run.method, steps: player.run.steps, carries: episode.carries, lesson, layout: episode.layout, candidates: manyIn(player), drawn, ended, last, ms: thought.ms, why: thought.why, changes: episode.changes.length, link: writeLink(episode) } });
   open(); listen(obey);
 }

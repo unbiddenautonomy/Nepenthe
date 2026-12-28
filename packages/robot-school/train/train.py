@@ -137,14 +137,14 @@ def train(seen, plans, method, seed, steps, kinds=None, hidden=SPEC['hidden'], b
 
 
 def save(file, net, method, trained, full=False):
-    """Writes the room's weights file. Each layer's weights are whole numbers from -127 to 127 times one scale, and its
-    biases are 32-bit floats. `full` keeps every weight at 32 bits, with a scale of 0, to measure what the shrinking costs."""
+    """Writes the room's weights file. A layer's weights are whole numbers from -127 to 127, times one scale for each of its
+    outputs, and its biases are 32-bit floats. `full` keeps every weight at 32 bits, to measure what the shrinking costs."""
     layers, body = [], b''
     for layer in net.layers:
         w, b = layer.weight.detach().numpy(), layer.bias.detach().numpy()
-        scale = 0.0 if full else float(np.float32(np.abs(w).max() / 127))
-        layers.append({'in': w.shape[1], 'out': w.shape[0], 'scale': scale})
-        body += w.astype('<f4').tobytes() if full else np.clip(np.rint(w / scale), -127, 127).astype('i1').tobytes()
+        scales = np.maximum(np.abs(w).max(1, keepdims=True) / 127, 1e-12).astype('<f4')
+        layers.append({'in': w.shape[1], 'out': w.shape[0], 'bits': 32 if full else 8})
+        body += w.astype('<f4').tobytes() if full else scales.tobytes() + np.clip(np.rint(w / scales), -127, 127).astype('i1').tobytes()
         body += b.astype('<f4').tobytes()
     if method == 'regression':
         times, sampler = torch.zeros(0, TIMES), torch.zeros(0)
@@ -153,7 +153,7 @@ def save(file, net, method, trained, full=False):
     else:
         times, sampler = time_row(100 * torch.arange(SPEC['finest']).float() / SPEC['finest']), torch.zeros(0)
     body += times.numpy().astype('<f4').tobytes() + sampler.numpy().astype('<f4').tobytes()
-    head = json.dumps({'v': 1, 'spec': SPEC['spec'], 'method': method, 'inputs': INPUTS, 'hidden': net.layers[0].out_features, 'blocks': SPEC['blocks'],
+    head = json.dumps({'v': 2, 'spec': SPEC['spec'], 'method': method, 'inputs': INPUTS, 'hidden': net.layers[0].out_features, 'blocks': SPEC['blocks'],
                        'outputs': OUTPUTS, 'trained': trained, 'layers': layers, 'times': len(times), 'sampler': len(sampler)}, separators=(',', ':')).encode()
     head += b' ' * (-len(head) % 4)
     Path(file).write_bytes(b'RSW1' + struct.pack('<I', len(head)) + head + body)

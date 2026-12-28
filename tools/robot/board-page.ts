@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { bytesFrom } from '../../packages/robot-school/core/bytes.ts';
-import { OPENING, play, type Actor } from '../../packages/robot-school/core/episode.ts';
+import { COMMITS, OPENING, play, type Actor } from '../../packages/robot-school/core/episode.ts';
 import { writeLink } from '../../packages/robot-school/core/link.ts';
 import { readWeights } from '../../packages/robot-school/core/policy.ts';
 import { sideOf } from '../../packages/robot-school/core/sides.ts';
@@ -17,7 +17,7 @@ import type { Bar, BoardFile, CardFile, Kept, LedgerFile, Row } from '../../pack
 import { headOn, headOnEpisode } from '../../packages/robot-school/scripts/head-on.ts';
 import { shipped } from '../../packages/robot-school/scripts/golden.ts';
 import { episodeFor, readRecord, scoreOf, weightsFile, type Score } from './board.ts';
-import { COMMITS, COUNTS, DROP, RUNS, SEEDS, SHIPPED, TRAINING, type Question, type Run } from './board-plan.ts';
+import { COUNTS, DROP, RUNS, SEEDS, SHIPPED, TRAINING, type Question, type Run } from './board-plan.ts';
 
 const room = (path: string) => fileURLToPath(new URL(`../../packages/robot-school/${path}`, import.meta.url));
 const ask = (some: Partial<Question> = {}): Question => ({ set: 'test', lesson: 'D', ...OPENING, shove: 0, ...some });
@@ -44,20 +44,20 @@ function misses(method: Method): Kept[] {
   return Array.from({ length: SPEC.sets.test[1] - SPEC.sets.test[0] }, (_, i) => ({ i, many: missed.filter((m) => !m[i]).length })).filter(({ i }) => first[i] !== 1).sort((a, b) => b.many - a.many || a.i - b.i).slice(0, MISSES).map(({ i, many }) => ({
     link: writeLink(episodeFor(run, ask(), i)), layout: i + 1, says: `${first[i] === 2 ? `Tips the tumbler at move ${(moves[2 * i]! << 8) | moves[2 * i + 1]!}` : 'Runs out of time'}. ${many} of ${SEEDS} ${method === 'planner' ? 'tries miss' : 'networks miss'} it.` }));
 }
-/** The head-on layouts, played by the shipped flow matching and regression. */
+/** The head-on layouts, played by the shipped flow matching and regression, at each commitment. */
 function forks(): BoardFile['forks'] {
-  const layouts = 200, flowPasses: Kept[] = [], regressionPasses: Kept[] = []; let flow = 0, regression = 0, split = 0;
+  const layouts = 200, { carries } = SPEC.policy, tipped = COMMITS.map((c) => ({ carries: c as number, flow: 0, regression: 0 })), flowPasses: Kept[] = [], regressionPasses: Kept[] = []; let split = 0;
   const fan = shipped('flow'), { plans, outputs, candidates } = SPEC.policy;
   for (let i = 0; i < layouts; i++) {
-    const { world: w, from, to, block, layout } = headOn(i), of = (method: 'flow' | 'regression') => { const e = headOnEpisode(i, { method }); return { e, o: play(e, actors[method]) }; }, f = of('flow'), r = of('regression');
-    if (f.o.tipped) flow++; if (r.o.tipped) regression++;
+    const { world: w, from, to, block, layout } = headOn(i), of = (method: 'flow' | 'regression', c: number) => { const e = headOnEpisode(i, { method, carries: c }); return { e, o: play(e, actors[method]) }; }, f = of('flow', carries), r = of('regression', carries);
+    for (const t of tipped) for (const [m, long] of [['flow', f], ['regression', r]] as const) if ((t.carries === carries ? long : of(m, t.carries)).o.tipped) t[m]++;
     if (f.o.success && r.o.tipped) flowPasses.push({ link: writeLink(r.e), layout, says: `Plain regression tips the tumbler at move ${r.o.moves}. Flow matching finishes at move ${f.o.moves}.` });
     if (r.o.success && f.o.tipped) regressionPasses.push({ link: writeLink(f.e), layout, says: `Flow matching tips the tumbler at move ${f.o.moves}. Plain regression finishes at move ${r.o.moves}.` });
     const { fan: all } = fan.plan(w, w, { seed: layout, move: 0, steps: OPENING.steps, candidates }), sides = { left: 0, right: 0 };
     for (let c = 0; c < candidates; c++) { const side = sideOf([from, ...Array.from({ length: plans }, (_, k): [number, number] => { const o = (OPENING.steps * candidates + c) * outputs + 2 * k; return [all![o]!, all![o + 1]!]; })], from, to, block); if (side) sides[side]++; }
     if (Math.min(sides.left, sides.right) >= 3) split++;
   }
-  return { layouts, tipped: { flow, regression }, split, flowPasses: flowPasses.slice(0, MISSES), regressionPasses: regressionPasses.slice(0, MISSES) };
+  return { layouts, carries, tipped, split, flowPasses: flowPasses.slice(0, MISSES), regressionPasses: regressionPasses.slice(0, MISSES) };
 }
 
 /** Push-T's lines, one for each network at each number of steps, written by train/pusht.py. */
@@ -79,7 +79,7 @@ const board: BoardFile = {
   success: wins, bar: each((l) => short(wins[l].find((r) => r.method === 'planner')!.mean + 0.1)), ahead,
   shoved: SPEC.shove.far.map((far) => ({ far, rows: METHODS.map((m) => row(m, ask({ shove: far }))) })), dropped: { move: DROP, rows: METHODS.map((m) => row(m, ask({ lesson: 'C', drop: DROP }))) }, steps,
   teaching: COUNTS.map((demos) => ({ demos, bar: success(answers(seedsOf(`taught-${demos}`, 3), ask())) })),
-  commits: COMMITS.map((carries) => ({ carries, bar: success(answers(seedsOf('flow'), ask({ carries }))) })),
+  commits: COMMITS.map((carries) => ({ carries, flow: success(answers(seedsOf('flow'), ask({ carries }))), regression: success(answers(seedsOf('regression'), ask({ carries }))) })),
   naming: [
     { method: 'flow', names: 'the plan', steps: 4, bar: success(answers(seedsOf('flow', 3), ask())) }, { method: 'flow', names: 'the direction', steps: 4, bar: success(answers(seedsOf('direction', 3), ask())) },
     { method: 'diffusion', names: 'the plan', steps: 4, bar: success(answers(seedsOf('diffusion', 3), ask())) }, { method: 'diffusion', names: 'the noise', steps: 4, bar: success(answers(seedsOf('noise', 3), ask())) }, { method: 'diffusion', names: 'the noise', steps: 100, bar: success(answers(seedsOf('noise', 3), ask({ steps: 100 }))) },

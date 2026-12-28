@@ -19,6 +19,8 @@ jobs:
       - run: npm test -w @nepenthe/robot-school
       - name: How fast the table is on this machine
         run: npm run speed -w @nepenthe/robot-school
+      - name: Three of the Board's records, played again to the bit
+        run: npm run board -w @nepenthe/robot-school -- --check
       - name: The page, opened the way a person does
         run: |
           npx playwright-core install --with-deps chromium
@@ -44,3 +46,6 @@ jobs:
       - name: The thinking view and its controls
         if: always()
         run: npm run visit -w @nepenthe/robot-school -- --visits room
+      - name: The Board, and any of its layouts played here
+        if: always()
+        run: npm run visit -w @nepenthe/robot-school -- --visits board

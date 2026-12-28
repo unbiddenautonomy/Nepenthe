@@ -73,7 +73,7 @@ const VISITS: Record<string, (browser: Browser, address: string) => Promise<void
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }), wrong: string[] = [];
     page.on('pageerror', (e) => wrong.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
     const now = () => page.evaluate(() => { const r = (globalThis as unknown as { robotSchool: RoomProbe | null }).robotSchool; return r && { ...r, world: [...r.world] }; }), until = async (what: string, is: (r: RoomProbe) => boolean, limit = 60000) => { for (const end = Date.now() + limit; Date.now() < end; await page.waitForTimeout(30)) { const r = await now(); if (r && is(r as unknown as RoomProbe)) return r; } throw new Error(`Never saw ${what}.`); };
-    const pick = (name: string) => page.getByRole('radio', { name, exact: true }).check();
+    const pick = (name: string, of?: string) => (of ? page.getByRole('group', { name: of, exact: true }) : page).getByRole('radio', { name, exact: true }).check();
     await page.goto(address);
     await until('thirty plans', (r) => r.candidates === 30 && r.phase === 'thinking');
     if (flag('shots')) await page.screenshot({ path: `${flag('shots')}/room.png` });
@@ -82,8 +82,11 @@ const VISITS: Record<string, (browser: Browser, address: string) => Promise<void
     // The page ends where the same episode ends in Node.
     assert.deepEqual(end.last, play(episodeOf({ lesson: 'D', layout: end.layout, method: 'flow' }), shipped('flow')));
     await pick('Slow'); await pick('Diffusion'); await until('diffusion', (r) => r.method === 'diffusion' && r.candidates === 30);
-    await pick('16'); await until('sixteen steps', (r) => r.method === 'diffusion' && r.steps === 16);
-    await pick('Plain regression'); await until('regression', (r) => r.method === 'regression' && r.candidates === 1); assert.ok(await page.getByRole('radio', { name: '4', exact: true }).isDisabled());
+    await pick('16', 'Steps'); await until('sixteen steps', (r) => r.method === 'diffusion' && r.steps === 16);
+    await pick('Plain regression'); await until('regression', (r) => r.method === 'regression' && r.candidates === 1); assert.ok(await page.getByRole('group', { name: 'Steps', exact: true }).getByRole('radio', { name: '4', exact: true }).isDisabled());
+    // Committing to eight moves plays the same layout again, and ends where Node ends.
+    await pick('8', 'Moves before it plans again'); await pick('Live'); const long = await until('a longer commitment', (r) => r.carries === 8 && r.last !== null && r.phase === 'over');
+    assert.deepEqual(long.last, play(episodeOf({ lesson: 'D', layout: long.layout, method: 'regression', carries: 8 }), shipped('regression'))); await pick('1', 'Moves before it plans again'); await pick('Slow'); await until('a fresh plan every move', (r) => r.carries === 1);
     // By keyboard alone: back along the methods to flow matching, and one step at a time.
     await page.getByRole('radio', { name: 'Plain regression' }).focus(); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await until('flow matching', (r) => r.method === 'flow');
     await page.getByRole('radio', { name: 'Slow' }).focus(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
@@ -147,7 +150,7 @@ const VISITS: Record<string, (browser: Browser, address: string) => Promise<void
     await page.route('**/setting.json', (route) => route.fulfill({ json: { v: 1, level: 'recorded', thinking: 'live' } }));
     const probe = () => page.evaluate(() => { const r = (globalThis as unknown as { robotSchool: RoomProbe | null }).robotSchool; return r && { ...r, world: [...r.world] }; }), until = async (what: string, is: (r: RoomProbe) => boolean) => { for (const end = Date.now() + 60000; Date.now() < end; await page.waitForTimeout(30)) { const r = (await probe()) as unknown as RoomProbe | null; if (r && is(r)) return r; } throw new Error(`Never saw ${what}.`); };
     await page.goto(address); await until('twelve recorded plans', (r) => r.candidates === 12);
-    assert.match((await page.locator('.recorded').textContent())!, /^Recorded on \d+ \w+ \d{4}\./); assert.ok(await page.getByRole('button', { name: 'Put a tumbler in the way' }).isHidden()); assert.ok(await page.getByRole('radio', { name: '4', exact: true }).isDisabled());
+    assert.match((await page.locator('.recorded').textContent())!, /^Recorded on \d+ \w+ \d{4}\./); assert.ok(await page.getByRole('button', { name: 'Put a tumbler in the way' }).isHidden()); assert.ok(await page.getByRole('group', { name: 'Steps', exact: true }).getByRole('radio', { name: '4', exact: true }).isDisabled());
     await page.getByRole('radio', { name: 'Thali', exact: true }).check(); const end = await until('an end', (r) => r.lesson === 'A' && r.last !== null && r.ended > 0 && r.phase === 'over');
     assert.deepEqual(end.last, play(episodeOf({ lesson: 'A', layout: end.layout, method: 'flow' }), shipped('flow')), 'the recording ends where the network would have');
     await page.getByRole('radio', { name: 'Plain regression' }).check(); await until('regression', (r) => r.method === 'regression' && r.candidates === 1);

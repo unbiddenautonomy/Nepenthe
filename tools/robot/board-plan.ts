@@ -4,7 +4,7 @@
  */
 import type { Method } from '../../packages/robot-school/core/spec.ts';
 import { LESSONS, SPEC, STEPS, type Lesson } from '../../packages/robot-school/core/spec.ts';
-import { OPENING } from '../../packages/robot-school/core/episode.ts';
+import { COMMITS, OPENING } from '../../packages/robot-school/core/episode.ts';
 
 export interface Question { set: 'test' | 'checking'; lesson: Lesson; steps: number; carries: number; shove: number; /** The move at which the room's own button puts a tumbler in the way. */ drop?: number }
 /** What a network learned from: so many of the planner's demonstrations, or the room's own whole lesson. */
@@ -21,7 +21,7 @@ export interface Run {
 }
 
 /** One round of putting right: whose hand the planner takes, on which layouts and lessons, how many moves of a plan the learner carries out, whether a tumbler comes down on the way, and whether the planner also steps in before something is driven against a wall. The learners are kept in `train/learners`. */
-export interface Correction { learner: 'first' | 'second' | 'third' | 'fourth' | 'fifth' | 'sixth'; many: number; from: number; lessons: string; carries: number; drops?: true; walls?: true }
+export interface Correction { learner: 'first' | 'second' | 'third' | 'fourth' | 'fifth'; many: number; from: number; lessons: string; carries: number; drops?: true; walls?: true }
 /** The room's own lesson: what the planner showed, and then what it put right in the learners' hands. */
 export const LESSON: { shown: number; corrected: readonly Correction[] } = {
   shown: 1600,
@@ -31,19 +31,18 @@ export const LESSON: { shown: number; corrected: readonly Correction[] } = {
     { learner: 'third', many: 1600, from: 3000, lessons: 'D', carries: 8 },
     { learner: 'fourth', many: 1600, from: 0, lessons: 'C', carries: 4, drops: true },
     { learner: 'fifth', many: 3200, from: 80000, lessons: 'CD', carries: 4, drops: true, walls: true },
-    { learner: 'sixth', many: 3200, from: 90000, lessons: 'CD', carries: 1, drops: true, walls: true },
   ],
 };
 /** Steps of training, for the room's own lesson and for the row that counts demonstrations, and how many rows each step sees. */
 export const TRAINING = { lesson: 120000, count: 20000, batch: 512, near: 16 } as const;
 /** When a tumbler comes down in the way, on a table without one. */
 export const DROP = 20;
-export const SEEDS = 5, COUNTS = [50, 100, 200, 400, 800, 1600, 3200] as const, COMMITS = [1, 2, 4, 8, 16] as const;
+export const SEEDS = 5, COUNTS = [50, 100, 200, 400, 800, 1600, 3200] as const;
 
 const ask = (some: Partial<Question> = {}): Question => ({ set: 'test', lesson: 'D', ...OPENING, shove: 0, ...some }), seeds = (many: number) => Array.from({ length: many }, (_, i) => i);
 const success = LESSONS.map((lesson) => ask({ lesson })), shoves = SPEC.shove.far.map((shove) => ask({ shove })), drop = ask({ lesson: 'C', drop: DROP }), others = <T,>(all: readonly T[], but: T) => all.filter((x) => x !== but);
 
-const TWIN = { flow: [...others(STEPS.flow, OPENING.steps).map((steps) => ask({ steps })), ...others(COMMITS, OPENING.carries).map((carries) => ask({ carries }))], diffusion: others(STEPS.diffusion, OPENING.steps).map((steps) => ask({ steps })), regression: [], planner: [] } as const satisfies Record<Method, readonly Question[]>;
+const TWIN = { flow: [...others(STEPS.flow, OPENING.steps).map((steps) => ask({ steps })), ...others(COMMITS, OPENING.carries).map((carries) => ask({ carries }))], diffusion: others(STEPS.diffusion, OPENING.steps).map((steps) => ask({ steps })), regression: others(COMMITS, OPENING.carries).map((carries) => ask({ carries })), planner: [] } as const satisfies Record<Method, readonly Question[]>;
 const checking = LESSONS.map((lesson) => ask({ set: 'checking', lesson }));
 
 export const RUNS: readonly Run[] = [

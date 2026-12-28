@@ -3,6 +3,7 @@
  * same four one day, from one shared package. Until then these are plain ones, and `openPanels` is all that the room
  * knows of them. Nothing is fetched until one that needs it is opened.
  */
+import { LOOKS } from '../../core/episode.ts';
 import { SPEC } from '../../core/spec.ts';
 import { button, el } from '../dom.ts';
 import { openBoard, type Host } from './board.ts';
@@ -53,9 +54,9 @@ function openLedger(into: HTMLElement, { ledger, board }: File): void {
 }
 /** Returns what puts the newest numbers in. */
 function openTrace(into: HTMLElement): (now: TraceNow) => void {
-  const names = ['Move', 'Why it last planned', 'Thinking took', 'Steps', 'Plans it weighed', 'Arithmetic', 'Layout', 'Noise seed'], cells = names.map(() => el('span'));
+  const names = ['Move', 'Why it last planned', 'Thinking took', 'Steps', 'Plans again', 'Plans it weighed', 'Arithmetic', 'Layout', 'Noise seed'], cells = names.map(() => el('span'));
   into.replaceChildren(facts(...names.map((n, i): [string, Node] => [n, cells[i]!])), el('p', { className: 'soft' }, 'The table waits while the policy thinks, as is usual in simulation. A real robot cannot wait. The pause you see at the slow pace is for your eyes, and the real thinking is the time above.'));
-  return (t) => [`${t.move} of ${SPEC.time.moves}`, t.why, t.ms ? `${t.ms.toFixed(1)} thousandths of a second` : 'too short to measure', t.steps ? String(t.steps) : 'none', t.candidates > 1 ? `${t.candidates}, at every fourth move. The first is always the one it takes, and in between it draws no others` : '1', t.fast ? 'WebAssembly, four numbers at a time' : 'Plain JavaScript, because this browser lacks the fast kind. The plans are the same', t.layout, String(t.seed)].forEach((text, i) => { if (cells[i]!.textContent !== text) cells[i]!.textContent = text; });
+  return (t) => [`${t.move} of ${SPEC.time.moves}`, t.why, t.ms ? `${t.ms.toFixed(1)} thousandths of a second` : 'too short to measure', t.steps ? String(t.steps) : 'none', t.carries === 1 ? 'before every move' : `after ${t.carries} moves`, t.candidates > 1 ? `${t.candidates}${t.carries < LOOKS ? ', at every fourth move' : ''}. The first is always the one it takes${t.carries < LOOKS ? ', and in between it draws no others' : ''}` : '1', t.fast ? 'WebAssembly, four numbers at a time' : 'Plain JavaScript, because this browser lacks the fast kind. The plans are the same', t.layout, String(t.seed)].forEach((text, i) => { if (cells[i]!.textContent !== text) cells[i]!.textContent = text; });
 }
 
 const TITLES = { board: 'Board', card: 'Card', trace: 'Trace', ledger: 'Ledger' } as const;

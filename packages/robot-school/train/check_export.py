@@ -23,11 +23,13 @@ def load(file):
     net = Net(head['hidden'], head['blocks'])
     with torch.no_grad():
         for made, layer in zip(head['layers'], net.layers):
-            n = made['in'] * made['out']
-            kind, wide = ('i1', 1) if made['scale'] else ('<f4', 4)
-            w = np.frombuffer(raw, kind, n, at).astype('f4') * np.float32(made['scale'] or 1)
-            at += n * wide
-            layer.weight.copy_(torch.tensor(w.reshape(made['out'], made['in'])))
+            n, small, scales = made['in'] * made['out'], made['bits'] == 8, np.float32(1)
+            if small:
+                scales = np.frombuffer(raw, '<f4', made['out'], at)[:, None]
+                at += 4 * made['out']
+            w = np.frombuffer(raw, 'i1' if small else '<f4', n, at).reshape(made['out'], made['in']).astype('f4') * scales
+            at += n if small else 4 * n
+            layer.weight.copy_(torch.tensor(w))
             layer.bias.copy_(torch.tensor(np.frombuffer(raw, '<f4', made['out'], at).copy()))
             at += 4 * made['out']
     return head, net

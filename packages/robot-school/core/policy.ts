@@ -17,10 +17,11 @@ import { candidateKey, noiseAt } from './rng.ts';
 import { METHODS, SPEC, SPEC_HASH, type Method } from './spec.ts';
 
 export interface WeightsHead {
-  v: 1; spec: string; method: Exclude<Method, 'planner'> | 'direction' | 'diffusion-plan';
+  v: 2; spec: string; method: Exclude<Method, 'planner'> | 'direction' | 'diffusion-plan';
   inputs: number; hidden: number; blocks: number; outputs: number;
   trained: { rows: string; demos: { planner: number; human: number }; seed: number; steps: number; minutes: number; machine: string };
-  layers: { in: number; out: number; scale: number }[];
+  /** 8 bits: a scale for each output, then whole numbers from -127 to 127. 32 bits: floats, which only the Board's Shrink row uses. The biases follow, and are always floats. */
+  layers: { in: number; out: number; bits: 8 | 32 }[];
   /** Rows of time inputs after the layers, and then numbers for the diffusion sampler. */
   times: number; sampler: number;
 }
@@ -35,17 +36,16 @@ export function readWeights(file: Uint8Array): Weights {
   if (8 + size > file.length) throw no('it was cut short');
   let text = ''; for (const b of file.subarray(8, 8 + size)) text += String.fromCharCode(b);
   const head = JSON.parse(text) as WeightsHead, { inputs, blocks, outputs } = SPEC.policy, { hidden } = head;
-  if (head.v !== 1 || head.spec !== SPEC_HASH) throw no('it was made for a table or a frame with other rules');
+  if (head.v !== 2 || head.spec !== SPEC_HASH) throw no('it was made for a table or a frame with other rules');
   if (head.inputs !== inputs || head.outputs !== outputs || head.blocks !== blocks || hidden % 16 || hidden < 16 || hidden > 1024) throw no('its network has another shape');
   const wanted = 1 + 2 * blocks + 1, floats = (n: number) => { const a = new Float32Array(n); for (let i = 0; i < n; i++, at += 4) a[i] = view.getFloat32(at, true); return a; };
   if (head.layers.length !== wanted) throw no('it has the wrong number of layers');
   let at = 8 + size;
-  if (at + head.layers.reduce((sum, l) => sum + (l.scale ? 1 : 4) * l.in * l.out + 4 * l.out, 0) + 4 * (head.times * SPEC.policy.times + head.sampler) !== file.length) throw no('it is not as long as it says');
+  if (at + head.layers.reduce((sum, l) => sum + (l.bits === 8 ? l.in + 4 : 4 * l.in) * l.out + 4 * l.out, 0) + 4 * (head.times * SPEC.policy.times + head.sampler) !== file.length) throw no('it is not as long as it says');
   const layers = head.layers.map((l, n): Layer => {
     if (l.in !== (n ? hidden : inputs) || l.out !== (n === wanted - 1 ? outputs : hidden)) throw no('one of its layers has another shape');
-    // A scale of 0 marks a layer kept at full precision, which only the Board's Shrink row uses.
-    const weights = l.scale ? new Float32Array(l.in * l.out) : floats(l.in * l.out);
-    if (l.scale) for (let i = 0; i < weights.length; i++) weights[i] = f32(view.getInt8(at++) * f32(l.scale));
+    const scales = l.bits === 8 ? floats(l.out) : null, weights = scales ? new Float32Array(l.in * l.out) : floats(l.in * l.out);
+    if (scales) for (let i = 0; i < weights.length; i++) weights[i] = f32(view.getInt8(at++) * scales[Math.floor(i / l.in)]!);
     return { in: l.in, out: l.out, weights, bias: floats(l.out) };
   });
   return { head, layers, times: floats(head.times * SPEC.policy.times), sampler: floats(head.sampler) };

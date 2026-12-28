@@ -363,7 +363,6 @@ def test_the_pages_files_go_to_a_branch_of_one_commit_once_a_week(archive, tmp_p
     git("config", "user.name", "job"), git("config", "user.email", "job@example.invalid")
     git("remote", "add", "origin", str(far))
     git("add", "-A"), git("commit", "-qm", "The history"), git("push", "-q", "origin", "HEAD")
-    archive.save_run(date(2026, 12, 28), {"v": 1})
     before, asked = git("rev-parse", "forecast-archive", at=far), []
 
     def keep(clock: str, text: str, whole=True) -> list[str]:
@@ -377,6 +376,8 @@ def test_the_pages_files_go_to_a_branch_of_one_commit_once_a_week(archive, tmp_p
         there = git("branch", "--list", "forecast-site", at=far)
         return git("show", "forecast-site:map/ai.bin", at=far).split() + git("rev-list", "--count", "forecast-site", at=far).split() if there else []
 
+    assert keep("2026-12-28T01:50", "none") == [] and asked == []        # the first job comes before the first run
+    archive.save_run(date(2026, 12, 28), {"v": 1})
     assert keep("2026-12-28T05:00", "early", whole=False) == []          # the run was not all out, so it waits
     assert keep("2026-12-28T09:50", "first") == ["first", "1"]
     assert keep("2027-01-02T09:50", "second") == ["first", "1"] and len(asked) == 2

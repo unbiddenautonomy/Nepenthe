@@ -46,6 +46,7 @@ test('the drawing sheet answers for a body that was worked out by hand', () => {
   assert.deepEqual(standsOn(wedge), [0, 1]); assert.deepEqual(standsOn(lifted), [0, 1], 'it is set down on its lowest points'); assert.ok(Math.abs(pushOf(frameOf(wedge), at()) - 93.75) < 0.01); assert.equal(name(wedge, 25), 'Bushbaby');
   assert.deepEqual([...house, ...drawn].filter(isSlender).map((b) => b.id), ['kangaroo', 'hopper'], 'only these two are tall for the little that they stand on');
   assert.ok(isSlender({ points: [[4, 0], [3, 3], [5, 3]] }), 'one on a single foot'); assert.ok(!isSlender({ points: [] }));
+  assert.equal(runs.reduce((sum, run) => sum + run.made.length, 0), SLENDER.of);
   const share = (slender: boolean) => { const all = runs.flatMap((run) => run.made.filter((one) => isSlender(one) === slender).map((one) => Number(passes(run.grades[one.at]!)))); return Math.round((100 * all.reduce((sum, one) => sum + one, 0)) / all.length) / 100; };
   assert.deepEqual([share(true), share(false)], [SLENDER.good, SLENDER.others], 'and what the sheet says of slender bodies is in the recorded runs');
 });

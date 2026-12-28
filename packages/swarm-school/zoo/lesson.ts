@@ -10,17 +10,15 @@ import { hasBones, likeAnAnimal } from './house.ts';
 
 export const LESSON = {
   /** The swarm that was trained, and the first creatures of it that are played back. */
-  n: 1024, shown: 64, generations: 40, seed: 1,
+  n: 512, shown: 64, generations: 60,
   /** The generations that can be played back: close together while the swarm finds its feet, then further apart. */
-  shows: [1, 2, 3, 4, 5, 7, 9, 11, 13, 15, 17, 19, 21, 25, 29, 33, 37, 40],
+  shows: [1, 2, 3, 5, 7, 10, 14, 19, 26, 35, 46, 60],
 } as const;
 /** What a lesson was recorded in: the room as built, the limits of an animal, or those of an animal that goes lame halfway. */
 export type Kind = 'free' | 'animal' | 'lame';
 export const KINDS: readonly Kind[] = ['free', 'animal', 'lame'];
-/** To live like an animal is harder, so that lesson is as long as the runs behind the bars. */
-export const ANIMAL = { generations: 60, shows: [1, 2, 3, 5, 7, 10, 13, 16, 20, 24, 28, 32, 36, 40, 45, 50, 55, 60] } as const;
-/** The one creature that goes lame, in a lesson of twice the length: from this generation on one hind foot pushes no more. */
-export const LAME = { id: 'hound', from: LESSON.generations + 1, generations: 2 * LESSON.generations, shows: [...LESSON.shows, 41, 42, 43, 45, 47, 49, 53, 57, 61, 65, 69, 73, 77, 80] } as const;
+/** The one creature that goes lame, in a longer lesson: from this generation on one hind foot pushes no more. */
+export const LAME = { id: 'hound', from: LESSON.generations + 1, generations: 100, shows: [...LESSON.shows, 61, 62, 63, 65, 68, 72, 78, 88, 100] } as const;
 /** The setting that a creature is met in. */
 export const homeOf = (id: string): Kind => (hasBones(id) ? 'animal' : 'free');
 /** The lessons that are recorded for a house creature. One with bones has none of the room as built. */
@@ -45,14 +43,16 @@ export const EVERY_FLOOR: readonly Floor[] = [{ kind: 'flat' }, { kind: 'steps' 
 export const floorName = ({ kind, degrees = 0 }: Floor): string => (kind === 'tilt' ? `tilt${degrees}` : kind);
 
 export interface StoredLesson {
-  /** The format, 1. */
+  /** The format, 2. */
   v: number;
   /** The world it was recorded in, and the day. */
   spec: string; recorded: string;
   body: string; n: number; seed: number;
   /** One value a generation: the champion's score, the middle of the swarm, the best of it, and the share that walked. */
   champion: number[]; median: number[]; best: number[]; walking: number[];
-  /** The first generation where half the swarm walked. */
+  /** How far the champion came in the exam after each generation, and on how many starts it stayed up. */
+  lengths: number[]; upright: number[];
+  /** The first generation that left a good walker. */
   reached: number | null;
   /** Only in a lesson with limits: the worlds it learned in. Only in one of another length: the generations that can be played back. */
   worlds?: StoredWorld[]; shows?: number[];

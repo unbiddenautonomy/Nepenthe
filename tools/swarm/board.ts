@@ -21,60 +21,64 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { isMainThread, parentPort } from 'node:worker_threads';
-import ties from '../../packages/swarm-school/board/ties.json' with { type: 'json' };
-import { BAR_GROUPS, BAR_SEEDS, BARS, settle, WEIGHT_GROUPS, type BarRecord } from '../../packages/swarm-school/board/bars.ts';
+import { BAR_GROUPS, BAR_SEEDS, barGroup, BARS, good, settle, WEIGHT_GROUPS, type BarRecord } from '../../packages/swarm-school/board/bars.ts';
 import { BOARD, GROUPS, SEEDS, type BoardRecord, type Group } from '../../packages/swarm-school/board/plan.ts';
 import { frameOf } from '../../packages/swarm-school/core/body.ts';
 import { packBrain, unpackBrain } from '../../packages/swarm-school/core/brain.ts';
 import type { Setup } from '../../packages/swarm-school/core/engine.ts';
+import { EXAM, type Exam } from '../../packages/swarm-school/core/exam.ts';
 import { gaitOf } from '../../packages/swarm-school/core/gait.ts';
 import { groundOf } from '../../packages/swarm-school/core/ground.ts';
 import { fingerprint } from '../../packages/swarm-school/core/rng.ts';
 import { train } from '../../packages/swarm-school/core/run.ts';
-import { PLACE, rest, runnerFor, score, stateSize } from '../../packages/swarm-school/core/sim.ts';
+import { PLACE, rest, runnerFor, stateSize, STEP } from '../../packages/swarm-school/core/sim.ts';
 import { SPEC } from '../../packages/swarm-school/core/spec.ts';
-import { worldOf } from '../../packages/swarm-school/core/world.ts';
+import { STOPS, worldOf } from '../../packages/swarm-school/core/world.ts';
+import { compiled } from '../../packages/swarm-school/scripts/lanes.ts';
 import { CpuEngine } from '../../packages/swarm-school/twin/engine.ts';
-import { house } from '../../packages/swarm-school/zoo/house.ts';
+import { examiner } from '../../packages/swarm-school/twin/examiner.ts';
+import { house, likeAnAnimal } from '../../packages/swarm-school/zoo/house.ts';
 import { floorName } from '../../packages/swarm-school/zoo/lesson.ts';
 import { onEveryCore } from './pool.ts';
 import { spec } from './record.ts';
 
 const at = (path: string) => fileURLToPath(new URL(`../../packages/swarm-school/board/${path}`, import.meta.url));
 const PLANS: Readonly<Record<string, { home: string; groups: readonly Group[]; seeds: readonly number[] }>> = { board: { home: at('records'), groups: GROUPS, seeds: SEEDS }, weights: { home: at('bars'), groups: WEIGHT_GROUPS, seeds: BAR_SEEDS }, bars: { home: at('bars'), groups: BAR_GROUPS, seeds: BAR_SEEDS } };
-const flat = groundOf({ kind: 'flat' });
-interface Job { group: Group; seed: number }
+const flat = groundOf({ kind: 'flat' }), lanes = compiled().module, twin = () => new CpuEngine({ lanes, brief: true });
+interface Job { group: Group; seed: number; bars: boolean }
 type Kept = BoardRecord | BarRecord;
 const short = (n: number) => Number(n.toFixed(3));
-/** Creature-steps, at most. */
-const cost = ({ group: g }: Job) => g.n * SPEC.world.episode * (g.generations + (g.floors ? BOARD.floors.length * (BOARD.relearn + 1) : 0)) * (g.untilHalfWalks ? 0.4 : 1);
+/** Creature-steps, at most, those of the exams with them. */
+const cost = ({ group: g }: Job) => (g.n * SPEC.world.episode + EXAM.starts * EXAM.steps) * (g.generations + (g.floors ? BOARD.floors.length * (BOARD.relearn + 1) : 0)) * (g.untilPassed ? 0.4 : 1);
 
-/** One creature with this brain, for one episode. */
-function alone({ group: g }: Job, brain: Float32Array, ground = flat): { score: number; clamped: number } {
+/** The share of a creature's points that the world's speed limit holds, over one test. */
+function clamped({ group: g }: Job, brain: Float32Array): number {
   const frame = frameOf(g.body), state = new Float32Array(stateSize(frame, 1)); let held = 0;
   const after = () => { for (let p = 0, o = 0; p < frame.points; p++, o += PLACE) if (Math.max(Math.abs(state[o + 2]!), Math.abs(state[o + 3]!)) >= SPEC.world.topSpeed) held++; };
-  rest(frame, state, 0); runnerFor(frame, ground, g.brain, { after })(brain, state, 0, 0, SPEC.world.episode);
-  return { score: short(score(frame, state, 0)), clamped: Number((held / frame.points / SPEC.world.episode).toFixed(5)) };
+  rest(frame, state, 0); runnerFor(frame, flat, g.brain, { after }, { ...STEP, limits: g.limits })(brain, state, 0, 0, SPEC.world.episode);
+  return Number((held / frame.points / SPEC.world.episode).toFixed(5));
 }
 const stamp = (from: number) => ({ node: process.versions.node, on: process.env['GITHUB_ACTIONS'] ? 'github' : 'by hand', seconds: Math.round((performance.now() - from) / 1000) });
-/** A run under limits leaves only the gait of the champion it ended with. */
-async function underLimits({ group: g, seed }: Job): Promise<BarRecord> {
-  const from = performance.now(), { middle } = await train(new CpuEngine(), { body: g.body, ground: flat, brain: g.brain, method: g.method, n: g.n, seed, limits: g.limits! }, { generations: g.generations, untilHalfWalks: false });
-  const { falls: _, ended: __, ...exact } = gaitOf(frameOf(g.body), worldOf(flat, g.limits), g.brain, middle), gait = Object.fromEntries(Object.entries(exact).map(([k, v]) => [k, v === null ? null : short(v)])) as BarRecord['gait'];
-  return { v: 1, spec: spec(), group: g.id, seed, gait, hash: fingerprint(JSON.stringify(gait) + fingerprint(middle)), ...stamp(from) };
+const round = ({ upright, lengths }: Exam): Exam => ({ upright, lengths: short(lengths) });
+/** A run behind the bars leaves its last champion's exam and gait, and nothing of the way there. */
+async function behindBars({ group: g, seed }: Job): Promise<BarRecord> {
+  const from = performance.now(), frame = frameOf(g.body), { middle, reached, generations } = await train(twin(), { body: g.body, ground: flat, brain: g.brain, method: g.method, n: g.n, seed, limits: g.limits }, { generations: g.generations, examine: examiner(frame, g.brain, lanes) });
+  const { falls: _, ended: __, ...exact } = gaitOf(frame, worldOf(flat, g.limits), g.brain, middle), gait = Object.fromEntries(Object.entries(exact).map(([k, v]) => [k, v === null ? null : short(v)])) as BarRecord['gait'], numbers = { reached, exam: round(generations.at(-1)!.exam!), gait };
+  return { v: 2, spec: spec(), group: g.id, seed, ...numbers, hash: fingerprint(JSON.stringify(numbers) + fingerprint(middle)), ...stamp(from) };
 }
 async function run(job: Job): Promise<Kept> {
-  if (job.group.limits) return underLimits(job);
-  const { group: g, seed } = job, from = performance.now(), setup: Setup = { body: g.body, ground: flat, brain: g.brain, method: g.method, n: g.n, seed }, { generations, reached, middle } = await train(new CpuEngine(), setup, { generations: g.generations, untilHalfWalks: g.untilHalfWalks });
-  const list = (k: 'champion' | 'median' | 'walking') => generations.map((one) => short(one[k])), numbers: Pick<BoardRecord, 'champion' | 'median' | 'walking' | 'reached' | 'last' | 'eight' | 'floors'> = { champion: list('champion'), median: list('median'), walking: list('walking'), reached, last: alone(job, middle) };
+  if (job.bars) return behindBars(job);
+  const { group: g, seed } = job, from = performance.now(), frame = frameOf(g.body), examine = examiner(frame, g.brain, lanes), setup: Setup = { body: g.body, ground: flat, brain: g.brain, method: g.method, n: g.n, seed, limits: g.limits };
+  const { generations, reached, middle } = await train(twin(), setup, { generations: g.generations, examine, untilPassed: g.untilPassed });
+  const numbers: Pick<BoardRecord, 'champion' | 'median' | 'lengths' | 'upright' | 'reached' | 'clamped' | 'eight' | 'floors'> = { champion: generations.map((one) => short(one.champion)), median: generations.map((one) => short(one.median)), lengths: generations.map((one) => short(one.exam!.lengths)), upright: generations.map((one) => one.exam!.upright), reached, clamped: clamped(job, middle) };
   if (g.floors) {
-    numbers.eight = alone(job, unpackBrain(packBrain(middle, frameOf(g.body)))).score; numbers.floors = {};
+    numbers.eight = round(examine(unpackBrain(packBrain(middle, frame)), worldOf(flat, g.limits))); numbers.floors = {};
     for (const floor of BOARD.floors) {
-      const ground = groundOf(floor), on = await train(new CpuEngine(), { ...setup, ground }, { generations: g.generations + BOARD.relearn, from: { generation: g.generations, middle } });
-      numbers.floors[floorName(floor)] = [...on.generations.map((one) => short(one.champion)), alone(job, on.middle, ground).score];
+      const ground = groundOf(floor), on = await train(twin(), { ...setup, ground }, { generations: g.generations + BOARD.relearn, examine, from: { generation: g.generations, middle } });
+      numbers.floors[floorName(floor)] = [short(examine(middle, worldOf(ground, g.limits)).lengths), ...on.generations.map((one) => short(one.exam!.lengths))];
     }
   }
-  return { v: 1, spec: spec(), group: g.id, seed, ...numbers, hash: fingerprint(JSON.stringify(numbers) + fingerprint(middle)), ...stamp(from) };
+  return { v: 2, spec: spec(), group: g.id, seed, ...numbers, hash: fingerprint(JSON.stringify(numbers) + fingerprint(middle)), ...stamp(from) };
 }
 
 export const readRecords = <T extends Kept = BoardRecord>(folder = PLANS['board']!.home): T[] => (existsSync(folder) ? readdirSync(folder).filter((f) => f.endsWith('.jsonl')).flatMap((f) => readFileSync(join(folder, f), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as T)) : []);
@@ -90,9 +94,9 @@ else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { values: o } = parseArgs({ options: { plan: { type: 'string', default: 'board' }, only: { type: 'string', default: '' }, seeds: { type: 'string', default: '1000' }, part: { type: 'string', default: '1/1' }, minutes: { type: 'string', default: '100000' }, cores: { type: 'string', default: String(availableParallelism()) }, to: { type: 'string' }, check: { type: 'string' }, join: { type: 'string' }, settle: { type: 'boolean' } } });
   const plan = PLANS[o.plan]; if (!plan) throw new Error(`There is no plan called ${o.plan}.`);
   const { home, groups, seeds } = plan, to = o.to ?? home, began = performance.now(), minutes = () => (performance.now() - began) / 60_000, now = spec(), kept = readRecords<Kept>(to).filter((r) => r.spec === now), cores = Number(o.cores);
-  const jobs: Job[] = groups.filter((g) => g.id.includes(o.only)).flatMap((group) => seeds.slice(0, Number(o.seeds)).map((seed) => ({ group, seed })));
+  const jobs: Job[] = groups.filter((g) => g.id.includes(o.only)).flatMap((group) => seeds.slice(0, Number(o.seeds)).map((seed) => ({ group, seed, bars: home !== PLANS['board']!.home })));
   if (o.settle) {
-    const records = kept as BarRecord[], lines = house.map(({ id }) => { const own = settle(records, id, ties); console.log(`${id.padEnd(7)} weight ${own.weight}, where ${own.walked} of ${BARS.seeds} swarms learned to walk.`); return `  ${JSON.stringify(id)}: ${JSON.stringify(own)}`; });
+    const records = kept as BarRecord[], lines = house.map(({ id }) => { const own = settle(records, id); console.log(`${id.padEnd(9)} weight ${own.weight}, where ${own.good} of ${BARS.seeds} swarms made a good walker.${own.suits ? '' : ' That is not enough.'} At each weight: ${STOPS.weight.map((weight) => `${weight}: ${good(records, barGroup(id, { ...likeAnAnimal(id), weight }))}`).join(', ')}`); return `  ${JSON.stringify(id)}: ${JSON.stringify(own)}`; });
     writeFileSync(at('../zoo/settled.json'), `{\n${lines.join(',\n')}\n}\n`);
   } else if (o.join) {
     const have = new Map(kept.map((r) => [key(r), r]));
@@ -100,7 +104,7 @@ else if (process.argv[1] === fileURLToPath(import.meta.url)) {
     writeRecords(to, [...have.values()]); console.log(`${have.size} of ${groups.length * seeds.length} runs are recorded.`);
   } else if (o.check) {
     const had = new Map(kept.map((r) => [key(r), r])), known = jobs.filter((j) => had.has(key({ group: j.group.id, seed: j.seed }))), kinds = new Map<string, Job[]>();
-    for (const j of known.filter((k) => !k.group.floors)) { const kind = `${j.group.method} ${j.group.brain} ${j.group.untilHalfWalks}`; kinds.set(kind, [...(kinds.get(kind) ?? []), j]); }
+    for (const j of known.filter((k) => !k.group.floors)) { const kind = `${j.group.method} ${j.group.brain} ${j.group.untilPassed}`; kinds.set(kind, [...(kinds.get(kind) ?? []), j]); }
     // Another day checks other runs, so that in time every record has been made twice.
     const day = Math.floor(Date.now() / 86_400_000), picked = [...kinds.values()].map((of) => { const least = Math.min(...of.map(cost)), cheap = of.filter((j) => cost(j) === least); return cheap[day % cheap.length]!; }).sort((a, b) => cost(a) - cost(b)).slice(0, Number(o.check));
     let wrong = 0;
@@ -111,10 +115,10 @@ else if (process.argv[1] === fileURLToPath(import.meta.url)) {
     // The longest runs first, dealt out like cards, so that every part takes about as long.
     const mine = jobs.sort((a, b) => cost(b) - cost(a) || (a.group.id < b.group.id ? -1 : 1) || a.seed - b.seed).filter((_, i) => { const round = Math.floor(i / parts), seat = i % parts; return (round % 2 ? parts - 1 - seat : seat) === part - 1; }), todo = mine.filter((j) => !have.has(key({ group: j.group.id, seed: j.seed })));
     console.log(`${mine.length - todo.length} of ${mine.length} runs are already recorded.`);
-    let rate = 3e5, done = 0; const fits = (j: Job) => minutes() + cost(j) / rate / 60 < Number(o.minutes);
+    let rate = 5e6, done = 0; const fits = (j: Job) => minutes() + cost(j) / rate / 60 < Number(o.minutes);
     await onEveryCore<Job, Kept>(new URL(import.meta.url), todo, (r, j) => {
       rate = Math.min(rate * 1.2, Math.max(rate * 0.8, cost(j) / Math.max(1, r.seconds))); kept.push(r); writeRecords(to, kept.filter((k) => k.group === r.group));
-      console.log(`${minutes().toFixed(1)} min  ${++done} of ${todo.length}  ${key(r)}  ${'gait' in r ? `${r.gait.distance.toFixed(1)} body lengths` : r.reached ? `half walked at generation ${r.reached}` : 'half never walked'}  ${r.hash}`);
+      console.log(`${minutes().toFixed(1)} min  ${++done} of ${todo.length}  ${key(r)}  ${r.reached ? `a good walker at generation ${r.reached}` : 'no good walker'}  ${r.hash}`);
     }, cores, fits);
     const left = todo.length - done; console.log(left ? `${left} runs are left. Start it again to go on.` : 'Every run is recorded.');
   }

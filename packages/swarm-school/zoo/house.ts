@@ -40,8 +40,8 @@ export const house: readonly Body[] = [
 /** Whether some of its springs are bones. Those creatures live like an animal from the start, and their lessons are recorded there. */
 export const hasBones = (id: string): boolean => house.some((body) => body.id === id && body.springs.some(([, , muscle]) => !muscle));
 
-export interface Settled { weight: number; walked: number; of: number; suits: boolean }
-/** The weight that suits each creature's strength, how many of its swarms learned to walk with it, and whether that is enough of them. `npm run board` settled all of it. No creature gets a weight for its name. */
+export interface Settled { weight: number; good: number; of: number; suits: boolean }
+/** The weight that suits each creature's strength, how many of its swarms made a good walker with it, and whether that is enough of them. `npm run board` settled all of it. No creature gets a weight for its name. */
 export const SETTLED: Readonly<Record<string, Settled>> = settled;
 /** The room's second setting: energy that comes back, a body that a fall ends, its own weight, thin air, and joints that rub. A drawn creature starts light. */
 export const likeAnAnimal = (id: string): Limits => ({ ...FREE, energy: 1.5, fragility: 1, weight: SETTLED[id]?.weight ?? 12, air: STOPS.air[2], joints: STOPS.joints[2] });

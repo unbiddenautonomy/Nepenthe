@@ -1,19 +1,8 @@
 /** Food: the switch that makes a creature eat, its store, what it took of the food ahead of it and behind it, and the blindfold. */
 import { FOOD } from '../core/food.ts';
 import type { Walker } from '../core/walker.ts';
-import eaters from '../zoo/eaters.json' with { type: 'json' };
 import { html } from './make.ts';
 
-export interface Eater { good: number; of: number; suits: boolean }
-/** How many of each house creature's swarms learned to find their food. `npm run board` settled it. */
-const EATERS: Readonly<Record<string, Eater>> = eaters;
-/** A drawn creature may always try. */
-export const canEat = (id: string): boolean => EATERS[id]?.suits ?? true;
-/** What the panel of its world says under the switch. */
-export function eaterWords(name: string, id: string): string {
-  const known = EATERS[id], tried = known && `${known.good} of ${known.of} swarms of this creature learned to find their food`;
-  return !known ? 'Nobody has tried this with a creature like yours.' : known.suits ? `${tried}.` : `The ${name} cannot do this yet: only ${tried}.`;
-}
 const { practice, hunger } = FOOD;
 export const isPractice = (eats: boolean, generation: number): boolean => eats && generation <= practice.generations;
 /** What a run counts for, under the chart of the test. */

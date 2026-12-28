@@ -2,7 +2,7 @@
 import type { BrainKind } from '../core/brain.ts';
 import type { Frame } from '../core/body.ts';
 import { begin, courseIn, COURSES, EXAM, examCourse, examSteps, examWorld, Followed, heightsOf, mark, trialCourse, type Exam } from '../core/exam.ts';
-import { HURDLES, layOut, type Kind, type Level, type Tries } from '../core/hurdles.ts';
+import { eyesShut, HURDLES, layOut, type Kind, type Level, type Tries } from '../core/hurdles.ts';
 import { MARK, marksAt, PLACE, runnerFor, stateSize, STEP, stride } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
 import type { World } from '../core/world.ts';
@@ -27,8 +27,8 @@ export function examiner(frame: Frame, kind: BrainKind, lanes: WebAssembly.Modul
 
 /** Steps between two looks at where everybody is, on a course. */
 const LOOK = 20;
-/** Holds the exam on a course, and tries a champion out in the middle of a lesson. */
-export function crosser(frame: Frame, kind: BrainKind, lanes: WebAssembly.Module | null = null): { exam: (brain: Float32Array, world: World) => Exam; tries: (brain: Float32Array, world: World, seed: number, generation: number) => Tries } {
+/** Holds the exam on a course, where `blind` shuts the creature's eyes, and tries a champion out in the middle of a lesson. */
+export function crosser(frame: Frame, kind: BrainKind, lanes: WebAssembly.Module | null = null): { exam: (brain: Float32Array, world: World, blind?: boolean) => Exam; tries: (brain: Float32Array, world: World, seed: number, generation: number) => Tries } {
   const { starts } = COURSES, { steps } = HURDLES.lesson, fast = lanes && new Lanes(lanes, frame, kind, starts), state = fast?.state ?? new Float32Array(stateSize(frame, starts)), wide = stride(frame), over = marksAt(frame) + MARK.over;
   /** Sixteen starts on one course. Each stands a little further from the first thing than the one before, so that no two come to it in the same stride. */
   const walk = (brain: Float32Array, world: World, key: number, level: Level, only: Kind | null, from: number): Tries => {
@@ -44,7 +44,8 @@ export function crosser(frame: Frame, kind: BrainKind, lanes: WebAssembly.Module
   };
   const several = (brain: Float32Array, world: World, keys: readonly number[], level: Level, only: Kind | null = null): Tries => keys.map((key, k) => walk(brain, world, key, level, only, k * starts)).reduce((a, b) => ({ hurdle: [a.hurdle[0] + b.hurdle[0], a.hurdle[1] + b.hurdle[1]], bar: [a.bar[0] + b.bar[0], a.bar[1] + b.bar[1]] })), some = Array.from({ length: COURSES.exam }, (_, k) => k);
   return {
-    exam: (brain, world) => ({ upright: 0, lengths: 0, past: heightsOf((only, height) => { const [came, past] = several(brain, world, some.map(examCourse), { up: height, under: height }, only)[only]; return came ? past / came : 0; }) }),
+    // Until the course begins nothing has taught it to use its eyes, so it walks that exam with its eyes shut.
+    exam: (all, world, blind = false) => { const brain = world.level && !blind ? all : eyesShut(all, kind, frame); return { upright: 0, lengths: 0, past: heightsOf((only, height) => { const [came, past] = several(brain, world, some.map(examCourse), { up: height, under: height }, only)[only]; return came ? past / came : 0; }) }; },
     tries: (brain, world, seed, generation) => several(brain, world, some.map((k) => trialCourse(seed, generation, k)), world.level!),
   };
 }

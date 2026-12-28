@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 14
     strategy:
       fail-fast: false
-      matrix: { visits: ["gpu", "cpu,draw,site", "recorded,look,board", "board-gpu", "world,world-gpu", "food,food-gpu"] }
+      matrix: { visits: ["gpu", "cpu,draw,site", "recorded,look,board", "board-gpu", "world,world-gpu", "food,food-gpu", "course", "course-gpu"] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

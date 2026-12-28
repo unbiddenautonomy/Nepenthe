@@ -2,9 +2,10 @@
 import type { BrainKind } from '../../packages/swarm-school/core/brain.ts';
 import type { Body } from '../../packages/swarm-school/core/body.ts';
 import { floatsToText } from '../../packages/swarm-school/core/bytes.ts';
-import type { Method } from '../../packages/swarm-school/core/engine.ts';
+import type { Method, Setup } from '../../packages/swarm-school/core/engine.ts';
 import type { Exam } from '../../packages/swarm-school/core/exam.ts';
 import { foodText } from '../../packages/swarm-school/core/food.ts';
+import { hurdlesText } from '../../packages/swarm-school/core/hurdles.ts';
 import { groundOf, type Floor } from '../../packages/swarm-school/core/ground.ts';
 import { fingerprint } from '../../packages/swarm-school/core/rng.ts';
 import { train } from '../../packages/swarm-school/core/run.ts';
@@ -36,8 +37,8 @@ export interface RunRecord {
   limits?: Job['limits']; gait?: { score: number; froude: number; cost: number | null; jolt: number; air: number; dragged: number; tilt: number; steps: number };
 }
 
-/** The world that a record comes from. For a creature that eats, the rules of its food are a part of it. */
-export const spec = (eats = false): string => fingerprint(eats ? foodText() : specText());
+/** The world that a record comes from. For a creature that eats, the rules of its food are a part of it, and for one on a course the rules of that. */
+export const spec = ({ eats, sees }: Pick<Setup, 'eats' | 'sees'> = {}): string => fingerprint(eats ? foodText() : sees ? hurdlesText() : specText());
 export const jobName = (j: Job): string => [j.body.id, fingerprint(JSON.stringify([j.body.points, j.body.springs])), floorName(j.floor), j.method, j.brain, j.n, j.generations, j.until ?? 'full', ...(j.limits ?? []).map((l) => `${l.from}-${limitsName(l)}`), j.seed].join('_');
 const short = (n: number) => Number(n.toFixed(4)), lanes = compiled().module;
 

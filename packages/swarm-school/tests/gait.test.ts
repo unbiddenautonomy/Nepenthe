@@ -88,7 +88,7 @@ test('a change has a name of its own on the graphs', () => {
   const was = worldOf(ground), names = (now: Parameters<typeof changes>[1]) => changes(was, now).join(', ');
   assert.equal(names(worldOf(groundOf({ kind: 'ice' }), { ...FREE, energy: 1, weight: 48, air: 1, grip: 0.3 })), 'Ice, Energy 1, Weight 10×, No air, Grip 30%'); assert.equal(names(worldOf(ground, FREE, Float32Array.of(1, STRENGTH.weak, 0, 0))), '2 slack, 1 weak'); assert.equal(names(worldOf(ground)), '');
   assert.equal(settingOf('hound', worldOf(ground)), 'free'); assert.equal(settingOf('hound', worldOf(ground, likeAnAnimal('hound'))), 'animal'); assert.equal(settingOf('hound', worldOf(ground, { ...likeAnAnimal('hound'), weight: 7 })), null);
-  assert.equal(inShort('hound', worldOf(ground, likeAnAnimal('hound')), false), `Like an animal: energy 1.5 a second, ${likeAnAnimal('hound').weight / FREE.weight}× as heavy, a fall ends its run, thin air, joints that rub`);
+  assert.equal(inShort('hound', worldOf(ground, likeAnAnimal('hound')), 'walk'), `Like an animal: energy 1.5 a second, ${likeAnAnimal('hound').weight / FREE.weight}× as heavy, a fall ends its run, thin air, joints that rub`);
 });
 test('a run that a fall ended says so', () => {
   const endOf = (limits: object) => gaitOf(frameOf(dog), worldOf(ground, { ...FREE, weight: 48, ...limits }), 'network', champion).ended;

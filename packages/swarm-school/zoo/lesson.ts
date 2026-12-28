@@ -1,12 +1,13 @@
 /** What a recorded lesson is. `tools/swarm/zoo.ts` writes one for each house creature, and the room plays it back. */
 import { frameOf } from '../core/body.ts';
 import { FOOD } from '../core/food.ts';
+import { HURDLES, type Level } from '../core/hurdles.ts';
 import { groundOf, type Floor, type Ground } from '../core/ground.ts';
 import { fingerprint } from '../core/rng.ts';
 import { SPEC } from '../core/spec.ts';
 import type { Body } from '../core/body.ts';
 import type { Setup } from '../core/engine.ts';
-import { FREE, STRENGTH, type Laid, type Limits } from '../core/world.ts';
+import { FREE, STRENGTH, worldAt, type Laid, type Limits } from '../core/world.ts';
 import { hasBones, likeAnAnimal } from './house.ts';
 
 export const LESSON = {
@@ -15,21 +16,27 @@ export const LESSON = {
   /** The generations that can be played back: close together while the swarm finds its feet, then further apart. */
   shows: [1, 2, 3, 5, 7, 10, 14, 19, 26, 35, 46, 60],
 } as const;
-/** What a lesson was recorded in: the room as built, the limits of an animal, those of an animal that goes lame halfway, or those of one that has to eat. */
-export type Kind = 'free' | 'animal' | 'lame' | 'food';
-export const KINDS: readonly Kind[] = ['free', 'animal', 'lame', 'food'];
+/** What a lesson was recorded in: the room as built, the limits of an animal, those of an animal that goes lame halfway, those of one that has to eat, or a course of hurdles and bars. */
+export type Kind = 'free' | 'animal' | 'lame' | 'food' | 'course';
+export const KINDS: readonly Kind[] = ['free', 'animal', 'lame', 'food', 'course'];
 /** The one creature that goes lame, in a longer lesson: from this generation on one hind foot pushes no more. */
 export const LAME = { id: 'hound', from: LESSON.generations + 1, generations: 100, shows: [...LESSON.shows, 61, 62, 63, 65, 68, 72, 78, 88, 100] } as const;
 /** The one creature with a recorded lesson in finding food, and the generations of it that can be played back: in practice, and then in life. */
 export const HUNGRY = { id: 'hound', generations: FOOD.lesson.generations, shows: [1, 3, 6, 10, 16, 26, 40, 60, 80, 81, 84, 90, 100, 120, 150, 200] } as const;
+/** The one with a recorded lesson on a course: it walks first, and then things stand in its way. */
+export const HURDLED = { id: 'hound', generations: HURDLES.lesson.generations, shows: [1, 3, 6, 12, 25, 45, 60, 61, 64, 70, 80, 95, 115, 140, 170, 200, 230, 260] } as const;
+/** The creatures with a lesson that not every creature has. */
+const ONLY: Partial<Record<Kind, string>> = { lame: LAME.id, food: HUNGRY.id, course: HURDLED.id };
 /** The setting that a creature is met in. */
 export const homeOf = (id: string): Kind => (hasBones(id) ? 'animal' : 'free');
 /** The lessons that are recorded for a house creature. One with bones has none of the room as built. */
-export const recordedOf = (id: string): Kind[] => KINDS.filter((kind) => (kind === 'lame' ? id === LAME.id : kind === 'food' ? id === HUNGRY.id : kind === 'animal' || !hasBones(id)));
+export const recordedOf = (id: string): Kind[] => KINDS.filter((kind) => (ONLY[kind] ? id === ONLY[kind] : kind === 'animal' || !hasBones(id)));
 /** The name of its file, and of its champion. */
 export const lessonId = (id: string, kind: Kind): string => (kind === 'free' ? id : `${id}_${kind}`);
 /** A world without its floor, as a lesson keeps it. */
 export interface StoredWorld { from: number; limits: Limits; pull?: readonly number[] }
+/** From which generation on hurdles were how high and bars how low. */
+export interface StoredLevel extends Level { from: number }
 export function worldsOf(body: Body, kind: Kind): StoredWorld[] {
   const limits = kind === 'free' ? FREE : likeAnAnimal(body.id), frame = frameOf(body);
   // The hindmost foot. Slack are the muscles that end in it.
@@ -38,7 +45,10 @@ export function worldsOf(body: Body, kind: Kind): StoredWorld[] {
   return kind === 'lame' ? [{ from: 1, limits }, { from: LAME.from, limits, pull }] : [{ from: 1, limits }];
 }
 /** The same on a floor, as an engine takes it. */
-export const laid = (worlds: readonly StoredWorld[], ground: Ground): Laid[] => worlds.map(({ from, limits, pull }) => ({ from, ground, limits, pull: pull ? Float32Array.from(pull) : null }));
+export function laid(worlds: readonly StoredWorld[], ground: Ground, levels: readonly StoredLevel[] = []): Laid[] {
+  const all: Laid[] = worlds.map(({ from, limits, pull }) => ({ from, ground, limits, pull: pull ? Float32Array.from(pull) : null }));
+  return [...all, ...levels.map(({ from, up, under }) => ({ ...worldAt(all, from)!, from, level: { up, under } }))];
+}
 
 /** Every floor the room can lay, so that a lesson is proven on each one. */
 export const EVERY_FLOOR: readonly Floor[] = [{ kind: 'flat' }, { kind: 'steps' }, { kind: 'gap' }, { kind: 'ice' }, ...Array.from({ length: 2 * SPEC.floor.steepest + 1 }, (_, i) => ({ kind: 'tilt', degrees: i - SPEC.floor.steepest }) as const)];
@@ -57,6 +67,8 @@ export interface StoredLesson {
   lengths: number[]; upright: number[];
   /** Only for a creature that eats: the shares of the food ahead of it and behind it that the champion took in that exam. */
   ahead?: number[]; behind?: number[];
+  /** Only for one on a course: how high it climbed and how low it ducked in that exam, in its own heights, and how hard the course was. */
+  climbs?: number[]; ducks?: number[]; levels?: StoredLevel[];
   /** The first generation that left a good walker. */
   reached: number | null;
   /** Only in a lesson with limits: the worlds it learned in. Only in one of another length: the generations that can be played back. */

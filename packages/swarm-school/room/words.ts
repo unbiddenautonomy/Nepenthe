@@ -5,6 +5,7 @@ import { alike, FREE, isFree, STOPS, STRENGTH, type Limits, type World } from '.
 import type { Kind } from '../zoo/lesson.ts';
 import { likeAnAnimal } from '../zoo/house.ts';
 import { FLOOR_NAMES } from './look.ts';
+import type { Task } from './task.ts';
 
 /** A floor in a word or two, such as "Tilt 5° up". */
 export const floorWords = ({ kind, degrees = 0 }: Floor): string => (kind === 'tilt' ? `Tilt ${Math.abs(degrees)}°${degrees ? (degrees > 0 ? ' up' : ' down') : ''}` : FLOOR_NAMES[kind]);
@@ -45,11 +46,11 @@ export function changes(was: World, now: World): string[] {
 
 /** Which of the two settings this is, if it is one of them. */
 export const settingOf = (id: string, { limits, pull }: Pick<World, 'limits' | 'pull'>): Kind | null => (pull ? null : isFree(limits) ? 'free' : alike(limits, likeAnAnimal(id)) ? 'animal' : null);
-export const SETTING_NAMES: Readonly<Record<Kind, string>> = { free: 'As built', animal: 'Like an animal', lame: 'Lame halfway', food: 'It has to eat' };
+export const SETTING_NAMES: Readonly<Record<Kind, string>> = { free: 'As built', animal: 'Like an animal', lame: 'Lame halfway', food: 'It has to eat', course: 'Hurdles and bars' };
 /** The whole of it in one line, for the drawer when it is closed. */
-export function inShort(id: string, world: Pick<World, 'limits' | 'pull'>, eats: boolean): string {
+export function inShort(id: string, world: Pick<World, 'limits' | 'pull'>, task: Task): string {
   const setting = settingOf(id, world), { energy, weight, fragility, shoves, air, joints, grip } = world.limits;
-  if (setting === 'free' && !eats) return SETTING_NAMES.free;
-  const parts = [eats ? 'it has to eat' : energy === null ? 'endless energy' : `energy ${energy} a second`, weight === FREE.weight ? 'weight as built' : `${heavier(weight)}× as heavy`, fragility ? 'a fall ends its run' : 'unbreakable', ...(shoves ? ['shoves'] : []), ...(air === FREE.air ? [] : [airWords(air).toLowerCase()]), ...(joints ? ['joints that rub'] : []), ...(grip === 1 ? [] : [`${100 * grip}% of the grip`]), ...(world.pull ? ['not all muscles whole'] : [])];
+  if (setting === 'free' && task === 'walk') return SETTING_NAMES.free;
+  const parts = [...(task === 'course' ? ['hurdles and bars'] : []), task === 'food' ? 'it has to eat' : energy === null ? 'endless energy' : `energy ${energy} a second`, weight === FREE.weight ? 'weight as built' : `${heavier(weight)}× as heavy`, fragility ? 'a fall ends its run' : 'unbreakable', ...(shoves ? ['shoves'] : []), ...(air === FREE.air ? [] : [airWords(air).toLowerCase()]), ...(joints ? ['joints that rub'] : []), ...(grip === 1 ? [] : [`${100 * grip}% of the grip`]), ...(world.pull ? ['not all muscles whole'] : [])];
   return `${setting ? SETTING_NAMES[setting] : 'Your own'}: ${parts.join(', ')}`;
 }

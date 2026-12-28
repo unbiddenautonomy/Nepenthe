@@ -15,6 +15,8 @@ export interface Racer {
   rules?: Rules; allowed?: readonly Problem[];
   /** Whether its brain has the two senses of a creature that eats. In a race its food lies ahead, out of its reach. */
   eats?: boolean;
+  /** Whether it has the three that see what stands in its way. In a race nothing does. */
+  sees?: boolean;
 }
 export interface Lane { frame: Frame; state: Float32Array }
 export const isOver = ({ frame, state }: Lane): boolean => state[marksAt(frame) + MARK.over]! > 0;
@@ -23,7 +25,7 @@ export class Race {
   readonly lanes: Lane[]; readonly steps: number; at = 0; #ended: number | null = null; #run: { run: Runner; brain: Float32Array }[];
   constructor(racers: readonly Racer[], ground: Ground, steps = RACE_STEPS) {
     this.steps = steps;
-    this.lanes = racers.map(({ body, allowed, eats }) => { const frame = frameOf(body, allowed, eats), state = new Float32Array(stateSize(frame, 1)); rest(frame, state, 0); return { frame, state }; });
+    this.lanes = racers.map(({ body, allowed, eats, sees }) => { const frame = frameOf(body, allowed, eats, sees), state = new Float32Array(stateSize(frame, 1)); rest(frame, state, 0); return { frame, state }; });
     this.#run = racers.map(({ kind, brain, rules }, i) => ({ brain, run: runnerFor(this.lanes[i]!.frame, ground, kind, {}, rules) }));
   }
   /** Once both runs have ended, the bodies still have a moment to drop. */

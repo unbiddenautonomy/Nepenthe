@@ -80,7 +80,7 @@ export class GaitPanel {
     if (!at) return;
     const [generation, walked] = at, { gait } = walked; this.at = { generation, gait };
     if (gait !== this.#shown) {
-      this.#shown = gait; this.#title.textContent = `The Gait of generation ${generation}`; this.#says.textContent = this.#frame!.eats ? `With its food ahead, ${start(sentenceOf(gait, walked.world.limits))}` : sentenceOf(gait, walked.world.limits);
+      this.#shown = gait; this.#title.textContent = `The Gait of generation ${generation}`; this.#says.textContent = this.#frame!.eats || this.#frame!.sees ? `${this.#frame!.eats ? 'With its food ahead' : 'With nothing in its way'}, ${start(sentenceOf(gait, walked.world.limits))}` : sentenceOf(gait, walked.world.limits);
       [figures(gait.froude), gait.cost === null ? '–' : figures(gait.cost), figures(gait.jolt)].forEach((v, i) => { this.#facts[i]!.textContent = v; });
       this.#facts[3]!.textContent = `${figures(pushOf(this.#frame!, walked.world))}×`; this.#facts[4]!.textContent = '–'; this.#shake(walked); this.#rows(gait.falls.map((f) => f.subarray(Math.max(0, gait.steps - seen), Math.max(seen, gait.steps))));
     }

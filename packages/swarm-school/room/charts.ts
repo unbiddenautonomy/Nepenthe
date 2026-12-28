@@ -4,7 +4,9 @@ import { SPEC } from '../core/spec.ts';
 import type { Generation } from '../core/run.ts';
 import type { Laid } from '../core/world.ts';
 import { FOOD } from '../core/food.ts';
+import { HURDLES } from '../core/hurdles.ts';
 import { SIZE } from './look.ts';
+import { WORDS, type Task } from './task.ts';
 import { changes } from './words.ts';
 
 /** How wide a letter on a graph is, in pixels, and a little more. */
@@ -60,14 +62,14 @@ export interface Graph {
   top: number; line: number; name: readonly string[]; /** The value at the foot, if that is not 0. */ foot?: number;
   /** The last generation there is room for, and the one on screen, or 0. */
   last: number; shown: number;
-  worlds: readonly Laid[]; /** The generation in which practice ends, if there is any. */ life?: number;
+  worlds: readonly Laid[]; /** The generation in which something begins that all lessons of its kind have, and what it is. */ turn?: { from: number; words: string } | undefined;
 }
-export function drawGraph(svg: SVGSVGElement, { lines, top, line, name, last, shown, worlds, foot = 0, life }: Graph): void {
+export function drawGraph(svg: SVGSVGElement, { lines, top, line, name, last, shown, worlds, foot = 0, turn }: Graph): void {
   const { clientWidth: width, clientHeight: height } = svg, floor = height - 2;
   if (!width) return;
   // Room at the left for what the dashed line means, and at the top for what changed, in two rows if it changed twice.
   const marks = worlds.flatMap((world, i) => { const all = i ? changes(worlds[i - 1]!, world) : []; return i && world.from <= last && all.length ? [{ from: world.from, words: all.length > 1 ? `${all[0]} +${all.length - 1}` : all[0]! }] : []; });
-  if (life && life <= last) { marks.push({ from: life, words: 'Life begins' }); marks.sort((a, b) => a.from - b.from); }
+  if (turn && turn.from <= last) { marks.push(turn); marks.sort((a, b) => a.from - b.from); }
   const left = 42, head = marks.length > 1 ? 30 : 18, x = (g: number) => ((g - 1) / (last - 1)) * (width - left - 4) + left, y = (value: number) => floor - Math.max(0, Math.min(1.02, (value - foot) / (top - foot))) * (floor - head);
   svg.replaceChildren(); svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   make('line', svg, { x1: left - 4, x2: width, y1: floor, y2: floor, stroke: 'var(--line)' });
@@ -87,15 +89,22 @@ export function drawGraph(svg: SVGSVGElement, { lines, top, line, name, last, sh
 export const roomFor = (generations: number): number => Math.max(10, generations);
 
 const places = (n: number) => (Math.abs(n) < 0.05 ? '0.0' : n.toFixed(1)), after = (n: number) => `after ${n} generation${n === 1 ? '' : 's'}`;
-/** A share of the food, in whole hundredths. */
+/** A share, in whole hundredths. */
 export const percent = (share: number): string => `${Math.round(100 * share)}%`;
 /** "stays up on 61 of 64 new starts and goes 34.2 body lengths" */
-export const examWords = ({ upright, lengths, ate }: Exam): string => ate ? `takes ${percent(ate.behind)} of the food behind it and ${percent(ate.ahead)} of the food ahead` : `stays up on ${upright} of ${EXAM.starts} new starts and goes ${places(lengths)} body lengths`;
+export const examWords = ({ upright, lengths, ate, past }: Exam): string => ate ? `takes ${percent(ate.behind)} of the food behind it and ${percent(ate.ahead)} of the food ahead` : past ? `climbs ${percent(past.climbs)} of its height and ducks to ${percent(past.ducks)}` : `stays up on ${upright} of ${EXAM.starts} new starts and goes ${places(lengths)} body lengths`;
+/** The line of the exam, the grey one beside it if there is one, and how its last value reads. Then the frame that they stand in, and where something begins. */
+interface Marked { of: (exam: Exam) => number; beside?: (exam: Exam) => number; says: (exam: Exam) => string; frame: Pick<Graph, 'top' | 'line' | 'name'> | null; turn?: Graph['turn'] }
+const { share } = FOOD.exam, MARKED: Readonly<Record<Task, Marked>> = {
+  walk: { of: (e) => e.lengths, says: (e) => places(e.lengths), frame: null },
+  food: { of: (e) => 100 * e.ate!.behind, beside: (e) => 100 * e.ate!.ahead, says: (e) => percent(e.ate!.behind), frame: { top: 100, line: 100 * share, name: [percent(share), 'each'] }, turn: { from: FOOD.practice.generations + 1, words: 'Life begins' } },
+  course: { of: (e) => 100 * e.past!.climbs, beside: (e) => 100 * e.past!.ducks, says: (e) => percent(e.past!.climbs), frame: { top: 140, line: 100, name: ['100%'] }, turn: { from: HURDLES.lesson.walks + 1, words: 'The course begins' } },
+};
 /** `before` is the lesson before this one, which stays as a pale line. The exam decides, and what the test says stands beside it. */
-export function drawCurves(at: { exam: SVGSVGElement; examNow: HTMLElement; test: SVGSVGElement; says: HTMLElement }, curve: readonly Generation[], worlds: readonly Laid[], shown: number, before: readonly Generation[], eats: boolean): void {
-  const line = (of: (g: Generation) => number, from = curve) => from.map((g) => [g.generation, of(g)] as const), marked = (from: readonly Generation[], of = (exam: Exam) => (eats ? 100 * exam.ate!.behind : exam.lengths)) => line((g) => of(g.exam!), from.filter((g) => g.exam)), last = roomFor(Math.max(curve.length, before.length)), both = [...curve, ...before], life = eats ? FOOD.practice.generations + 1 : 0, share = 100 * FOOD.exam.share;
-  drawGraph(at.exam, { lines: [...(before.length ? [{ at: marked(before), old: true }] : []), ...(eats ? [{ at: marked(curve, (e) => 100 * e.ate!.ahead), soft: true }] : []), { at: marked(curve) }], ...(eats ? { top: 100, line: share, name: [`${share}%`, 'each'] } : { top: Math.max(EXAM.lengths * 1.2, ...both.map((g) => g.exam?.lengths ?? 0)), line: EXAM.lengths, name: [String(EXAM.lengths), 'good'] }), last, shown, worlds, life });
-  drawGraph(at.test, { lines: [...(before.length ? [{ at: line((g) => g.champion, before), old: true }] : []), { at: line((g) => g.median), soft: true }, { at: line((g) => g.champion) }], top: Math.max(SPEC.walk * 1.2, ...both.map((g) => g.champion)), ...(eats ? { foot: SIZE.worth.from / 2, line: 0, name: ['0'] } : { line: SPEC.walk, name: [String(SPEC.walk), 'walk'] }), last, shown, worlds, life });
-  const now = curve.at(-1), was = before.findLast((g) => g.exam), known = curve.findLast((g) => g.exam); at.examNow.textContent = !known ? '' : known.exam!.ate ? percent(known.exam!.ate.behind) : places(known.exam!.lengths);
-  at.says.textContent = now ? `${known ? `A${after(known.generation).slice(1)} the champion ${examWords(known.exam!)}${passes(known.exam!) ? (eats ? ', so it finds its food' : ', which makes it a good walker') : ''}. ` : ''}In the test of generation ${now.generation} it ${eats ? 'came to' : 'went'} ${places(now.champion)}, and the middle of the swarm ${places(now.median)}.${was ? ` The pale line is the champion of the lesson before, which came to ${was.exam!.ate ? percent(was.exam!.ate.behind) : places(was.exam!.lengths)} ${after(was.generation)}.` : ''}` : 'No generation has finished.';
+export function drawCurves(at: { exam: SVGSVGElement; examNow: HTMLElement; test: SVGSVGElement; says: HTMLElement }, curve: readonly Generation[], worlds: readonly Laid[], shown: number, before: readonly Generation[], task: Task): void {
+  const { of, beside, says, frame, turn } = MARKED[task], line = (of: (g: Generation) => number, from = curve) => from.map((g) => [g.generation, of(g)] as const), marked = (from: readonly Generation[], as = of) => line((g) => as(g.exam!), from.filter((g) => g.exam)), last = roomFor(Math.max(curve.length, before.length)), both = [...curve, ...before], pays = task === 'food';
+  drawGraph(at.exam, { lines: [...(before.length ? [{ at: marked(before), old: true }] : []), ...(beside ? [{ at: marked(curve, beside), soft: true }] : []), { at: marked(curve) }], ...(frame ?? { top: Math.max(EXAM.lengths * 1.2, ...both.map((g) => g.exam?.lengths ?? 0)), line: EXAM.lengths, name: [String(EXAM.lengths), 'good'] }), last, shown, worlds, turn });
+  drawGraph(at.test, { lines: [...(before.length ? [{ at: line((g) => g.champion, before), old: true }] : []), { at: line((g) => g.median), soft: true }, { at: line((g) => g.champion) }], top: Math.max(SPEC.walk * 1.2, ...both.map((g) => g.champion)), ...(pays ? { foot: SIZE.worth.from / 2, line: 0, name: ['0'] } : { line: SPEC.walk, name: [String(SPEC.walk), 'walk'] }), last, shown, worlds, turn });
+  const now = curve.at(-1), was = before.findLast((g) => g.exam), known = curve.findLast((g) => g.exam); at.examNow.textContent = known ? says(known.exam!) : '';
+  at.says.textContent = now ? `${known ? `A${after(known.generation).slice(1)} the champion ${examWords(known.exam!)}${passes(known.exam!) ? `, so it ${WORDS[task].does}` : ''}. ` : ''}In the test of generation ${now.generation} it ${pays ? 'came to' : 'went'} ${places(now.champion)}, and the middle of the swarm ${places(now.median)}.${was ? ` The pale line is the champion of the lesson before, which came to ${says(was.exam!)} ${after(was.generation)}.` : ''}` : 'No generation has finished.';
 }

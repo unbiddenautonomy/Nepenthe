@@ -6,7 +6,7 @@ import { LAME, type Kind } from '../zoo/lesson.ts';
 import { TOUCH } from './look.ts';
 import { html, svg } from './make.ts';
 import { awayFrom } from './solo.ts';
-import { canEat, eaterWords } from './food.ts';
+import { canDo, triedWords, type Task } from './task.ts';
 import { inShort, list, SETTING_NAMES, STOP_WORDS } from './words.ts';
 
 export type Lives = Pick<World, 'limits' | 'pull'>;
@@ -15,11 +15,11 @@ export interface Asks {
   change(next: Lives): void;
   /** One of the settings was pressed. */
   start(kind: Kind): void;
-  /** Its creatures have to eat from here on, or need not any more. */
-  feed(on: boolean): void;
+  /** From here on its creatures learn something else than to walk, or only that again. */
+  teach(task: Task): void;
 }
 /** What the panel shows. In a recorded lesson nothing can be changed, so only the choice of a lesson is left. */
-export interface Shown extends Lives { body: Body; frame: Frame; eats: boolean; recorded: boolean; kinds: readonly Kind[]; kind: Kind | null }
+export interface Shown extends Lives { body: Body; frame: Frame; task: Task; recorded: boolean; kinds: readonly Kind[]; kind: Kind | null }
 
 const BARS = [['energy', 'Energy'], ['weight', 'Size'], ['fragility', 'Fragility'], ['air', 'Air'], ['joints', 'Joints'], ['grip', 'Grip']] as const;
 type Bar = (typeof BARS)[number][0];
@@ -29,7 +29,7 @@ const $ = <T extends Element = HTMLElement>(id: string) => document.getElementBy
 
 export class WorldPanel {
   #asks: Asks; #shown: Shown | null = null; #key = ''; #drawn: Body | null = null; #bars = new Map<Bar, { input: HTMLInputElement; value: HTMLElement; says: HTMLElement }>(); #muscles: SVGGElement[] = [];
-  #shoves = $<HTMLInputElement>('shoves'); #food = $<HTMLInputElement>('food'); #settings = $('settings'); #picture = $<SVGSVGElement>('muscles');
+  #shoves = $<HTMLInputElement>('shoves'); #tasks = (['food', 'course'] as const).map((task) => ({ task, input: $<HTMLInputElement>(`${task}-on`), says: $(`${task}-tried`) })); #settings = $('settings'); #picture = $<SVGSVGElement>('muscles');
 
   constructor(asks: Asks) {
     this.#asks = asks;
@@ -41,7 +41,7 @@ export class WorldPanel {
     }
     this.#shoves.addEventListener('change', () => this.#set({ shoves: this.#shoves.checked }));
     this.#settings.addEventListener('change', (e) => this.#asks.start((e.target as HTMLInputElement).value as Kind));
-    this.#food.addEventListener('change', () => this.#asks.feed(this.#food.checked));
+    for (const { task, input } of this.#tasks) input.addEventListener('change', () => this.#asks.teach(input.checked ? task : 'walk'));
     $('whole').addEventListener('click', () => { this.#pull(() => 0); this.#muscles[0]?.focus(); });
     const of = (e: Event) => this.#muscles.indexOf((e.target as Element).closest('g')!);
     this.#picture.addEventListener('click', (e) => this.#tap(this.#near(e)));
@@ -55,12 +55,13 @@ export class WorldPanel {
   }
 
   show(now: Shown): void {
-    const { body, frame, eats, limits, pull, recorded, kinds, kind } = now, key = JSON.stringify([body.id, eats, limits, pull && [...pull], recorded, kinds, kind]); this.#shown = now;
+    const { body, frame, task, limits, pull, recorded, kinds, kind } = now, key = JSON.stringify([body.id, task, limits, pull && [...pull], recorded, kinds, kind]); this.#shown = now;
     if (key === this.#key && body === this.#drawn) return;
-    this.#key = key; $('world-now').textContent = inShort(body.id, now, eats); $('alive').hidden = $('feeding').hidden = recorded; this.#food.checked = eats; this.#food.disabled = !canEat(body.id); $('food-says').textContent = eaterWords(body.name.toLowerCase(), body.id);
-    this.#bars.get('energy')!.input.parentElement!.hidden = eats;
+    this.#key = key; $('world-now').textContent = inShort(body.id, now, task); $('alive').hidden = $('tasks').hidden = recorded;
+    for (const { task: one, input, says } of this.#tasks) { input.checked = one === task; input.disabled = !canDo(one, body.id); says.textContent = triedWords(one, body.name.toLowerCase(), body.id); }
+    this.#bars.get('energy')!.input.parentElement!.hidden = task === 'food';
     $('settings-legend').textContent = recorded ? 'Each of these is a recorded lesson' : 'Each of these starts a new lesson';
-    const own = SETTLED[body.id]; $('measured').textContent = kind === 'lame' ? `From generation ${LAME.from} the muscles of one hind foot hang slack, and the swarm has to learn to walk without them.` : own && !eats ? `Living like an animal, ${own.good} of ${own.of} swarms of this creature ended with a good walker.` : '';
+    const own = SETTLED[body.id]; $('measured').textContent = kind === 'lame' ? `From generation ${LAME.from} the muscles of one hind foot hang slack, and the swarm has to learn to walk without them.` : own && task === 'walk' ? `Living like an animal, ${own.good} of ${own.of} swarms of this creature ended with a good walker.` : '';
     if (!kind && !recorded) void import('../core/wobble.ts').then(({ wobble }) => { if (key === this.#key && !wobble(body, limits).ok) $('measured').textContent = 'In this world its body shakes itself apart. Thicker air helps, and so do fewer springs at one point.'; });
     this.#settings.querySelectorAll('label').forEach((l) => l.remove());
     this.#settings.append(...kinds.map((k) => html('label', {}, html('input', { type: 'radio', name: 'setting', value: k, checked: k === kind }), SETTING_NAMES[k])));

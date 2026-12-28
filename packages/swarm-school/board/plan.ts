@@ -27,8 +27,8 @@ export interface Group {
   untilPassed: boolean;
   /** Also scores the champion on every other floor and with an 8-bit brain, and lets it learn on. */
   floors: boolean;
-  /** What the creatures live under, and whether they have to eat. */
-  limits: Limits; eats?: boolean;
+  /** What the creatures live under, whether they have to eat, and whether they learn on a course. */
+  limits: Limits; eats?: boolean; sees?: boolean;
 }
 /** Every creature lives like an animal, at its own weight. The weight is a part of the name, so that a run at another one is not taken for it. */
 export const groupId = (body: string, method: Method = MAIN, brain: BrainKind = 'network', n: number = BOARD.n): string => [body, likeAnAnimal(body).weight, method, brain, n].join('_');

@@ -5,15 +5,16 @@
 import ledger from '../board/ledger.json';
 import { frameOf, type Body } from '../core/body.ts';
 import { sensesOf, weightsIn } from '../core/brain.ts';
-import { EXAM_IS, FOOD_EXAM_IS } from '../core/exam.ts';
 import { stepsIn } from '../core/engine.ts';
 import { FOOD } from '../core/food.ts';
+import { HURDLES } from '../core/hurdles.ts';
 import { METRONOME, SPEC } from '../core/spec.ts';
 import type { Lesson } from '../gpu/scheduler.ts';
 import { html } from './make.ts';
 import type { Recording } from './recording.ts';
+import { sensesFor, WORDS, type Task } from './task.ts';
 
-export interface Scene { body: Body; /** Whether it has to eat. */ eats: boolean; lesson: Lesson | Recording | null; engine: 'GPU' | 'processor'; rate: number }
+export interface Scene { body: Body; /** What it learns to do. */ task: Task; lesson: Lesson | Recording | null; engine: 'GPU' | 'processor'; rate: number }
 /** `open` fills the panel. What it returns is called a few times a second while the panel is open. */
 export interface Panel { id: string; title: string; open(into: HTMLElement, scene: () => Scene): () => void }
 
@@ -32,17 +33,17 @@ const PRIOR: readonly (readonly [string, string, string])[] = [
 ];
 
 const card: Panel = { id: 'card', title: 'The Card', open(into, scene) {
-  let shown: Body | null = null, ate = false; const { practice, lesson: life, hunger } = FOOD, seconds = (steps: number) => steps * dt;
+  let shown: Body | null = null, was: Task = 'walk'; const { practice, lesson: life, hunger } = FOOD, { lesson: course } = HURDLES, seconds = (steps: number) => steps * dt;
   const paint = () => {
-    const { body, eats } = scene();
-    if (body === shown && eats === ate) return;
-    shown = body; ate = eats; const frame = frameOf(body, [], eats);
+    const { body, task } = scene(), { eats, sees } = sensesFor(task);
+    if (body === shown && task === was) return;
+    shown = body; was = task; const frame = frameOf(body, [], eats, sees);
     into.replaceChildren(
       facts(
-        [`The ${body.name.toLowerCase()}'s brain`, `A small network of ${count(weightsIn('network', frame))} weights. It takes in ${frame.inputs}: ${METRONOME} from a metronome, ${eats ? '' : 'and '}the place and speed of each of its ${frame.points} points${eats ? ', how full it is and where its food lies' : ''}. It keeps a mean and a spread for each ${eats ? 'number about its points' : 'of those'}, ${count((sensesOf(frame) - frame.own) * 2)} numbers in all, so that a fast foot and a slow back count alike. They pass through ${SPEC.brain.hidden} cells, and ${frame.muscles} numbers come out, one for each muscle.`],
+        [`The ${body.name.toLowerCase()}'s brain`, `A small network of ${count(weightsIn('network', frame))} weights. It takes in ${frame.inputs}: ${METRONOME} from a metronome, ${task === 'walk' ? 'and ' : ''}the place and speed of each of its ${frame.points} points${eats ? ', how full it is and where its food lies' : sees ? ', and how near the next hurdle or bar is, how high the one and how low the other' : ''}. It keeps a mean and a spread for each ${task === 'walk' ? 'of those' : 'number about its points'}, ${count((sensesOf(frame) - frame.own) * 2)} numbers in all, so that a fast foot and a slow back count alike. They pass through ${SPEC.brain.hidden} cells, and ${frame.muscles} numbers come out, one for each muscle.`],
         ['Data', 'None. It learns from its own falls, here, after you press Play.'],
-        ['How it learns', `Each generation makes a swarm of slightly different copies of one brain. ${eats ? `For ${practice.generations} generations they practise for ${seconds(practice.steps)} seconds each, with a full store and food at once, and the brain moves toward the copies that came nearer to their food. Then each copy lives for ${seconds(life.steps)} seconds on what it finds. What counts is how far ahead it gets, less up to ${hunger} body lengths a second for an empty store. Nobody tells it to go to the food.` : `Every copy walks for ${seconds(episode)} seconds, and the brain moves toward the copies that got further. Nobody tells it how to walk.`}`],
-        ['How it is judged', eats ? FOOD_EXAM_IS : EXAM_IS],
+        ['How it learns', `Each generation makes a swarm of slightly different copies of one brain. ${eats ? `For ${practice.generations} generations they practise for ${seconds(practice.steps)} seconds each, with a full store and food at once, and the brain moves toward the copies that came nearer to their food. Then each copy lives for ${seconds(life.steps)} seconds on what it finds. What counts is how far ahead it gets, less up to ${hunger} body lengths a second for an empty store. Nobody tells it to go to the food.` : sees ? `For ${course.walks} generations every copy walks on the flat for ${seconds(course.steps)} seconds. Then hurdles and bars stand in its way, on a new course in every generation, and they grow harder as the champion gets past them. All that counts is how far each copy gets.` : `Every copy walks for ${seconds(episode)} seconds, and the brain moves toward the copies that got further. Nobody tells it how to walk.`}`],
+        ['How it is judged', WORDS[task].is],
         ['Not for', 'Any claim about real robots. A flat world of points and springs leaves out nearly everything that makes real walking hard.'],
         ['Licence', 'The code is not under an open licence. The typefaces, Inter and JetBrains Mono, are under the SIL Open Font License.']),
       html('h3', {}, 'What it is built on'),
@@ -72,6 +73,7 @@ const book: Panel = { id: 'ledger', title: 'The Ledger', open(into) {
     ['Recording the Board', `${count(ledger.runs)} runs, which took ${count(ledger.core_hours)} hours of one processor core on GitHub's machines.`],
     ['Settling the bars', `${count(ledger.bars.runs)} more runs, and ${count(ledger.bars.core_hours)} hours.`],
     ['Creatures that eat', `${count(ledger.food.runs)} more runs, and ${count(ledger.food.core_hours)} hours.`],
+    ['Hurdles and bars', `${count(ledger.course.runs)} more runs, and ${count(ledger.course.core_hours)} hours.`],
     ['Tests and builds', `${count(ledger.github_minutes)} minutes of the same machines.`],
     ['Days of work', count(ledger.days)],
     ['Money spent', `$${ledger.dollars}`]), html('p', { class: 'soft' }, `Counted by a tool on ${day}, from the records, the machines' own log and the history of the code.`));

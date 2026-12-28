@@ -28,8 +28,9 @@
 <div id="wall" aria-hidden="true"></div>
 <canvas id="plain" role="img" aria-label="The champion on its floor"></canvas>
 <div id="tape" aria-hidden="true"></div>
+<div id="heights" aria-hidden="true" hidden></div>
 </div>
-<div id="swarm"><div id="marks" aria-hidden="true"></div><canvas id="gpu" hidden></canvas><canvas id="crowd" role="img" aria-label="The swarm in its test"></canvas></div><i class="fold" aria-hidden="true"></i></div>
+<div id="swarm"><div id="marks" aria-hidden="true"></div><div id="things" aria-hidden="true"></div><canvas id="gpu" hidden></canvas><canvas id="crowd" role="img" aria-label="The swarm in its test"></canvas></div><i class="fold" aria-hidden="true"></i></div>
 <dialog id="editor" aria-labelledby="editor-title">
 <div class="row"><h2 id="editor-title">Draw a creature</h2><button id="editor-close" type="button" class="btn">Close</button></div>
 <svg id="grid" tabindex="0" role="application" aria-label="Drawing grid of 16 by 16 squares" aria-describedby="editor-keys"></svg>
@@ -59,6 +60,12 @@
 <p id="larder-says"></p>
 <p class="soft">It goes backwards to food behind it, because a creature seen from the side cannot turn round. It takes whatever it can reach, full or hungry: it has not learned yet to leave food when it needs none.</p>
 </section>
+<section id="course" class="plate" aria-labelledby="course-title" hidden>
+<h2 id="course-title">Its course</h2>
+<dl id="stands"></dl>
+<p id="course-says"></p>
+<p class="soft">It climbs and does not leap. At a hurdle it puts its front feet over and pushes its hind feet off the edge, and under a bar its body folds.</p>
+</section>
 <section id="solo" class="plate" aria-labelledby="solo-title" hidden>
 <div class="row"><h2 id="solo-title">One creature</h2><button id="shove" type="button" class="btn">Shove it</button><button id="another" type="button" class="btn">The next best</button></div>
 <p id="solo-says"></p>
@@ -68,7 +75,10 @@
 <details id="world" class="plate">
 <summary><h2>Its world</h2><span id="world-now" class="soft"></span></summary>
 <fieldset id="settings"><legend id="settings-legend"></legend></fieldset>
-<label id="feeding" class="tick"><input id="food" type="checkbox"> <span><b>Food.</b> It has to eat. It senses how full it is and where food lies, and hunger counts against it. This starts a new lesson, first in practice and then in life. <span id="food-says"></span></span></label>
+<div id="tasks">
+<label class="tick"><input id="food-on" type="checkbox"> <span><b>Food.</b> It has to eat. It senses how full it is and where food lies, and hunger counts against it. This starts a new lesson, first in practice and then in life. <span id="food-tried"></span></span></label>
+<label class="tick"><input id="course-on" type="checkbox"> <span><b>Hurdles and bars.</b> It walks first. Then hurdles stand in its way and low bars hang over it, and each kind grows harder only while it gets past. This starts a new lesson too. <span id="course-tried"></span></span></label>
+</div>
 <p id="measured" class="soft"></p>
 <div id="alive">
 <div id="bars"></div>

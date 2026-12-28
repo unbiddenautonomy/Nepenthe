@@ -35,7 +35,7 @@ export const finds = ([ahead, behind]: Ate): boolean => passes({ upright: 0, len
 export const ateIn = ({ ate }: Exam): Ate => [ate!.ahead, ate!.behind];
 export const endOf = ({ ahead, behind }: Pick<FoodRecord, 'ahead' | 'behind'>): Ate => [ahead.at(-1)!, behind.at(-1)!];
 
-/** Whether a creature may be made to eat, as `zoo/eaters.json` keeps it. */
+/** How many of a creature's swarms learned something, and whether that is enough for it to be asked. `zoo/eaters.json` keeps who may be made to eat. */
 export interface Eater { good: number; of: number; suits: boolean }
 export function settleEater(records: readonly FoodRecord[], body: string): Eater {
   const good = records.filter((r) => r.group === foodGroup(body) && finds(endOf(r))).length;

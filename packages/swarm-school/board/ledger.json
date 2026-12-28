@@ -10,6 +10,10 @@
     "runs": 0,
     "core_hours": 0
   },
+  "course": {
+    "runs": 0,
+    "core_hours": 0
+  },
   "recording_minutes": 1745,
   "github_minutes": 657,
   "gpu_hours": 0,

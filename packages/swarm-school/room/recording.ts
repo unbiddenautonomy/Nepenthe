@@ -27,11 +27,13 @@ export class Recording {
   #body: Body; #swarm: Swarm | null; #worlds: Laid[]; #shows: readonly number[]; #middles: Float32Array[]; #pace = new Pace(); #at = 0; #rested = 0; #busy = false;
 
   constructor(swarm: Swarm, stored: StoredLesson, body: Body, ground: Ground) {
-    this.#swarm = swarm; this.stored = stored; this.#body = body; this.#worlds = laid(stored.worlds ?? [{ from: 1, limits: FREE }], ground); this.#shows = stored.shows ?? LESSON.shows; this.#middles = stored.middles.map(floatsFromText); this.brains = new Map(this.#shows.map((g, i) => [g, this.#middles[i]!]));
-    this.curve = stored.champion.map((champion, i) => ({ generation: i + 1, champion, median: stored.median[i]!, best: stored.best[i]!, walking: stored.walking[i]!, exam: { upright: stored.upright[i]!, lengths: stored.lengths[i]!, ...(stored.ahead ? { ate: { ahead: stored.ahead[i]!, behind: stored.behind![i]! } } : {}) } }));
+    this.#swarm = swarm; this.stored = stored; this.#body = body; this.#worlds = laid(stored.worlds ?? [{ from: 1, limits: FREE }], ground, stored.levels); this.#shows = stored.shows ?? LESSON.shows; this.#middles = stored.middles.map(floatsFromText); this.brains = new Map(this.#shows.map((g, i) => [g, this.#middles[i]!]));
+    this.curve = stored.champion.map((champion, i) => ({ generation: i + 1, champion, median: stored.median[i]!, best: stored.best[i]!, walking: stored.walking[i]!, exam: { upright: stored.upright[i]!, lengths: stored.lengths[i]!, ...(stored.ahead ? { ate: { ahead: stored.ahead[i]!, behind: stored.behind![i]! } } : {}), ...(stored.climbs ? { past: { climbs: stored.climbs[i]!, ducks: stored.ducks![i]! } } : {}) } }));
   }
   /** Whether its creatures have to eat. */
   get eats(): boolean { return this.stored.ahead !== undefined; }
+  /** Whether they learned on a course of hurdles and bars. */
+  get sees(): boolean { return this.stored.climbs !== undefined; }
   /** The last generation of the run. */
   get generation(): number { return this.curve.length; }
   /** Whether it has come to its last generation. */
@@ -43,7 +45,7 @@ export class Recording {
   /** The run's champion at its end, as nearly as the lesson holds it. */
   champion(): Promise<{ generation: number; brain: Float32Array }> { return Promise.resolve({ generation: this.#shows.at(-1)! - 1, brain: this.#middles.at(-1)! }); }
 
-  async start(): Promise<void> { await this.#swarm?.setup({ ...setupOf(this.#body, this.stored.seed), ...this.#worlds[0]!, eats: this.eats }); this.#begin(0); this.play(); }
+  async start(): Promise<void> { await this.#swarm?.setup({ ...setupOf(this.#body, this.stored.seed), ...this.#worlds[0]!, eats: this.eats, sees: this.sees }); this.#begin(0); this.play(); }
   play(): void { this.playing = true; this.#pace.rest(); }
   pause(): void { this.playing = false; }
   hide(hidden: boolean): void { this.hidden = hidden; this.#pace.rest(); }

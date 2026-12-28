@@ -5,19 +5,23 @@
  */
 import { frameOf } from '../core/body.ts';
 import { CpuEngine } from './engine.ts';
-import { examiner } from './examiner.ts';
-import type { Asked, Told } from './remote.ts';
+import { crosser, examiner } from './examiner.ts';
+import type { Asked, Judged, Told } from './remote.ts';
 
 const tell = (told: Told) => postMessage(told);
 async function fetchLanes(): Promise<WebAssembly.Module | null> { try { return await WebAssembly.compile(await (await fetch(new URL('./lanes.wasm', import.meta.url))).arrayBuffer()); } catch { return null; } }
 
-let swarms: readonly [CpuEngine, CpuEngine], lanes: WebAssembly.Module | null, exam: { key: string; hold: ReturnType<typeof examiner> } | null = null;
+let swarms: readonly [CpuEngine, CpuEngine], lanes: WebAssembly.Module | null, judge: { key: string; exam: ReturnType<typeof examiner>; tries: ReturnType<typeof crosser>['tries'] | null } | null = null;
+/** The one judge for these brains, made anew only for others. */
+function judgeOf(of: Judged) {
+  const key = JSON.stringify(of); if (judge?.key === key) return judge;
+  const frame = frameOf(of.body, [], of.eats ?? false, of.sees ?? false), course = of.sees ? crosser(frame, of.kind, lanes) : null;
+  return (judge = { key, exam: course?.exam ?? examiner(frame, of.kind, lanes), tries: course?.tries ?? null });
+}
 function answer(data: Asked): void {
   const { id } = data, from = performance.now();
-  if (data.go === 'examine') {
-    const key = JSON.stringify([data.body, data.kind, data.eats]); if (exam?.key !== key) exam = { key, hold: examiner(frameOf(data.body, [], data.eats), data.kind, lanes) };
-    tell({ id, exam: exam.hold(data.brain, data.world, data.blind) }); return;
-  }
+  if (data.go === 'examine') { tell({ id, exam: judgeOf(data.of).exam(data.brain, data.world, data.blind) }); return; }
+  if (data.go === 'try') { tell({ id, tries: judgeOf(data.of).tries!(data.brain, data.world, data.seed, data.generation) }); return; }
   const swarm = swarms[data.swarm];
   switch (data.go) {
     case 'setup': void swarm.setup(data.setup).then(() => tell({ id })); break;

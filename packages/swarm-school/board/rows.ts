@@ -1,11 +1,13 @@
 /** What the Board asks, says and shows, row by row. Every number and every verdict is worked out from the results, and nothing here touches the page. */
 import type { BrainKind } from '../core/brain.ts';
 import { MAIN, type Method } from '../core/engine.ts';
-import { EXAM, EXAM_IS, FOOD_EXAM_IS, passes, type Exam } from '../core/exam.ts';
+import { COURSE_EXAM_IS, EXAM, EXAM_IS, FOOD_EXAM_IS, passes, type Exam } from '../core/exam.ts';
 import { FOOD } from '../core/food.ts';
+import { HURDLES } from '../core/hurdles.ts';
 import type { Floor } from '../core/ground.ts';
 import { SPEC } from '../core/spec.ts';
 import { floorName } from '../zoo/lesson.ts';
+import { crosses, type Past } from './course.ts';
 import { finds, type Ate } from './food.ts';
 import { BOARD } from './plan.ts';
 import type { Band, Middle, Results, Side, Two } from './results.ts';
@@ -16,7 +18,7 @@ export interface Strips { title: string; unit: string; places: number; log?: boo
 /** Bands over the generations. The first value belongs to generation `from`. The dashed line stands at the mark that a champion has to reach. */
 export interface Curve { title: string; from: number; mark: { at: number; says: string }; lines: { name: string; series: number; band: Band }[] }
 /** A run that the visitor's device can make: one line of the plan, of which a seed is still to be picked. */
-export interface Choice { name: string; body: string; method: Method; brain: BrainKind; n: number; generations: number; untilPassed: boolean; floor?: Floor; /** It has to eat. */ eats?: boolean }
+export interface Choice { name: string; body: string; method: Method; brain: BrainKind; n: number; generations: number; untilPassed: boolean; floor?: Floor; /** It has to eat, or it learns on a course. */ eats?: boolean; sees?: boolean }
 /** What such a run came to. */
 export interface Ran {
   engine: 'gpu' | 'cpu'; seed: number;
@@ -28,6 +30,8 @@ export interface Ran {
   last: Exam; eight: Exam; after: number[];
   /** For creatures that eat: the shares of the food ahead and behind that each champion took in its exam, and the last one with a blindfold on. */
   food?: { ahead: number[]; behind: number[]; blind: Ate };
+  /** For those on a course: how high each champion climbed and how low it ducked in its exam, and the last one with its eyes shut. */
+  course?: { climbs: number[]; ducks: number[]; shut: Past };
 }
 /** The visitor's run in the row's own terms: curves over the bands, a dot on some of the strips, and what came of it. */
 export interface Mine { curves: { name: string; values: readonly number[] }[]; dots: { line: number; value: number | null }[]; says: string }
@@ -66,6 +70,12 @@ const FLOORS: Record<string, string> = Object.fromEntries(BOARD.floors.map((f) =
 const usual = { method: MAIN, brain: 'network', n: BOARD.n, generations: BOARD.generations, untilPassed: false } as const, millions = (n: number, generations: number) => (n * generations * SPEC.world.episode) / 1e6;
 const GOOD = { at: EXAM.lengths, says: `in the exam, in body lengths. A good walker goes ${EXAM.lengths}` } as const;
 
+/** How much higher and lower something makes a creature climb and duck, in points of its height, for each that is sure. An interval that holds zero shows nothing. */
+export function adds([climbs, ducks]: readonly [Middle, Middle]): string {
+  const by = ({ mean, low, high }: Middle, [more, less]: readonly [string, string]) => { const ends = [Math.abs(low ?? 0), Math.abs(high ?? 0)]; return (low ?? 0) > 0 || (high ?? 0) < 0 ? `${num(Math.abs(mean!))} points ${mean! > 0 ? more : less} (${num(Math.min(...ends))} to ${num(Math.max(...ends))})` : ''; };
+  return list([by(climbs, ['higher over hurdles', 'less high over hurdles']), by(ducks, ['less low under bars', 'lower under bars'])].filter(Boolean));
+}
+
 export function rowsOf(results: Results): Row[] {
   const { creatures, seeds } = results, named = (id: string) => `the ${creatures.find((c) => c.id === id)!.name.toLowerCase()}`, all = seeds.length * creatures.length;
   const on = ({ engine }: Ran) => (engine === 'gpu' ? 'On this device\'s GPU' : 'On this device\'s processor'), marked = (e: Exam) => `${num(e.lengths)} body lengths and stayed up on ${e.upright} of ${EXAM.starts} starts${passes(e) ? ', so it is a good walker' : ''}`;
@@ -91,7 +101,7 @@ export function rowsOf(results: Results): Row[] {
   const quick = creatures.map(({ id }) => ({ id, ...results.learning[id]! })).sort((a, b) => at(a.generations) - at(b.generations)), never = quick.reduce((n, c) => n + c.reached.filter((g) => g === null).length, 0), own = results.rivals[MAIN]!;
   const sized = (creature: string) => (results.sizes[creature] ? creature : Object.keys(results.sizes)[0]!), swarms = Object.keys(results.sizes[sized('')]!).map(Number).sort((a, b) => a - b);
   const cheapest = Object.entries(results.sizes).map(([id, of]) => { const by = (k: 'steps' | 'generations') => swarms.toSorted((a, b) => at(of[a]![k]) - at(of[b]![k]))[0]!, cheap = by('steps'), fast = by('generations'); return `For ${named(id)}, a swarm of ${count(cheap)} needs the fewest creature-steps to make a good walker, ${num(at(of[cheap]!.steps))} million, and a swarm of ${count(fast)} the fewest generations, ${num(at(of[fast]!.generations), 0)}.`; });
-  const { floors, champion, shrink, food } = results, percent = (n: number) => `${num(n, 0)}%`, both = ([ahead, behind]: Ate) => `${percent(100 * ahead)} of the food ahead and ${percent(100 * behind)} of the food behind`, short = creatures.filter(({ id }) => food.each[id]!.good < seeds.length).map(({ id }) => `${named(id)} in ${food.each[id]!.good}`), hardest = Object.entries(floors.each).sort(([, a], [, b]) => at(a.before) - at(b.before)), kept = at(champion.median) / at(champion.champion), sure = Number(num(shrink.change.low ?? 0, 2).replace('−', '-')) > 0 || Number(num(shrink.change.high ?? 0, 2).replace('−', '-')) < 0;
+  const { floors, champion, shrink, food, course } = results, gained = adds(course.gain), seen = adds(course.eyes), percent = (n: number) => `${num(n, 0)}%`, both = ([ahead, behind]: Ate) => `${percent(100 * ahead)} of the food ahead and ${percent(100 * behind)} of the food behind`, short = creatures.filter(({ id }) => food.each[id]!.good < seeds.length).map(({ id }) => `${named(id)} in ${food.each[id]!.good}`), hardest = Object.entries(floors.each).sort(([, a], [, b]) => at(a.before) - at(b.before)), kept = at(champion.median) / at(champion.champion), sure = Number(num(shrink.change.low ?? 0, 2).replace('−', '-')) > 0 || Number(num(shrink.change.high ?? 0, 2).replace('−', '-')) < 0;
   return [
     {
       id: 'learning', question: 'How soon does it walk well?',
@@ -127,6 +137,15 @@ export function rowsOf(results: Results): Row[] {
       curve: (creature) => ({ title: `${start(named(creature))}'s champion, generation by generation`, from: 1, mark: { at: 100 * FOOD.exam.share, says: `in the exam, in % of the food that it took. It practises until generation ${food.practice}, and ${percent(100 * FOOD.exam.share)} of both is enough` }, lines: ['Food ahead', 'Food behind'].map((name, i) => ({ name, series: i, band: food.each[creature]!.bands[i]! })) }),
       choices: (body) => [{ ...usual, name: start(named(body)), body, generations: food.generations, eats: true }],
       mine: (ran, { body }) => { const { ahead, behind, blind } = ran.food!, end: Ate = [ahead.at(-1)!, behind.at(-1)!], here = (n: number) => Number((100 * n).toFixed(1)); return { curves: [{ name: 'Ahead, here', values: ahead.map(here) }, { name: 'Behind, here', values: behind.map(here) }], dots: [...end, ...blind].map((n, line) => ({ line, value: here(n) })), says: `${on(ran)}, the champion took ${both(end)}${finds(end) ? ', so it finds its food' : ''}. With a blindfold on, it took ${both(blind)}.${beside(here(end[1]), seedsAt(ran, food.each[body]!.lines[1].values), ran, 'took %% of the food behind', 1)}` }; },
+    },
+    {
+      id: 'course', question: 'What can it climb over and duck under?',
+      says: `After ${course.generations} generations, the last ${course.generations - course.walks} of them on a course, ${list(creatures.map(({ id }) => { const [climbs, ducks] = course.each[id]!.lines; return `${named(id)} climbs ${percent(at(climbs.middle))} of its height and ducks to ${percent(at(ducks.middle))}`; }))}. ${gained ? `That is ${gained} than the same swarms come to after as many generations with nothing in their way.` : 'The same swarms do as well after as many generations with nothing in their way, so the course teaches them nothing.'}`,
+      note: `${COURSE_EXAM_IS} ${course.good} of ${all} runs end with one that is. It climbs and does not leap: the dog puts its front feet over and pushes its hind feet off the edge. ${seen ? `With its eyes open it comes ${seen} than the same champion with its eyes shut.` : 'With its eyes shut, the same champion does as well.'}`,
+      strips: (creature) => ({ title: `${start(named(creature))}'s last champion in the exam, in % of its own height`, unit: '%', places: 0, lines: ['It climbs', 'It ducks to', 'It climbs, without a course', 'It ducks to, without a course'].map((name, i) => { const { values, middle, good } = course.each[creature]!.lines[i]!; return { name, values, middle, good, series: i % 2 }; }) }),
+      curve: (creature) => ({ title: `${start(named(creature))}'s champion, generation by generation`, from: 1, mark: { at: 100 * HURDLES.good.up, says: `in the exam, in % of its own height. The course begins after generation ${course.walks}. Climbing ${percent(100 * HURDLES.good.up)} and ducking to ${percent(100 * HURDLES.good.under)} is good` }, lines: ['It climbs', 'It ducks to'].map((name, i) => ({ name, series: i, band: course.each[creature]!.bands[i]! })) }),
+      choices: (body) => [{ ...usual, name: start(named(body)), body, generations: course.generations, sees: true }],
+      mine: (ran, { body }) => { const { climbs, ducks, shut } = ran.course!, end: Past = [climbs.at(-1)!, ducks.at(-1)!], here = (n: number) => Number((100 * n).toFixed(1)), so = ([up, down]: Past) => `${percent(100 * up)} of its height and ducks to ${percent(100 * down)}`; return { curves: [{ name: 'Climbs, here', values: climbs.map(here) }, { name: 'Ducks, here', values: ducks.map(here) }], dots: end.map((n, line) => ({ line, value: here(n) })), says: `${on(ran)}, the champion climbs ${so(end)}${crosses(end) ? ', which is good' : ''}. With its eyes shut, it climbs ${so(shut)}.${beside(here(end[0]), seedsAt(ran, course.each[body]!.lines[0].values), ran, 'climbs %%', 1)}` }; },
     },
     {
       id: 'champion', question: 'Is the champion only a lucky one?', says: `In the test of the last generation the champion goes ${said(champion.champion)} body lengths and the middle of its swarm ${said(champion.median)}. ${kept >= 0.5 ? `So a brain with noise on every number keeps ${Math.round(100 * kept)}% of the distance.` : `So noise on every number costs a brain ${Math.round(100 * (1 - kept))}% of the distance.`}`,

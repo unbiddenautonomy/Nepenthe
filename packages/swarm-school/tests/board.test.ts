@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { COURSE_GROUPS, courseGroup } from '../board/course.ts';
 import { FOOD_GROUPS, foodGroup, type FoodRecord } from '../board/food.ts';
 import { BOARD, groupId, GROUPS, SEEDS, type BoardRecord } from '../board/plan.ts';
 import type { Middle, Results } from '../board/results.ts';
@@ -20,7 +21,7 @@ import { TWIN_BUDGET } from '../gpu/budget.ts';
 import { tryRun } from '../room/trial.ts';
 import { CpuEngine } from '../twin/engine.ts';
 import { compiled } from '../scripts/lanes.ts';
-import { examiner } from '../twin/examiner.ts';
+import { crosser, examiner } from '../twin/examiner.ts';
 import { house, likeAnAnimal } from '../zoo/house.ts';
 
 const theirs = JSON.parse(readFileSync(new URL('./fixtures/rliable.json', import.meta.url), 'utf8')) as { scores: number[][]; all: { mean: number; low: number; high: number }; one: { mean: number; low: number; high: number }; marks: number[]; profile: number[] };
@@ -74,16 +75,16 @@ test('the page\'s numbers come from the records that are stored beside it, all o
 });
 
 test('every row has twenty runs on every line, for every creature, and says so in whole sentences', () => {
-  assert.equal(rows.length, 8);
+  assert.equal(rows.length, 9);
   const sound = (text: string) => { assert.doesNotMatch(text, /undefined|NaN|Infinity|null/, text); assert.match(text, /\.$/, text); };
   for (const row of rows) for (const { id } of house) {
     sound(row.says); sound(row.note);
     for (const line of row.strips(id).lines) assert.equal(line.values.length, SEEDS.length, `${row.id}: ${line.name}`);
     for (const choice of row.choices(id)) {
       for (const { band, name } of row.curve?.(id, choice).lines ?? []) { assert.ok(band.mean.length > 20, name); band.mean.forEach((v, i) => assert.ok(band.low[i]! <= v && v <= band.high[i]!, `${row.id}: ${name}`)); }
-      const line = choice.eats ? FOOD_GROUPS.find((g) => g.id === foodGroup(choice.body)) : GROUPS.find((g) => g.id === groupId(choice.body, choice.method, choice.brain, choice.n)); assert.ok(line, 'a run here is a line of the plan'); assert.equal(choice.generations, line.generations); assert.equal(choice.untilPassed || !line.untilPassed, true);
+      const line = choice.eats ? FOOD_GROUPS.find((g) => g.id === foodGroup(choice.body)) : choice.sees ? COURSE_GROUPS.find((g) => g.id === courseGroup(choice.body)) : GROUPS.find((g) => g.id === groupId(choice.body, choice.method, choice.brain, choice.n)); assert.ok(line, 'a run here is a line of the plan'); assert.equal(choice.generations, line.generations); assert.equal(choice.untilPassed || !line.untilPassed, true);
       for (const reached of [7, null]) {
-        const ran: Ran = { engine: 'gpu', seed: 1001, seconds: 12, untilPassed: 5, champion: [1, 2], median: [0, 1], lengths: [2, 30], reached, last: { upright: 60, lengths: 30 }, eight: { upright: 59, lengths: 29 }, after: [1, 4], ...(choice.eats ? { food: { ahead: [0.2, 0.9], behind: [0, reached ? 0.8 : 0.1], blind: [0.9, 0] as [number, number] } } : {}) }, mine = row.mine(ran, choice); sound(mine.says);
+        const ran: Ran = { engine: 'gpu', seed: 1001, seconds: 12, untilPassed: 5, champion: [1, 2], median: [0, 1], lengths: [2, 30], reached, last: { upright: 60, lengths: 30 }, eight: { upright: 59, lengths: 29 }, after: [1, 4], ...(choice.eats ? { food: { ahead: [0.2, 0.9], behind: [0, reached ? 0.8 : 0.1], blind: [0.9, 0] as [number, number] } } : {}), ...(choice.sees ? { course: { climbs: [0.05, 0.22], ducks: [1.1, reached ? 0.77 : 1.05], shut: [0.1, 0.9] as [number, number] } } : {}) }, mine = row.mine(ran, choice); sound(mine.says);
         assert.ok(mine.dots.length && mine.dots.every((d) => d.line >= 0 && d.line < row.strips(id).lines.length));
       }
     }
@@ -95,18 +96,19 @@ test('a run made on the page is the run that the recorder makes, to the bit', as
   class Quick extends CpuEngine { override step(steps: number): void { super.step(steps); this.spent?.(0.01); } override perturb(g: number): void { super.perturb(g); this.spent?.(0.01); } override update(w: Float32Array): void { super.update(w); this.spent?.(0.01); } }
   const lanes = compiled().module, open = async () => ({ learner: new Quick({ lanes, brief: true }), replay: new Quick({ lanes }), lost: new Promise<void>(() => {}), stepsASecond: 1e8, budget: TWIN_BUDGET }), body = house.find((b) => b.id === 'tent')!, flat = groundOf({ kind: 'flat' }), limits = likeAnAnimal('tent'), short = (n: number) => Number(n.toFixed(3));
   const seen: number[] = [], one = (over: Partial<Choice> = {}): Choice => ({ name: '', body: 'tent', method: MAIN, brain: 'network', n: 32, generations: 6, untilPassed: false, ...over }), stop = new AbortController();
-  for (const choice of [one({ floor: { kind: 'steps' } }), one({ method: 'random' }), one({ method: 'es' }), one({ brain: 'one-layer' }), one({ eats: true }), one({ n: 128, generations: 40, untilPassed: true })]) {
-    const eats = choice.eats ?? false, examine = examiner(frameOf(body, [], eats), choice.brain, lanes), setup = { body, ground: flat, limits, method: choice.method, brain: choice.brain, n: choice.n, seed: 1001, eats }, theirs = await train(new CpuEngine({ lanes, brief: true }), setup, { generations: choice.generations, examine, untilPassed: choice.untilPassed });
-    const ours = await tryRun({ open, examine: async (brain, world, blind) => examine(brain, world, blind), body, choice, seed: 1001, stop: stop.signal, each: ({ done }) => seen.push(done) }), marks = theirs.generations.map((g) => g.exam!);
+  for (const choice of [one({ floor: { kind: 'steps' } }), one({ method: 'random' }), one({ method: 'es' }), one({ brain: 'one-layer' }), one({ eats: true }), one({ sees: true, generations: 66 }), one({ n: 128, generations: 40, untilPassed: true })]) {
+    const eats = choice.eats ?? false, sees = choice.sees ?? false, frame = frameOf(body, [], eats, sees), examine = examiner(frame, choice.brain, lanes), course = sees ? crosser(frame, choice.brain, lanes) : null, setup = { body, ground: flat, limits, method: choice.method, brain: choice.brain, n: choice.n, seed: 1001, eats, sees }, theirs = await train(new CpuEngine({ lanes, brief: true }), setup, { generations: choice.generations, examine, untilPassed: choice.untilPassed, ...(course ? { tries: course.tries } : {}) });
+    const ours = await tryRun({ open, judge: { examine: async (brain, world, blind) => examine(brain, world, blind), tries: async (...of) => course!.tries(...of) }, body, choice, seed: 1001, stop: stop.signal, each: ({ done }) => seen.push(done) }), marks = theirs.generations.map((g) => g.exam!);
     assert.deepEqual(ours.champion, theirs.generations.map((g) => short(g.champion))); assert.deepEqual(ours.median, theirs.generations.map((g) => short(g.median))); assert.deepEqual(ours.lengths, marks.map((e) => short(e.lengths)));
     assert.equal(ours.reached, theirs.reached); assert.equal(ours.last.upright, marks.at(-1)!.upright); if (choice.untilPassed) assert.ok(ours.reached! > 1 && ours.reached! < 40);
     if (eats) { const blind = examine(theirs.middle, worldOf(flat, limits), true).ate!; assert.deepEqual(ours.food, { ahead: marks.map((e) => short(e.ate!.ahead)), behind: marks.map((e) => short(e.ate!.behind)), blind: [short(blind.ahead), short(blind.behind)] }); } else assert.equal(ours.food, undefined);
+    if (sees) { const { climbs, ducks } = examine(theirs.middle, worldOf(flat, limits, null, theirs.generations.at(-1)!.level), true).past!; assert.deepEqual(ours.course, { climbs: marks.map((e) => short(e.past!.climbs)), ducks: marks.map((e) => short(e.past!.ducks)), shut: [short(climbs), short(ducks)] }); assert.ok(theirs.generations.at(-1)!.level); } else assert.equal(ours.course, undefined);
     if (!choice.floor) { assert.equal(ours.after.length, 0); continue; }
     const on = await train(new CpuEngine({ lanes, brief: true }), { ...setup, ground: groundOf(choice.floor) }, { generations: choice.generations + BOARD.relearn, examine, from: { generation: choice.generations, middle: theirs.middle } });
     assert.deepEqual(ours.after.slice(1), on.generations.map((g) => short(g.exam!.lengths))); assert.equal(ours.after.length, BOARD.relearn + 1);
   }
   assert.ok(Math.max(...seen) >= 6 + BOARD.relearn);
-  stop.abort(new Error('stopped by the visitor')); await assert.rejects(tryRun({ open, examine: async () => ({ upright: 0, lengths: 0 }), body, choice: one(), seed: 1001, stop: stop.signal, each: () => {} }), /stopped by the visitor/); delete page.requestAnimationFrame;
+  stop.abort(new Error('stopped by the visitor')); await assert.rejects(tryRun({ open, judge: { examine: async () => ({ upright: 0, lengths: 0 }), tries: async () => ({ hurdle: [0, 0], bar: [0, 0] }) }, body, choice: one(), seed: 1001, stop: stop.signal, each: () => {} }), /stopped by the visitor/); delete page.requestAnimationFrame;
 });
 
 test('every exploit still cheats under its own rules, and the room has mended or refuses it', () => {

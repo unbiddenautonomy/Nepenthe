@@ -1,11 +1,11 @@
 /**
  * Records the Board, on any machine: every run in `board/plan.ts` that has no record from this world yet. Or, with
- * `--plan bars`, the runs behind the bars, which are in `board/bars.ts`, or with `--plan food` those of creatures that
- * eat, in `board/food.ts`.
+ * `--plan bars`, the runs behind the bars, which are in `board/bars.ts`, with `--plan food` those of creatures that eat,
+ * in `board/food.ts`, or with `--plan course` those over hurdles and under bars, in `board/course.ts`.
  *   npm run board -w @nepenthe/swarm-school
  *
  * It can be stopped at any time and started again, and split across machines.
- * --plan bars      the runs behind the bars, in place of the Board's. `--plan weights` is the first part of them, which settles the weights. `--plan food` has the creatures that eat
+ * --plan bars      the runs behind the bars, in place of the Board's. `--plan weights` is the first part of them, which settles the weights. `--plan food` has the creatures that eat, and `--plan course` those that learn on a course
  * --only text      only the groups whose name has this in it
  * --seeds n        only the first n seeds of each group
  * --part 3/18      one share of the work out of so many, all of about the same length
@@ -14,7 +14,7 @@
  * --to folder      where new records go, in place of the Board's own folder. A run recorded in either is not made again
  * --check n        records n runs again that have a record, and fails if one differs. A cheap one from each part of the plan
  * --join folder    takes the records out of the folders in this one, and leaves out what is already there
- * --settle         reads the runs behind the bars, and writes each creature's own weight into `zoo/settled.json`. With `--plan food` it writes who may be made to eat into `zoo/eaters.json`
+ * --settle         reads the runs behind the bars, and writes each creature's own weight into `zoo/settled.json`. With `--plan food` it writes who may be made to eat into `zoo/eaters.json`, and with `--plan course` what each came to into `zoo/climbers.json`
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -24,13 +24,15 @@ import { parseArgs } from 'node:util';
 import { isMainThread, parentPort } from 'node:worker_threads';
 import { BAR_GROUPS, BAR_SEEDS, barGroup, BARS, good, settle, WEIGHT_GROUPS, type BarRecord } from '../../packages/swarm-school/board/bars.ts';
 import { ateIn, FOOD_GROUPS, FOOD_SEEDS, foodGroup, settleEater, type FoodRecord } from '../../packages/swarm-school/board/food.ts';
+import { COURSE_GROUPS, COURSE_SEEDS, courseGroup, pastIn, settleClimber, type CourseRecord } from '../../packages/swarm-school/board/course.ts';
 import { BOARD, GROUPS, SEEDS, type BoardRecord, type Group } from '../../packages/swarm-school/board/plan.ts';
 import { frameOf } from '../../packages/swarm-school/core/body.ts';
 import { packBrain, unpackBrain } from '../../packages/swarm-school/core/brain.ts';
 import { stepsIn, type Setup } from '../../packages/swarm-school/core/engine.ts';
-import { EXAM, examSteps, type Exam } from '../../packages/swarm-school/core/exam.ts';
+import { COURSES, EXAM, examSteps, type Exam } from '../../packages/swarm-school/core/exam.ts';
 import { gaitOf } from '../../packages/swarm-school/core/gait.ts';
 import { groundOf } from '../../packages/swarm-school/core/ground.ts';
+import { HURDLES } from '../../packages/swarm-school/core/hurdles.ts';
 import { fingerprint } from '../../packages/swarm-school/core/rng.ts';
 import { train } from '../../packages/swarm-school/core/run.ts';
 import { PLACE, rest, runnerFor, stateSize, STEP } from '../../packages/swarm-school/core/sim.ts';
@@ -38,20 +40,20 @@ import { SPEC } from '../../packages/swarm-school/core/spec.ts';
 import { STOPS, worldOf } from '../../packages/swarm-school/core/world.ts';
 import { compiled } from '../../packages/swarm-school/scripts/lanes.ts';
 import { CpuEngine } from '../../packages/swarm-school/twin/engine.ts';
-import { examiner } from '../../packages/swarm-school/twin/examiner.ts';
+import { crosser, examiner } from '../../packages/swarm-school/twin/examiner.ts';
 import { house, likeAnAnimal } from '../../packages/swarm-school/zoo/house.ts';
 import { floorName } from '../../packages/swarm-school/zoo/lesson.ts';
 import { onEveryCore } from './pool.ts';
 import { spec } from './record.ts';
 
 const at = (path: string) => fileURLToPath(new URL(`../../packages/swarm-school/board/${path}`, import.meta.url));
-export const PLANS: Readonly<Record<string, { home: string; groups: readonly Group[]; seeds: readonly number[] }>> = { board: { home: at('records'), groups: GROUPS, seeds: SEEDS }, weights: { home: at('bars'), groups: WEIGHT_GROUPS, seeds: BAR_SEEDS }, bars: { home: at('bars'), groups: BAR_GROUPS, seeds: BAR_SEEDS }, food: { home: at('food'), groups: FOOD_GROUPS, seeds: FOOD_SEEDS } };
+export const PLANS: Readonly<Record<string, { home: string; groups: readonly Group[]; seeds: readonly number[] }>> = { board: { home: at('records'), groups: GROUPS, seeds: SEEDS }, weights: { home: at('bars'), groups: WEIGHT_GROUPS, seeds: BAR_SEEDS }, bars: { home: at('bars'), groups: BAR_GROUPS, seeds: BAR_SEEDS }, food: { home: at('food'), groups: FOOD_GROUPS, seeds: FOOD_SEEDS }, course: { home: at('course'), groups: COURSE_GROUPS, seeds: COURSE_SEEDS } };
 const flat = groundOf({ kind: 'flat' }), lanes = compiled().module, twin = () => new CpuEngine({ lanes, brief: true });
 interface Job { group: Group; seed: number; bars: boolean }
-type Kept = BoardRecord | BarRecord | FoodRecord;
+type Kept = BoardRecord | BarRecord | FoodRecord | CourseRecord;
 const short = (n: number) => Number(n.toFixed(3));
-/** Creature-steps, at most, those of the exams with them. */
-const cost = ({ group: g }: Job) => (g.n * stepsIn(g, g.generations) + EXAM.starts * examSteps({ eats: g.eats ?? false })) * (g.generations + (g.floors ? BOARD.floors.length * (BOARD.relearn + 1) : 0)) * (g.untilPassed ? 0.4 : 1);
+/** Creature-steps, at most, those of the exams with them. A champion on a course walks about ten heights of each kind. */
+const cost = ({ group: g }: Job) => (g.n * stepsIn(g, g.generations) + (g.sees ? 20 * COURSES.exam * COURSES.starts * HURDLES.lesson.steps : EXAM.starts * examSteps({ eats: g.eats ?? false }))) * (g.generations * (g.sees ? 1.5 : 1) + (g.floors ? BOARD.floors.length * (BOARD.relearn + 1) : 0)) * (g.untilPassed ? 0.4 : 1);
 
 /** The share of a creature's points that the world's speed limit holds, over one test. */
 function clamped({ group: g }: Job, brain: Float32Array): number {
@@ -73,10 +75,19 @@ async function withFood({ group: g, seed }: Job): Promise<FoodRecord> {
   const from = performance.now(), frame = frameOf(g.body, [], true), examine = examiner(frame, g.brain, lanes), world = worldOf(flat, g.limits), shares = (exam: Exam) => ateIn(exam).map(short) as FoodRecord['blind'];
   const { middle, reached, generations } = await train(twin(), { body: g.body, ground: flat, brain: g.brain, method: g.method, n: g.n, seed, limits: g.limits, eats: true }, { generations: g.generations, examine }), all = generations.map((one) => shares(one.exam!));
   const numbers = { ahead: all.map(([ahead]) => ahead), behind: all.map(([, behind]) => behind), reached, upright: generations.at(-1)!.exam!.upright, blind: shares(examine(middle, world, true)), eight: shares(examine(unpackBrain(packBrain(middle, frame)), world)) };
-  return { v: 2, spec: spec(true), group: g.id, seed, ...numbers, hash: fingerprint(JSON.stringify(numbers) + fingerprint(middle)), ...stamp(from) };
+  return { v: 2, spec: spec({ eats: true }), group: g.id, seed, ...numbers, hash: fingerprint(JSON.stringify(numbers) + fingerprint(middle)), ...stamp(from) };
+}
+/** One on a course leaves how high it climbed and how low it ducked on the way there, and at the end once more with its eyes shut and with a smaller brain. Then the swarm goes back to where the course began, and learns on with nothing in its way. */
+async function onCourse({ group: g, seed }: Job): Promise<CourseRecord> {
+  const from = performance.now(), frame = frameOf(g.body, [], false, true), { exam: examine, tries } = crosser(frame, g.brain, lanes), heights = (exam: Exam) => pastIn(exam).map(short) as CourseRecord['shut'];
+  const setup: Setup = { body: g.body, ground: flat, brain: g.brain, method: g.method, n: g.n, seed, limits: g.limits, sees: true }, { walks } = HURDLES.lesson; let walker: Float32Array | null = null;
+  const { middle, reached, generations } = await train(twin(), setup, { generations: g.generations, examine, tries, keeps: (after) => after === walks, checkpoint: (after, brain) => { if (after === walks) walker = brain; } }), all = generations.map((one) => heights(one.exam!)), level = generations.at(-1)!.level!, world = worldOf(flat, g.limits, null, level);
+  const numbers = { climbs: all.map(([climbs]) => climbs), ducks: all.map(([, ducks]) => ducks), reached, level: [level.up, level.under] as CourseRecord['level'], shut: heights(examine(middle, world, true)), eight: heights(examine(unpackBrain(packBrain(middle, frame)), world)), walked: heights(examine((await train(twin(), setup, { generations: g.generations, from: { generation: walks, middle: walker! } })).middle, worldOf(flat, g.limits))) };
+  return { v: 2, spec: spec({ sees: true }), group: g.id, seed, ...numbers, hash: fingerprint(JSON.stringify(numbers) + fingerprint(middle)), ...stamp(from) };
 }
 async function run(job: Job): Promise<Kept> {
   if (job.group.eats) return withFood(job);
+  if (job.group.sees) return onCourse(job);
   if (job.bars) return behindBars(job);
   const { group: g, seed } = job, from = performance.now(), frame = frameOf(g.body), examine = examiner(frame, g.brain, lanes), setup: Setup = { body: g.body, ground: flat, brain: g.brain, method: g.method, n: g.n, seed, limits: g.limits };
   const { generations, reached, middle } = await train(twin(), setup, { generations: g.generations, examine, untilPassed: g.untilPassed });
@@ -103,11 +114,11 @@ if (!isMainThread) parentPort!.on('message', async ({ at, job }: { at: number; j
 else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { values: o } = parseArgs({ options: { plan: { type: 'string', default: 'board' }, only: { type: 'string', default: '' }, seeds: { type: 'string', default: '1000' }, part: { type: 'string', default: '1/1' }, minutes: { type: 'string', default: '100000' }, cores: { type: 'string', default: String(availableParallelism()) }, to: { type: 'string' }, check: { type: 'string' }, join: { type: 'string' }, settle: { type: 'boolean' } } });
   const plan = PLANS[o.plan]; if (!plan) throw new Error(`There is no plan called ${o.plan}.`);
-  const { home, groups, seeds } = plan, to = o.to ?? home, began = performance.now(), minutes = () => (performance.now() - began) / 60_000, now = spec(o.plan === 'food'), kept = readRecords<Kept>(to).filter((r) => r.spec === now), cores = Number(o.cores);
+  const { home, groups, seeds } = plan, to = o.to ?? home, began = performance.now(), minutes = () => (performance.now() - began) / 60_000, now = spec({ eats: o.plan === 'food', sees: o.plan === 'course' }), kept = readRecords<Kept>(to).filter((r) => r.spec === now), cores = Number(o.cores);
   const jobs: Job[] = groups.filter((g) => g.id.includes(o.only)).flatMap((group) => seeds.slice(0, Number(o.seeds)).map((seed) => ({ group, seed, bars: home === PLANS['bars']!.home })));
-  if (o.settle && o.plan === 'food') {
-    const records = kept as FoodRecord[], lines = house.map(({ id }) => { const has = records.filter((r) => r.group === foodGroup(id)).length, one = settleEater(records, id); if (has !== seeds.length) throw new Error(`${id} has ${has} of ${seeds.length} runs.`); console.log(`${id.padEnd(9)} ${one.good} of ${one.of} swarms find their food.${one.suits ? '' : ' That is not enough.'}`); return `  ${JSON.stringify(id)}: ${JSON.stringify(one)}`; });
-    writeFileSync(at('../zoo/eaters.json'), `{\n${lines.join(',\n')}\n}\n`);
+  if (o.settle && (o.plan === 'food' || o.plan === 'course')) {
+    const food = o.plan === 'food', lines = house.map(({ id }) => { const has = kept.filter((r) => r.group === (food ? foodGroup : courseGroup)(id)).length, one = food ? settleEater(kept as FoodRecord[], id) : settleClimber(kept as CourseRecord[], id); if (has !== seeds.length) throw new Error(`${id} has ${has} of ${seeds.length} runs.`); console.log(`${id.padEnd(9)} ${'good' in one ? `${one.good} of ${one.of} swarms find their food.${one.suits ? '' : ' That is not enough.'}` : `climbs ${one.climbs} of its height and ducks to ${one.ducks}`}`); return `  ${JSON.stringify(id)}: ${JSON.stringify(one)}`; });
+    writeFileSync(at(`../zoo/${food ? 'eaters' : 'climbers'}.json`), `{\n${lines.join(',\n')}\n}\n`);
   } else if (o.settle) {
     const records = kept as BarRecord[], lines = house.map(({ id }) => { const own = settle(records, id); console.log(`${id.padEnd(9)} weight ${own.weight}, where ${own.good} of ${BARS.seeds} swarms made a good walker.${own.suits ? '' : ' That is not enough.'} At each weight: ${STOPS.weight.map((weight) => `${weight}: ${good(records, barGroup(id, { ...likeAnAnimal(id), weight }))}`).join(', ')}`); return `  ${JSON.stringify(id)}: ${JSON.stringify(own)}`; });
     writeFileSync(at('../zoo/settled.json'), `{\n${lines.join(',\n')}\n}\n`);

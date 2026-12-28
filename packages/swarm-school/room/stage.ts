@@ -1,16 +1,16 @@
 /** Where the learner lives: the visitor's GPU, or the twin in a thread. The rest of the room does not know which. */
 import type { Body } from '../core/body.ts';
-import { MAIN, type Swarm } from '../core/engine.ts';
+import { MAIN, type Setup, type Swarm } from '../core/engine.ts';
 import { frameOf } from '../core/body.ts';
 import { groundOf } from '../core/ground.ts';
-import { brainSize, type BrainKind } from '../core/brain.ts';
+import { brainSize } from '../core/brain.ts';
 import { sliceFor, speedOf, type Speed } from '../gpu/bench.ts';
 import { BUDGET, TWIN_BUDGET } from '../gpu/budget.ts';
 import { compile, GpuEngine, openDevice, roomFor, type Pipelines } from '../gpu/engine.ts';
 import { GpuField } from '../gpu/field.ts';
 import type { Pair } from '../gpu/scheduler.ts';
 import { SPEC } from '../core/spec.ts';
-import { remoteExaminer, twinPair, type Examine } from '../twin/remote.ts';
+import { remoteExaminer, twinPair, type Judged } from '../twin/remote.ts';
 import { SWARMS } from './look.ts';
 
 /** A small note in the browser's own store. It says that the GPU is at work, and a page that finds it died there last time. */
@@ -39,8 +39,8 @@ export function cpuPair(): Swarms { const { thread, learner, replay } = twin(); 
 /** One swarm on the twin, to play a recorded lesson with. */
 export const player = (): Swarm => twin().replay;
 let exams: ReturnType<typeof remoteExaminer> | null = null;
-/** The exam for this body's brains. One thread holds all the exams of a visit, and it starts with the first of them. */
-export const examinerFor = (body: Body, kind: BrainKind = 'network', eats = false): Examine => (exams ??= remoteExaminer(newThread()))(body, kind, eats);
+/** Who judges these brains. One thread holds all the exams of a visit, and it starts with the first of them. */
+export const examinerFor = (of: Judged): ReturnType<ReturnType<typeof remoteExaminer>> => (exams ??= remoteExaminer(newThread()))(of);
 
 /** This device's speed, from a short run of this body. It takes well under a second. */
 export async function measure({ device, pipelines }: Extract<Stage, { kind: 'gpu' }>, body: Body): Promise<Speed> {
@@ -63,8 +63,8 @@ export async function twinSpeed(body: Body): Promise<number> {
 }
 
 /** The swarms this device can carry, no larger than the setting file allows, those of them that learn at least as fast as they walk, which the room offers, and the one it opens with: the largest that finishes two generations a second in its share of every frame. */
-export function swarmsFor(stage: Stage, body: Body, rate: number, most: number, eats: boolean): { carried: readonly number[]; offered: readonly number[]; opening: number } {
-  const gpu = stage.kind === 'gpu', room = gpu ? roomFor(stage.device, brainSize('network', frameOf(body, [], eats))) / 2 : Infinity, share = ((gpu ? BUDGET : TWIN_BUDGET).frame * 60) / 1000, { episode } = SPEC.world;
+export function swarmsFor(stage: Stage, body: Body, rate: number, most: number, senses: Pick<Setup, 'eats' | 'sees'>): { carried: readonly number[]; offered: readonly number[]; opening: number } {
+  const gpu = stage.kind === 'gpu', room = gpu ? roomFor(stage.device, brainSize('network', frameOf(body, [], senses.eats, senses.sees))) / 2 : Infinity, share = ((gpu ? BUDGET : TWIN_BUDGET).frame * 60) / 1000, { episode } = SPEC.world;
   const carried = SWARMS.filter((n) => n === SWARMS[0] || (n <= Math.min(room, most) && sliceFor(rate, n) !== null)), offered = carried.filter((n) => n === SWARMS[0] || rate >= n / SPEC.world.dt);
   return { carried, offered, opening: offered.filter((n) => n <= 2048 && (share * rate) / (n * episode) >= 2).at(-1) ?? SWARMS[0] };
 }

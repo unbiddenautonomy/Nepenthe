@@ -5,7 +5,7 @@
  * and on the software GPU. Two change the world while a swarm learns, on both engines, and two have creatures that eat. The last one frames the room, as
  * the site does, and speaks to it.
  *   npm run build -w @nepenthe/swarm-school && npm run acceptance -w @nepenthe/swarm-school
- *   --shots <folder> keeps pictures of what it saw, and --visits gpu,cpu,draw,recorded,look,board,board-gpu,world,world-gpu,food,food-gpu,site picks what to run
+ *   --shots <folder> keeps pictures of what it saw, and --visits gpu,cpu,draw,recorded,look,board,board-gpu,world,world-gpu,food,food-gpu,course,course-gpu,site picks what to run
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,7 +31,7 @@ declare const room: Room;
 /** Counted before the page's own code runs: work given to the GPU, threads started, and messages to them. */
 declare const sent: { gpu: number; threads: number; messages: number };
 
-const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'gpu,cpu,draw,recorded,look,board,board-gpu,world,world-gpu,food,food-gpu,site' } } });
+const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'gpu,cpu,draw,recorded,look,board,board-gpu,world,world-gpu,food,food-gpu,course,course-gpu,site' } } });
 if (shots) mkdirSync(shots, { recursive: true });
 const home = fileURLToPath(new URL('../../public', import.meta.url)), PATH = '/play/swarm-school/', TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2', wasm: 'application/wasm' };
 const serve: Serve = (path) => { const file = join(home, path.endsWith('/') ? `${path}index.html` : path); return path.startsWith(PATH) && existsSync(file) ? { type: TYPES[file.split('.').at(-1)!] ?? 'application/octet-stream', body: readFileSync(file) } : path === '/favicon.ico' ? { type: 'image/x-icon', body: '' } : null; };
@@ -419,7 +419,7 @@ async function food(kind: 'gpu' | 'cpu'): Promise<void> {
   const say = says(kind === 'gpu' ? 'Food on the software GPU' : 'Food on the twin');
   await withBrowser(serve, async (browser, address) => {
     const open = async (hash = '') => { const page = await browser.newPage(kind === 'gpu' ? { viewport: { width: 700, height: 600 }, reducedMotion: 'reduce' } : { viewport: { width: 1280, height: 800 } }); page.on('pageerror', (e) => say(false, e.message)); page.on('console', (m) => { if (m.type() === 'error') say(false, m.text()); }); await page.goto(address + PATH + hash); await page.waitForFunction(() => document.querySelector('#play')?.textContent === 'Play'); return page; };
-    const page = await open(), before = await page.isVisible('#larder'); if (!(await page.isVisible('#food'))) await page.click('#world summary'); await page.check('#food');
+    const page = await open(), before = await page.isVisible('#larder'); if (!(await page.isVisible('#food-on'))) await page.click('#world summary'); await page.check('#food-on');
     const put = await page.evaluate(() => ({ lesson: room.lesson === null, now: document.querySelector('#world-now')!.textContent!, says: document.querySelector('#counters')!.textContent! }));
     say(!before && put.lesson && await page.isVisible('#larder') && put.now.includes('it has to eat') && put.says.includes('learns to find its food'), `the switch shows its store and starts nothing: "${put.now}"`);
     if (kind === 'cpu') {
@@ -435,9 +435,39 @@ async function food(kind: 'gpu' | 'cpu'): Promise<void> {
     await page.click('#play'); await page.waitForFunction(() => (room.lesson?.curve.findLast((g) => g.exam)?.generation ?? 0) >= 2 && room.lesson?.proven, undefined, { timeout: PATIENCE });
     const live = await page.evaluate(() => ({ same: room.lesson!.proven!.same, reads: document.querySelector('#counters')!.textContent!, marked: room.lesson!.curve.every((g) => !g.exam || g.exam.ate) }));
     say(live.same && live.marked && live.reads.includes('of the food behind it'), `a swarm that has to eat learns here, and its replay scored what the learner scored, to the bit. It reads "${live.reads}"`);
-    await page.click('#play'); await page.click('#race'); await page.waitForFunction(() => room.race?.race.over, undefined, { timeout: PATIENCE }); await page.click('#share'); const friend = await open(new URL(await page.inputValue('#link')).hash), there = await friend.evaluate(() => ({ eats: document.querySelector<HTMLInputElement>('#food')!.checked, now: document.querySelector('#world-now')!.textContent! })); await friend.close();
+    await page.click('#play'); await page.click('#race'); await page.waitForFunction(() => room.race?.race.over, undefined, { timeout: PATIENCE }); await page.click('#share'); const friend = await open(new URL(await page.inputValue('#link')).hash), there = await friend.evaluate(() => ({ eats: document.querySelector<HTMLInputElement>('#food-on')!.checked, now: document.querySelector('#world-now')!.textContent! })); await friend.close();
     say(there.eats && there.now.includes('it has to eat'), `a link takes it along: "${there.now}"`); await page.click('#back');
-    await page.uncheck('#food'); say(await page.evaluate(() => !room.lesson || !room.lesson.eats) && !(await page.isVisible('#larder')), 'without the switch its store is gone, and it learns to walk again');
+    await page.uncheck('#food-on'); say(await page.evaluate(() => !room.lesson || !room.lesson.eats) && !(await page.isVisible('#larder')), 'without the switch its store is gone, and it learns to walk again');
+  }, kind === 'gpu');
+}
+
+/** A course. In its recorded lesson the dog walks first and then climbs and ducks. Then a swarm learns here until things stand in its way, and its size changes in the middle of that. */
+async function course(kind: 'gpu' | 'cpu'): Promise<void> {
+  const say = says(kind === 'gpu' ? 'A course on the software GPU' : 'A course on the twin');
+  await withBrowser(serve, async (browser, address) => {
+    const open = async (hash = '') => { const page = await browser.newPage(kind === 'gpu' ? { viewport: { width: 700, height: 600 }, reducedMotion: 'reduce' } : { viewport: { width: 1280, height: 800 } }); page.on('pageerror', (e) => say(false, e.message)); page.on('console', (m) => { if (m.type() === 'error') say(false, m.text()); }); await page.goto(address + PATH + hash); await page.waitForFunction(() => document.querySelector('#play')?.textContent === 'Play'); return page; };
+    const page = await open(), before = await page.isVisible('#course'), things = () => page.evaluate(() => [...document.querySelectorAll('#things i')].map((i) => i.className)); if (!(await page.isVisible('#course-on'))) await page.click('#world summary');
+    await page.check('#floors input[value=steps]'); await page.check('#course-on'); const put = await page.evaluate(() => ({ lesson: room.lesson === null, now: document.querySelector('#world-now')!.textContent!, says: document.querySelector('#counters')!.textContent!, floors: document.querySelector<HTMLFieldSetElement>('#floors')!.disabled, floor: document.querySelector<HTMLInputElement>('#floors input:checked')!.value }));
+    say(!before && put.lesson && put.floors && put.floor === 'flat' && await page.isVisible('#course') && put.now.includes('hurdles and bars') && put.says.includes('learns to climb and duck'), `the switch shows its course, lays it on the flat and starts nothing: "${put.now}"`);
+    if (kind === 'cpu') {
+      await page.click('#watch'); await page.waitForFunction(() => room.lesson?.recorded && room.lesson.playing, undefined, { timeout: PATIENCE });
+      for (const g of [60, 61, 260]) { await page.fill('#time', String(g)); await page.waitForFunction((n) => room.lesson!.showing!.generation === n && room.lesson!.proven?.generation === n, g, { timeout: PATIENCE }); say(await page.evaluate(() => room.lesson!.proven!.same) && (await things()).length > 0 === g > 60, `generation ${g} of its recorded lesson scored what the record says, to the bit, with ${(await things()).join(', ') || 'nothing'} in its way`); }
+      const read = await page.evaluate(() => ({ marks: [...document.querySelectorAll<HTMLElement>('#heights i')].map((i) => [i.textContent, i.offsetTop] as const), stands: document.querySelector('#stands')!.textContent!, counters: document.querySelector('#counters')!.textContent! })), [climbs, ducks] = read.marks;
+      say(/^climbs \d+%$/.test(climbs![0]!) && /^ducks to \d+%$/.test(ducks![0]!) && climbs![1] > ducks![1] && /\d+% of its height.*\d+% of its height/.test(read.stands), `two marks on the field say "${climbs![0]}" and "${ducks![0]}", and the course reads "${read.stands}"`);
+      const walked = await page.evaluate(() => { const from = room.walker.lengths, rose = room.walker.rose; room.walker.step(50_000); return { far: room.walker.lengths - from, rose: room.walker.rose - rose, ahead: room.walker.things.length }; });
+      say(walked.far > 100 && walked.ahead > 1, `in 200 seconds the champion walks ${walked.far.toFixed(0)} body lengths over its course, and is set on its feet ${walked.rose} times`);
+      await page.waitForTimeout(1500); if (shots) await page.screenshot({ path: join(shots, 'course.png'), fullPage: true });
+      await page.click('#watch');
+    }
+    await page.evaluate(() => { const least = document.querySelector<HTMLInputElement>('#dial input'); if (least && !least.checked) least.click(); }); await page.click('#play'); await page.waitForFunction(() => (room.lesson?.curve.length ?? 0) > 61, undefined, { timeout: 4 * PATIENCE });
+    // The generation that is on screen is one with a course, and it is worked out twice.
+    await page.waitForFunction(() => room.lesson!.showing!.generation > 60 && (room.lesson!.proven?.generation ?? 0) > 60, undefined, { timeout: 2 * PATIENCE });
+    const live = await page.evaluate(() => ({ same: room.lesson!.proven!.same, g: room.lesson!.proven!.generation, marked: room.lesson!.curve.every((g) => !g.exam || g.exam.past), reads: document.querySelector('#counters')!.textContent! })); say(live.same && live.marked && live.reads.includes('what it climbs') && (await things()).length > 0, `a swarm learns on a course here, and its replay of generation ${live.g} scored what the learner scored, to the bit. It reads "${live.reads}"`);
+    const bar = page.locator('#bar-weight'), at = Number(await bar.inputValue()), was = await page.evaluate(() => room.lesson!.worlds.at(-1)!.level); await bar.fill(String(at + 1)); const now = await page.evaluate(() => { const w = room.lesson!.worlds.at(-1)!; return { from: w.from, weight: w.limits.weight, level: w.level }; }), next = await page.evaluate(() => room.lesson!.curve.length);
+    await page.waitForFunction((n) => room.lesson!.curve.length > n + 1, next, { timeout: PATIENCE }); say(JSON.stringify(now.level) === JSON.stringify(was) && now.weight > likeAnAnimal('hound').weight && await page.evaluate(() => Boolean(room.lesson!.curve.at(-1)!.level)), `the size bar turns in the middle of it: a weight of ${now.weight} from generation ${now.from}, on the same course`);
+    await page.click('#play'); await page.click('#race'); await page.waitForFunction(() => room.race?.race.over, undefined, { timeout: PATIENCE }); await page.click('#share'); const friend = await open(new URL(await page.inputValue('#link')).hash), there = await friend.evaluate(() => ({ sees: document.querySelector<HTMLInputElement>('#course-on')!.checked, now: document.querySelector('#world-now')!.textContent! })); await friend.close();
+    say(there.sees && there.now.includes('hurdles and bars'), `a link takes it along: "${there.now}"`); await page.click('#back');
+    await page.uncheck('#course-on'); say(await page.evaluate(() => (!room.lesson || !room.lesson.sees) && !document.querySelector<HTMLFieldSetElement>('#floors')!.disabled) && !(await page.isVisible('#course')) && !(await things()).length, 'without the switch nothing stands in its way, and it learns to walk again');
   }, kind === 'gpu');
 }
 
@@ -463,8 +493,8 @@ async function framed(): Promise<void> {
   }, false);
 }
 
-const began = performance.now(), asked = visits.split(','), all: Record<string, () => Promise<void>> = { gpu: () => visit('gpu'), cpu: () => visit('cpu'), draw: draws, recorded, look: looks, board: () => board('cpu'), 'board-gpu': () => board('gpu'), world: () => world('cpu'), 'world-gpu': () => world('gpu'), food: () => food('cpu'), 'food-gpu': () => food('gpu'), site: framed };
+const began = performance.now(), asked = visits.split(','), all: Record<string, () => Promise<void>> = { gpu: () => visit('gpu'), cpu: () => visit('cpu'), draw: draws, recorded, look: looks, board: () => board('cpu'), 'board-gpu': () => board('gpu'), world: () => world('cpu'), 'world-gpu': () => world('gpu'), food: () => food('cpu'), 'food-gpu': () => food('gpu'), course: () => course('cpu'), 'course-gpu': () => course('gpu'), site: framed };
 /** The software GPU takes most of a processor to itself, so the visits without one share the rest, one after the other. */
 const inTurn = async (...names: string[]) => { for (const name of names) if (asked.includes(name)) await all[name]!(); };
-await Promise.all([inTurn('gpu', 'board-gpu', 'world-gpu', 'food-gpu'), inTurn('cpu', 'draw', 'recorded', 'look', 'board', 'world', 'food', 'site')]);
+await Promise.all([inTurn('gpu', 'board-gpu', 'world-gpu', 'food-gpu', 'course-gpu'), inTurn('cpu', 'draw', 'recorded', 'look', 'board', 'world', 'food', 'course', 'site')]);
 console.log(`${((performance.now() - began) / 1000).toFixed(0)} seconds`);

@@ -8,7 +8,7 @@ import type { Frame } from './body.ts';
 import { groundFrom, type Ground } from './ground.ts';
 import { f32 } from './maths.ts';
 import { pairKey, stream } from './rng.ts';
-import { SPEC } from './spec.ts';
+import { SPEC, specText } from './spec.ts';
 
 const { cell, cells, start, grip } = SPEC.floor;
 export const HURDLES = {
@@ -33,8 +33,11 @@ export const HURDLES = {
   /** What a champion walks to be judged: this many courses at each height, from this many starts each. The heights are so far apart, up to the last one. */
   exam: { courses: 2, starts: 16, apart: 0.1, highest: 1.5, lowest: 0.3 },
   /** It is good at this if it gets over hurdles as high as this on average, and under bars as low as that, in its own heights. */
-  good: { up: 0.1, under: 0.85 },
+  good: { up: 0.15, under: 0.8 },
 } as const;
+
+/** Everything that decides how a creature lives on a course. Records of such lessons carry a fingerprint of it. */
+export const hurdlesText = (): string => specText() + JSON.stringify(HURDLES);
 
 /** How high the hurdles are and how high the undersides of the bars, in the creature's own heights. */
 export interface Level { up: number; under: number }
@@ -59,7 +62,8 @@ export const courseKey = (seed: number, generation: number): number => pairKey(s
 
 /**
  * The course of one run. Everybody in a generation gets the same, so that a replay is exact. `only` asks for one kind of
- * thing. `gone` leaves so many cells of it behind, for a creature that walks on for good.
+ * thing. `gone` leaves so many cells of it behind, for a creature that walks on for good, and `things` still holds what
+ * stands there, so that it can be drawn.
  */
 export function layOut({ length, startX, y }: Pick<Frame, 'length' | 'startX' | 'y'>, key: number, { up, under }: Level, only: Kind | null = null, gone = 0): Ground {
   const height = new Float32Array(cells), over = new Float32Array(cells).fill(NOTHING), loose = new Uint8Array(cells), things: (Thing & { ends: number })[] = [], next = stream(key), tall = Math.max(...y), wide = Math.max(HURDLES.least, Math.round((HURDLES.wide * length) / cell));
@@ -67,7 +71,7 @@ export function layOut({ length, startX, y }: Pick<Frame, 'length' | 'startX' | 
   for (let x = startX + apart(); ;) {
     const coin = next(), kind = only ?? (coin < 0.5 ? 'bar' : 'hurdle'), c = Math.round((x - start) / cell) - gone, long = kind === 'bar' ? wide : HURDLES.top;
     if (c + long + 2 >= cells) break;
-    if (c + long >= 0) {
+    if (c + long >= -cells) {
       if (kind === 'bar') put(over, c, c + long, under * tall); else put(height, c, c + long, up * tall);
       put(loose, c - 1, c + long, 1); things.push({ kind, front: f32(start + c * cell), back: f32(start + (c + long) * cell), ends: c + long });
     }

@@ -69,6 +69,9 @@ export function heightsOf(share: (kind: Kind, height: number) => number): { clim
 }
 /** The highest bar of the exam. Every creature that can walk gets under it. */
 const EASY = 1.3;
+/** And for one on a course. */
+const hundredths = (n: number) => `${Math.round(100 * n)}%`;
+export const COURSE_EXAM_IS = `In the exam a champion walks courses that nobody has practised, each with things of one kind and one height: hurdles from ${hundredths(apart)} to ${hundredths(highest)} of its own height, and bars from ${hundredths(EASY)} down to ${hundredths(lowest)}. How many of them it gets past says how high it climbs and how low it ducks on average. It is good at this if it climbs ${hundredths(HURDLES.good.up)} and ducks to ${hundredths(HURDLES.good.under)}.`;
 
 /** Counts what sixteen creatures came to on one course. It is told every so often where the middle of each one is. */
 export class Followed {

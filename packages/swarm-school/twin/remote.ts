@@ -3,14 +3,18 @@ import type { Body } from '../core/body.ts';
 import type { BrainKind } from '../core/brain.ts';
 import type { Setup, Swarm } from '../core/engine.ts';
 import type { Exam } from '../core/exam.ts';
+import type { Tries } from '../core/hurdles.ts';
 import type { World } from '../core/world.ts';
 
+/** Whose brains they are: a body, a kind of brain, and which senses it has besides those of its own. */
+export interface Judged { body: Body; kind: BrainKind; eats?: boolean | undefined; sees?: boolean | undefined }
 type Go =
   | { go: 'setup'; setup: Setup } | { go: 'world'; world: World } | { go: 'perturb'; generation: number } | { go: 'step'; steps: number }
-  | { go: 'examine'; body: Body; kind: BrainKind; eats: boolean; brain: Float32Array; world: World; blind: boolean }
+  | { go: 'examine'; of: Judged; brain: Float32Array; world: World; blind: boolean }
+  | { go: 'try'; of: Judged; brain: Float32Array; world: World; seed: number; generation: number }
   | { go: 'update'; weights: Float32Array } | { go: 'put'; brain: Float32Array } | { go: 'reset' | 'take' | 'scores' | 'middle' | 'state' };
 export type Asked = Go & { swarm: 0 | 1; id: number; timed: boolean };
-export interface Told { id: number; numbers?: Float32Array; ms?: number; exam?: Exam }
+export interface Told { id: number; numbers?: Float32Array; ms?: number; exam?: Exam; tries?: Tries }
 
 /** What a thread is, to this file. Node's own kind will do for a test. */
 export interface Thread { postMessage(message: Asked): void; addEventListener(type: 'message', heard: (event: { data: Told }) => void): void }
@@ -52,8 +56,13 @@ function asker(thread: Thread): (swarm: 0 | 1) => (go: Go, answer?: (told: Told)
 export function twinPair(thread: Thread): { learner: RemoteSwarm; replay: RemoteSwarm } { const ask = asker(thread); return { learner: new RemoteSwarm(ask(0)), replay: new RemoteSwarm(ask(1)) }; }
 /** Holds the exam for one brain. `blind` hides from a creature that eats where its food lies. */
 export type Examine = (brain: Float32Array, world: World, blind?: boolean) => Promise<Exam>;
+/** Walks a champion over a few courses that nobody practised. */
+export type Try = (brain: Float32Array, world: World, seed: number, generation: number) => Promise<Tries>;
 /** An examiner in a thread of its own, for one body and one kind of brain at a time. */
-export function remoteExaminer(thread: Thread): (body: Body, kind: BrainKind, eats?: boolean) => Examine {
+export function remoteExaminer(thread: Thread): (of: Judged) => { examine: Examine; tries: Try } {
   const ask = asker(thread)(0);
-  return (body, kind, eats = false) => (brain, world, blind = false) => new Promise((done) => ask({ go: 'examine', body, kind, eats, brain, world, blind }, ({ exam }) => done(exam!)));
+  return (of) => ({
+    examine: (brain, world, blind = false) => new Promise((done) => ask({ go: 'examine', of, brain, world, blind }, ({ exam }) => done(exam!))),
+    tries: (brain, world, seed, generation) => new Promise((done) => ask({ go: 'try', of, brain, world, seed, generation }, ({ tries }) => done(tries!))),
+  });
 }

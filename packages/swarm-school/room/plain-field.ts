@@ -5,6 +5,7 @@ import type { Lane } from '../core/race.ts';
 import { MARK, marksAt, PLACE, stride } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
 import type { Colour, Ink, View } from '../gpu/field.ts';
+import type { Course } from './course.ts';
 import { NAME, SIZE, type RoomInk } from './look.ts';
 
 const css = ([r, g, b, a]: Colour) => `rgb(${Math.round(r * 255)} ${Math.round(g * 255)} ${Math.round(b * 255)} / ${a})`;
@@ -77,10 +78,16 @@ function lay(canvas: HTMLCanvasElement, floor: Ground | Track, view: View, ink: 
 
 /** What a creature that eats has: how full its store is, and where its food lies, if there is any. */
 export interface Fare { full: number; food: { x: number; y: number } | null }
-/** One creature in full, on its floor, with its food and the store over its head. */
-export function drawPlainly(canvas: HTMLCanvasElement, frame: Frame, one: Float32Array, view: View, ink: Ink & Pick<RoomInk, 'food'>, floor: Track, fare: Fare | null): void {
+/** One creature in full, on its floor, with the food and the store over its head, or with what stands in its way. */
+export function drawPlainly(canvas: HTMLCanvasElement, frame: Frame, one: Float32Array, view: View, ink: Ink & Pick<RoomInk, 'food'>, floor: Track, fare: Fare | null, course: Course | null): void {
   const { pen, x, y, star } = lay(canvas, floor, view, ink), long = (canvas.width / view.wide) * frame.length;
   if (fare?.food) { const wide = (SIZE.food.wide * long) / 2; pen.fillStyle = css(ink.food); pen.beginPath(); pen.arc(x(fare.food.x), y(fare.food.y) - wide, wide, 0, 7); pen.fill(); }
+  // A hurdle grows out of the floor. A bar hangs down from above, and nobody gets over it.
+  pen.fillStyle = css(ink.floor); pen.strokeStyle = css(ink.edge); pen.lineWidth = ink.line;
+  for (const { kind, front, back } of course?.things ?? []) {
+    pen.beginPath(); if (kind === 'bar') pen.rect(x(front), -ink.line, x(back) - x(front), y(course!.under) + ink.line); else [[front - cell, 0], [front, course!.up], [back, course!.up], [back + cell, 0]].forEach(([at, up]) => pen.lineTo(x(at!), y(up!) + ink.line / 2));
+    pen.fill(); pen.stroke();
+  }
   star(frame, one, { ...ink, thick: ink.thickStar });
   if (!fare) return;
   let middle = 0, high = -Infinity; for (let p = 0; p < frame.points; p++) { middle += one[p * PLACE]! / frame.points; high = Math.max(high, one[p * PLACE + 1]!); }

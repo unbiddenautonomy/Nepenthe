@@ -6,12 +6,13 @@ import type { Generation } from '../core/run.ts';
 import { keepsCheckpoint, sumUp } from '../core/run.ts';
 import { worldIn, type Setup, type Swarm, type Work } from '../core/engine.ts';
 import type { Exam } from '../core/exam.ts';
+import { stepsIn } from '../core/food.ts';
 import { noMemory, weighPairs } from '../core/learners.ts';
 import { SPEC } from '../core/spec.ts';
 import { worldAt, type Laid, type World } from '../core/world.ts';
 import { BUDGET, type Budget } from './budget.ts';
 
-const { dt, tick, episode } = SPEC.world;
+const { dt, tick } = SPEC.world;
 /** The replay runs a little faster than life: 5 steps at 60 frames a second. It never hurries to catch up. */
 export const WATCH = { speed: 1.2, atOnce: 2 * tick } as const;
 /** Turns the frames that pass into steps at watching speed, in whole brain ticks. A replay, a recording and a race each have one. */
@@ -98,7 +99,8 @@ export interface Pair {
   /** Another size for the swarm, on a device too slow for the one that was asked for. */
   n?: number;
 }
-export interface Showing { generation: number; at: number }
+/** The generation on screen, where it is in its test, and how long that is, both in steps. */
+export interface Showing { generation: number; at: number; long: number }
 /** One generation's scores from both swarms. They should be the same bits. */
 interface Proof { generation: number; learner: Float32Array | null; replay: Float32Array | null; }
 type Phase = 'make' | 'run' | 'read' | 'move';
@@ -142,6 +144,8 @@ export class Lesson {
   }
 
   get generation(): number { return this.#generation; }
+  /** Whether its creatures have to eat. */
+  get eats(): boolean { return this.#setup.eats ?? false; }
   get checkpoints(): ReadonlyMap<number, Float32Array> { return this.#checkpoints; }
   get replay(): Swarm | null { return this.#pair?.replay ?? null; }
   /** How many creatures the replay has. The first pairs of the learner's swarm, champion included. */
@@ -184,32 +188,32 @@ export class Lesson {
       replay.setMiddle(brain); replay.setWorld(this.worldAt(from + 1)); this.#send('perturb', replay, this.#shown, 1, () => replay.perturb(from + 1)); replay.reset();
       this.#show(from + 1);
     }
-    if (this.held && this.showing?.at === episode) { replay.reset(); this.#show(this.showing.generation); }
-    const { showing } = this, steps = this.#pace.due(now, showing && !this.planner.behind ? episode - showing.at : 0);
+    if (this.held && this.showing && this.showing.at === this.showing.long) { replay.reset(); this.#show(this.showing.generation); }
+    const { showing } = this, steps = this.#pace.due(now, showing && !this.planner.behind ? showing.long - showing.at : 0);
     if (!showing || !steps) return;
     showing.at += steps; this.#send('show', replay, this.#shown, steps, () => replay.step(steps));
     const proof = this.#proof;
-    if (showing.at === episode && proof) replay.scores().then((scores) => { proof.replay = scores; this.#compare(proof); }, () => {});
+    if (showing.at === showing.long && proof) replay.scores().then((scores) => { proof.replay = scores; this.#compare(proof); }, () => {});
   }
 
   /** One piece of the learner's work. False when the frame has no more room, or an answer is awaited. */
   #learn({ learner, replay }: Pair): boolean {
-    const { n, method } = this.#setup, { planner } = this;
+    const { n, method, eats } = this.#setup, { planner } = this, long = stepsIn(eats, this.#generation);
     if (this.#phase === 'make') {
       if (!planner.fits('perturb', n)) return false;
       // Asked for each generation and not once at the change, so that a run taken up again from a checkpoint finds its changes.
       const world = this.worldAt(this.#generation);
       if (world !== this.#under) { learner.setWorld(world); this.#under = world; }
       this.#send('perturb', learner, n, 1, () => learner.perturb(this.#generation)); learner.reset();
-      if (!this.showing || (this.showing.at >= episode && !this.held)) { replay.take(learner); replay.reset(); this.#show(this.#generation); this.#keep(this.#generation - 1, false); }
+      if (!this.showing || (this.showing.at >= this.showing.long && !this.held)) { replay.take(learner); replay.reset(); this.#show(this.#generation); this.#keep(this.#generation - 1, false); }
       this.#phase = 'run'; this.#at = 0;
       return true;
     }
     if (this.#phase === 'run') {
-      const steps = planner.slice(n, episode - this.#at);
+      const steps = planner.slice(n, long - this.#at);
       if (!steps) return false;
       this.#send('step', learner, n, steps, () => learner.step(steps)); this.#at += steps; this.work += n * steps;
-      if (this.#at < episode) return true;
+      if (this.#at < long) return true;
       const life = this.#life; this.#phase = 'read';
       learner.scores().then((scores) => { if (life !== this.#life) return; this.#scores = scores; this.#phase = 'move'; }, () => {});
       return false;
@@ -244,7 +248,7 @@ export class Lesson {
   /** Reads the middle brain after g generations, which leads generation g + 1. */
   #keep(g: number, checkpoint = true): void { const life = this.#life; void this.#pair!.learner.middle().then((brain) => { if (life !== this.#life) return; if (checkpoint) this.#hold(g, brain); else this.brains.set(g + 1, brain); }, () => {}); }
   #hold(g: number, brain: Float32Array): void { this.#checkpoints.set(g, brain); this.brains.set(g + 1, brain); }
-  #show(generation: number): void { this.showing = { generation, at: 0 }; this.#proof = { generation, learner: this.#scored.get(generation) ?? (this.#proof?.generation === generation ? this.#proof.learner : null), replay: null }; this.#pace.again(); }
+  #show(generation: number): void { this.showing = { generation, at: 0, long: stepsIn(this.#setup.eats, generation) }; this.#proof = { generation, learner: this.#scored.get(generation) ?? (this.#proof?.generation === generation ? this.#proof.learner : null), replay: null }; this.#pace.again(); }
   #compare({ generation, learner, replay }: Proof): void {
     if (!learner || !replay) return;
     const a = new Uint32Array(replay.buffer, replay.byteOffset, replay.length), b = new Uint32Array(learner.buffer, learner.byteOffset, replay.length);

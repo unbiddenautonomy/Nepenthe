@@ -13,6 +13,8 @@ export interface Setup {
   body: Body; ground: Ground; brain: BrainKind; method: Method;
   /** The rest of the world it starts in. Without them it is as free and as strong as the room was built. */
   limits?: Limits; pull?: Float32Array | null;
+  /** Whether its creatures have to eat. The limit on energy means nothing to those. */
+  eats?: boolean;
   /** How many creatures, an even number. Creatures 2p and 2p + 1 are a pair, and pair 0 is the champion twice. */
   n: number;
   /** A whole number of 32 bits. */

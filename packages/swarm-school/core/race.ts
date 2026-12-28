@@ -13,6 +13,8 @@ export interface Racer {
   body: Body; kind: BrainKind; brain: Float32Array;
   /** What it lives under. The exploit gallery uses other rules than the room's, and bodies that break the drawing rules. */
   rules?: Rules; allowed?: readonly Problem[];
+  /** Whether its brain has the two senses of a creature that eats. There is no food in a race, so they tell it nothing. */
+  eats?: boolean;
 }
 export interface Lane { frame: Frame; state: Float32Array }
 export const isOver = ({ frame, state }: Lane): boolean => state[marksAt(frame) + MARK.over]! > 0;
@@ -21,7 +23,7 @@ export class Race {
   readonly lanes: Lane[]; readonly steps: number; at = 0; #ended: number | null = null; #run: { run: Runner; brain: Float32Array }[];
   constructor(racers: readonly Racer[], ground: Ground, steps = RACE_STEPS) {
     this.steps = steps;
-    this.lanes = racers.map(({ body, allowed }) => { const frame = frameOf(body, allowed), state = new Float32Array(stateSize(frame, 1)); rest(frame, state, 0); return { frame, state }; });
+    this.lanes = racers.map(({ body, allowed, eats }) => { const frame = frameOf(body, allowed, eats), state = new Float32Array(stateSize(frame, 1)); rest(frame, state, 0); return { frame, state }; });
     this.#run = racers.map(({ kind, brain, rules }, i) => ({ brain, run: runnerFor(this.lanes[i]!.frame, ground, kind, {}, rules) }));
   }
   /** Once both runs have ended, the bodies still have a moment to drop. */

@@ -15,7 +15,7 @@ import { FREE, isFree, STOPS, STRENGTH, type Limits } from './world.ts';
 export const LINK_VERSION = 4, LIMITED_VERSION = 5;
 const OLD = { 1: LINK_VERSION, 3: LIMITED_VERSION } as const;
 export type LinkBrain = { kind: 'network' | 'one-layer' } & SmallBrain;
-export interface Shared { floor: Floor; points: Body['points']; springs: Body['springs']; brain: LinkBrain | null; limits: Limits; /** One strength for each muscle, or null when all are whole. */ pull: Float32Array | null }
+export interface Shared { floor: Floor; points: Body['points']; springs: Body['springs']; brain: LinkBrain | null; limits: Limits; /** One strength for each muscle, or null when all are whole. */ pull: Float32Array | null; /** Whether it has to eat. */ eats?: boolean }
 
 export const REFUSALS = {
   empty: 'This link holds no creature.',
@@ -66,6 +66,8 @@ function worldFrom(bytes: Uint8Array): Limits | Refusal {
   }
   return held ? 'world' : (limits as unknown as Limits);
 }
+/** The byte in front of the brain: its kind, or 0 for none, and this if the creature has to eat. */
+const KINDS = [null, 'network', 'one-layer'] as const, EATS = 4;
 /** In two bits: a plain spring, then a muscle that is whole, weak or slack. */
 const STRENGTHS = [STRENGTH.whole, STRENGTH.weak, STRENGTH.slack] as const;
 
@@ -90,7 +92,7 @@ function toBytes(text: string): Uint8Array | null {
   return bytes;
 }
 
-export function writeLink({ floor, points, springs, brain, limits = FREE, pull = null }: Pick<Shared, 'floor' | 'points' | 'springs' | 'brain'> & Partial<Shared>): string {
+export function writeLink({ floor, points, springs, brain, limits = FREE, pull = null, eats = false }: Pick<Shared, 'floor' | 'points' | 'springs' | 'brain'> & Partial<Shared>): string {
   const problems = problemsWith({ points, springs });
   if (problems.length) throw new Error(PROBLEMS[problems[0]!]);
   if (!floorFrom(numberOf(floor))) throw new Error('A link holds a tilt in whole degrees.');
@@ -98,9 +100,9 @@ export function writeLink({ floor, points, springs, brain, limits = FREE, pull =
   let m = 0;
   springs.forEach((s, i) => { if (s[2]) muscles[(i * wide) >> 3]! |= (free ? 1 : 1 + STRENGTHS.indexOf((pull?.[m++] ?? STRENGTH.whole) as 1)) << ((i * wide) & 7); });
   const bytes = [...(free ? [LINK_VERSION] : [LIMITED_VERSION, ...worldBytes(limits)]), numberOf(floor), points.length, ...points.map(([x, y]) => (x << 4) | y), springs.length, ...springs.map(([a, b]) => (a << 4) | b), ...muscles];
-  if (!brain) return `#s=${toText(Uint8Array.from([...bytes, 0]))}`;
+  if (!brain) return `#s=${toText(Uint8Array.from([...bytes, eats ? EATS : 0]))}`;
   const reals = (numbers: ArrayLike<number>) => { const view = new DataView(new ArrayBuffer(4 * numbers.length)); for (let i = 0; i < numbers.length; i++) view.setFloat32(4 * i, numbers[i]!, true); return new Uint8Array(view.buffer); };
-  return `#s=${toText(Uint8Array.from([...bytes, brain.kind === 'network' ? 1 : 2, ...reals([brain.scale]), ...brain.bytes, ...reals(brain.senses)], (n) => n & 255))}`;
+  return `#s=${toText(Uint8Array.from([...bytes, KINDS.indexOf(brain.kind) + (eats ? EATS : 0), ...reals([brain.scale]), ...brain.bytes, ...reals(brain.senses)], (n) => n & 255))}`;
 }
 
 /** Reads what follows the `#` of an address. */
@@ -138,10 +140,10 @@ export function readLink(hash: string): Read {
   const pull = kinds.some((k) => k > 1) ? Float32Array.from(kinds.filter((k) => k), (k) => STRENGTHS[k - 1]!) : null;
   const problems = problemsWith({ points, springs });
   if (problems.length) return no(problems[0]!);
-  const which = bytes[at++]!;
-  if (which > 2) return no('brain');
-  if (which === 0) return left() ? no('long') : { ok: true, shared: { floor, points, springs, brain: null, limits, pull } };
-  const kind = which === 1 ? 'network' : 'one-layer', frame = frameOf({ v: 1, id: 'link', name: 'Shared creature', points, springs }), size = weightsIn(kind, frame), senses = sensesOf(frame), long = 4 + size + (old ? 0 : 8 * senses);
+  const which = bytes[at++]!, eats = which >= EATS, kind = KINDS[which % EATS];
+  if (kind === undefined || which >= 2 * EATS) return no('brain');
+  if (!kind) return left() ? no('long') : { ok: true, shared: { floor, points, springs, brain: null, limits, pull, eats } };
+  const frame = frameOf({ v: 1, id: 'link', name: 'Shared creature', points, springs }, [], eats), size = weightsIn(kind, frame), senses = sensesOf(frame), long = 4 + size + (old ? 0 : 8 * senses);
   if (left() < long) return no('short');
   if (left() > long) return no('long');
   const view = new DataView(bytes.buffer, bytes.byteOffset + at, long), scale = view.getFloat32(0, true);
@@ -151,5 +153,5 @@ export function readLink(hash: string): Read {
   if (numbers.includes(-128)) return no('value');
   const scales = old ? unscaled(new Float32Array(0), frame) : Float32Array.from({ length: 2 * senses }, (_, i) => view.getFloat32(4 + size + 4 * i, true));
   if (!scales.every((n, i) => (i < senses ? Math.abs(n) <= 1000 : n > 0 && n <= 1000))) return no('scale');
-  return { ok: true, shared: { floor, points, springs, brain: { kind, scale, bytes: numbers, senses: scales }, limits, pull } };
+  return { ok: true, shared: { floor, points, springs, brain: { kind, scale, bytes: numbers, senses: scales }, limits, pull, eats } };
 }

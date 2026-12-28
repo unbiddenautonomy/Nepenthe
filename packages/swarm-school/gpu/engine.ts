@@ -2,6 +2,7 @@
 import { brainSize, metronome, weightsIn } from '../core/brain.ts';
 import { frameOf, type Frame } from '../core/body.ts';
 import { worldIn, type Setup, type Swarm } from '../core/engine.ts';
+import { courseOf, mealsOf } from '../core/food.ts';
 import { slideOf, type Ground } from '../core/ground.ts';
 import { f32 } from '../core/maths.ts';
 import { spreadOf, UPDATE, warmUp } from '../core/learners.ts';
@@ -55,7 +56,7 @@ export class GpuEngine implements Swarm {
   async setup(s: Setup): Promise<void> {
     if (s.n % 2 || s.n < 4) throw new Error('A swarm is an even number of creatures, and at least four.');
     this.dispose();
-    const frame = this.#frame = frameOf(s.body), size = this.#size = brainSize(s.brain, frame), fours = stride(frame) / 4;
+    const frame = this.#frame = frameOf(s.body, [], s.eats), size = this.#size = brainSize(s.brain, frame), fours = stride(frame) / 4;
     if (s.n > roomFor(this.device, size)) throw new Error(`This device has room for ${roomFor(this.device, size)} brains of this size.`);
     this.#setup = s; this.setWorld(worldIn(s));
     const { STORAGE, UNIFORM, COPY_DST, COPY_SRC } = GPUBufferUsage;
@@ -93,11 +94,12 @@ export class GpuEngine implements Swarm {
 
   reset(): void {
     if (this.#waiting) { this.#write('ground', groundData(this.#world.ground, this.#world.limits.grip)); this.#write('body', this.#bodyData()); this.#waiting = false; }
-    if (!isFree(this.#world.limits)) this.#write('limits', this.#limitsData());
+    if (this.#limited) this.#write('limits', this.#limitsData());
     this.#write('felt', new ArrayBuffer(this.#buffers['felt']!.size)); this.at = 0;
     this.#dispatch('reset', Math.ceil(this.#setup.n / this.workgroup));
   }
 
+  get #limited(): boolean { return this.#frame.eats || !isFree(this.#world.limits); }
   step(steps: number): void { this.#slice(steps); }
   /** The same, and how many milliseconds of the GPU's time it took. */
   timed(steps: number): Promise<number> {
@@ -112,7 +114,7 @@ export class GpuEngine implements Swarm {
   /** Any number of steps, for the parity check alone. */
   run(steps: number, timing?: Timing): void {
     this.#write('call', Uint32Array.of(this.at, steps, 0, 0).buffer);
-    this.#dispatch(isFree(this.#world.limits) ? 'simulate' : 'limited', Math.ceil(this.#setup.n / this.workgroup), 1, timing);
+    this.#dispatch(this.#limited ? 'limited' : 'simulate', Math.ceil(this.#setup.n / this.workgroup), 1, timing);
     this.at += steps;
   }
 
@@ -174,16 +176,17 @@ export class GpuEngine implements Swarm {
   }
   /** Follows runnerFor(). Energy without end is a store of 0, of which nothing is ever weak. */
   #limitsData(): ArrayBuffer {
-    const { limits } = this.#world, { store, back, foot } = endsOf(this.#frame, limits), data = new DataView(new ArrayBuffer(LIMITS));
-    [f32(SPEC.world.dt * limits.weight), Math.max(...this.#frame.y), f32(limits.air), ...(limits.energy === null ? [0, 0, 0] : [store, back, f32(store * STORE.weak)])].forEach((n, i) => data.setFloat32(4 * i, n, true));
-    data.setUint32(24, foot.reduce((bits, is, p) => bits | (is << p), 0), true);
+    const { limits } = this.#world, frame = this.#frame, course = courseOf(this.#setup.seed, this.#generation), ends = endsOf(frame, limits), { foot } = ends, meals = mealsOf(frame, limits.weight, course.practice), { store, back } = frame.eats ? meals : ends, data = new DataView(new ArrayBuffer(LIMITS));
+    [f32(SPEC.world.dt * limits.weight), Math.max(...frame.y), f32(limits.air), ...(limits.energy === null && !frame.eats ? [0, 0, 0] : [store, back, f32(store * STORE.weak)])].forEach((n, i) => data.setFloat32(4 * i, n, true));
+    data.setUint32(24, foot.reduce((bits, is, p) => bits | (is << p), 0), true); data.setUint32(28, frame.eats ? (course.practice ? 2 : 1) : 0, true);
+    data.setUint32(LIMITS - 16, course.key, true); [meals.next, meals.meal, meals.gone].forEach((n, i) => data.setFloat32(LIMITS - 12 + 4 * i, n, true));
     const shoves = limits.shoves ? shovesOf(this.#setup.seed, this.#generation) : null;
     for (let i = 0; i < SHOVE.count; i++) { data.setUint32(32 + 4 * i, shoves ? shoves.at[i]! : NEVER, true); data.setFloat32(32 + 4 * (SHOVE.count + i), shoves ? shoves.push[i]! : 0, true); }
     return data.buffer;
   }
 }
 /** A step that no episode reaches, and the bytes of what only the program with limits reads. */
-const NEVER = 0xffffffff, LIMITS = 32 + 8 * SHOVE.count;
+const NEVER = 0xffffffff, LIMITS = 48 + 8 * SHOVE.count;
 
 /** Each cell's height, rise and normal, then what is left of a pressed point's sideways speed. */
 function groundData(g: Ground, grip: number): ArrayBuffer {

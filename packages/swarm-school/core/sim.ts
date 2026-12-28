@@ -4,6 +4,7 @@
  */
 import { BEAT, brainSize, metronome, sensesOf, weightsIn, type BrainKind } from './brain.ts';
 import type { Frame } from './body.ts';
+import { mealsOf, pieceOf, PRICE, FOOD, type Course } from './food.ts';
 import { slideOf, type Ground } from './ground.ts';
 import { f32, tanh } from './maths.ts';
 import { INPUTS_A_POINT, METRONOME, SPEC } from './spec.ts';
@@ -17,7 +18,11 @@ export const STEP = {
 } as const;
 const { dt: DT, push: PUSH, stiffness: STIFF, softening: SOFT, topSpeed: TOP, feel: FEEL, floorStart: START, cellsAUnit: PER, lastCell: LAST } = STEP;
 /** What a creature lives under beside its floor. The first two are what the exploit gallery switches off, to replay creatures that lived by their absence. */
-export interface Rules { drag: number; answer: number; limits?: Limits; pull?: Float32Array | null; shoves?: Shoves | null }
+export interface Rules {
+  drag: number; answer: number; limits?: Limits; pull?: Float32Array | null; shoves?: Shoves | null;
+  /** Where the food of this run falls, for a creature that eats. `blind` hides from it where that is. */
+  course?: Course | null; blind?: boolean;
+}
 
 /**
  * A creature's state. First four numbers for each point: x, y, and the two parts of its velocity. Then how far each
@@ -25,9 +30,16 @@ export interface Rules { drag: number; answer: number; limits?: Limits; pull?: F
  * marks: the work its muscles have done, where a limit ended its run, 1 if one did, and how much of its store of
  * energy is gone, which can be a little more than all of it. Every creature has them, so that limits can be switched on
  * while a swarm learns.
+ *
+ * One that eats has twelve more in front of its marks. Where the piece of food lies, on which side of it that piece
+ * fell, with 0 for none, how many ticks ago it fell or was eaten, and how many have fallen. How far away the piece was
+ * at the last tick, the way made toward food, the squares of how empty the store was, added up, and the ticks until its
+ * run was over. Then how many pieces fell behind it, how many it ate of those ahead and of those behind, and a spare.
  */
 export const PLACE = 4;
-export const marksAt = (frame: Frame): number => PLACE * (frame.points + Math.ceil(frame.muscles / PLACE));
+export const MEAL = { place: 0, side: 1, clock: 2, count: 3, away: 4, toward: 5, hunger: 6, lived: 7, behind: 8, ateAhead: 9, ateBehind: 10, all: 12 } as const;
+export const mealsAt = (frame: Frame): number => PLACE * (frame.points + Math.ceil(frame.muscles / PLACE));
+export const marksAt = (frame: Frame): number => mealsAt(frame) + (frame.eats ? MEAL.all : 0);
 export const MARK = { work: 0, score: 1, over: 2, gone: 3 } as const;
 export const stride = (frame: Frame): number => marksAt(frame) + PLACE;
 export const stateSize = (frame: Frame, creatures: number): number => creatures * stride(frame);
@@ -54,6 +66,11 @@ export function score(frame: Frame, state: Float32Array, creature: number): numb
   for (let p = 0, o = creature * stride(frame); p < frame.points; p++, o += PLACE) sum = f32(sum + state[o]!);
   return f32(f32(f32(sum / frame.points) - frame.startX) / frame.length);
 }
+/** What the run of a creature that eats is worth after so many ticks. In practice that is the way toward food and the pieces. In life it is the distance less the hunger, and one that fell went hungry from then on. */
+export function worth(frame: Frame, state: Float32Array, creature: number, practice: boolean, ticks: number): number {
+  const at = creature * stride(frame) + mealsAt(frame), of = (k: number) => state[at + k]!;
+  return practice ? f32(of(MEAL.toward) + f32(PRICE.piece * (of(MEAL.ateAhead) + of(MEAL.ateBehind)))) : f32(score(frame, state, creature) - f32(PRICE.tick * f32(of(MEAL.hunger) + (ticks - of(MEAL.lived)))));
+}
 
 /** Runs one creature from one brain tick to a later one. `steps` is a multiple of 5. */
 export type Runner = (brains: Float32Array, state: Float32Array, creature: number, from: number, steps: number) => void;
@@ -61,14 +78,15 @@ export interface Watch { /** Called after every step, for tests and traces. */ a
 /** What a walk is added up in: two numbers for each sense, then the ticks and a spare. */
 export const feltSize = (frame: Frame): number => 2 * sensesOf(frame) + 2;
 
-export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: Watch = {}, { drag, answer: ANSWER, limits = FREE, pull: strength = null, shoves = null }: Rules = STEP): Runner {
+export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: Watch = {}, { drag, answer: ANSWER, limits = FREE, pull: strength = null, shoves = null, course = null, blind = false }: Rules = STEP): Runner {
   const { points: P, springs: S, muscles: M, inputs: I, a: A, b: B, rest: REST, muscle: MUSCLE, length: LENGTH, startX: START_X } = frame, D = brainSize(kind, frame), SENSES = sensesOf(frame), MIDDLES = weightsIn(kind, frame), SPREADS = MIDDLES + SENSES, beat = metronome(kind);
   const { height, rise, normalX, normalY } = ground, { after, drive, felt } = watch, deep = kind !== 'one-layer';
   const x = new Float32Array(P), y = new Float32Array(P), vx = new Float32Array(P), vy = new Float32Array(P), dx = new Float32Array(P), dy = new Float32Array(P);
   const input = new Float32Array(I), middle = new Float32Array(HIDDEN), signals = new Float32Array(M), pull = new Float32Array(M), target = Float32Array.from(REST);
   const strung = Uint8Array.from(MUSCLE.keys()).filter((s) => MUSCLE[s]! >= 0), STRIDE = stride(frame), MARKS = marksAt(frame);
   // Every line that only a limited run needs stands behind LIMITED, so that a free run goes through the sums it always did.
-  const LIMITED = !isFree(limits), FALL = f32(dt * limits.weight), { store: STORED, back: BACK, foot: FOOT } = endsOf(frame, limits), HUNGRY = limits.energy !== null, WEAK = f32(STORED * STORE.weak), DRAG = limits.air === FREE.air ? drag : f32(limits.air), RUB = rubOf(frame, limits.joints), slide = slideOf(ground, limits.grip), TOP_Y = Math.max(...frame.y), REACH = strength ? frame.reach.map((r, s) => (MUSCLE[s]! < 0 ? r : f32(r * strength[MUSCLE[s]!]!))) : frame.reach, was = Float32Array.from(REST);
+  const EATS = frame.eats && course !== null, MEALS = mealsOf(frame, limits.weight, course?.practice ?? false), LIMITED = EATS || !isFree(limits), FALL = f32(dt * limits.weight), ENDS = endsOf(frame, limits), { store: STORED, back: BACK } = EATS ? MEALS : ENDS, { foot: FOOT } = ENDS, HUNGRY = EATS || limits.energy !== null, WEAK = f32(STORED * STORE.weak), DRAG = limits.air === FREE.air ? drag : f32(limits.air), RUB = rubOf(frame, limits.joints), slide = slideOf(ground, limits.grip), TOP_Y = Math.max(...frame.y), REACH = strength ? frame.reach.map((r, s) => (MUSCLE[s]! < 0 ? r : f32(r * strength[MUSCLE[s]!]!))) : frame.reach, was = Float32Array.from(REST), meals = new Float32Array(MEAL.all), LARDER = mealsAt(frame);
+  let gone = 0;
 
   /** rows x columns of weights at `at`, then one bias a row. Four rows go side by side, which changes the speed and not the sums. */
   const layer = (w: Float32Array, at: number, rows: number, columns: number, from: Float32Array, to: Float32Array) => {
@@ -90,10 +108,32 @@ export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: 
     }
   };
 
+  /** A tick of a creature that eats, whose middle is at `cx`: it grows hungry, it takes the piece of food that it has come near enough to, and the next one falls. */
+  const eat = (cx: number) => {
+    let side = meals[MEAL.side]!, clock = meals[MEAL.clock]! + 1, count = meals[MEAL.count]!;
+    if (count === 0) gone = MEALS.gone;
+    if (gone > STORED) gone = STORED;
+    const empty = f32(gone / STORED); meals[MEAL.hunger] = meals[MEAL.hunger]! + f32(empty * empty); meals[MEAL.lived]!++;
+    if (side) {
+      const away = f32(Math.abs(f32(meals[MEAL.place]! - cx)) / LENGTH); meals[MEAL.toward] = meals[MEAL.toward]! + f32(meals[MEAL.away]! - away); meals[MEAL.away] = away;
+      if (away < PRICE.reach) { gone = f32(gone - MEALS.meal); if (gone < 0) gone = 0; meals[side > 0 ? MEAL.ateAhead : MEAL.ateBehind]!++; side = 0; clock = 0; }
+      else if (clock >= FOOD.stays) { side = 0; clock = MEALS.next; }
+    }
+    if (side === 0 && (count === 0 || clock >= MEALS.next)) {
+      const piece = pieceOf(course!.key, count); side = piece.side; clock = 0; count++; if (side < 0) meals[MEAL.behind]!++;
+      meals[MEAL.place] = cx + f32(side * f32(LENGTH * piece.far)); meals[MEAL.away] = f32(Math.abs(f32(meals[MEAL.place]! - cx)) / LENGTH);
+    }
+    meals[MEAL.side] = side; meals[MEAL.clock] = clock; meals[MEAL.count] = count;
+    // How full it is, and where the food lies, held between one body length behind and one ahead.
+    const to = f32(f32(meals[MEAL.place]! - cx) / LENGTH), last = I - FOOD.senses;
+    input[last] = f32(1 - f32(2 * f32(gone / STORED))); input[last + 1] = side === 0 || blind ? 0 : to > 1 ? 1 : to < -1 ? -1 : to;
+  };
+
   const think = (brains: Float32Array, at: number, step: number) => {
     let cx = 0, cy = 0;
     for (let p = 0; p < P; p++) { cx = f32(cx + x[p]!); cy = f32(cy + y[p]!); }
     cx = f32(cx / P); cy = f32(cy / P);
+    if (EATS) eat(cx);
     const now = ((step / TICK) % BEAT) * METRONOME;
     for (let k = 0; k < METRONOME; k++) input[k] = beat[now + k]!;
     for (let p = 0, k = METRONOME; p < P; p++, k += INPUTS_A_POINT) {
@@ -114,7 +154,8 @@ export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: 
     const at = creature * D, home = creature * STRIDE, slack = home + P * PLACE;
     for (let p = 0, o = home; p < P; p++, o += PLACE) { x[p] = state[o]!; y[p] = state[o + 1]!; vx[p] = state[o + 2]!; vy[p] = state[o + 3]!; }
     for (let m = 0; m < M; m++) pull[m] = state[slack + m]!;
-    const marks = home + MARKS; let work = state[marks + MARK.work]!, over = state[marks + MARK.over]! > 0, gone = state[marks + MARK.gone]!;
+    const marks = home + MARKS; let work = state[marks + MARK.work]!, over = state[marks + MARK.over]! > 0; gone = state[marks + MARK.gone]!;
+    if (EATS) for (let k = 0; k < MEAL.all; k++) meals[k] = state[home + LARDER + k]!;
     for (let step = from; step < from + steps; step++) {
       if (LIMITED && shoves && !over) for (let i = 0; i < shoves.at.length; i++) if (shoves.at[i] === step) for (let p = 0; p < P; p++) vx[p] = f32(vx[p]! + f32(shoves.push[i]! * f32(0.5 + f32(y[p]! / TOP_Y))));
       // A creature whose run is over lets go of every muscle, and drops where it is.
@@ -173,12 +214,12 @@ export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: 
       if (after) {
         for (let p = 0, o = home; p < P; p++, o += PLACE) { state[o] = x[p]!; state[o + 1] = y[p]!; state[o + 2] = vx[p]!; state[o + 3] = vy[p]!; }
         for (let m = 0; m < M; m++) state[slack + m] = pull[m]!;
-        state[marks + MARK.work] = work; state[marks + MARK.over] = over ? 1 : 0; state[marks + MARK.gone] = gone;
+        state[marks + MARK.work] = work; state[marks + MARK.over] = over ? 1 : 0; state[marks + MARK.gone] = gone; if (EATS) state.set(meals, home + LARDER);
         after(step, signals);
       }
     }
     for (let p = 0, o = home; p < P; p++, o += PLACE) { state[o] = x[p]!; state[o + 1] = y[p]!; state[o + 2] = vx[p]!; state[o + 3] = vy[p]!; }
     for (let m = 0; m < M; m++) state[slack + m] = pull[m]!;
-    state[marks + MARK.work] = work; state[marks + MARK.over] = over ? 1 : 0; state[marks + MARK.gone] = gone;
+    state[marks + MARK.work] = work; state[marks + MARK.over] = over ? 1 : 0; state[marks + MARK.gone] = gone; if (EATS) state.set(meals, home + LARDER);
   };
 }

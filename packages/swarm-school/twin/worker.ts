@@ -15,7 +15,7 @@ let swarms: readonly [CpuEngine, CpuEngine], lanes: WebAssembly.Module | null, e
 function answer(data: Asked): void {
   const { id } = data, from = performance.now();
   if (data.go === 'examine') {
-    const key = JSON.stringify([data.body, data.kind]); if (exam?.key !== key) exam = { key, hold: examiner(frameOf(data.body), data.kind, lanes) };
+    const key = JSON.stringify([data.body, data.kind, data.eats]); if (exam?.key !== key) exam = { key, hold: examiner(frameOf(data.body, [], data.eats), data.kind, lanes) };
     tell({ id, exam: exam.hold(data.brain, data.world) }); return;
   }
   const swarm = swarms[data.swarm];

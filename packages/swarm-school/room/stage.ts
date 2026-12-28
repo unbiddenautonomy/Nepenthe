@@ -40,7 +40,7 @@ export function cpuPair(): Swarms { const { thread, learner, replay } = twin(); 
 export const player = (): Swarm => twin().replay;
 let exams: ReturnType<typeof remoteExaminer> | null = null;
 /** The exam for this body's brains. One thread holds all the exams of a visit, and it starts with the first of them. */
-export const examinerFor = (body: Body, kind: BrainKind = 'network'): Examine => (exams ??= remoteExaminer(newThread()))(body, kind);
+export const examinerFor = (body: Body, kind: BrainKind = 'network', eats = false): Examine => (exams ??= remoteExaminer(newThread()))(body, kind, eats);
 
 /** This device's speed, from a short run of this body. It takes well under a second. */
 export async function measure({ device, pipelines }: Extract<Stage, { kind: 'gpu' }>, body: Body): Promise<Speed> {
@@ -63,8 +63,8 @@ export async function twinSpeed(body: Body): Promise<number> {
 }
 
 /** The swarms this device can carry, no larger than the setting file allows, those of them that learn at least as fast as they walk, which the room offers, and the one it opens with: the largest that finishes two generations a second in its share of every frame. */
-export function swarmsFor(stage: Stage, body: Body, rate: number, most: number): { carried: readonly number[]; offered: readonly number[]; opening: number } {
-  const gpu = stage.kind === 'gpu', room = gpu ? roomFor(stage.device, brainSize('network', frameOf(body))) / 2 : Infinity, share = ((gpu ? BUDGET : TWIN_BUDGET).frame * 60) / 1000, { episode } = SPEC.world;
+export function swarmsFor(stage: Stage, body: Body, rate: number, most: number, eats: boolean): { carried: readonly number[]; offered: readonly number[]; opening: number } {
+  const gpu = stage.kind === 'gpu', room = gpu ? roomFor(stage.device, brainSize('network', frameOf(body, [], eats))) / 2 : Infinity, share = ((gpu ? BUDGET : TWIN_BUDGET).frame * 60) / 1000, { episode } = SPEC.world;
   const carried = SWARMS.filter((n) => n === SWARMS[0] || (n <= Math.min(room, most) && sliceFor(rate, n) !== null)), offered = carried.filter((n) => n === SWARMS[0] || rate >= n / SPEC.world.dt);
   return { carried, offered, opening: offered.filter((n) => n <= 2048 && (share * rate) / (n * episode) >= 2).at(-1) ?? SWARMS[0] };
 }

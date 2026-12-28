@@ -12,4 +12,5 @@ export const LESSONS: Readonly<Record<string, () => Promise<StoredLesson>>> = {
   tent_animal: async () => (await import('../zoo/lessons/tent_animal.json')).default as StoredLesson,
   worm_animal: async () => (await import('../zoo/lessons/worm_animal.json')).default as StoredLesson,
   hound_lame: async () => (await import('../zoo/lessons/hound_lame.json')).default as StoredLesson,
+  hound_food: async () => (await import('../zoo/lessons/hound_food.json')).default as StoredLesson,
 };

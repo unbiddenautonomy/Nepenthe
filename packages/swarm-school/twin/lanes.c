@@ -18,6 +18,8 @@ static inline int any(I which) { return __builtin_reduce_or(which) != 0; }
 static inline V clamp(V a, V most) { return pick(a > most, most, pick(a < -most, -most, a)); }
 void *memset(void *to, int byte, unsigned long n) { char *c = to; while (n--) *c++ = byte; return to; }
 void *memcpy(void *to, const void *from, unsigned long n) { char *c = to; const char *f = from; while (n--) *c++ = *f++; return to; }
+static inline uint32_t pcg_of(uint32_t value) { uint32_t state = value * PCG_MULTIPLY + PCG_ADD, word = ((state >> ((state >> 28) + 4)) ^ state) * PCG_MIX; return (word >> 22) ^ word; }
+static inline U pcg(U value) { U state = value * PCG_MULTIPLY + PCG_ADD, word = ((state >> ((state >> 28) + 4)) ^ state) * PCG_MIX; return (word >> 22) ^ word; }
 
 static inline V squash(V value) {
   V x = clamp(value, all(TANH_LIMIT)), q = x * x;
@@ -27,9 +29,9 @@ static inline V squash(V value) {
 }
 
 // One body in one world, as twin/lanes.ts writes it: whole numbers first, then the others.
-static int points, springs, muscles, inputs, size, weights, layered, limited, hungry, level, shoves;
+static int points, springs, muscles, inputs, size, weights, layered, limited, hungry, level, shoves, eats, next;
 static int a[MOST_SPRINGS], b[MOST_SPRINGS], muscle[MOST_SPRINGS], strung[MOST_SPRINGS], foot[MOST_POINTS], shove_at[SHOVES];
-static float length, start_x, top, fall, air, answer, store, back, weak;
+static float length, start_x, top, fall, air, answer, store, back, weak, meal, begun;
 static float rest[MOST_SPRINGS], reach[MOST_SPRINGS], rub[MOST_SPRINGS], push[SHOVES], beat[BEAT * METRONOME];
 static float height[FLOOR_CELLS], rise[FLOOR_CELLS], normal_x[FLOOR_CELLS], normal_y[FLOOR_CELLS], slide[FLOOR_CELLS];
 static int wholes[16 + 4 * MOST_SPRINGS + MOST_POINTS + SHOVES];
@@ -41,11 +43,11 @@ float *OUT(real)(void) { return reals; }
 
 void OUT(live)(void) {
   const int *i = wholes; const float *f = reals;
-  points = *i++; springs = *i++; muscles = *i++; inputs = *i++; size = *i++; weights = *i++; layered = *i++; limited = *i++; hungry = *i++; level = *i++; shoves = *i++;
+  points = *i++; springs = *i++; muscles = *i++; inputs = *i++; size = *i++; weights = *i++; layered = *i++; limited = *i++; hungry = *i++; level = *i++; shoves = *i++; eats = *i++; next = *i++;
   for (int s = 0; s < springs; s++) { a[s] = *i++; b[s] = *i++; muscle[s] = *i++; if (muscle[s] >= 0) strung[muscle[s]] = s; }
   for (int p = 0; p < points; p++) foot[p] = *i++;
   for (int k = 0; k < shoves; k++) shove_at[k] = *i++;
-  length = *f++; start_x = *f++; top = *f++; fall = *f++; air = *f++; answer = *f++; store = *f++; back = *f++; weak = *f++;
+  length = *f++; start_x = *f++; top = *f++; fall = *f++; air = *f++; answer = *f++; store = *f++; back = *f++; weak = *f++; meal = *f++; begun = *f++;
   for (int s = 0; s < springs; s++) { rest[s] = *f++; reach[s] = *f++; rub[s] = *f++; }
   for (int k = 0; k < shoves; k++) push[k] = *f++;
   for (int k = 0; k < BEAT * METRONOME; k++) beat[k] = *f++;
@@ -75,11 +77,34 @@ static inline void layer(const V *w, int rows, int columns, const V *in, V *out)
   for (; r < rows; r++) { V e = bias[r]; for (int c = 0; c < columns; c++) e += w[r * columns + c] * in[c]; out[r] = squash(e); }
 }
 
-/* Follows runnerFor() for the creatures from `first` on, `count` of them and at most sixteen. `phase` is how many ticks each one's metronome is ahead. With `brief`, a group whose runs are all over is left where it is. */
-static void group(const float *brains, float *states, float *felt, const int *phase, int first, int count, int from, int steps, int brief) {
-  const int slack = 4 * points, marks = 4 * (points + (muscles + 3) / 4), stride = marks + 4, senses = inputs - METRONOME;
+typedef float lane[W];
+/* Follows eat() in core/sim.ts, one creature after another. `m` is what each one keeps, in the order of MEAL there. */
+static __attribute__((noinline, minsize)) void eat(lane *m, float *gone, const float *cx, const uint32_t *key, const int *over, lane *in) {
+  for (int l = 0; l < W; l++) {
+    if (over[l]) continue;
+    float side = m[1][l], clock = m[2][l] + 1, left = gone[l], x = cx[l]; const float count = m[3][l];
+    if (count == 0) left = begun;
+    if (left > store) left = store;
+    const float empty = left / store; m[6][l] += empty * empty; m[7][l] += 1;
+    if (side != 0) {
+      const float away = __builtin_fabsf(m[0][l] - x) / length; m[5][l] += m[4][l] - away; m[4][l] = away;
+      if (away < FOOD_REACH) { left -= meal; if (left < 0) left = 0; m[side > 0 ? 9 : 10][l] += 1; side = clock = 0; }
+      else if (clock >= FOOD_STAYS) { side = 0; clock = next; }
+    }
+    if (side == 0 && (count == 0 || clock >= next)) {
+      const uint32_t dice = pcg_of(key[l] + (uint32_t)count); side = dice & 1 ? -1 : 1; clock = 0; m[3][l] = count + 1; if (side < 0) m[8][l] += 1;
+      m[0][l] = x + side * (length * (FOOD_NEAREST + FOOD_WITHIN * ((float)(dice >> 8) / 16777216.f))); m[4][l] = __builtin_fabsf(m[0][l] - x) / length;
+    }
+    const float to = (m[0][l] - x) / length;
+    m[1][l] = side; m[2][l] = clock; gone[l] = left; in[0][l] = 1 - 2 * (left / store); in[1][l] = side == 0 ? 0 : to > 1 ? 1 : to < -1 ? -1 : to;
+  }
+}
+
+/* Follows runnerFor() for the creatures from `first` on, `count` of them and at most sixteen. `phase` is how many ticks each one's metronome is ahead, and `keys` says where its food falls. With `brief`, a group whose runs are all over is left where it is. */
+static void group(const float *brains, float *states, float *felt, const int *phase, const uint32_t *keys, int first, int count, int from, int steps, int brief) {
+  const int slack = 4 * points, larder = 4 * (points + (muscles + 3) / 4), marks = larder + (eats ? MEAL_ALL : 0), stride = marks + 4, senses = inputs - METRONOME;
   const V none = all(0), half = all(0.5f), DTs = all(DT), one = all(1), long_ = all(length), stored = all(store), weakly = all(weak);
-  V x[MOST_POINTS], y[MOST_POINTS], vx[MOST_POINTS], vy[MOST_POINTS], dx[MOST_POINTS], dy[MOST_POINTS], in[MOST_INPUTS], hidden[HIDDEN], signal[MOST_SPRINGS], pulled[MOST_SPRINGS], target[MOST_SPRINGS], was[MOST_SPRINGS];
+  V x[MOST_POINTS], y[MOST_POINTS], vx[MOST_POINTS], vy[MOST_POINTS], dx[MOST_POINTS], dy[MOST_POINTS], in[MOST_INPUTS], hidden[HIDDEN], signal[MOST_SPRINGS], pulled[MOST_SPRINGS], target[MOST_SPRINGS], was[MOST_SPRINGS], meals[MEAL_ALL]; uint32_t key[W];
   V work = none, gone = none, score = none; I over = { 0 };
   // An empty lane follows the group's first creature, and nothing of it is kept.
   for (int l = 0; l < W; l++) {
@@ -87,6 +112,8 @@ static void group(const float *brains, float *states, float *felt, const int *ph
     for (int p = 0; p < points; p++) { x[p][l] = s[4 * p]; y[p][l] = s[4 * p + 1]; vx[p][l] = s[4 * p + 2]; vy[p][l] = s[4 * p + 3]; }
     for (int m = 0; m < muscles; m++) pulled[m][l] = s[slack + m];
     work[l] = s[marks]; score[l] = s[marks + 1]; over[l] = s[marks + 2] > 0 ? -1 : 0; gone[l] = s[marks + 3];
+    if (eats) for (int k = 0; k < MEAL_ALL; k++) meals[k][l] = s[larder + k];
+    key[l] = keys[i];
     for (int j = 0; j < size; j++) mind[j][l] = w[j];
   }
   for (int s = 0; s < springs; s++) target[s] = was[s] = all(rest[s]);
@@ -99,6 +126,7 @@ static void group(const float *brains, float *states, float *felt, const int *ph
       cx /= all(points); cy /= all(points);
       for (int l = 0; l < W; l++) { const float *now = beat + ((step / TICK + phase[first + (l < count ? l : 0)]) % BEAT) * METRONOME; for (int k = 0; k < METRONOME; k++) in[k][l] = now[k]; }
       for (int p = 0, k = METRONOME; p < points; p++, k += 4) { in[k] = (x[p] - cx) / long_; in[k + 1] = (y[p] - cy) / long_; in[k + 2] = vx[p] * all(FEEL); in[k + 3] = vy[p] * all(FEEL); }
+      if (eats) eat((lane *)meals, (float *)&gone, (float *)&cx, key, (int *)&over, (lane *)(in + inputs - FOOD_SENSES));
       const int champion = first == 0 && !over[0];
       for (int k = 0; k < senses; k++) { V off = in[METRONOME + k] - mind[weights + k]; if (champion) { const float d = off[0]; felt[2 * k] += d; felt[2 * k + 1] += d * d; } in[METRONOME + k] = off * mind[weights + senses + k]; }
       if (champion) felt[2 * senses] += 1;
@@ -150,12 +178,12 @@ static void group(const float *brains, float *states, float *felt, const int *ph
     float *s = states + (first + l) * stride;
     for (int p = 0; p < points; p++) { s[4 * p] = x[p][l]; s[4 * p + 1] = y[p][l]; s[4 * p + 2] = vx[p][l]; s[4 * p + 3] = vy[p][l]; }
     for (int m = 0; m < muscles; m++) s[slack + m] = pulled[m][l];
+    if (eats) for (int k = 0; k < MEAL_ALL; k++) s[larder + k] = meals[k][l];
     s[marks] = work[l]; s[marks + 1] = score[l]; s[marks + 2] = over[l] ? 1 : 0; s[marks + 3] = gone[l];
   }
 }
-void OUT(walk)(const float *brains, float *states, float *felt, const int *phase, int n, int from, int steps, int brief) { for (int i = 0; i < n; i += W) group(brains, states, felt, phase, i, n - i < W ? n - i : W, from, steps, brief); }
+void OUT(walk)(const float *brains, float *states, float *felt, const int *phase, const uint32_t *keys, int n, int from, int steps, int brief) { for (int i = 0; i < n; i += W) group(brains, states, felt, phase, keys, i, n - i < W ? n - i : W, from, steps, brief); }
 
-static inline U pcg(U value) { U state = value * PCG_MULTIPLY + PCG_ADD, word = ((state >> ((state >> 28) + 4)) ^ state) * PCG_MIX; return (word >> 22) ^ word; }
 static inline V cosine_of_turn(V u) {
   V half = u - all(0.5f), z = pick(half < all(0), -half, half) - all(0.25f), q = z * z;
   return z * (all(SINE_1) + q * (all(SINE_3) + q * (all(SINE_5) + q * (all(SINE_7) + q * (all(SINE_9) + q * all(SINE_11))))));

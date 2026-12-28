@@ -9,8 +9,8 @@ import type { Colour, Ink } from '../gpu/field.ts';
 export const ACCENTS = ['blue', 'cyan', 'violet', 'mint', 'amber', 'coral', 'lime'] as const;
 /** How thick a creature drawn in full is, and its rival in a race, on a wide field and on a narrow one, where bodies are half the size. */
 const STAR = { wide: { thickStar: 4.5, thickRival: 3 }, narrow: { thickStar: 2.6, thickRival: 1.8 } } as const;
-/** The field's inks, the house creature's in a race, and what the names over the racers are written in. */
-export type RoomInk = Ink & { rival: Colour; thickRival: number; words: string; font: string };
+/** The field's inks, the house creature's in a race, that of food, and what the names over the racers are written in. */
+export type RoomInk = Ink & { food: Colour; rival: Colour; thickRival: number; words: string; font: string };
 /** Reads the inks from the style sheet, so that day, night and the accent reach the canvases too. */
 export function readInk(narrow: boolean): RoomInk {
   const swatch = document.body.appendChild(document.createElement('i')), pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })!;
@@ -18,7 +18,7 @@ export function readInk(narrow: boolean): RoomInk {
     swatch.style.color = `var(--${name})`; pen.fillStyle = getComputedStyle(swatch).color; pen.fillRect(0, 0, 1, 1);
     const [r, g, b] = pen.getImageData(0, 0, 1, 1).data; return [r! / 255, g! / 255, b! / 255, alpha];
   };
-  const inks = { crowd: ink('crowd', 0.1), muscle: ink('acc'), bone: ink('fg'), floor: ink('floor'), edge: ink('floor-edge'), ice: ink('ice'), rival: ink('mute'), words: getComputedStyle(document.body).color, font: getComputedStyle(document.body).fontFamily };
+  const inks = { crowd: ink('crowd', 0.1), muscle: ink('acc'), bone: ink('fg'), floor: ink('floor'), edge: ink('floor-edge'), ice: ink('ice'), rival: ink('mute'), food: ink('series-2'), words: getComputedStyle(document.body).color, font: getComputedStyle(document.body).fontFamily };
   swatch.remove();
   return { thick: 1, ...STAR[narrow ? 'narrow' : 'wide'], line: 2, pale: 0.4, ...inks };
 }
@@ -37,6 +37,10 @@ export const SIZE = {
   strip: { from: -2, wide: 24, floorAt: 0.14, room: 1.2 },
   /** The distance chart: body lengths from, to, and to a bar. */
   bar: { from: -2, to: 22, step: 0.75 },
+  /** The same for creatures that eat, whose hunger counts against them. */
+  worth: { from: -24, to: 24, step: 1.5 },
+  /** Food on the field: how wide a piece is, then the store over the creature, how wide and high it is and how far over the head it stands, in body lengths. */
+  food: { wide: 0.16, store: { wide: 0.9, high: 0.07, over: 0.35 } },
 } as const;
 export const TIME = {
   /** Frames between two looks at how far the replay has got. */

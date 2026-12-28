@@ -45,11 +45,11 @@ export function changes(was: World, now: World): string[] {
 
 /** Which of the two settings this is, if it is one of them. */
 export const settingOf = (id: string, { limits, pull }: Pick<World, 'limits' | 'pull'>): Kind | null => (pull ? null : isFree(limits) ? 'free' : alike(limits, likeAnAnimal(id)) ? 'animal' : null);
-export const SETTING_NAMES: Readonly<Record<Kind, string>> = { free: 'As built', animal: 'Like an animal', lame: 'Lame halfway' };
+export const SETTING_NAMES: Readonly<Record<Kind, string>> = { free: 'As built', animal: 'Like an animal', lame: 'Lame halfway', food: 'It has to eat' };
 /** The whole of it in one line, for the drawer when it is closed. */
-export function inShort(id: string, world: Pick<World, 'limits' | 'pull'>): string {
+export function inShort(id: string, world: Pick<World, 'limits' | 'pull'>, eats: boolean): string {
   const setting = settingOf(id, world), { energy, weight, fragility, shoves, air, joints, grip } = world.limits;
-  if (setting === 'free') return SETTING_NAMES.free;
-  const parts = [energy === null ? 'endless energy' : `energy ${energy} a second`, weight === FREE.weight ? 'weight as built' : `${heavier(weight)}× as heavy`, fragility ? 'a fall ends its run' : 'unbreakable', ...(shoves ? ['shoves'] : []), ...(air === FREE.air ? [] : [airWords(air).toLowerCase()]), ...(joints ? ['joints that rub'] : []), ...(grip === 1 ? [] : [`${100 * grip}% of the grip`]), ...(world.pull ? ['not all muscles whole'] : [])];
+  if (setting === 'free' && !eats) return SETTING_NAMES.free;
+  const parts = [eats ? 'it has to eat' : energy === null ? 'endless energy' : `energy ${energy} a second`, weight === FREE.weight ? 'weight as built' : `${heavier(weight)}× as heavy`, fragility ? 'a fall ends its run' : 'unbreakable', ...(shoves ? ['shoves'] : []), ...(air === FREE.air ? [] : [airWords(air).toLowerCase()]), ...(joints ? ['joints that rub'] : []), ...(grip === 1 ? [] : [`${100 * grip}% of the grip`]), ...(world.pull ? ['not all muscles whole'] : [])];
   return `${setting ? SETTING_NAMES[setting] : 'Your own'}: ${parts.join(', ')}`;
 }

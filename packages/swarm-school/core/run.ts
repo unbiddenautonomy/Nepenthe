@@ -1,6 +1,7 @@
 /** One training run, against either engine. The recorder, the tests, the tools and the page all call this. */
 import { worldIn, type Engine, type Setup } from './engine.ts';
 import { passes, type Exam } from './exam.ts';
+import { stepsIn } from './food.ts';
 import { noMemory, weighPairs } from './learners.ts';
 import { SPEC } from './spec.ts';
 import { worldAt, type Laid, type World } from './world.ts';
@@ -52,7 +53,7 @@ export interface Result {
   middle: Float32Array;
 }
 
-export async function train(engine: Engine, setup: Setup, { generations, examine, untilPassed, slice = SPEC.world.episode, from, changes = [], each, checkpoint, keeps = keepsCheckpoint }: Options): Promise<Result> {
+export async function train(engine: Engine, setup: Setup, { generations, examine, untilPassed, slice = Infinity, from, changes = [], each, checkpoint, keeps = keepsCheckpoint }: Options): Promise<Result> {
   const memory = noMemory(), done: Generation[] = [];
   let reached: number | null = null;
   await engine.setup(setup);
@@ -61,7 +62,7 @@ export async function train(engine: Engine, setup: Setup, { generations, examine
     const world = worldAt(changes, g);
     if (world && (world.from === g || g === (from?.generation ?? 0) + 1)) engine.setWorld(world);
     engine.perturb(g); engine.reset();
-    for (let left = SPEC.world.episode; left > 0; left -= slice) engine.step(Math.min(slice, left));
+    for (let left = stepsIn(setup.eats, g); left > 0; left -= slice) engine.step(Math.min(slice, left));
     const scores = await engine.scores(), weights = weighPairs(setup.method, scores, memory);
     engine.update(weights);
     const now = sumUp(scores, g, setup.method === 'random' ? memory.best : scores[0]!);

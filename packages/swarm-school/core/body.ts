@@ -1,4 +1,5 @@
 /** Bodies: points on a small grid, springs between them, and the springs that are muscles. */
+import { FOOD } from './food.ts';
 import { f32 } from './maths.ts';
 import { INPUTS_A_POINT, METRONOME, SPEC } from './spec.ts';
 
@@ -53,6 +54,8 @@ function spanOf(points: Body['points']): number {
 export interface Frame {
   body: Body;
   points: number; springs: number; muscles: number; inputs: number;
+  /** Whether it has to eat, which takes two more senses. See food.ts. */
+  eats: boolean;
   /** Body length, and the centre's x at rest. A creature that never moved scores exactly zero. */
   length: number; startX: number;
   x: Float32Array; y: Float32Array;
@@ -64,7 +67,7 @@ export interface Frame {
 }
 
 /** `allowed` lets a body break a rule, for the exploit gallery and for nothing else. */
-export function frameOf(body: Body, allowed: readonly Problem[] = []): Frame {
+export function frameOf(body: Body, allowed: readonly Problem[] = [], eats = false): Frame {
   const problems = problemsWith(body).filter((p) => !allowed.includes(p));
   if (problems.length) throw new Error(`${body.name}: ${problems.map((p) => PROBLEMS[p]).join(' ')}`);
   const cell = SPEC.floor.cell, points = body.points.length, springs = body.springs.length;
@@ -78,7 +81,7 @@ export function frameOf(body: Body, allowed: readonly Problem[] = []): Frame {
     return Math.sqrt(dx * dx + dy * dy);
   });
   return {
-    body, points, springs, muscles, inputs: METRONOME + INPUTS_A_POINT * points,
+    body, points, springs, muscles, eats, inputs: METRONOME + INPUTS_A_POINT * points + (eats ? FOOD.senses : 0),
     length: f32(spanOf(body.points) * cell), startX: f32(sum / points), x, y, muscle,
     a: Uint8Array.from(body.springs, (s) => s[0]), b: Uint8Array.from(body.springs, (s) => s[1]),
     rest, reach: Float32Array.from(rest, (long) => long * f32(SPEC.world.stroke)),

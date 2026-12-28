@@ -2,10 +2,11 @@
 import { firstBrain, weightsIn } from '../core/brain.ts';
 import { frameOf, type Frame, type Problem } from '../core/body.ts';
 import { worldIn, type Setup, type Swarm } from '../core/engine.ts';
+import { courseOf } from '../core/food.ts';
 import { freshAdam, moveMiddle, perturbPair, rescale, spreadOf, type Adam } from '../core/learners.ts';
 import { f32 } from '../core/maths.ts';
 import { pairKey } from '../core/rng.ts';
-import { feltSize, rest, runnerFor, score, stateSize, STEP, type Rules, type Runner } from '../core/sim.ts';
+import { feltSize, rest, runnerFor, score, stateSize, STEP, worth, type Rules, type Runner } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
 import { shovesOf, type World } from '../core/world.ts';
 import { Lanes } from './lanes.ts';
@@ -35,7 +36,7 @@ export class CpuEngine implements Swarm {
 
   async setup(s: Setup): Promise<void> {
     if (s.n % 2 || s.n < 4) throw new Error('A swarm is an even number of creatures, and at least four.');
-    this.#setup = s; this.#frame = frameOf(s.body, this.#with.allowed); this.#world = worldIn(s);
+    this.#setup = s; this.#frame = frameOf(s.body, this.#with.allowed, s.eats); this.#world = worldIn(s);
     this.#middle = startOf(s, this.#frame); this.#adam = freshAdam(this.#middle.length);
     const lanes = this.#lanes = this.#with.lanes ? new Lanes(this.#with.lanes, this.#frame, s.brain, s.n) : null;
     this.brains = lanes?.brains ?? new Float32Array(s.n * this.#middle.length); this.state = lanes?.state ?? new Float32Array(stateSize(this.#frame, s.n)); this.felt = lanes?.felt ?? new Float32Array(feltSize(this.#frame));
@@ -48,7 +49,7 @@ export class CpuEngine implements Swarm {
     for (let p = 0; p < n / 2; p++) if (this.#lanes) this.#lanes.perturb(this.#middle, p, pairKey(seed, generation, p), f32(spreadOf(method)), method === 'random'); else perturbPair(method, this.#middle, weightsIn(brain, this.#frame), this.brains, seed, generation, p);
   }
   reset(): void {
-    const { ground, limits, pull } = this.#world, { brain, seed, n } = this.#setup, rules = { ...STEP, ...this.#with.rules, limits, pull, shoves: limits.shoves ? shovesOf(seed, this.#generation) : null };
+    const { ground, limits, pull } = this.#world, { brain, seed, n, eats } = this.#setup, rules = { ...STEP, ...this.#with.rules, limits, pull, shoves: limits.shoves ? shovesOf(seed, this.#generation) : null, course: eats ? courseOf(seed, this.#generation) : null };
     if (this.#lanes) this.#lanes.live(ground, rules); else { this.#first = runnerFor(this.#frame, ground, brain, { felt: this.felt }, rules); this.#run = runnerFor(this.#frame, ground, brain, {}, rules); }
     this.at = 0; this.felt.fill(0);
     for (let i = 0; i < n; i++) rest(this.#frame, this.state, i);
@@ -63,7 +64,10 @@ export class CpuEngine implements Swarm {
     else { this.#first(this.brains, this.state, 0, this.at, steps); for (let i = 1; i < this.#setup.n; i++) this.#run(this.brains, this.state, i, this.at, steps); }
     this.at += steps;
   }
-  async scores(): Promise<Float32Array> { return Float32Array.from({ length: this.#setup.n }, (_, i) => score(this.#frame, this.state, i)); }
+  async scores(): Promise<Float32Array> {
+    const { n, eats, seed } = this.#setup, ticks = this.at / SPEC.world.tick, { practice } = courseOf(seed, this.#generation);
+    return Float32Array.from({ length: n }, (_, i) => (eats ? worth(this.#frame, this.state, i, practice, ticks) : score(this.#frame, this.state, i)));
+  }
   update(pairWeights: Float32Array): void {
     const { method } = this.#setup; moveMiddle(method, this.#middle, weightsIn(this.#setup.brain, this.#frame), this.brains, pairWeights, this.#adam);
     // Blind guessing keeps a brain because of how it walked, and with another scale it would walk another way.

@@ -1,5 +1,6 @@
 /** What a recorded lesson is. `tools/swarm/zoo.ts` writes one for each house creature, and the room plays it back. */
 import { frameOf } from '../core/body.ts';
+import { FOOD } from '../core/food.ts';
 import { groundOf, type Floor, type Ground } from '../core/ground.ts';
 import { fingerprint } from '../core/rng.ts';
 import { SPEC } from '../core/spec.ts';
@@ -14,15 +15,17 @@ export const LESSON = {
   /** The generations that can be played back: close together while the swarm finds its feet, then further apart. */
   shows: [1, 2, 3, 5, 7, 10, 14, 19, 26, 35, 46, 60],
 } as const;
-/** What a lesson was recorded in: the room as built, the limits of an animal, or those of an animal that goes lame halfway. */
-export type Kind = 'free' | 'animal' | 'lame';
-export const KINDS: readonly Kind[] = ['free', 'animal', 'lame'];
+/** What a lesson was recorded in: the room as built, the limits of an animal, those of an animal that goes lame halfway, or those of one that has to eat. */
+export type Kind = 'free' | 'animal' | 'lame' | 'food';
+export const KINDS: readonly Kind[] = ['free', 'animal', 'lame', 'food'];
 /** The one creature that goes lame, in a longer lesson: from this generation on one hind foot pushes no more. */
 export const LAME = { id: 'hound', from: LESSON.generations + 1, generations: 100, shows: [...LESSON.shows, 61, 62, 63, 65, 68, 72, 78, 88, 100] } as const;
+/** The one creature with a recorded lesson in finding food, and the generations of it that can be played back: in practice, and then in life. */
+export const HUNGRY = { id: 'hound', generations: FOOD.lesson.generations, shows: [1, 3, 6, 10, 16, 26, 40, 60, 80, 81, 84, 90, 100, 120, 150, 200] } as const;
 /** The setting that a creature is met in. */
 export const homeOf = (id: string): Kind => (hasBones(id) ? 'animal' : 'free');
 /** The lessons that are recorded for a house creature. One with bones has none of the room as built. */
-export const recordedOf = (id: string): Kind[] => KINDS.filter((kind) => (kind === 'lame' ? id === LAME.id : kind === 'animal' || !hasBones(id)));
+export const recordedOf = (id: string): Kind[] => KINDS.filter((kind) => (kind === 'lame' ? id === LAME.id : kind === 'food' ? id === HUNGRY.id : kind === 'animal' || !hasBones(id)));
 /** The name of its file, and of its champion. */
 export const lessonId = (id: string, kind: Kind): string => (kind === 'free' ? id : `${id}_${kind}`);
 /** A world without its floor, as a lesson keeps it. */
@@ -52,6 +55,8 @@ export interface StoredLesson {
   champion: number[]; median: number[]; best: number[]; walking: number[];
   /** How far the champion came in the exam after each generation, and on how many starts it stayed up. */
   lengths: number[]; upright: number[];
+  /** Only for a creature that eats: the shares of the food ahead of it and behind it that the champion took in that exam. */
+  ahead?: number[]; behind?: number[];
   /** The first generation that left a good walker. */
   reached: number | null;
   /** Only in a lesson with limits: the worlds it learned in. Only in one of another length: the generations that can be played back. */

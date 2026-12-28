@@ -5,13 +5,14 @@ starts, so only its own bytes are asked for.
 """
 import json
 import math
-import os
 import random
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import date
+from pathlib import Path
 
 import requests
 
@@ -92,11 +93,22 @@ def amazon(patience: float = 240) -> Host:
     return Host("amazon", "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/", 1, tries=30, first_wait=0.5, longest_wait=5, patience=patience)
 
 
+SETTINGS = Path(__file__).resolve().parents[3] / "site.yaml"
+
+
+def site_address(settings: str) -> str | None:
+    """Where the site is, from its own settings: its domain, or its workers.dev address until it has one. None before it is online.
+    The site works it out in the same way, in `src/lib/load.ts`."""
+    address, account = (m[1] if (m := re.search(rf"""^{name}:[ \t]*["']?([^"'#\s]*)""", settings, re.M)) else "" for name in ("address", "workers_dev"))
+    site = address or (account and f"https://plaiground.{account}.workers.dev")
+    return site.rstrip("/") if site.startswith("https://") else None
+
+
 def crowd(day: date) -> dict | None:
     """What visitors bet on a day that has closed: how many in each city, and the middle bet where there are enough. The site
-    is asked like anyone else asks it, at the address in SITE_URL. None while there is no address, or no such page there."""
-    site = os.environ.get("SITE_URL", "").strip().rstrip("/")
-    if not site.startswith("https://"):
+    is asked like anyone else asks it. None while it has no address, or no such page."""
+    site = site_address(SETTINGS.read_text())
+    if not site:
         return None
     answer = Host("the site", f"{site}/", 1, tries=3, first_wait=2, longest_wait=5).get(f"api/forecast/crowd?day={day}")
     return answer and read_crowd(answer, day)

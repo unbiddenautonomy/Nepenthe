@@ -1,6 +1,7 @@
 """The daily job, in a small made-up world with a clock that the test sets."""
 import io
 import json
+import re
 import subprocess
 from datetime import date, datetime, timedelta, timezone
 
@@ -362,7 +363,6 @@ def test_the_pages_files_go_to_a_branch_of_one_commit_once_a_week(archive, tmp_p
     git("config", "user.name", "job"), git("config", "user.email", "job@example.invalid")
     git("remote", "add", "origin", str(far))
     git("add", "-A"), git("commit", "-qm", "The history"), git("push", "-q", "origin", "HEAD")
-    archive.save_run(date(2026, 12, 28), {"v": 1})
     before, asked = git("rev-parse", "forecast-archive", at=far), []
 
     def keep(clock: str, text: str, whole=True) -> list[str]:
@@ -376,6 +376,8 @@ def test_the_pages_files_go_to_a_branch_of_one_commit_once_a_week(archive, tmp_p
         there = git("branch", "--list", "forecast-site", at=far)
         return git("show", "forecast-site:map/ai.bin", at=far).split() + git("rev-list", "--count", "forecast-site", at=far).split() if there else []
 
+    assert keep("2026-12-28T01:50", "none") == [] and asked == []        # the first job comes before the first run
+    archive.save_run(date(2026, 12, 28), {"v": 1})
     assert keep("2026-12-28T05:00", "early", whole=False) == []          # the run was not all out, so it waits
     assert keep("2026-12-28T09:50", "first") == ["first", "1"]
     assert keep("2027-01-02T09:50", "second") == ["first", "1"] and len(asked) == 2
@@ -416,8 +418,21 @@ def test_only_a_crowd_gets_into_the_archive(change, fine):
         sources.read_crowd(b"<html>", date(2026, 12, 20))
 
 
-def test_without_an_address_the_site_is_not_asked(monkeypatch):
-    monkeypatch.delenv("SITE_URL", raising=False)
+@pytest.mark.parametrize("account, address, site", [
+    ("", "", None), ("studio", "", "https://plaiground.studio.workers.dev"), ("studio", "https://example.com/", "https://example.com"),
+    ("", "https://example.com", "https://example.com"), ("", "http://example.com", None)])
+def test_the_site_is_found_by_its_own_settings(account, address, site):
+    # The real file with these two lines changed, so that a change to how it is written shows up here.
+    settings = sources.SETTINGS.read_text()
+    for name, value in (("workers_dev", account), ("address", address)):
+        settings, found = re.subn(rf"^{name}:.*$", f'{name}: "{value}"', settings, flags=re.M)
+        assert found == 1
+    assert sources.site_address(settings) == site
+
+
+def test_without_an_address_the_site_is_not_asked(tmp_path, monkeypatch):
+    monkeypatch.setattr(sources, "SETTINGS", tmp_path / "site.yaml")
+    sources.SETTINGS.write_text('workers_dev: ""\naddress: ""\n')
     assert sources.crowd(date(2026, 12, 20)) is None
 
 

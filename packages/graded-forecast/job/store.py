@@ -79,8 +79,11 @@ def fill(store: Store, archive: Archive, site: Path, make: Callable[[date, Path]
     """Sends the page's files, and says what it did. The whole forecast is read once for each run, when all of it is out."""
     if not store.open():
         return "The site has no store yet, so the page uses the copy that was built into it"
+    runs = archive.all("runs")
+    if not runs:
+        return "No forecast is saved yet, so the site's store stays empty for now"
     of = lambda text: json.loads(text or "{}").get("run")
-    newest, mine = archive.all("runs")[-1], site / WHOLE
+    newest, mine = runs[-1], site / WHOLE
     there = of(store.read(WHOLE))
     if str(newest) not in (there, of(mine.read_text() if mine.exists() else None)):
         make(newest, site)

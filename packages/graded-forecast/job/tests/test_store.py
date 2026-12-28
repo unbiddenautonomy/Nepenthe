@@ -80,6 +80,13 @@ def test_an_empty_store_waits_for_the_whole_forecast_and_a_filled_one_does_not(w
     assert far.kept["forecast.json"] == b'{"run": "2026-12-27"}' and far.kept["today.json"] == b'{"run": "2026-12-28"}'
 
 
+def test_before_the_first_run_is_saved_the_store_stays_empty(world, tmp_path):
+    _, site, make, made = world
+    far = Cloudflare()
+    assert "stays empty" in store.fill(store.Store("account", "key", far, 0), Archive(tmp_path / "new"), site, make)
+    assert far.kept == {} and made == []
+
+
 def test_with_no_secrets_or_no_store_nothing_is_sent(world, monkeypatch):
     archive, site, make, made = world
     for name in ("CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"):

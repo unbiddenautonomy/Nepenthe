@@ -457,7 +457,8 @@ def run(archive: Archive, site: Path, world: World, look_back: int = 10) -> Log:
 def keep_snapshot(archive: Archive, site: Path, branch: str, now: datetime, log: Log, make: Callable[[date, Path], bool] = wide.make) -> None:
     """Once a week, for the site's build. The whole forecast goes with it, so it waits for a run that is all out, and for a day
     on which nothing broke."""
-    if not log.faults and archive.snapshot_due(branch, now) and make(archive.all("runs")[-1], site):
+    runs = archive.all("runs")
+    if runs and not log.faults and archive.snapshot_due(branch, now) and make(runs[-1], site):
         archive.snapshot(site, branch, now)
         log.say("done", f"Put the page's files on {branch}")
 

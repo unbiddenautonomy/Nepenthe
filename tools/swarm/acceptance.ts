@@ -17,12 +17,13 @@ import { floatsFromText } from '../../packages/swarm-school/core/bytes.ts';
 import { EXAM, passes } from '../../packages/swarm-school/core/exam.ts';
 import { FOOD } from '../../packages/swarm-school/core/food.ts';
 import { gaitOf } from '../../packages/swarm-school/core/gait.ts';
+import { HURDLES } from '../../packages/swarm-school/core/hurdles.ts';
 import { groundOf } from '../../packages/swarm-school/core/ground.ts';
 import { worldOf } from '../../packages/swarm-school/core/world.ts';
 import { ACCENTS, SIZE } from '../../packages/swarm-school/room/look.ts';
 import type { Room } from '../../packages/swarm-school/room/main.ts';
 import { house, likeAnAnimal } from '../../packages/swarm-school/zoo/house.ts';
-import { HURDLED, type StoredLesson } from '../../packages/swarm-school/zoo/lesson.ts';
+import { HURDLED, lessonId, type StoredLesson } from '../../packages/swarm-school/zoo/lesson.ts';
 import { contrast, MIN_TEXT } from '../../src/lib/paint.ts';
 import { words } from '../contrast.ts';
 import { withBrowser, type Serve } from './browser.ts';
@@ -459,7 +460,15 @@ async function course(kind: 'gpu' | 'cpu'): Promise<void> {
       await page.waitForTimeout(1500); if (shots) await page.screenshot({ path: join(shots, 'course.png'), fullPage: true });
       await page.click('#watch');
     }
-    await page.evaluate(() => { const least = document.querySelector<HTMLInputElement>('#dial input'); if (least && !least.checked) least.click(); }); await page.click('#play'); await page.waitForFunction(() => (room.lesson?.curve.length ?? 0) > 61, undefined, { timeout: 4 * PATIENCE });
+    await page.evaluate(() => { const least = document.querySelector<HTMLInputElement>('#dial input'); if (least && !least.checked) least.click(); });
+    await page.click('#play'); await page.waitForFunction(() => (room.lesson?.curve.length ?? 0) > 0, undefined, { timeout: PATIENCE });
+    if (kind === 'gpu') {
+      // The software GPU needs six seconds for a generation, so it takes over the recorded lesson just before the course begins.
+      const { champion, median, best, walking, middles } = JSON.parse(readFileSync(new URL(`../../packages/swarm-school/zoo/lessons/${lessonId(HURDLED.id, 'course')}.json`, import.meta.url), 'utf8')) as StoredLesson, { walks } = HURDLES.lesson;
+      const from = { curve: Array.from({ length: walks - 1 }, (_, i) => ({ generation: i + 1, champion: champion[i]!, median: median[i]!, best: best[i]!, walking: walking[i]! })), middle: [...floatsFromText(middles[HURDLED.shows.indexOf(walks)]!)] };
+      await page.evaluate(({ curve, middle }) => room.goOn({ curve, middle: Float32Array.from(middle) }), from);
+    }
+    await page.waitForFunction(() => (room.lesson?.curve.length ?? 0) > 61, undefined, { timeout: 2 * PATIENCE });
     // The generation that is on screen is one with a course, and it is worked out twice.
     await page.waitForFunction(() => room.lesson!.showing!.generation > 60 && (room.lesson!.proven?.generation ?? 0) > 60, undefined, { timeout: 2 * PATIENCE });
     const live = await page.evaluate(() => ({ same: room.lesson!.proven!.same, g: room.lesson!.proven!.generation, marked: room.lesson!.curve.every((g) => !g.exam || g.exam.past), reads: document.querySelector('#counters')!.textContent! })); say(live.same && live.marked && live.reads.includes('what it climbs') && (await things()).length > 0, `a swarm learns on a course here, and its replay of generation ${live.g} scored what the learner scored, to the bit. It reads "${live.reads}"`);

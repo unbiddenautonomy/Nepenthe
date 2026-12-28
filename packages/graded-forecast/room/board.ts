@@ -18,7 +18,7 @@ function league(table: Table<Name | RainName>, topic: Topic): HTMLElement {
   const order = table.forecasters.map((name, i) => ({ name, i, first: table.average[0]?.[i] ?? Infinity })).sort((a, b) => a.first - b.first), places = topic === 'temperature' ? 2 : 3;
   const cell = (i: number, l: number) => { const x = table.average[l]?.[i], place = table.rank[l]?.[i]; return html('td', place === 1 ? { class: 'first' } : {}, x === undefined ? '–' : `${num(x, places)}${topic === 'temperature' ? '°' : ''}`, ...(place ? [html('small', {}, String(place))] : [])); };
   return html('div', { class: 'wide', tabindex: 0, role: 'group', 'aria-label': 'All averages' }, html('table', { class: 'all' },
-    html('thead', {}, html('tr', {}, html('th', { scope: 'col' }, 'Days ahead'), ...DAYS.map((d) => html('th', { scope: 'col' }, String(d))))),
+    html('thead', {}, html('tr', {}, html('th', { scope: 'col' }, 'Model'), ...DAYS.map((d) => html('th', { scope: 'col' }, `${d} ${d > 1 ? 'days' : 'day'} ahead`)))),
     html('tbody', {}, ...order.map(({ name, i }) => html('tr', { class: kindOf(name) }, html('th', { scope: 'row' }, SHORT[topic][name]![0]), ...DAYS.map((_, l) => cell(i, l)))),
       html('tr', { class: 'count-of' }, html('th', { scope: 'row' }, 'Forecasts'), ...DAYS.map((_, l) => html('td', {}, many(table.n[l])))))));
 }
@@ -57,9 +57,9 @@ function miss([, , evening, said, read, analysis, before, after, rain]: Miss, na
 }
 
 export const fill: Fill = async (into, o) => {
-  const g = o.grades, scene = o.scene(), failures = await o.files.json<Failures>('failures.json');
+  const g = o.grades, scene = o.look(), failures = await o.files.json<Failures>('failures.json');
   let period = headline(g), topic = scene.topic, judge: Judge = scene.judge, who: Name = 'team', lead = scene.lead;
-  const body = html('div', { class: 'board' }), at = (label: string) => html('div', { class: 'choice', role: 'group', 'aria-label': label }), periods = at('Which record'), topics = at('What is forecast'), judges = at('Who judges'), whose = html('select', { class: 'btn', 'aria-label': 'Whose worst misses' }), worst = html('ol', { class: 'worst' });
+  const body = html('div', { class: 'board' }), at = (label: string) => html('div', { class: 'choice', role: 'group', 'aria-label': label }), field = (inside: HTMLElement) => html('div', { class: 'field' }, html('span', {}, inside.getAttribute('aria-label')!), inside), periods = at('Which days'), topics = at('Forecast of'), judges = at('Checked against'), whose = html('select', { class: 'btn', 'aria-label': 'Misses of' }), worst = html('ol', { class: 'worst' });
   const city = (id: string) => o.places.find((p) => p.id === id)?.name ?? id;
 
   const gallery = () => {
@@ -67,13 +67,13 @@ export const fill: Fill = async (into, o) => {
   };
   const show = () => {
     const warm = topic === 'temperature', table = (warm ? g.temperature[period][judge] : g.rain[period]) as Table<Name | RainName>, days = table.days[0] ?? 0, crowd = g.crowd?.[topic], unit = warm ? '°' : '', digits = warm ? 2 : 3;
-    judges.hidden = !warm;
+    judges.parentElement!.hidden = !warm;
     const parts: Node[] = [html('p', { class: 'soft' }, period === 'live' ? `${days} graded ${days === 1 ? 'day' : 'days'}. Every forecast here was saved before its weather came. With ${HEADLINE} days this becomes the record that the room shows first.` : `${days} days from June 2025 on, forecast again with only what was known at the time. Live days are never mixed in.`)];
     if (days) {
-      parts.push(league(table, topic), html('p', { class: 'soft' }, `${warm ? 'Average miss' : 'Brier score, from 0 for a sure and right forecast to 1 for a sure and wrong one'}. ${table.rank[0] ? 'The small number is the place. Two share one when chance alone could explain the gap between them, and the best are in bold.' : 'Places need 60 days.'}`));
+      parts.push(html('h3', {}, warm ? 'How far off each model is on average, in °C' : 'How good each chance of rain is, from 0 (perfect) to 1 (always wrong)'), league(table, topic), html('p', { class: 'soft' }, `Lower is better.${warm ? '' : ' These are Brier scores.'} ${table.rank[0] ? 'The small number is the place. Two share one when chance alone could explain the gap between them, and the best are in bold.' : 'Places need 60 days.'}`));
       if (crowd?.average && period === 'live') {
         const names = [...table.forecasters.map((n) => SHORT[topic][n]![0]), 'The crowd'];
-        parts.push(html('h3', {}, 'The crowd'), html('p', {}, `On ${many(crowd.n)} city-days with at least five bets, a day ahead: ${names.map((n, i) => `${n} ${num(crowd.average![i], digits)}${unit}`).join(', ')}.${crowd.gaps ? '' : ' Whether a gap is real can be said from 60 days on.'}`));
+        parts.push(html('h3', {}, 'The crowd'), html('p', {}, `On ${many(crowd.n)} city-days with at least five guesses, a day ahead: ${names.map((n, i) => `${n} ${num(crowd.average![i], digits)}${unit}`).join(', ')}.${crowd.gaps ? '' : ' Whether a gap is real can be said from 60 days on.'}`));
       }
       if (warm && judge === 'airport') parts.push(html('h3', {}, 'Does our range hold four in five?'), html('p', { class: 'soft' }, 'The share of outcomes that fell inside it. The line is where it should be. The largest dot is one day ahead, and the smallest five.'), html('div', { class: 'figure' }, band(g.band[period])));
       if (!warm) {
@@ -90,9 +90,9 @@ export const fill: Fill = async (into, o) => {
   choice<Judge>(judges, [['airport', 'Airport thermometers'], ['analysis', 'ECMWF’s analysis']], judge, (j) => { judge = j; show(); });
   whose.append(...g.temperature.replayed.airport.forecasters.map((name) => html('option', { value: name, ...(name === who ? { selected: true } : {}) }, SHORT.temperature[name]![0])));
   whose.addEventListener('change', () => { who = whose.value as Name; gallery(); });
-  show(); gallery();
-  into.replaceChildren(html('div', { class: 'row' }, periods, topics, judges), body, html('h3', {}, 'The gallery of failures'),
+  into.replaceChildren(html('div', { class: 'fields' }, field(periods), field(topics), field(judges)), body, html('h3', {}, 'The gallery of failures'),
     html('p', { class: 'soft' }, 'The ten worst misses a day ahead, by airport thermometers. Nobody picked them. Some were storms. Others look like a broken report, with a reading far from the days around it and from ECMWF’s own analysis. They count all the same, because a grader that drops what surprises it is no grader.'),
-    html('div', { class: 'row' }, whose, html('span', { class: 'key soft' }, ...([['read', 'airport'], ['analysis', 'ECMWF’s analysis'], ['near', 'the day before and after']] as const).map(([mark, name]) => html('span', {}, html('i', { class: mark }), name)))), worst);
+    html('div', { class: 'row' }, field(whose), html('span', { class: 'key soft' }, ...([['read', 'airport'], ['analysis', 'ECMWF’s analysis'], ['near', 'the day before and after']] as const).map(([mark, name]) => html('span', {}, html('i', { class: mark }), name)))), worst);
+  show(); gallery();
   return () => {};
 };

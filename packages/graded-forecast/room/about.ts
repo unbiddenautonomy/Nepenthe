@@ -6,18 +6,26 @@ import { FEATURE, MODEL } from './names.ts';
 import { degrees, num, percent, signed } from './words.ts';
 
 export type Any = Name | RainName;
-export interface About { name: string; by: string; how: string; facts: [string, string][] }
+export interface About { name: string; by: string; what: string; how: string; facts: [string, string][] }
 const count = (n: number) => n.toLocaleString('en-GB'), learned = (n: number | undefined) => (n ? `${count(Math.round(n / 1000) * 1000)} past forecasts` : 'Past forecasts');
 
-/** What stands beside each name before the models' own files are here. */
-const ours = (name: string): [string, string] => [name, 'Ours'], theirs = (m: Weather): [string, string] => [MODEL[m][0], `${MODEL[m][1]}, ${MODEL[m][2]}`], LAST: [string, string] = ['Same as the last day', 'To beat'];
-export const SHORT: Record<Topic, Partial<Record<Any, [name: string, by: string]>>> = {
-  temperature: { ...(Object.fromEntries(WEATHER.map((m) => [m, theirs(m)])) as Record<Weather, [string, string]>), team: ours('Trees and network'), grove: ours('Big trees'), net: ours('Neural network'), ours: ours('Small trees'), blend: ours('Mended average'), running: ours('30-day fix'), line: ours('Straight-line fit'), same: LAST },
-  rain: { trees: ours('Boosted trees'), ours: ours('Logistic fit'), ensemble: ['50 physics runs', 'ECMWF'], usual: ['Usual for the season', 'To beat'], ai: ['AIFS, yes or no', 'ECMWF, AI'], physics: ['IFS, yes or no', 'ECMWF, physics'], same: LAST },
+/** Each forecaster's name, who made it, and what it is in a few words. */
+const theirs = (m: Weather): Short => [MODEL[m][0], MODEL[m][1], MODEL[m][2] === 'AI' ? 'AI model' : 'Physics model'], LAST: Short = ['Same as the last day', 'No model', 'The simplest guess'];
+type Short = [name: string, by: string, what: string];
+export const SHORT: Record<Topic, Partial<Record<Any, Short>>> = {
+  temperature: {
+    ...(Object.fromEntries(WEATHER.map((m) => [m, theirs(m)])) as Record<Weather, Short>),
+    team: ['Our best model', 'This project', 'Trees and a neural network'], grove: ['Boosted trees, large', 'This project', 'Hears all seven weather models'], net: ['Neural network', 'This project', 'Hears all seven weather models'], ours: ['Boosted trees, small', 'This project', 'Hears only ECMWF’s two'],
+    blend: ['Corrected average', 'This project', 'All seven, less what each missed lately'], running: ['30-day correction', 'This project', 'ECMWF’s AI model, plus what it missed lately'], line: ['Straight-line fit', 'This project', 'A weighted sum of ECMWF’s two'], same: LAST,
+  },
+  rain: {
+    trees: ['Our best model', 'This project', 'Boosted trees'], ours: ['Straight-line fit', 'This project', 'Logistic regression'], ensemble: ['50 runs of IFS', 'ECMWF', 'The share of them with rain'], usual: ['Usual for the season', 'No model', 'How often it rains at this time of year'],
+    ai: ['AIFS', 'ECMWF', 'AI weather model, a yes or a no'], physics: ['IFS', 'ECMWF', 'Physics weather model, a yes or a no'], same: LAST,
+  },
 };
 /** What a forecaster is called in the middle of a sentence. */
-const CALLED: Partial<Record<Any, string>> = { team: 'our trees and network together', grove: 'our big trees', net: 'our neural network', ours: 'our small trees', trees: 'our trees', blend: 'the mended average', running: 'the 30-day fix', line: 'the straight-line fit', ai: 'ECMWF’s AI model', physics: 'ECMWF’s physics model', ensemble: 'the count of 50 runs', usual: 'the usual for the season', same: 'repeating the last day' };
-export const calledOf = (topic: Topic, name: Any): string => (topic === 'rain' && name === 'ours' ? 'the logistic fit' : CALLED[name] ?? SHORT.temperature[name]![0]);
+const CALLED: Partial<Record<Any, string>> = { team: 'our best model', trees: 'our best model', grove: 'our large trees', net: 'our neural network', ours: 'our small trees', blend: 'the corrected average', running: 'the 30-day correction', line: 'the straight-line fit', ai: 'ECMWF’s AI model', physics: 'ECMWF’s physics model', ensemble: 'the count of 50 runs', usual: 'the usual for the season', same: 'repeating the last day' };
+export const calledOf = (topic: Topic, name: Any): string => (topic === 'rain' && name === 'ours' ? 'the straight-line fit' : CALLED[name] ?? SHORT.temperature[name]![0]);
 /** What a mark looks like: ours, a physics model, an AI model, or a simple rival. */
 export const kindOf = (name: string): 'best' | 'physics' | 'ai' | 'before' => (name === 'ensemble' ? 'physics' : name === 'same' || name === 'usual' ? 'before' : name in MODEL ? (MODEL[name as Weather][2] === 'AI' ? 'ai' : 'physics') : 'best');
 
@@ -27,15 +35,15 @@ const BOOSTED: [string, string] = ['Kind', 'Gradient boosting (LightGBM)'], HERE
 const lent = (how: string, kind: string, from: string): How => [`${how} NOAA starts it every day from ECMWF’s picture of the air.`, [['Kind', kind], GLOBAL, ['Learned from', from]]];
 const HOW: Record<Topic, Partial<Record<Any, (o: Opened | null) => How>>> = {
   temperature: {
-    team: (o) => [`The best we have: the average of our big trees and our neural network. Both hear all seven weather models, and both are told ${o ? o.grove.inputs.length : 35} engineered features. They err in different ways, so together they do better than either.`, [['Kind', 'Two models as one'], ['Learned from', learned(o?.grove.learned_from)], ['Fitted again', 'Every month']]],
+    team: (o) => [`The average of our large boosted trees and our neural network. Both start from all seven weather models, and correct them with ${o ? o.grove.inputs.length : 35} clues, such as what the models missed lately. They err in different ways, so together they do better than either.`, [['Kind', 'Two models as one'], ['Learned from', learned(o?.grove.learned_from)], ['Fitted again', 'Every month']]],
     grove: (o) => [`${o ? count(o.grove.trees.length) : 'Hundreds of'} decision trees vote on how far the average of the seven weather models is off. They are told of recent misses, momentum, neighbours, and days that looked like this one.`, [BOOSTED, ['Reads', `${o ? o.grove.inputs.length : 35} inputs`], ['Learned from', learned(o?.grove.learned_from)], HERE]],
-    net: () => ['Two small networks of 64 and 32 cells, told the same as the big trees. A network bends smoothly where trees go in steps.', [['Kind', 'Neural network'], ['Reads', '35 inputs'], ['Runs', 'In the daily job']]],
+    net: () => ['Two small networks of 64 and 32 cells, told the same as the large trees. A network bends smoothly where trees go in steps.', [['Kind', 'Neural network'], ['Reads', '35 inputs'], ['Runs', 'In the daily job']]],
     blend: () => ['The plain average of the seven weather models, after each has had its own average miss of the last 30 days taken off.', [['Kind', 'An average'], ['Reads', '7 models'], ['Learned from', '30 days']]],
     ours: (o) => [`${o ? count(o.trees.temperature.trees.length) : 'Hundreds of'} small decision trees vote on how far the middle of the two ECMWF models is off. This was our first model, and it hears only those two.`, [BOOSTED, ['Reads', `${o ? o.models.temperature.inputs.length : 13} inputs`], ['Learned from', learned(o?.models.temperature.learned_from)], HERE]],
     running: () => ['ECMWF’s AI model, plus whatever it has missed by on average over the last 30 known days in this city, at this hour. Simple, and hard to beat.', [['Kind', 'Running average'], ['Reads', '2 inputs'], ['Learned from', '30 days'], HERE]],
     line: () => ['A weighted sum of both ECMWF models and the time of year. Every city, hour and day ahead has weights of its own.', [['Kind', 'Ridge regression'], ['Reads', '4 inputs'], CITY, HERE]],
-    ai: () => [`AIFS Single, the AI model of the map above. ${GLOBE.ai}`, [['Kind', 'Graph network and transformer'], GLOBAL, ['Size', '994 MB'], ['Trained', '4 days on 16 GPUs']]],
-    physics: () => [`The physics model of the map above. ${GLOBE.physics}`, [['Kind', 'Equations, solved by computer'], GLOBAL, ['Its grid', 'About 0.1 degrees'], ['We read it at', '0.25 degrees']]],
+    ai: () => [`AIFS Single, the AI model on the Forecast map. ${GLOBE.ai}`, [['Kind', 'Graph network and transformer'], GLOBAL, ['Size', '994 MB'], ['Trained', '4 days on 16 GPUs']]],
+    physics: () => [`The physics model on the Forecast map. ${GLOBE.physics}`, [['Kind', 'Equations, solved by computer'], GLOBAL, ['Its grid', 'About 0.1 degrees'], ['We read it at', '0.25 degrees']]],
     gfs: () => [`America’s global model. ${GLOBE.physics}`, [['Kind', 'Equations, solved by computer'], GLOBAL, ['We read it at', '0.25 degrees']]],
     graphcast: () => lent('It passes messages across a mesh laid around the globe.', 'Graph network', '39 years, then ECMWF’s own analyses'),
     aurora: () => lent('One model for many jobs, from storms to air quality.', 'Transformer', 'Over a million hours of weather and climate'),
@@ -54,8 +62,8 @@ const HOW: Record<Topic, Partial<Record<Any, (o: Opened | null) => How>>> = {
   },
 };
 export function about(topic: Topic, name: Any, files: Opened | null): About {
-  const [title, by] = SHORT[topic][name]!, [how, facts] = HOW[topic][name]!(files);
-  return { name: title, by, how, facts };
+  const [title, by, what] = SHORT[topic][name]!, [how, facts] = HOW[topic][name]!(files);
+  return { name: title, by, what, how, facts };
 }
 
 /** A model's average miss, as a reading less a forecast: above zero it was too cold. */
@@ -69,12 +77,12 @@ export const TOLD: Record<string, Told> = {
   physics_7: { name: 'Physics miss, 7 days', reads: lean, reach: misses }, physics_30: { name: 'Physics miss, 30 days', reads: lean, reach: misses }, ai_7: { name: 'AI miss, 7 days', reads: lean, reach: misses }, ai_30: { name: 'AI miss, 30 days', reads: lean, reach: misses },
   physics_root: { name: 'Rain in physics', reads: mm, reach: wet }, ai_root: { name: 'Rain in AI', reads: mm, reach: wet }, ensemble: { name: 'ECMWF’s 50 runs', reads: percent, reach: () => [0, 1, 0.02] },
   lead: { name: 'Days ahead', reads: (x) => num(x) }, evening: { name: 'Hour', reads: (x) => (x ? 'evening' : 'morning') }, season: { name: 'Time of year' }, sine: { name: 'Time of year' }, place: { name: 'City' },
-  miss: { name: 'Its average miss' }, lean: { name: 'What they add on average' }, middle: { name: 'Middle of the two models' }, usual: { name: 'Usual here' }, net: { name: 'What the network says' },
+  miss: { name: 'Its average miss' }, lean: { name: 'The usual correction' }, middle: { name: 'Middle of the two models' }, usual: { name: 'Usual here' }, net: { name: 'Our neural network’s view' },
 };
 /** What the big trees are told: each weather model against the average, and the engineered features. Those that are misses say which way they lean. */
 const MISSES = ['lag_1', 'lag_2', 'lag_3', 'week', 'month', 'fading', 'other_hour', 'neighbours', 'alike', 'last_year'], gap = (x: number) => `${signed(x, 1)}°`;
 const large = (what: string): Told =>
-  what in MODEL ? { name: `${MODEL[what as Weather][0]} less the average`, reads: gap }
+  what in MODEL ? { name: `${MODEL[what as Weather][0]} against the average`, reads: gap }
     : { name: FEATURE[together(what) as Feature] ?? TOLD[what]?.name ?? what, reads: MISSES.includes(what) ? lean : ['average', 'spread', 'swing'].includes(what) ? warm : what === 'rain' ? mm : what === 'chance' ? percent : TOLD[what]?.reads ?? gap, reach: what === 'jump' ? near : misses };
 /** Whether a model is one of those that hear all seven weather models. */
 export const isLarge = (topic: Topic, name: Any): boolean => topic === 'temperature' && (name === 'grove' || name === 'team');

@@ -1,7 +1,7 @@
 /** The Ledger: what the live record has cost so far, as the job itself counted it, and which runs it missed. */
 import { dayOf } from '../core/days.ts';
-import { html } from './make.ts';
-import { facts, type Fill } from './panels.ts';
+import { facts, html } from './make.ts';
+import type { Fill } from './panels.ts';
 import { dayText, longDay, moment } from './words.ts';
 
 interface Status {
@@ -26,7 +26,7 @@ export const fill: Fill = async (into, o) => {
       ['Forecasts missed', `${l.missing}, and ${l.late} saved too late to count`],
       ['Read', l.megabytes < 1000 ? `${count(l.megabytes)} MB of forecasts and readings` : `${(l.megabytes / 1000).toFixed(1)} GB of forecasts and readings`],
       ['GitHub’s machines', `${many(l.minutes, 'minute')}, in ${many(l.runs, 'run')} of the job`],
-      ['Bets taken', count(l.bets)],
+      ['Guesses taken', count(l.bets)],
       ['Money spent', `$${l.dollars}. Every source is free and open, and so are these machines for a public project.`],
       ...(ai ? [['The AI model’s version', `${ai[1]}, first seen on ${longDay(dayOf(ai[0]))}`] as const] : [])),
     html('p', { class: 'soft' }, `Counted by the job itself, up to ${moment(Date.parse(status.updated))}.`));

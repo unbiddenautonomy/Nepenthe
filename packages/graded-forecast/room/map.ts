@@ -38,6 +38,10 @@ function table(stops: readonly Stop[]): { low: number; high: number; colours: Ui
   return { low, high, colours };
 }
 
+/** The map's colour for a temperature. */
+const warmth = table(RAMPS.temperature);
+export function tint(x: number): string { const i = Math.max(0, Math.min(SHADES - 1, Math.round(((x - warmth.low) / (warmth.high - warmth.low)) * (SHADES - 1)))) * 4; return `rgb(${warmth.colours.slice(i, i + 3).join()})`; }
+
 /** Degrees of latitude across and down, which is what the map is measured in. */
 const WIDE = BOX.width / BOX.unit, HIGH = BOX.height / BOX.unit, CLOSE = 3.4;
 const world = (lat: number, lon: number): [number, number] => [(lon - BOX.west) * BOX.squeeze, BOX.north - lat];

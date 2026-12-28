@@ -8,7 +8,7 @@ export interface Setting {
   crowd: boolean;
   /** Who judges when the league opens. */
   judge: Judge;
-  /** Whether a city's forecast for tomorrow stays closed until the visitor has bet on it. */
+  /** Whether a city's forecast for tomorrow stays closed until the visitor has guessed. */
   hide: boolean;
 }
 const USUAL: Setting = { level: 'live', crowd: true, judge: 'airport', hide: true };

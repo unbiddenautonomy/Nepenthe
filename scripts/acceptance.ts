@@ -224,8 +224,9 @@ try {
       assert.ok(['ai', 'physics', 'best'].includes(String(first.closest![0])) && typeof first.reading![0] === 'number', JSON.stringify(first));
       assert.equal(await f.locator('html').getAttribute('data-theme'), await p.evaluate(() => document.documentElement.dataset.theme), 'it wears what the site wears');
       await ask({ type: 'control', name: 'city', value: 'mumbai' }); await f.locator('[data-city=mumbai][aria-pressed=true]').waitFor();
-      await ask({ type: 'control', name: 'truth', value: 'analysis' }); await f.locator('#rank').getByText('by ECMWF’s own analysis').waitFor();
-      await f.locator('#play').click(); await ask({ type: 'pause' }); await p.waitForTimeout(300);
+      await ask({ type: 'control', name: 'truth', value: 'analysis' }); await f.locator('#compare-tab').click(); await f.locator('#ranks button').first().waitFor();
+      assert.equal(await f.locator('#filters [data-of=judge]').inputValue(), 'analysis', 'the models are compared by the judge that the site asked for');
+      await f.locator('#forecast-tab').click(); await f.locator('#run').click(); await ask({ type: 'pause' }); await p.waitForTimeout(300);
       const at = await f.locator('#when').innerText(); await p.waitForTimeout(1200); assert.equal(await f.locator('#when').innerText(), at, 'it rests while the site asks for it');
       await ask({ type: 'resume' }); await f.locator('#when').getByText(at, { exact: true }).waitFor({ state: 'detached' });
       await p.locator('[data-power]').click();

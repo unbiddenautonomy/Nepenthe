@@ -1,4 +1,4 @@
-/** The Trace: one forecast being made. Two numbers come in, every tree votes in turn, and the sum has to be what the job saved. */
+/** The Trace: one forecast being made. The clues come in, every tree votes in turn, and the sum has to be what the job saved. */
 import { dayOf } from '../core/days.ts';
 import { chance, inputsOf } from '../core/explain.ts';
 import { climb, type Tree } from '../core/trees.ts';
@@ -12,20 +12,21 @@ const SECONDS = 6, HOUR = 'evening', PLACE = 'place';
 /** An input as a number, for a question that compares it with a limit. */
 const plain = (what: string, x: number): string => (Number.isNaN(x) ? 'missing' : what.endsWith('_root') ? `${num(x * x, 1)} mm` : what === 'ensemble' ? percent(x) : what === 'lead' ? num(x) : ['physics', 'ai', 'same'].includes(what) ? degrees(x, 1) : `${signed(x, 2)}°`);
 
-export const fill: Fill = async (into, o) => {
-  const files = await o.models(), { trees } = files;
+export const fill: Fill = async (root, o) => {
+  const files = await o.models(), { trees } = files, into = html('div', { class: 'inside' });
+  root.append(html('p', {}, 'A model of boosted trees is a long row of small decision trees. Each one asks a few questions and votes a little warmer or a little colder. Here is every vote behind one forecast.'), html('div', { class: 'fields' }, ...(['city', 'day', 'hour', 'topic'] as const).map((f) => o.fields[f](o.scene))), into);
   let shown = '', stop = () => {};
 
   const paint = () => {
-    const { topic, city, lead, evening, may } = o.scene(), key = [topic, city, lead, evening, may].join();
+    const { topic, city, lead, evening, may } = o.look(), key = [topic, city, lead, evening, may].join();
     if (key === shown) return;
     shown = key; stop();
     const warm = topic === 'temperature', place = o.places[city]!, forest = trees[topic], day = dayOf(o.today.run) + lead, when = `${place.name}, ${dayText(day)}${warm ? (evening ? ', 5:30 PM' : ', 5:30 AM') : ''}`;
     if (!warm && !place.rain) { into.replaceChildren(html('p', {}, `Rain is not graded in ${place.name}. Pick another city, or temperature.`)); return; }
     if (!may) {
-      const see = html('button', { type: 'button', class: 'btn' }, `Open its forecast for ${place.name}`);
+      const see = html('button', { type: 'button', class: 'btn' }, 'Open the forecast');
       see.addEventListener('click', () => { o.see(city); });
-      into.replaceChildren(html('p', {}, `This takes apart our ${warm ? 'small ' : ''}trees’ forecast for ${when}. It stays closed until you have placed your bet.`), html('div', { class: 'row' }, see));
+      into.replaceChildren(html('p', {}, `This takes apart our ${warm ? 'small ' : ''}trees’ forecast for ${when}. It stays closed until you have guessed, so that your guess stays your own.`), html('div', { class: 'row' }, see));
       return;
     }
     const inputs = inputsOf(files, topic, warm ? 'ours' : 'trees', { city, lead, evening }), names = forest.inputs, start = warm ? (inputs[0]! + inputs[1]!) / 2 : 0;

@@ -1,17 +1,17 @@
 /**
- * A thermometer to bet on. It is a slider, so it works by mouse, by touch and by keys, and says its value aloud. When the
- * bet is locked the forecasters' marks slide in, each with a shape and a name of its own.
+ * A thermometer to guess on. It is a slider, so it works by mouse, by touch and by keys, and says its value aloud. When the
+ * guess is locked the forecasters' marks slide in, each with a shape and a name of its own.
  */
 import type { Rival } from '../core/bets.ts';
 import { html, say, svg } from './make.ts';
 import { degrees, NAMES } from './words.ts';
 
 export interface Reveal { said: Record<Rival, number | null>; half: number | null; /** What the airport then read. */ read?: number | null }
-/** A reading that the visitor knows before betting, with a name. */
+/** A reading that the visitor knows before the guess, with a name. */
 export interface Known { temp: number; name: string }
-const REACH = 12, STEP = 0.5, HEIGHT = 124, ROW = 66;
+const REACH = 12, STEP = 0.5, HEIGHT = 134, ROW = 76;
 /** Marks closer together than this, in pixels, stand above each other. */
-const CLOSE = 17, RISE = 16;
+const CLOSE = 17, RISE = 15;
 /** Each forecaster has a shape of its own. */
 export const SHAPES: Record<Rival | 'you', (x: number, y: number) => string> = {
   you: (x, y) => `M${x} ${y - 9}l9 9l-9 9l-9 -9z`,
@@ -27,13 +27,13 @@ export class Thermometer {
   constructor(label: string, moved: (temp: number) => void = () => {}) {
     this.#input = html('input', { type: 'range', step: STEP, 'aria-label': label });
     this.#input.addEventListener('input', () => { this.#tell(); this.#draw(); moved(this.temp); });
-    this.root.append(this.#value, html('div', { class: 'scale-of' }, this.#drawing, this.#input), this.#key);
+    this.root.append(html('p', { class: 'yours' }, 'Your guess', this.#value), html('div', { class: 'scale-of' }, this.#drawing, this.#input), this.#key);
     new ResizeObserver(() => this.#draw()).observe(this.root);
   }
 
   get temp(): number { return Number(this.#input.value); }
 
-  /** A new bet. The scale is laid around `middle`, and the marker starts on it. */
+  /** A new guess. The scale is laid around `middle`, and the marker starts on it. */
   ask(known: Known | null, middle: number): void {
     this.#known = known; this.#reveal = null; this.#low = Math.round(middle) - REACH;
     this.#input.min = String(this.#low); this.#input.max = String(this.#low + 2 * REACH); this.#input.value = String(middle); this.#input.disabled = false;

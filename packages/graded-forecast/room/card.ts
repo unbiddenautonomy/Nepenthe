@@ -1,8 +1,8 @@
 /** The Card: what our best model is, what it learned from, how good it is, and what it is not for. Every number comes from the job's files. */
 import { dayOf } from '../core/days.ts';
 import { headline, type League, type Name } from '../core/pack.ts';
-import { html } from './make.ts';
-import { facts, type Fill } from './panels.ts';
+import { facts, html } from './make.ts';
+import type { Fill } from './panels.ts';
 import { degrees, longDay, percent } from './words.ts';
 
 /** Earlier work: what it is called, whose it is, and what this room took from it. */
@@ -13,7 +13,7 @@ const PRIOR: readonly (readonly [string, string, string])[] = [
   ['MAUSAM', 'Gupta, Sheshadri and Suri, 2025', 'Why the first judge is a thermometer. Seven AI models over the monsoon did worse by observations than by reanalysis.'],
   ['The verifying reference decides', 'Torghabeh and Alizadeh, 2026', 'The switch of judge.'],
   ['Neural networks for post-processing ensemble weather forecasts', 'Rasp and Lerch, 2018', 'One model for all cities, which is told what city it is in.'],
-  ['Post-processing AI weather models', 'Australia’s Bureau of Meteorology, 2025', 'The 30 days that the simple fix remembers.'],
+  ['Post-processing AI weather models', 'Australia’s Bureau of Meteorology, 2025', 'The 30 days that the simple correction remembers.'],
   ['Adaptive conformal inference', 'Gibbs and Candès, 2021', 'The range around our forecast, which widens after a miss and narrows after a hit.'],
   ['Stable reliability diagrams', 'Dimitriadis, Gneiting and Jordan, 2021', 'The curves that test a chance of rain, with no bins picked by hand.'],
   ['Comparing predictive accuracy', 'Diebold and Mariano, 1995, and Harvey, Leybourne and Newbold, 1997', 'The test of two forecasters in one city.'],
@@ -32,8 +32,8 @@ export const fill: Fill = async (into, o) => {
     facts(
       ['What it is', `${grove.trees.length} decision trees and two small neural networks. Both correct the average of seven weather models, two of physics and five of AI, and the forecast is the average of what they say. They work for 30 Indian cities, at 5:30 in the morning and in the evening, one to five days ahead. ${trees.rain.trees.length} more trees give the chance of rain.`],
       ['What it learned from', `${grove.learned_from.toLocaleString('en-GB')} past forecasts and what the airports then read, from March 2024 on. It is told ${grove.inputs.length} engineered features, such as recent misses, momentum and days that looked like this one. It is fitted again on the first of every month. This is the fit of ${longDay(dayOf(grove.month))}.`],
-      ['How good it is', `A day ahead it misses by ${miss('team')} on average. The 30-day fix misses by ${miss('running')}, ECMWF’s AI model by ${miss('ai')} and its physics model by ${miss('physics')}. ${period === 'replayed' ? 'These are replays, in which it was told only what was known at the time.' : 'All were saved before the weather came.'}`],
-      ['Where it adds little', `City by city, it surely beats the simple 30-day fix in ${of(2)} of ${calls.length}. In ${of(0)} the two are too close to call, and in ${of(1) || 'none'} the fix is better.`],
+      ['How good it is', `A day ahead it misses by ${miss('team')} on average. The 30-day correction misses by ${miss('running')}, ECMWF’s AI model by ${miss('ai')} and its physics model by ${miss('physics')}. ${period === 'replayed' ? 'These are replays, in which it was told only what was known at the time.' : 'All were saved before the weather came.'}`],
+      ['Where it adds little', `City by city, it surely beats the simple 30-day correction in ${of(2)} of ${calls.length}. In ${of(0)} the two are too close to call, and in ${of(1) || 'none'} the correction is better.`],
       ['Its range', share === null ? 'It should hold four outcomes in five.' : `It should hold four outcomes in five, and held ${percent(share)}. ${low && high ? `By season it runs from ${percent(low.share)} in ${low.name} to ${percent(high.share)} in ${high.name}.` : ''}`],
       ['What to doubt', 'The replayed days were looked at while the room was planned, and again when the best of our models was picked, so they are no clean test. Only the live record is. An airport’s thermometer is one point, and a city is not.'],
       ['Not for', 'Warnings, farming, flying, or any decision that matters. For those there is the India Meteorological Department.'],

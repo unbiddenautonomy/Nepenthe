@@ -1,10 +1,10 @@
-/** The big picture: five hundred past forecasts, a dot each, in a row for every input of the trees. */
+/** Five hundred past forecasts, a dot each, in a row for every clue that the trees use. */
 import { behind, together, type Opened, type Topic } from '../core/explain.ts';
 import { toldOf, type Any } from './about.ts';
 import { signed } from './words.ts';
 
 /** These stand for a choice and not for an amount, so they have no low and no high. */
-const NO_ORDER = ['season', 'place'], MOST = 14;
+const NO_ORDER = ['season', 'place'], MOST = 12;
 interface Line { what: string; moved: readonly number[]; were: readonly number[]; matters: number }
 
 export class Swarm {
@@ -15,8 +15,8 @@ export class Swarm {
     new ResizeObserver(() => { if (canvas.clientWidth !== this.#wide) this.draw(); }).observe(canvas.parentElement!);
   }
 
-  /** The trees behind a model, with what mattered most to them. `own` is how far each input moved the forecast that is open, and gets a ring in each row. */
-  show(files: Opened, topic: Topic, name: Any, own: ReadonlyMap<string, number> | null): void {
+  /** The trees behind a model. It returns the clues, the strongest first. `own` is how far each input moved the forecast that is open, and gets a ring in each row. */
+  show(files: Opened, topic: Topic, name: Any, own: ReadonlyMap<string, number> | null): string[] {
     const { inputs, many } = behind(files, topic, name), lines = new Map<string, Line>();
     this.#topic = topic; this.#name = name; this.#own = own;
     inputs.forEach((input, i) => {
@@ -25,10 +25,11 @@ export class Swarm {
     });
     this.#lines = [...lines.values()].map((l) => ({ ...l, matters: l.moved.reduce((sum, x) => sum + Math.abs(x), 0) / l.moved.length })).sort((a, b) => b.matters - a.matters).slice(0, MOST);
     this.draw();
+    return this.#lines.map(({ what }) => what);
   }
 
   draw(): void {
-    const canvas = this.#canvas, wide = canvas.clientWidth, sharp = Math.min(2, devicePixelRatio || 1), narrow = wide < 560, left = narrow ? 0 : 190, high = narrow ? 46 : 34, tall = this.#lines.length * high + 34;
+    const canvas = this.#canvas, wide = canvas.clientWidth, sharp = Math.min(2, devicePixelRatio || 1), narrow = wide < 560, left = narrow ? 0 : 250, high = narrow ? 46 : 34, tall = this.#lines.length * high + 34;
     this.#wide = wide;
     if (!wide || !this.#lines.length) return;
     canvas.width = wide * sharp; canvas.height = tall * sharp; canvas.style.height = `${tall}px`;

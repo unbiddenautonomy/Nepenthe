@@ -6,33 +6,37 @@ import type { Learner } from '../core/learn.ts';
 import { WEATHER, type Place, type Weather } from '../core/pack.ts';
 import { against, averageOf, type Choice, type Graded, type Kit, type Marks } from '../core/trial.ts';
 import { choice, html, say, svg } from './make.ts';
-import { FEATURE, MODEL } from './names.ts';
+import { FEATURE, MODEL, TERM } from './names.ts';
 import type { Answer, Ask } from './train.ts';
 import { monthOf, num, signed } from './words.ts';
 
 type Rows = readonly (readonly [Feature, says: string])[];
-const GROUPS: readonly (readonly [string, Rows])[] = [
-  ['What the forecast missed lately', [
-    ['lag_1', 'The last known miss at this hour'], ['lag_2', 'The miss before that'], ['lag_3', 'And the one before that'],
-    ['week', 'The average miss of the last week'], ['month', 'The average miss of the last month'],
-    ['fading', 'All of the last month, but a miss counts half as much every 4 days'], ['momentum', 'The week’s average less the month’s. Is it getting worse?'], ['swing', 'How much the misses jumped about in 14 days'],
-  ]],
-  ['Cleverer places to look', [
-    ['alike', 'The average miss on the 10 past days whose forecast looked most like this'], ['neighbours', 'The newest misses in the three nearest cities'],
-    ['other_hour', 'This morning’s miss for this evening, and the other way round'], ['last_year', 'The average miss around this date a year ago'],
-  ]],
-  ['What the forecasts themselves give away', [
-    ['average', 'The mean of the weather models you ticked'], ['apart', 'How far each of them is from that mean'], ['spread', 'How far apart they are'],
-    ['jump', 'The forecast less the last reading. Is a big change coming?'], ['trend', 'How far the readings moved in three days'], ['revision', 'Today’s forecast for tomorrow less yesterday’s'],
-    ['range', 'The evening’s forecast less the morning’s'], ['rain', 'How much ECMWF’s two models expect'], ['chance', 'From ECMWF’s 50 other runs'],
-  ]],
-  ['Where and when', [['place', 'So that each can lean its own way'], ['position', 'Latitude, longitude and height'], ['season', 'Where the day stands in the year'], ['evening', 'Morning or evening']]],
-  ['Of no use at all, to test you', [['weekday', 'The air does not know that it is Monday'], ['dice', 'A random number for each forecast']]],
+/** What a model starts from: numbers that come straight from the weather models or the calendar. */
+const BASE: Rows = [
+  ['average', 'The mean of the weather models you ticked'], ['apart', 'How far each one is from that mean'], ['rain', 'From ECMWF’s two models'], ['chance', 'From ECMWF’s 50 other runs'],
+  ['place', 'So that each city can lean its own way'], ['position', 'Latitude, longitude and height above the sea'], ['season', 'Where the day stands in the year'], ['evening', '5:30 AM or 5:30 PM'],
 ];
+/** What is worked out from them, and from how the forecasts did before. */
+const ENGINEERED: readonly (readonly [string, Rows])[] = [
+  ['From what the models missed lately. In each strip of 30 days, the bolder ones count more', [
+    ['lag_1', 'How far off they were the last time'], ['lag_2', 'And the time before'], ['lag_3', 'And the time before that'],
+    ['week', 'Averaged over the last week'], ['month', 'Averaged over the last month'], ['fading', 'A miss counts half as much every 4 days'],
+    ['momentum', 'The week’s average less the month’s'], ['swing', 'How much they jumped about in 14 days'],
+  ]],
+  ['From looking in cleverer places', [
+    ['alike', 'The 10 past days whose forecast looked most like this one'], ['neighbours', 'The three nearest cities'], ['other_hour', 'This morning’s miss for this evening, and the other way round'], ['last_year', 'The weeks around this date, a year ago'],
+  ]],
+  ['From the forecasts themselves', [
+    ['spread', 'Do they agree, or is the day hard to call?'], ['jump', 'The forecast less the last reading'], ['trend', 'How far the readings moved in three days'], ['revision', 'Have the models changed their mind?'], ['range', 'The evening’s forecast less the morning’s'],
+  ]],
+];
+const TRAPS: Rows = [['weekday', 'The air does not know that it is Monday'], ['dice', 'Pure chance. It should never help']];
+/** How much each of the last 30 days counts, the newest last, for the features that look back. */
+const LOOKS: Partial<Record<Feature, (ago: number) => number>> = { lag_1: (a) => Number(a === 0), lag_2: (a) => Number(a === 1), lag_3: (a) => Number(a === 2), week: (a) => Number(a < 7), month: () => 1, fading: (a) => 0.5 ** (a / 4), momentum: (a) => (a < 7 ? 1 : 0.35), swing: (a) => Number(a < 14) };
 const called = (m: Weather): string => { const [name, whose] = MODEL[m]; return `${whose} ${name}`; };
-const LEARNERS: readonly (readonly [Learner, string])[] = [['line', 'Straight line'], ['trees', 'Boosted trees'], ['net', 'Neural network']];
-const USELESS: readonly Feature[] = ['weekday', 'dice'], ALL = (Object.keys(FEATURES) as Feature[]).filter((f) => !USELESS.includes(f));
-const PRESETS: readonly (readonly [string, readonly Feature[]])[] = [['Everything useful', ALL], ['Only its own misses', GROUPS[0]![1].map(([f]) => f)], ['Nothing', []]];
+const LEARNERS: readonly (readonly [Learner, string])[] = [['line', 'Straight line'], ['trees', 'Boosted trees'], ['net', 'Neural network']], LEARNS: Record<Learner, string> = { line: 'Adds the clues up, each with a weight. Simple and steady.', trees: 'Hundreds of small trees of yes-or-no questions. Usually the best here.', net: 'Bends smoothly around the clues. Slower to train.' };
+const USELESS: readonly Feature[] = ['weekday', 'dice'], ALL = (Object.keys(FEATURES) as Feature[]).filter((f) => !USELESS.includes(f)), MADE = ENGINEERED.flatMap(([, rows]) => rows.map(([f]) => f));
+const PRESETS: readonly (readonly [string, readonly Feature[]])[] = [['Both kinds', ALL], ['Base only', BASE.map(([f]) => f)], ['Engineered only', MADE], ['None', []]];
 const degrees = (x: number) => `${num(x, 3)}°`, key = (c: Choice) => [c.learner, c.models.join(), c.features.join()].join('|');
 
 interface Try { choice: Choice; marks: Marks }
@@ -73,23 +77,33 @@ export async function open(into: HTMLElement, o: { files: Files; places: readonl
   let now: Try | null = null;
 
   // --- What can be ticked ---------------------------------------------------------------------------------------------------
-  const boxes = new Map<string, HTMLInputElement>(), bars = new Map<Feature, { bar: HTMLElement; value: HTMLElement }>();
+  const boxes = new Map<string, HTMLInputElement>(), bars = new Map<Feature, { bar: HTMLElement; value: HTMLElement }>(), counts: (() => void)[] = [];
   const box = (id: string, on: boolean, flip: (on: boolean) => void) => { const b = html('input', { type: 'checkbox', checked: on, 'data-of': id }); b.addEventListener('change', () => { flip(b.checked); changed(); }); boxes.set(id, b); return b; };
   const flip = <T>(set: Set<T>, x: T) => (on: boolean) => { if (on) set.add(x); else set.delete(x); };
-  const learners = html('div', { class: 'choice', role: 'group', 'aria-label': 'How it learns' }), chips = html('div', { class: 'chips' }, ...WEATHER.map((m) => html('label', { class: MODEL[m][2] === 'AI' ? 'ai' : 'physics' }, box(m, true, (on) => { if (!on && models.size === 1) { boxes.get(m)!.checked = true; return; } flip(models, m)(on); }), html('span', {}, called(m)))));
-  const groups = GROUPS.map(([title, rows]) => html('fieldset', {}, html('legend', {}, title), ...rows.map(([id, says]) => {
+  const learners = html('div', { class: 'choice', role: 'group', 'aria-label': 'How it learns' }), learns = html('p', { class: 'soft' }), chips = html('div', { class: 'chips' }, ...WEATHER.map((m) => html('label', { class: MODEL[m][2] === 'AI' ? 'ai' : 'physics' }, box(m, true, (on) => { if (!on && models.size === 1) { boxes.get(m)!.checked = true; return; } flip(models, m)(on); }), html('span', {}, called(m)))));
+  /** Thirty days in small, darker where the feature looks. */
+  const looks = (id: Feature) => { const of = LOOKS[id]; return of ? [svg('svg', { class: 'looks', viewBox: '0 0 89 16', 'aria-hidden': 'true' }, ...Array.from({ length: 30 }, (_, i) => svg('rect', { x: i * 3, y: 0, width: 2, height: 16, rx: 1, 'fill-opacity': (0.14 + 0.86 * of(29 - i)).toFixed(2) })))] : []; };
+  const tiles = (rows: Rows) => html('div', { class: 'tiles' }, ...rows.map(([id, says]) => {
     const bar = html('i'), value = html('em');
     bars.set(id, { bar, value });
-    return html('label', {}, box(id, features.has(id), flip(features, id)), html('span', {}, html('b', {}, FEATURE[id]), html('small', {}, says)), html('span', { class: 'worth' }, bar), value);
-  })));
-  const presets = PRESETS.map(([name, set]) => { const b = html('button', { type: 'button', class: 'text' }, name); b.addEventListener('click', () => { restore({ learner, models: [...models], features: set }); }); return b; });
+    return html('label', {}, box(id, features.has(id), flip(features, id)), html('span', {}, html('b', {}, FEATURE[id]), ...(TERM[id] ? [html('code', {}, TERM[id])] : []), html('small', {}, says), ...looks(id), html('span', { class: 'worth' }, bar, value)));
+  }));
+  /** A group with its own count, and one press for all of it or none. */
+  const group = (title: string, says: string, own: readonly Feature[], ...inside: HTMLElement[]) => {
+    const count = html('span', { class: 'soft' }), all = html('button', { type: 'button', class: 'text' });
+    all.addEventListener('click', () => { const on = own.every((f) => features.has(f)); restore({ ...chosen(), features: on ? [...features].filter((f) => !own.includes(f)) : [...features, ...own.filter((f) => !features.has(f))] }); });
+    counts.push(() => { const n = own.filter((f) => features.has(f)).length; say(count, `${n} of ${own.length} on`); say(all, n === own.length ? 'Turn all off' : 'Turn all on'); });
+    return html('fieldset', {}, html('legend', {}, title), html('div', { class: 'row' }, html('p', { class: 'soft' }, says), count, all), ...inside);
+  };
+  const presets = html('div', { class: 'choice', id: 'presets', role: 'group', 'aria-label': 'Quick picks' }, ...PRESETS.map(([name, set]) => { const b = html('button', { type: 'button' }, name); b.addEventListener('click', () => { restore({ learner, models: [...models], features: set }); }); counts.push(() => { b.setAttribute('aria-pressed', String(set.length === features.size && set.every((f) => features.has(f)))); }); return b; }));
+  const count = () => { counts.forEach((c) => { c(); }); say(learns, LEARNS[learner]); };
   const show = choice<Learner>(learners, LEARNERS, learner, (l) => { learner = l; changed(); });
   const chosen = (): Choice => ({ learner, models: WEATHER.filter((m) => models.has(m)), features: (Object.keys(FEATURES) as Feature[]).filter((f) => features.has(f)) });
   const restore = (c: Choice) => { learner = c.learner; show(learner); models.clear(); c.models.forEach((m) => models.add(m)); features.clear(); c.features.forEach((f) => features.add(f)); for (const [id, b] of boxes) b.checked = models.has(id as Weather) || features.has(id as Feature); changed(); };
 
   // --- How it did -------------------------------------------------------------------------------------------------------------
   const score = html('output', { class: 'total' }, '–'), busy = html('i', { class: 'busy' }), verdict = html('p', { role: 'status' }), race = html('div', { class: 'race' }), chart = svg('svg', { role: 'group', 'aria-label': 'Your tries' }), unit = html('span', { class: 'soft' }), tried = html('p', { class: 'soft' });
-  const sit = html('button', { type: 'button', class: 'btn fill' }, 'Set it the final exam'), result = html('p', { role: 'status' }), alone = html('button', { type: 'button', class: 'btn' }, 'Each one on its own'), without = html('button', { type: 'button', class: 'btn' }, 'Each one taken away'), asks = html('p', { class: 'soft', role: 'status' });
+  const sit = html('button', { type: 'button', class: 'btn fill' }, 'Take the final exam'), result = html('p', { role: 'status' }), alone = html('button', { type: 'button', class: 'btn' }, 'Try each one alone'), without = html('button', { type: 'button', class: 'btn' }, 'Take each one away'), asks = html('p', { class: 'soft', role: 'status' });
 
   /** What changed between two tries, in words. */
   const change = (a: Choice, b: Choice): string => {
@@ -107,13 +121,13 @@ export async function open(into: HTMLElement, o: { files: Files; places: readonl
 
   function draw(): void {
     if (!now) return;
-    const part = exam ? 'exam' : 'practice', mine = averageOf(now.marks[part]), rows: [string, number, string][] = [['ECMWF IFS, as it is', averageOf(raw['physics']![part]), 'physics'], ['ECMWF AIFS, as it is', averageOf(raw['ai']![part]), 'ai'], [now.choice.models.length > 1 ? `Plain average of the ${now.choice.models.length} you ticked` : `${called(now.choice.models[0]!)}, as it is`, averageOf(now.marks.plain[part]), 'before'], ['Your model', mine, 'you']];
+    const part = exam ? 'exam' : 'practice', mine = averageOf(now.marks[part]), rows: [string, number, string][] = [['ECMWF’s physics model', averageOf(raw['physics']![part]), 'physics'], ['ECMWF’s AI model', averageOf(raw['ai']![part]), 'ai'], [now.choice.models.length > 1 ? `Plain average of your ${now.choice.models.length} weather models` : `${called(now.choice.models[0]!)}, as it is`, averageOf(now.marks.plain[part]), 'before'], ['Your model', mine, 'you']];
     if (tries.length > 1 && tries[best] !== now) rows.push([`Your best in practice, try ${best + 1}`, averageOf(tries[best]!.marks[part]), 'before']);
     const most = Math.max(...rows.map(([, x]) => x));
-    say(score, degrees(mine)); say(unit, `average miss, a day ahead${exam ? ', in the exam' : ''}`);
+    say(score, degrees(mine)); say(unit, `off on average, a day ahead${exam ? ', in the exam' : ''}. Lower is better`);
     race.replaceChildren(...rows.map(([name, x, who]) => { const bar = html('i', { class: who }); bar.style.width = `${(x / most) * 100}%`; return html('div', {}, html('span', {}, name), html('b', {}, degrees(x)), bar); }));
     // Every try is a dot, and a press brings it back.
-    const wide = 420, tall = 150, left = 44, all = tries.flatMap((t) => [averageOf(t.marks.practice), ...(exam ? [averageOf(t.marks.exam)] : [])]), low = Math.min(...all) - 0.004, high = Math.max(...all) + 0.004, x = (n: number) => left + 12 + (n * (wide - left - 26)) / Math.max(7, tries.length - 1), y = (v: number) => 10 + ((high - v) / (high - low)) * (tall - 28);
+    const wide = chart.clientWidth || 360, tall = 150, left = 44, all = tries.flatMap((t) => [averageOf(t.marks.practice), ...(exam ? [averageOf(t.marks.exam)] : [])]), low = Math.min(...all) - 0.004, high = Math.max(...all) + 0.004, x = (n: number) => left + 12 + (n * (wide - left - 26)) / Math.max(7, tries.length - 1), y = (v: number) => 10 + ((high - v) / (high - low)) * (tall - 28);
     chart.setAttribute('viewBox', `0 0 ${wide} ${tall}`);
     chart.replaceChildren(...[low + 0.004, high - 0.004].map((v) => svg('text', { x: 0, y: y(v) + 4 }, num(v, 2))), svg('line', { class: 'day', x1: left, x2: wide, y1: tall - 8, y2: tall - 8 }), svg('path', { class: 'line before', d: `M${tries.map((t, n) => `${x(n)} ${y(averageOf(t.marks.practice))}`).join('L')}` }),
       ...tries.flatMap((t, n) => {
@@ -121,7 +135,7 @@ export async function open(into: HTMLElement, o: { files: Files; places: readonl
         dot.addEventListener('click', back); dot.addEventListener('keydown', (k) => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); back(); } });
         return exam ? [svg('line', { class: 'gap', x1: x(n), x2: x(n), y1: y(p), y2: y(e) }), svg('rect', { class: 'sat', x: x(n) - 5, y: y(e) - 5, width: 10, height: 10 }), dot] : [dot];
       }));
-    say(tried, `${tries.length === 1 ? 'Your first try.' : `${tries.length} tries.`} Lower is better. Press a dot to go back to it.${exam ? ' Squares are exam results.' : ''}`);
+    say(tried, `${tries.length === 1 ? 'Your first try.' : `${tries.length} tries.`} Press a dot to go back to it.${exam ? ' Squares are exam results.' : ''}`);
     if (exam) {
       const order = tries.map((t, n) => ({ n, e: averageOf(t.marks.exam) })).sort((a, b) => a.e - b.e), place = order.findIndex(({ n }) => n === best) + 1;
       say(result, `In the exam it misses by ${degrees(averageOf(now.marks.exam))}. ${tries.length < 3 ? 'The exam months were easier for every model, so set it against the others’ exam results and not against its own practice.' : place === 1 ? `Your best in practice, try ${best + 1}, is also first of ${tries.length} in the exam.` : `Your best in practice, try ${best + 1}, comes ${place === 2 ? 'second' : place === 3 ? 'third' : `${place}th`} of ${tries.length} in the exam. The more you try, the more the best one owes to luck.`}`);
@@ -137,7 +151,7 @@ export async function open(into: HTMLElement, o: { files: Files; places: readonl
 
   // --- Training ------------------------------------------------------------------------------------------------------------------
   const progress = (share: number) => { busy.style.width = `${share * 100}%`; };
-  function changed(): void { worth.clear(); say(asks, ''); void train(); }
+  function changed(): void { worth.clear(); count(); say(asks, ''); void train(); }
   async function train(): Promise<void> {
     const mine = ++turn, c = chosen(), before = now;
     alone.disabled = without.disabled = sit.disabled = true;
@@ -152,7 +166,7 @@ export async function open(into: HTMLElement, o: { files: Files; places: readonl
       now = tries[had] ?? { choice: c, marks };
       if (had < 0) tries.push(now);
       best = tries.reduce((b, t, n) => (averageOf(t.marks.practice) < averageOf(tries[b]!.marks.practice) ? n : b), 0);
-      say(verdict, before && before !== now ? compare(before, now) : `${c.features.length ? `It learned from ${marks.learned.toLocaleString('en-GB')} forecasts in ${num(marks.took / 1000, 1)} seconds, on your device. Now tick something off and see what happens.` : 'With nothing ticked it learns one number: by how much the plain average is off as a whole.'}`);
+      say(verdict, before && before !== now ? compare(before, now) : `${c.features.length ? `It learned from ${marks.learned.toLocaleString('en-GB')} forecasts in ${num(marks.took / 1000, 1)} seconds, on your device. Now turn something off and see what happens.` : 'With nothing ticked it learns one number: by how much the plain average is off as a whole.'}`);
       draw();
     } catch (error) { console.warn(error); say(verdict, 'This browser could not train it. Reload the page to try again.'); }
     if (mine === turn) { progress(0); sit.disabled = false; alone.disabled = without.disabled = features.size === 0; }
@@ -173,19 +187,27 @@ export async function open(into: HTMLElement, o: { files: Files; places: readonl
       worth.set(f, { by: g?.gap ?? 0, sure: (g?.low ?? 0) > 0 }); draw();
     }
     const useful = list.filter((f) => { const w = worth.get(f); return w && w !== 'busy' && w.sure; }).length;
-    say(asks, single ? `Each bar is how much of a degree that one feature takes off, with no other to help. ${useful} of ${list.length} help more than chance can explain.` : `Each bar is how much more it misses without that one feature. Losing one of ${useful} hurts more than chance can explain. When any of the other ${list.length - useful} is gone, the rest fill in for it.`);
+    say(asks, single ? `The bar on each feature is how much of a degree that one feature takes off, with no other to help. ${useful} of ${list.length} help more than chance can explain.` : `The bar on each feature is how much more it misses without that one feature. Losing one of ${useful} hurts more than chance can explain. When any of the other ${list.length - useful} is gone, the rest fill in for it.`);
     alone.disabled = without.disabled = false;
   }
   alone.addEventListener('click', () => { void weigh(true); });
   without.addEventListener('click', () => { void weigh(false); });
 
+  const step = (n: number, title: string) => html('h3', {}, html('span', { class: 'step' }, String(n)), title);
   into.replaceChildren(
-    html('div', { class: 'halves' },
-      html('div', { id: 'ticks' }, html('div', { class: 'row' }, learners), html('h3', {}, 'The weather models it hears'), html('p', { class: 'soft' }, 'Orange ones solve the equations of the air. Blue ones are AI, and learned from past weather.'), chips, html('h3', {}, 'What it may look at'), html('div', { class: 'row' }, ...presets), ...groups),
-      html('div', { id: 'marks' },
-        html('div', { class: 'score-of' }, html('div', { class: 'counted' }, score, unit), html('div', { class: 'busy-of' }, busy)), verdict, race,
-        html('h3', {}, 'Your tries'), chart, tried,
-        html('h3', {}, 'Is it really better?'), html('p', { class: 'soft' }, `Every score so far is from the practice months, ${monthOf(dayOf(about.practice))} to ${monthOf(dayOf(about.exam) - 1)}. If you tune to the same months for long enough, you fit their luck. So the days from ${monthOf(dayOf(about.exam))} on are kept back as an exam. Take it when you have chosen.`), html('div', { class: 'row' }, sit), result,
-        html('h3', {}, 'What matters?'), html('p', { class: 'soft' }, 'A feature can be strong alone and still not be missed, because another one says the same.'), html('div', { class: 'row' }, alone, without), asks)));
+    html('div', { class: 'two build' },
+      html('div', { id: 'choices' },
+        step(1, 'Pick how it learns'), html('div', { class: 'row' }, learners), learns,
+        step(2, 'Pick the weather models it hears'), chips, html('p', { class: 'soft' }, 'Orange ones solve the equations of the air. Blue ones are AI.'),
+        step(3, 'Pick its clues, called features'), presets,
+        group('Base features', 'Straight from the weather models and the calendar.', BASE.map(([f]) => f), tiles(BASE)),
+        group('Engineered features', 'Worked out from past misses and past forecasts. A miss is what the thermometer read, less what the models said.', MADE, ...ENGINEERED.flatMap(([title, rows]) => [html('h4', {}, title), tiles(rows)])),
+        group('Traps', 'Two features that are of no use. See if your model falls for them.', USELESS, tiles(TRAPS))),
+      html('div', { id: 'scored', class: 'scored' },
+        html('h3', {}, 'Your model'), html('div', { class: 'score-of' }, html('div', { class: 'counted' }, score, unit), html('div', { class: 'busy-of' }, busy), verdict), race,
+        html('h4', {}, 'Your tries'), chart, tried,
+        html('details', {}, html('summary', {}, 'Which feature matters most?'), html('p', { class: 'soft' }, 'A feature can be strong alone and still not be missed, because another one says the same.'), html('div', { class: 'row' }, alone, without), asks),
+        html('details', {}, html('summary', {}, 'Is it really better, or just lucky?'), html('p', { class: 'soft' }, `Every score so far is from the practice months, ${monthOf(dayOf(about.practice))} to ${monthOf(dayOf(about.exam) - 1)}. If you tune to the same months for long enough, you fit their luck. So the days from ${monthOf(dayOf(about.exam))} on are kept back as an exam. Take it when you have chosen.`), html('div', { class: 'row' }, sit), result))));
+  count();
   await train();
 }

@@ -1,7 +1,7 @@
 id: graded-forecast
 title: Graded forecast
-plain: Bet on tomorrow's weather against seven models
-about: Seven weather models over India, fifteen days ahead. Bet on a city, and see who gets it right.
+plain: Guess tomorrow's weather against seven models
+about: Seven weather models over India, fifteen days ahead. Guess for a city, and see who gets it right.
 room: Lab
 floor: lab
 theme: ai
@@ -16,7 +16,7 @@ poster: graded-forecast.webp
 loop: graded-forecast.mp4
 paint: [racing-blue, vermilion]
 face: [100, 500]
-try: Bet on tomorrow, see who wins where, then train a model of your own.
+try: Guess tomorrow, see which model wins where, then build a model of your own.
 why: Every forecast is saved before the weather happens, and its misses stay on the page.
 client_line: A model you can open up, with a public record of every time it was wrong.
 signals: [closest, bet, reading]
@@ -28,8 +28,8 @@ back:
   notes: >-
     Three times a day a job saves what seven weather models say about thirty Indian cities, and grades yesterday.
     Our best model averages 400 trees and two small neural networks, and the page shows what moved each of its forecasts.
-    In the workshop a visitor ticks engineered features, and the browser trains a model on them in a second or two.
-    A forecast is never edited once it is saved. Until the live record holds 60 days, the league shows replays of the
+    A visitor picks base and engineered features, and the browser trains a model on them in a second or two.
+    A forecast is never edited once it is saved. Until the live record holds 60 days, the ranking shows replays of the
     past, and says so.
   flow:
     nodes:
@@ -39,5 +39,5 @@ back:
       - { id: airports, label: Airports, note: what they read }
       - { id: trees, label: Our models, note: refitted monthly }
       - { id: page, label: Your browser, note: does the sums again }
-      - { id: crowd, label: The crowd, note: "visitors' bets" }
+      - { id: crowd, label: The crowd, note: "visitors' guesses" }
     links: [[models, job], [airports, job], [job, archive], [archive, trees], [trees, job], [archive, page], [page, crowd], [crowd, job]]

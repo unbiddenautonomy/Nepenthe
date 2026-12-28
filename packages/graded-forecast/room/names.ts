@@ -1,4 +1,4 @@
-/** What the weather models and the engineered features are called. */
+/** What the weather models and the features are called. */
 import type { Feature } from '../core/features.ts';
 import type { Weather } from '../core/pack.ts';
 
@@ -6,9 +6,15 @@ import type { Weather } from '../core/pack.ts';
 export const MODEL: Record<Weather, readonly [name: string, whose: string, how: 'physics' | 'AI']> = {
   physics: ['IFS', 'ECMWF', 'physics'], ai: ['AIFS', 'ECMWF', 'AI'], gfs: ['GFS', 'NOAA', 'physics'], graphcast: ['GraphCast', 'Google', 'AI'], aurora: ['Aurora', 'Microsoft', 'AI'], pangu: ['Pangu-Weather', 'Huawei', 'AI'], fourcastnet: ['FourCastNet', 'NVIDIA', 'AI'],
 };
+/** Plain words for each feature. A miss is what the airport read less what the models said. */
 export const FEATURE: Record<Feature, string> = {
-  lag_1: 'Lag 1', lag_2: 'Lag 2', lag_3: 'Lag 3', week: 'Rolling mean, 7 days', month: 'Rolling mean, 30 days', fading: 'Fading mean', momentum: 'Momentum', swing: 'Volatility',
-  alike: 'Days like this one', neighbours: 'Neighbours', other_hour: 'The other hour', last_year: 'This time last year',
-  average: 'Average forecast', apart: 'Each model’s own view', spread: 'Disagreement', jump: 'Jump', trend: 'Trend', revision: 'Change of mind', range: 'Range of the day', rain: 'Rain', chance: 'Chance of rain',
-  place: 'Which city', position: 'Place on the map', season: 'Season', evening: 'Hour', weekday: 'Day of the week', dice: 'A roll of the dice',
+  lag_1: 'Last miss', lag_2: 'The miss before that', lag_3: 'Third last miss', week: 'Average miss, 7 days', month: 'Average miss, 30 days', fading: 'Average miss, newest count most', momentum: 'Are misses growing?', swing: 'How erratic misses are',
+  alike: 'Misses on similar days', neighbours: 'Misses in nearby cities', other_hour: 'Miss at the other hour', last_year: 'Misses this time last year',
+  average: 'Average of the models', apart: 'Each model’s own forecast', spread: 'How far the models disagree', jump: 'Change since the last reading', trend: 'Warming or cooling, 3 days', revision: 'Change since yesterday’s forecast', range: 'From morning to evening', rain: 'Expected rain', chance: 'Chance of rain',
+  place: 'Which city', position: 'Position and height', season: 'Time of year', evening: 'Morning or evening', weekday: 'Day of the week', dice: 'A random number',
+};
+/** What people who build models call it. */
+export const TERM: Partial<Record<Feature, string>> = {
+  lag_1: 'lag 1', lag_2: 'lag 2', lag_3: 'lag 3', week: 'rolling mean', month: 'rolling mean', fading: 'fading mean', momentum: 'momentum', swing: 'volatility', alike: 'nearest days', neighbours: 'spatial lag', other_hour: 'cross lag', last_year: 'yearly lag',
+  spread: 'spread', jump: 'difference', trend: 'trend', revision: 'revision', range: 'range',
 };

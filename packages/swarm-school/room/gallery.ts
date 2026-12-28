@@ -16,7 +16,7 @@ import { SIZE, type RoomInk, type Still } from './look.ts';
 
 // A JSON file cannot say that a list of two numbers is a pair.
 const EXPLOITS = [buzz, hover, speck, waiter] as unknown as readonly Exploit[];
-const span = (of: readonly number[]) => `${num(Math.min(...of))} to ${num(Math.max(...of))}`, { episode } = SPEC.world, flat = groundOf({ kind: 'flat' });
+const span = (of: readonly number[]) => `${num(Math.min(...of))} to ${num(Math.max(...of))}`, { episode } = SPEC.world, unsteady = (levels: readonly number[]) => { const few = levels.filter((l) => l < 0.1).length; return few ? `${few} of those others hardly ever had a level back.` : ''; }, flat = groundOf({ kind: 'flat' });
 
 export function gallery(ink: () => RoomInk, still: Still, resting: () => boolean): HTMLElement {
   return html('ul', { class: 'gallery' }, ...EXPLOITS.map((exploit) => {
@@ -31,7 +31,7 @@ export function gallery(ink: () => RoomInk, still: Still, resting: () => boolean
     button.addEventListener('click', () => { cancelAnimationFrame(frame); race = new Race(racersOf(exploit), flat, episode); pace = new Pace(); frame = requestAnimationFrame(tick); });
     new ResizeObserver(draw).observe(canvas);
     return html('li', { id: `exploit-${exploit.id}` }, html('h4', {}, title), canvas, button,
-      ...(paid ? [html('p', {}, `${does} It goes ${num(then)} body lengths and is level for ${Math.round(100 * paid.level)}% of the time. The same swarm, paid for distance alone, goes ${num(paid.rival.lengths)} and is level for ${Math.round(100 * paid.rival.level)}%. In ${paid.pairs[0].length} pairs of such swarms, the ones paid for balance went ${span(paid.pairs[0])} body lengths and the others ${span(paid.pairs[1])}.`), html('p', {}, fix)]
+      ...(paid ? [html('p', {}, `${does} It goes ${num(then)} body lengths and is level for ${Math.round(100 * paid.level)}% of the time. The same swarm, paid for distance alone, goes ${num(paid.rival.lengths)} and is level for ${Math.round(100 * paid.rival.level)}%. In ${paid.pairs[0].length} pairs of such swarms, the ones paid for balance went ${span(paid.pairs[0])} body lengths and the others ${span(paid.pairs[1])}. ${unsteady(paid.levels[1])}`), html('p', {}, fix)]
         : [html('p', {}, `${does} It scored ${num(then)} body lengths, with no point on the ground for ${Math.round(100 * aloft)}% of the time.`), html('p', {}, `${fix} ${now === null ? '' : `The same brain now goes ${num(now)}.`}`)]), html('p', { class: 'soft' }, found));
   }));
 }

@@ -1,14 +1,11 @@
 /** What a world and its changes are called on the page. */
 import type { Floor } from '../core/ground.ts';
-import { EXAM } from '../core/exam.ts';
 import { SPEC } from '../core/spec.ts';
 import { alike, FREE, isFree, STOPS, STRENGTH, type Limits, type World } from '../core/world.ts';
 import type { Kind } from '../zoo/lesson.ts';
 import { likeAnAnimal } from '../zoo/house.ts';
 import { FLOOR_NAMES } from './look.ts';
 
-/** What the exam is. The room says it under its own graph, and the Card and the Board say it again. */
-export const EXAM_IS = `In the exam a champion walks for ${EXAM.steps * SPEC.world.dt} seconds from each of ${EXAM.starts} starts that no swarm practises from: already moving, and at any moment of its beat. A good walker is still up at the end in ${Math.ceil(EXAM.upright * EXAM.starts)} of them, and goes ${EXAM.lengths} body lengths or more in the middle one.`;
 /** A floor in a word or two, such as "Tilt 5° up". */
 export const floorWords = ({ kind, degrees = 0 }: Floor): string => (kind === 'tilt' ? `Tilt ${Math.abs(degrees)}°${degrees ? (degrees > 0 ? ' up' : ' down') : ''}` : FLOOR_NAMES[kind]);
 /** "energy, falls and weight" */

@@ -29,6 +29,8 @@ export interface Exam {
   /** How many of the starts ended with the creature still on its feet, and the body lengths that the middle one came to. */
   upright: number; lengths: number;
 }
+/** The same in words. The room says it under its graph, on the Card and on the Board. */
+export const EXAM_IS = `In the exam a champion walks for ${EXAM.steps * SPEC.world.dt} seconds from each of ${EXAM.starts} starts that no swarm practises from: already moving, and at any moment of its beat. A good walker is still up at the end in ${Math.ceil(EXAM.upright * EXAM.starts)} of them, and goes ${EXAM.lengths} body lengths or more in the middle one.`;
 export const passes = ({ upright, lengths }: Exam): boolean => upright >= EXAM.upright * EXAM.starts && lengths >= EXAM.lengths;
 /** What the starts came to, once all of them have been walked. */
 export function mark(frame: Frame, state: Float32Array): Exam {

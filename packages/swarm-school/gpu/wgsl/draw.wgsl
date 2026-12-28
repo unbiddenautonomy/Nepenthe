@@ -9,6 +9,7 @@ struct View {
   line: f32,                                                  // the floor's edge, in pixels
   pale: f32,                                                  // how much of a creature is left once its run is over
   left: f32, long: f32, climb: f32,                           // where a stretch of the floor begins, how long it is, and how much higher the next one lies
+  first: f32,                                                 // the turn that the view's left edge falls in
 }
 @group(0) @binding(0) var<uniform> shape: Shape;
 @group(0) @binding(1) var<uniform> body: Body;
@@ -39,15 +40,15 @@ struct Out { @builtin(position) at: vec4f, @location(0) @interpolate(flat) colou
 }
 @fragment fn paint(in: Out) -> @location(0) vec4f { return in.colour; }
 
-// Six corners to a cell of the floor, filled from its surface to the bottom of the canvas. The stretch is laid three
-// times: before the one that is walked on, there, and after it.
+// Six corners to a cell of the floor, filled from its surface to the bottom of the canvas. The stretch is laid as often
+// as the view needs, from the turn that its left edge falls in.
 struct Floor { @builtin(position) at: vec4f, @location(0) @interpolate(flat) colour: vec4f, @location(1) under: f32 }
 @vertex fn surface(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Floor {
   let corner = vertex % 6u;
   let cell = vertex / 6u;
   let right = corner == 2u || corner >= 4u;
   let top = corner == 1u || corner == 2u || corner == 4u;
-  let turn = f32(instance) - 1f;
+  let turn = view.first + f32(instance);
   let height = stretch[cell].x + select(0f, stretch[cell].y, right) + turn * view.climb;
   let x = view.left + (f32(cell) + select(0f, 1f, right)) / CELLS_A_UNIT + turn * view.long;
   var place = seen(vec2f(x, height));

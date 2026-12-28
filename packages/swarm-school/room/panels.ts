@@ -3,9 +3,9 @@
  * one day, from one shared package. Until then these are plain ones, and `Panel` is all that the room knows of them.
  */
 import ledger from '../board/ledger.json';
-import { EXAM_IS } from './words.ts';
 import { frameOf, type Body } from '../core/body.ts';
 import { sensesOf, weightsIn } from '../core/brain.ts';
+import { EXAM_IS } from '../core/exam.ts';
 import { METRONOME, SPEC } from '../core/spec.ts';
 import type { Lesson } from '../gpu/scheduler.ts';
 import { html } from './make.ts';

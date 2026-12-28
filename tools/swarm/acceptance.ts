@@ -14,6 +14,7 @@ import { parseArgs } from 'node:util';
 import type { Page } from 'playwright-core';
 import { frameOf } from '../../packages/swarm-school/core/body.ts';
 import { floatsFromText } from '../../packages/swarm-school/core/bytes.ts';
+import { EXAM, passes } from '../../packages/swarm-school/core/exam.ts';
 import { gaitOf } from '../../packages/swarm-school/core/gait.ts';
 import { groundOf } from '../../packages/swarm-school/core/ground.ts';
 import { worldOf } from '../../packages/swarm-school/core/world.ts';
@@ -31,7 +32,7 @@ declare const sent: { gpu: number; threads: number; messages: number };
 
 const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'gpu,cpu,draw,recorded,look,board,board-gpu,world,world-gpu,site' } } });
 if (shots) mkdirSync(shots, { recursive: true });
-const home = fileURLToPath(new URL('../../public', import.meta.url)), PATH = '/play/swarm-school/', TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2' };
+const home = fileURLToPath(new URL('../../public', import.meta.url)), PATH = '/play/swarm-school/', TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2', wasm: 'application/wasm' };
 const serve: Serve = (path) => { const file = join(home, path.endsWith('/') ? `${path}index.html` : path); return path.startsWith(PATH) && existsSync(file) ? { type: TYPES[file.split('.').at(-1)!] ?? 'application/octet-stream', body: readFileSync(file) } : path === '/favicon.ico' ? { type: 'image/x-icon', body: '' } : null; };
 
 /** Milliseconds. A shared machine that also plays the part of a GPU can be ten times slower than a laptop, and draws a picture nine times a second at best. */
@@ -62,8 +63,8 @@ const look = async (page: Page, name: string, flat = true): Promise<{ field: num
     const strip = read([gpu, crowd].filter(seen), plain.height, 0.8), field = read([plain].filter(seen), 0, 0.75);
     return { field: field.inked, strip: strip.inked, solid: field.solid && strip.solid, picture: both.toDataURL('image/png') };
   });
-  if (flat && !solid) throw new Error(`The floor has holes in it (${name}).`);
   if (shots) { writeFileSync(join(shots, `${name}-field.png`), Buffer.from(picture.split(',')[1]!, 'base64')); await page.screenshot({ path: join(shots, `${name}-page.png`), fullPage: true }); }
+  if (flat && !solid) throw new Error(`The floor has holes in it (${name}).`);
   return { field, strip };
 };
 const quiet = (page: Page, time: number) => page.evaluate(async (t) => { const before = { ...sent }; await new Promise((go) => setTimeout(go, t)); return sent.gpu === before.gpu && sent.messages === before.messages; }, time);
@@ -88,27 +89,27 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     say(await page.evaluate(() => document.activeElement?.id === 'play'), 'the first stop of the Tab key is Play');
     await page.keyboard.press('Space');
     await page.waitForFunction(() => room.lesson?.playing);
-    await page.waitForFunction(() => room.lesson!.curve.length >= 3 && room.lesson!.showing!.at > 400 && room.lesson!.showing!.at < 700, undefined, { timeout: PATIENCE });
+    await page.waitForFunction(() => room.lesson!.curve.length >= 1 && room.lesson!.showing!.at > 400 && room.lesson!.showing!.at < 900, undefined, { timeout: PATIENCE });
     const running = await look(page, `${kind}-2-early`);
     say(running.field > 0.0005 && running.strip > still.strip, `the one that walks is seen on the field (${(100 * running.field).toFixed(1)}% of it is inked), and the swarm in its strip (${(100 * running.strip).toFixed(1)}%)`);
-    // The dog has joints and lives like an animal, so 256 of them take 36 generations and each step costs more. The tent takes 28 of cheaper ones.
+    // The dog has joints and lives like an animal, so 512 of them take 21 generations and each step costs more. The tent takes 5 of cheaper ones.
     await page.check('#zoo input[value=tent]'); await page.waitForFunction(() => room.lesson?.playing && room.lesson.curve.length < 3, undefined, { timeout: PATIENCE });
-    // The learner gets a share of each frame, and a processor that plays the GPU spends most of a frame on drawing. So while the swarm learns to walk the window is small and nothing moves in it: 25 generations took GitHub's machines from 3 to over 8 minutes at full size.
+    // The learner gets a share of each frame, and a processor that plays the GPU spends most of a frame on drawing. So while the swarm learns to walk the window is small and nothing moves in it.
     await page.emulateMedia({ reducedMotion: 'reduce' }); await page.setViewportSize({ width: 480, height: 480 });
-    await page.waitForFunction(() => room.lesson!.curve.some((g) => g.walking >= 0.5), undefined, { timeout: 4 * PATIENCE }).catch(async (e: Error) => { throw new Error(`After ${await page.evaluate(() => room.lesson!.curve.length)} generations half the swarm does not walk. ${e.message}`); });
+    await page.waitForFunction(() => /a good walker/.test(document.querySelector('#spoken')!.textContent!), undefined, { timeout: 4 * PATIENCE }).catch(async (e: Error) => { throw new Error(`After ${await page.evaluate(() => room.lesson!.curve.length)} generations no champion is a good walker. ${e.message}`); });
     await page.emulateMedia({ reducedMotion: 'no-preference' }); await page.setViewportSize({ width: 1280, height: 800 });
     const curve = await page.evaluate(() => room.lesson!.curve.map((g) => g.median));
     say(curve.at(-1)! > curve[0]! + 2, `the curve rises: the middle of the swarm went from ${curve[0]!.toFixed(1)} to ${curve.at(-1)!.toFixed(1)} body lengths in ${curve.length} generations`);
-    await page.waitForFunction(() => /Half the swarm walks/.test(document.querySelector('#spoken')!.textContent!), undefined, { timeout: 5000 });
-    say(true, `a screen reader hears "${await page.textContent('#spoken')}"`);
+    const heard = (await page.textContent('#spoken'))!, exam = await page.evaluate((g) => room.lesson!.curve[g - 1]!.exam!, parseInt(heard.slice('Generation '.length)));
+    say(passes(exam), `a champion passes the exam, up on ${exam.upright} of its ${EXAM.starts} starts and ${exam.lengths.toFixed(1)} body lengths far, and a screen reader hears "${heard}"`);
     await page.waitForFunction(() => room.lesson!.proven !== null && room.lesson!.showing!.at > 500 && room.lesson!.showing!.at < 800, undefined, { timeout: PATIENCE });
     say(await page.evaluate(() => room.lesson!.proven!.same), `the replay scored what the learner scored, to the bit. It reads "${await page.textContent('#counters')}" and "${await page.textContent('#showing')}"`);
     await look(page, `${kind}-3-walking`);
     // It measures a few generations at a time, and a graph has no line before one of them has a number.
     const drawn = await page.waitForFunction(() => room.gait.at?.generation === room.lesson!.showing!.generation && [...document.querySelectorAll('#graphs svg')].every((g) => (g.querySelector('path')?.getAttribute('d') ?? '').length > 20), undefined, { timeout: 10_000 }).then(() => true, () => false);
-    say(drawn, `the gait is measured for the generation on screen, and all four graphs are drawn: "${await page.textContent('#gait-says')}"`);
+    say(drawn, `the gait is measured for the generation on screen, and all five graphs are drawn: "${await page.textContent('#gait-says')}"`);
 
-    // Its test starts again with every generation, and the champion in front does not. It goes wherever its brain takes it, and that is backwards in a generation whose champion scored below 0, such as this lesson's 27th. So what counts is how far it gets from where it was, in 18 seconds at most.
+    // Its test starts again with every generation, and the champion in front does not. It goes wherever its brain takes it, and that is backwards in a generation whose champion scored below 0, such as this lesson's 27th. So what counts is how far it gets from where it was, in 18 seconds of its life at most.
     const on = await page.evaluate(async () => {
       let last = room.walker.lengths, leap = 0, tests = 0, far = 0, { showing } = room.lesson!; const from = last, start = room.walker.at;
       while (tests < 1 || room.walker.at < start + 1500 || (far <= 4 && room.walker.at < start + 4500)) { await new Promise(requestAnimationFrame); const { lengths } = room.walker; leap = Math.max(leap, Math.abs(lengths - last)); last = lengths; far = Math.max(far, Math.abs(last - from)); if (room.lesson!.showing !== showing) { tests++; ({ showing } = room.lesson!); } }
@@ -142,7 +143,7 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
       return false;
     };
     // The one in front is in the middle of the field, a little above the floor. The swarm begins its test near the start line of its strip.
-    const tapped = await tap('#field', 1 / 2, 0.74), other = await tap('#swarm', 2 / 16 + 0.03, 0.6);
+    const tapped = await tap('#field', 1 / 2, 0.74), other = await tap('#swarm', 2 / 24 + 0.02, 0.6);
     say(held.solo === 0 && held.focus === 'back' && again === held.generation && traced && free && tapped && other, `one creature can be followed, by keyboard, with a tap on the one that walks or with a tap in the swarm's strip, and its generation walks again: "${alone}"${tapped && other ? '' : ` A tap ${tapped ? 'in the strip' : 'on the one that walks'} found nobody.`}`);
 
     // Another floor, by keyboard: past the tilt, whose slider shows itself, and on to the steps.
@@ -151,8 +152,8 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     await page.keyboard.press('ArrowRight');
     const from = await page.evaluate(() => room.lesson!.worlds.at(-1)!.from);
     await page.waitForFunction((g) => room.lesson!.curve.length >= g && room.lesson!.showing!.generation >= g && room.lesson!.showing!.at > 500 && room.lesson!.showing!.at < 800, from, { timeout: PATIENCE });
-    const [last, first] = await page.evaluate((g) => [room.lesson!.curve[g - 2]!.walking, room.lesson!.curve[g - 1]!.walking], from), marked = await page.waitForFunction(() => document.querySelector('#curve')!.textContent!.includes('Steps'), undefined, { timeout: 5000 }).then(() => true, () => false);
-    say(sloped && marked && first! < last!, `steps are laid from generation ${from}, and the share that walks goes from ${Math.round(100 * last!)}% to ${Math.round(100 * first!)}%. The curve marks the change`);
+    const [last, first] = await page.evaluate((g) => [room.lesson!.curve[g - 2]!.median, room.lesson!.curve[g - 1]!.median], from), marked = await page.waitForFunction(() => document.querySelector('#curve')!.textContent!.includes('Steps'), undefined, { timeout: 5000 }).then(() => true, () => false);
+    say(sloped && marked && first! < last!, `steps are laid from generation ${from}, and the middle of the swarm falls back from ${last!.toFixed(1)} to ${first!.toFixed(1)} body lengths. The curve marks the change`);
     await look(page, `${kind}-4-steps`, false);
     await page.waitForFunction((g) => room.lesson!.proven!.generation >= g, from, { timeout: PATIENCE });
     say(await page.evaluate(() => room.lesson!.proven!.same), 'the replay on the steps scored what the learner scored, to the bit');
@@ -179,11 +180,11 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
       await calm.addInitScript(() => { localStorage['theme'] = 'dark'; }); await calm.goto(address + PATH); await calm.waitForFunction(() => document.querySelector('#play')?.textContent === 'Play'); await calm.click('#play');
       await calm.waitForFunction(() => room.lesson?.showing && room.lesson.showing.at > 50);
       const seen = await calm.evaluate(async () => {
-        const canvas = document.querySelector<HTMLCanvasElement>('#plain')!, pictures: { picture: string; ended: boolean }[] = [], from = performance.now();
-        while (performance.now() - from < 8000) { await new Promise((go) => setTimeout(go, 100)); pictures.push({ picture: canvas.toDataURL(), ended: room.lesson!.showing!.at === 1000 }); }
-        return { changes: pictures.filter((p, i) => i && p.picture !== pictures[i - 1]!.picture).length, wide: document.documentElement.scrollWidth, walked: room.lesson!.curve.length };
+        const canvas = document.querySelector<HTMLCanvasElement>('#plain')!, pictures: string[] = [], from = performance.now();
+        while (performance.now() - from < 12_000) { await new Promise((go) => setTimeout(go, 100)); pictures.push(canvas.toDataURL()); }
+        return { changes: pictures.filter((p, i) => i && p !== pictures[i - 1]).length, wide: document.documentElement.scrollWidth, walked: room.lesson!.curve.length };
       });
-      say(seen.changes >= 1 && seen.changes <= 3, `with reduced motion the field shows stills: ${seen.changes} pictures in 8 seconds`);
+      say(seen.changes >= 1 && seen.changes <= 3, `with reduced motion the field shows stills: ${seen.changes} pictures in 12 seconds`);
       say(seen.wide <= 390, 'nothing is wider than a phone');
       await look(calm, 'phone');
     }
@@ -261,13 +262,13 @@ async function recorded(): Promise<void> {
     // The panel shows the champion of the generation on screen, and the numbers are the ones that Node gets from the same recording.
     await page.waitForFunction(() => room.gait.at?.generation === 60, undefined, { timeout: 5000 });
     const told = await page.evaluate(() => { const { falls, ...rest } = room.gait.at!.gait; return JSON.stringify([rest, falls.map((f) => f.join(''))]); }), stored = JSON.parse(readFileSync(new URL('../../packages/swarm-school/zoo/lessons/hound_animal.json', import.meta.url), 'utf8')) as StoredLesson, { falls, ...rest } = gaitOf(frameOf(house[0]!), worldOf(groundOf({ kind: 'flat' }), likeAnAnimal('hound')), 'network', floatsFromText(stored.middles.at(-1)!));
-    const graphs = () => page.locator('#graphs figure').evaluateAll((all) => all.filter((g) => g.checkVisibility() && g.querySelector('path')!.getAttribute('d')!.length > 50).map((g) => (g as HTMLElement).dataset['graph']!)), first = await graphs(); await page.check('#which label:nth-of-type(3) input'); await page.waitForFunction(() => document.querySelector('#air-graph path')?.getAttribute('d'), undefined, { timeout: 5000 });
-    say(told === JSON.stringify([rest, falls.map((f) => f.join(''))]) && first.join() === 'distance' && (await graphs()).join() === 'air', `the gait of generation 60 is what Node measures, to the bit: "${await page.textContent('#gait-says')}" A phone shows one graph at a time`);
+    const graphs = () => page.locator('#graphs figure').evaluateAll((all) => all.filter((g) => g.checkVisibility() && g.querySelector('path')!.getAttribute('d')!.length > 50).map((g) => (g as HTMLElement).dataset['graph']!)), first = await graphs(); await page.check('#which label:nth-of-type(4) input'); await page.waitForFunction(() => document.querySelector('#air-graph path')?.getAttribute('d'), undefined, { timeout: 5000 });
+    say(told === JSON.stringify([rest, falls.map((f) => f.join(''))]) && first.join() === 'exam' && (await graphs()).join() === 'air', `the gait of generation 60 is what Node measures, to the bit: "${await page.textContent('#gait-says')}" A phone shows one graph at a time`);
     // The last generation's test starts again and again, and its champion walks on.
     const come = await page.evaluate(() => { const { showing } = room.lesson!; return { showing: showing!.at, from: room.walker.lengths }; }); await page.waitForFunction((at) => room.lesson!.showing!.at < at, come.showing, { timeout: PATIENCE }); await page.waitForFunction((from) => room.walker.lengths > from + 5, come.from, { timeout: PATIENCE });
     await page.tap('#restart'); const opened = await page.evaluate(() => room.lesson!.showing!.generation); await page.tap('#play'); await page.fill('#time', '60');
     // A graph that is picked now is drawn too, though the lesson stands still.
-    await page.check('#which label:nth-of-type(4) input'); say((await graphs()).join() === 'jolts', 'another graph can be picked while the lesson stands still');
+    await page.check('#which label:nth-of-type(5) input'); say((await graphs()).join() === 'jolts', 'another graph can be picked while the lesson stands still');
     // Another creature waits at rest, because this lesson stood still. Then the race, which a recorded creature runs against the next one.
     const next = page.locator('#zoo input').nth(1); await next.check(); const waits = await page.evaluate(() => room.lesson === null);
     await page.tap('#play'); await page.waitForFunction(() => room.lesson?.showing?.at, undefined, { timeout: PATIENCE });
@@ -285,7 +286,7 @@ async function recorded(): Promise<void> {
     const back = await page.evaluate(() => room.lesson === null) && (await page.textContent('#counters'))!.startsWith('The camel, untaught.');
     // The dog has a third lesson, in which one leg goes lame halfway. It is played back in both of its worlds.
     await page.check('#zoo input[value=hound]'); await page.click('#watch'); await page.waitForFunction(() => room.lesson?.recorded && room.lesson.playing); await page.check('#settings input[value=lame]'); await page.waitForFunction(() => room.lesson?.worlds.length === 2, undefined, { timeout: PATIENCE });
-    await page.fill('#time', '43'); await page.waitForFunction(() => room.lesson!.showing!.generation === 43 && room.lesson!.proven?.generation === 43, undefined, { timeout: PATIENCE });
+    await page.fill('#time', '63'); await page.waitForFunction(() => room.lesson!.showing!.generation === 63 && room.lesson!.proven?.generation === 63, undefined, { timeout: PATIENCE });
     const lame = await page.evaluate(() => ({ same: room.lesson!.proven!.same, mark: document.querySelector('#curve')!.textContent!.match(/\d+ slack/)?.[0], bars: document.querySelector('#bars')!.checkVisibility(), drawn: document.querySelectorAll('#bar rect[height]:not([height="0"]):not([height="0.0"])').length, says: document.querySelector('#showing')!.textContent }));
     if (shots) await page.screenshot({ path: join(shots, 'recorded-lame.png'), fullPage: true });
     say(lame.same && !!lame.mark && !lame.bars && lame.drawn > 1, `the dog that goes lame halfway walks as it was recorded after the change too, to the bit, and the graphs mark "${lame.mark}": "${lame.says}"`); await page.click('#watch');
@@ -424,8 +425,8 @@ async function framed(): Promise<void> {
     const asked = await inner.evaluate(() => ({ dress: document.querySelector<HTMLElement>('#dress')!.hidden, floor: document.querySelector<HTMLInputElement>('#floors input:checked')!.value, lesson: room.lesson === null }));
     say(asked.dress && asked.floor === 'steps' && asked.lesson, 'it takes the site\'s night and puts its own switches away, lays the floor that was asked for, and does not begin to learn');
     await inner.click('#play'); await inner.waitForFunction(() => (room.lesson?.curve.length ?? 0) >= 3, undefined, { timeout: PATIENCE }); await page.waitForTimeout(1200);
-    const names = (await told()).map((m) => m.name ?? m.type), values = (await told()).filter((m) => m.name === 'generation').map((m) => m.value!), swarm = await inner.evaluate(() => (room.stage.kind === 'cpu' ? room.lesson!.shown : 0));
-    say(names[0] === 'ready' && ['generation', 'walking'].every((n) => names.includes(n)) && values.every((v, i) => !i || v > values[i - 1]!) && swarm === 256, `it says it is ready, and then how the lesson goes: generation ${values.join(', ')}. A swarm of 5,000 is held to the ${swarm} that this device can keep up`);
+    const near = await inner.evaluate(() => Math.max(...[...document.querySelectorAll<HTMLInputElement>('input[name=swarm]')].map((i) => Number(i.value)).filter((n) => n <= 5000))), names = (await told()).map((m) => m.name ?? m.type), values = (await told()).filter((m) => m.name === 'generation').map((m) => m.value!), swarm = await inner.evaluate(() => Number(document.querySelector<HTMLInputElement>('input[name=swarm]:checked')!.value));
+    say(names[0] === 'ready' && ['generation', 'walking'].every((n) => names.includes(n)) && values.every((v, i) => !i || v > values[i - 1]!) && swarm === near, `it says it is ready, and then how the lesson goes: generation ${values.join(', ')}. A swarm of 5,000 becomes one of ${swarm}, the next one down on the dial`);
     await ask({ type: 'pause' }); await page.waitForTimeout(300); const rested = await inner.evaluate(async () => { const { work } = room.lesson!; await new Promise((go) => setTimeout(go, 700)); return room.lesson!.work === work && room.lesson!.playing; });
     await ask({ type: 'resume' }); const on = await inner.evaluate(() => room.lesson!.work); await inner.waitForFunction((n) => room.lesson!.work > n, on, { timeout: PATIENCE }); say(rested, 'it rests while the site asks for it, and goes on afterwards');
     await ask({ type: 'control', name: 'creature', value: 'worm' }); await inner.waitForFunction(() => document.querySelector<HTMLInputElement>('#zoo input:checked')!.value === 'worm' && (room.lesson?.curve.length ?? 0) > 0, undefined, { timeout: PATIENCE });

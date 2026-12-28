@@ -41,7 +41,7 @@ export class DistanceChart {
     const { height } = this.#lay(), counts = distances(scores), most = Math.max(...counts), room = height - PAD - 4;
     counts.forEach((n, i) => { const tall = (n / most) * room; this.#bars[i]!.setAttribute('height', tall.toFixed(1)); this.#bars[i]!.setAttribute('y', (height - PAD - tall).toFixed(1)); });
     let walked = 0; for (const s of scores) if (s >= SPEC.walk) walked++;
-    this.#text.textContent = `${walked} of ${scores.length} have walked.`;
+    this.#text.textContent = `${walked.toLocaleString('en-GB')} of ${scores.length.toLocaleString('en-GB')} have walked.`;
   }
 }
 

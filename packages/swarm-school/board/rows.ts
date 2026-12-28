@@ -1,10 +1,9 @@
 /** What the Board asks, says and shows, row by row. Every number and every verdict is worked out from the results, and nothing here touches the page. */
 import type { BrainKind } from '../core/brain.ts';
 import { MAIN, type Method } from '../core/engine.ts';
-import { EXAM, passes, type Exam } from '../core/exam.ts';
+import { EXAM, EXAM_IS, passes, type Exam } from '../core/exam.ts';
 import type { Floor } from '../core/ground.ts';
 import { SPEC } from '../core/spec.ts';
-import { EXAM_IS } from '../room/words.ts';
 import { floorName } from '../zoo/lesson.ts';
 import { BOARD } from './plan.ts';
 import type { Band, Middle, Results, Side, Two } from './results.ts';

@@ -28,7 +28,7 @@ export class Recording {
 
   constructor(swarm: Swarm, stored: StoredLesson, body: Body, ground: Ground) {
     this.#swarm = swarm; this.stored = stored; this.#body = body; this.#worlds = laid(stored.worlds ?? [{ from: 1, limits: FREE }], ground); this.#shows = stored.shows ?? LESSON.shows; this.#middles = stored.middles.map(floatsFromText); this.brains = new Map(this.#shows.map((g, i) => [g, this.#middles[i]!]));
-    this.curve = stored.champion.map((champion, i) => ({ generation: i + 1, champion, median: stored.median[i]!, best: stored.best[i]!, walking: stored.walking[i]! }));
+    this.curve = stored.champion.map((champion, i) => ({ generation: i + 1, champion, median: stored.median[i]!, best: stored.best[i]!, walking: stored.walking[i]!, exam: { upright: stored.upright[i]!, lengths: stored.lengths[i]! } }));
   }
   /** The last generation of the run. */
   get generation(): number { return this.curve.length; }

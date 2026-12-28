@@ -3,7 +3,7 @@ import { frameOf, type Body } from '../core/body.ts';
 import { packBrain, unpackBrain, weightsIn } from '../core/brain.ts';
 import { MAIN as METHOD, type Setup, type Swarm } from '../core/engine.ts';
 import { floorHeight, FLOORS, groundOf, type Floor } from '../core/ground.ts';
-import { EXAM, passes } from '../core/exam.ts';
+import { EXAM, EXAM_IS, passes } from '../core/exam.ts';
 import { brainOf } from '../core/learners.ts';
 import { readLink, writeLink, type LinkBrain } from '../core/link.ts';
 import { GAIT } from '../core/gait.ts';
@@ -39,7 +39,7 @@ import { joined } from './site.ts';
 import { nearest, placeOf, Traces } from './solo.ts';
 import { cpuPair, examinerFor, gpuPair, measure, note, openGpu, player, swarmsFor, twinSpeed, type Stage, type Swarms } from './stage.ts';
 import { Wall } from './wall.ts';
-import { changes, EXAM_IS, floorWords, settingOf } from './words.ts';
+import { changes, floorWords, settingOf } from './words.ts';
 import { WorldPanel, type Lives } from './world.ts';
 
 export interface Room { readonly lesson: Lesson | Recording | null; readonly stage: Stage; readonly race: RaceView | null; readonly board: OpenBoard | null; /** The creature that is followed alone. */ readonly solo: number | null; /** The one that walks on. */ readonly walker: Walker; readonly gait: GaitPanel }
@@ -110,15 +110,16 @@ function slide({ wide }: View): void { const one = (field.clientWidth * frame.le
 function fit(): void {
   for (const [box, c] of [[field, plain], [strip, canvas], [strip, crowd]] as const) { const width = Math.round(box.clientWidth * sharp()), height = Math.round(box.clientHeight * sharp()); if (c.width !== width || c.height !== height) { c.width = width; c.height = height; } }
   mark(stripView());
-  if (race) drawRace(race.view); else if (lesson?.showing) draw(); else { drawOne(); drawSwarm(crowd, frame, walker.state, stripView(), inkFor(1), walker.track); }
+  if (race) drawRace(race.view); else if (lesson?.showing) draw(true); else { drawOne(); drawSwarm(crowd, frame, walker.state, stripView(), inkFor(1), walker.track); }
 }
 
 /** The lamps stand at body lengths, and two racers have two of those, so the wall is bare during a race. */
 const drawRace = (one: RaceView) => one.draw(plain, ink, across(), SIZE.floorAt, sharp());
 function drawOne(): void { const seen = view(); slide(seen); drawPlainly(plain, frame, still.matches ? walker.state : walker.between(pace.part), seen, inkFor(1), walker.track); }
-function draw(): void {
+/** With less motion there is one picture a generation, and `again` puts it back on a canvas that has a new size. */
+function draw(again = false): void {
   const replay = lesson?.replay, showing = lesson?.showing;
-  if (race || !replay || !showing || (still.matches && ended !== showing.generation)) return;
+  if (race || !replay || !showing || (still.matches && ended !== showing.generation && !again)) return;
   if (solo) traces.add(walker.at % GAIT.seen, walker.state.slice(PLACE * frame.points, PLACE * frame.points + frame.muscles));
   drawOne();
   if (stage.kind === 'gpu' && replay instanceof GpuEngine) { stage.field.draw(replay, lesson!.shown, walker.track, stripView(), inkFor(lesson!.shown)); return; }
@@ -171,7 +172,7 @@ function look(): void {
 
 function write(now: number): void {
   if (!lesson || now - wrote < TIME.counters) return;
-  const { curve, generation, showing, work, recorded } = lesson, last = recorded ? curve[(showing?.generation ?? 1) - 1] : curve.at(-1), walking = last?.walking ?? 0, exam = curve.slice(0, recorded ? (showing?.generation ?? 1) - 1 : undefined).findLast((g) => g.exam)?.exam, up = (exam?.upright ?? 0) / EXAM.starts, drawn = `${curve.length} ${showing?.generation} ${curve.findLast((g) => g.exam)?.generation}`;
+  const { curve, generation, showing, work, recorded } = lesson, last = recorded ? curve[(showing?.generation ?? 1) - 1] : curve.at(-1), walking = last?.walking ?? 0, judged = curve.slice(0, recorded ? (showing?.generation ?? 1) - 1 : undefined).findLast((g) => g.exam), exam = judged?.exam, up = (exam?.upright ?? 0) / EXAM.starts, drawn = `${curve.length} ${showing?.generation} ${curve.findLast((g) => g.exam)?.generation}`;
   if (!recorded && passed.at && now > passed.at) rate = 0.7 * rate + 0.3 * ((1000 * (work - passed.work)) / (now - passed.at));
   wrote = now; passed = { at: now, work };
   signals.tell({ generation: recorded ? (showing?.generation ?? 1) : generation, walking, champion: last?.champion ?? 0 }, now);
@@ -186,9 +187,9 @@ function write(now: number): void {
     $('past').hidden = racing.disabled = share.disabled = !curve.length; follow.disabled = !showing; restart.hidden = !recorded || !lesson.over;
     time.max = String(Math.max(1, curve.length)); if (document.activeElement !== time && showing) time.value = String(showing.generation); say('past-now', time.value);
   }
-  if (last && exam && passes(exam)) {
-    const { from } = lesson.worldAt(last.generation);
-    if (told !== from) { told = from; say('spoken', `Generation ${last.generation}. The champion is a good walker${lesson.worlds.length > 1 ? ' in this world' : ''}.`); }
+  if (judged && passes(judged.exam!)) {
+    const { from } = lesson.worldAt(judged.generation);
+    if (told !== from) { told = from; say('spoken', `Generation ${judged.generation}. The champion is a good walker${lesson.worlds.length > 1 ? ' in this world' : ''}.`); }
   }
 }
 

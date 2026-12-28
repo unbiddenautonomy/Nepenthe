@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BAR_GROUPS, BAR_SEEDS, BARS } from '../board/bars.ts';
+import { BAR_GROUPS, BAR_SEEDS } from '../board/bars.ts';
 import { SEEDS } from '../board/plan.ts';
 import { frameOf, type Body, type Frame } from '../core/body.ts';
 import { firstBrain } from '../core/brain.ts';
@@ -121,7 +121,7 @@ test('the plan for the bars has every stop of each creature once, and none of th
   for (const { id } of house) {
     const own = likeAnAnimal(id), mine = BAR_GROUPS.filter((g) => g.body.id === id).map((g) => g.limits!), at = (k: keyof Limits) => new Set(mine.filter((l) => LIMITS.every((other) => other === k || l[other] === own[other])).map((l) => l[k]));
     assert.ok(STOPS.weight.some((w) => w === own.weight), `the bar stops at the ${id}'s own weight`);
-    assert.deepEqual(at('weight'), new Set(BARS.weights)); for (const k of ['energy', 'fragility', 'air', 'joints', 'grip'] as const) assert.deepEqual(at(k), new Set<unknown>(STOPS[k]), k);
+    assert.deepEqual(at('weight'), new Set<unknown>(STOPS.weight)); for (const k of ['energy', 'fragility', 'air', 'joints', 'grip'] as const) assert.deepEqual(at(k), new Set<unknown>(STOPS[k]), k);
   }
 });
 

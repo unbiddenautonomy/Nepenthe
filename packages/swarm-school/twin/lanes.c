@@ -5,6 +5,7 @@
 #define W 16
 #define MOST_SENSES (MOST_INPUTS - METRONOME)
 #define MOST_NUMBERS (HIDDEN * MOST_INPUTS + HIDDEN + MOST_SPRINGS * HIDDEN + MOST_SPRINGS + 2 * MOST_SENSES)
+#define FAR 1e9f
 #define OUT(name) __attribute__((export_name(#name))) name
 
 typedef float V __attribute__((vector_size(64)));
@@ -33,8 +34,10 @@ static int points, springs, muscles, inputs, size, weights, layered, limited, hu
 static int a[MOST_SPRINGS], b[MOST_SPRINGS], muscle[MOST_SPRINGS], strung[MOST_SPRINGS], foot[MOST_POINTS], shove_at[SHOVES];
 static float length, start_x, top, fall, air, answer, store, back, weak, meal, begun;
 static float rest[MOST_SPRINGS], reach[MOST_SPRINGS], rub[MOST_SPRINGS], push[SHOVES], beat[BEAT * METRONOME];
-static float height[FLOOR_CELLS], rise[FLOOR_CELLS], normal_x[FLOOR_CELLS], normal_y[FLOOR_CELLS], slide[FLOOR_CELLS];
-static float over_[FLOOR_CELLS], over_rise[FLOOR_CELLS], over_x[FLOOR_CELLS], over_y[FLOOR_CELLS], front[FLOOR_CELLS], ups[FLOOR_CELLS], low[FLOOR_CELLS]; static int loosely[FLOOR_CELLS];
+// Each cell of the floor: its height, its rise to the next one and its normal. The same for what hangs over it.
+typedef float Q __attribute__((vector_size(16), may_alias));
+static Q floors[FLOOR_CELLS], hangs[FLOOR_CELLS]; static float slide[FLOOR_CELLS];
+static float front[FLOOR_CELLS], ups[FLOOR_CELLS], low[FLOOR_CELLS]; static int loosely[FLOOR_CELLS];
 static int wholes[20 + 4 * MOST_SPRINGS + MOST_POINTS + SHOVES];
 static float reals[16 + 3 * MOST_SPRINGS + SHOVES + BEAT * METRONOME + 13 * FLOOR_CELLS];
 extern char __heap_base;
@@ -42,6 +45,8 @@ char *OUT(heap)(void) { return &__heap_base; }
 int *OUT(whole)(void) { return wholes; }
 float *OUT(real)(void) { return reals; }
 
+// Above the first height nothing of the floor can be touched, and below the second nothing that hangs over it. Between two cells both are straight lines.
+static float highest, lowest;
 void OUT(live)(void) {
   const int *i = wholes; const float *f = reals;
   points = *i++; springs = *i++; muscles = *i++; inputs = *i++; size = *i++; weights = *i++; layered = *i++; limited = *i++; hungry = *i++; level = *i++; shoves = *i++; eats = *i++; next = *i++; sees = *i++; way = *i++; own = *i++;
@@ -52,32 +57,33 @@ void OUT(live)(void) {
   for (int s = 0; s < springs; s++) { rest[s] = *f++; reach[s] = *f++; rub[s] = *f++; }
   for (int k = 0; k < shoves; k++) push[k] = *f++;
   for (int k = 0; k < BEAT * METRONOME; k++) beat[k] = *f++;
-  for (int c = 0; c < FLOOR_CELLS; c++) { height[c] = *f++; rise[c] = *f++; normal_x[c] = *f++; normal_y[c] = *f++; slide[c] = *f++;
-    if (way) { over_[c] = *f++; over_rise[c] = *f++; over_x[c] = *f++; over_y[c] = *f++; loosely[c] = *f++ > 0 ? -1 : 0; front[c] = *f++; ups[c] = *f++; low[c] = *f++; }
+  for (int c = 0; c < FLOOR_CELLS; c++) { for (int k = 0; k < 4; k++) floors[c][k] = *f++; slide[c] = *f++;
+    if (way) { for (int k = 0; k < 4; k++) hangs[c][k] = *f++; loosely[c] = *f++ > 0 ? -1 : 0; front[c] = *f++; ups[c] = *f++; low[c] = *f++; }
   }
-}
-
-// The floor under sixteen places. On a level floor every cell is the first one.
-typedef struct { V surface, x, y, slide; } Spot;
-static inline Spot spot_of(V x) {
-  if (level) return (Spot){ all(height[0]), all(normal_x[0]), all(normal_y[0]), all(slide[0]) };
-  V along = (x - all(FLOOR_START)) * all(CELLS_A_UNIT), cell = __builtin_elementwise_floor(along); Spot at; V h, r;
-  cell = pick(cell < all(0), all(0), pick(cell > all(LAST_CELL), all(LAST_CELL), cell));
-  I c = __builtin_convertvector(cell, I);
-  for (int l = 0; l < W; l++) { h[l] = height[c[l]]; r[l] = rise[c[l]]; at.x[l] = normal_x[c[l]]; at.y[l] = normal_y[c[l]]; at.slide[l] = slide[c[l]]; }
-  at.surface = h + r * (along - cell); return at;
+  highest = -FAR; lowest = FAR;
+  for (int c = 0; c < FLOOR_CELLS; c++) { if (floors[c][0] > highest) highest = floors[c][0]; if (way && hangs[c][0] < lowest) lowest = hangs[c][0]; }
+  // Before the first cell and beyond the last the line goes on, so there it has to be level.
+  highest = floors[0][1] == 0 && floors[FLOOR_CELLS - 1][1] == 0 ? highest + 0.001f : FAR; lowest = way && hangs[0][1] == 0 && hangs[FLOOR_CELLS - 1][1] == 0 ? lowest - 0.001f : -FAR;
 }
 
 static inline I cell_of(V along) { V cell = __builtin_elementwise_floor(along); return __builtin_convertvector(pick(cell < all(0), all(0), pick(cell > all(LAST_CELL), all(LAST_CELL), cell)), I); }
+// What is under or over sixteen places: how high it is there, and its normal.
+typedef struct { V high, x, y; I cell; } Spot;
+static inline Spot spot_of(const Q *of, V x) {
+  V along = (x - all(FLOOR_START)) * all(CELLS_A_UNIT), h, r; Spot at; at.cell = cell_of(along);
+  // Four cells of four numbers each are turned into four numbers of four cells each.
+  for (int l = 0; l < W; l += 4) {
+    const Q a = of[at.cell[l]], b = of[at.cell[l + 1]], c = of[at.cell[l + 2]], d = of[at.cell[l + 3]], ab = __builtin_shufflevector(a, b, 0, 4, 1, 5), cd = __builtin_shufflevector(c, d, 0, 4, 1, 5), AB = __builtin_shufflevector(a, b, 2, 6, 3, 7), CD = __builtin_shufflevector(c, d, 2, 6, 3, 7);
+    ((Q *)&h)[l / 4] = __builtin_shufflevector(ab, cd, 0, 1, 4, 5); ((Q *)&r)[l / 4] = __builtin_shufflevector(ab, cd, 2, 3, 6, 7); ((Q *)&at.x)[l / 4] = __builtin_shufflevector(AB, CD, 0, 1, 4, 5); ((Q *)&at.y)[l / 4] = __builtin_shufflevector(AB, CD, 2, 3, 6, 7);
+  }
+  at.high = h + r * (along - __builtin_convertvector(at.cell, V)); return at;
+}
+// On a level floor every cell is the first one.
+static inline Spot floor_at(V x) { return level ? (Spot){ all(floors[0][0]), all(floors[0][2]), all(floors[0][3]), { 0 } } : spot_of(floors, x); }
+static __attribute__((noinline)) Spot beam_at(V x) { return spot_of(hangs, x); }
+static inline V slide_at(I cell) { V is; if (level) return all(slide[0]); for (int l = 0; l < W; l++) is[l] = slide[cell[l]]; return is; }
 // Where any point may touch: on a hurdle and under a bar.
 static __attribute__((noinline, minsize)) I loose_at(V x) { I c = cell_of((x - all(FLOOR_START)) * all(CELLS_A_UNIT)), is; for (int l = 0; l < W; l++) is[l] = loosely[c[l]]; return is; }
-// What hangs over sixteen places.
-typedef struct { V under, x, y; } Beam;
-static __attribute__((noinline, minsize)) Beam beam_of(V x) {
-  V along = (x - all(FLOOR_START)) * all(CELLS_A_UNIT), h, r; I c = cell_of(along); Beam at;
-  for (int l = 0; l < W; l++) { h[l] = over_[c[l]]; r[l] = over_rise[c[l]]; at.x[l] = over_x[c[l]]; at.y[l] = over_y[c[l]]; }
-  at.under = h + r * (along - __builtin_convertvector(c, V)); return at;
-}
 
 static V mind[MOST_NUMBERS];
 /* One layer: rows of weights at `from`, then a bias for each. Four rows go side by side. */
@@ -180,22 +186,24 @@ static void group(const float *brains, float *states, float *felt, const int *ph
     I broken = { 0 };
     for (int p = 0; p < points; p++) {
       V u = clamp(all(air) * vx[p] + dx[p], all(TOP_SPEED)), v = clamp((all(air) * vy[p] + dy[p]) - all(fall), all(TOP_SPEED)), nx = x[p] + DTs * u, ny = y[p] + DTs * v;
-      Spot at = spot_of(nx); I hit = ny < at.surface;
-      if (any(hit)) {
-        if (!foot[p]) broken |= way ? hit & ~loose_at(nx) : hit;
-        I into = hit & ((u * at.x + v * at.y) < none); V along = (u * at.y - v * at.x) * at.slide;
-        u = pick(into, along * at.y, u); v = pick(into, -along * at.x, v);
-        nx = pick(into, x[p] + DTs * u, nx); ny = pick(into, y[p] + DTs * v, ny); at = spot_of(nx);
-        V under = at.surface - ny, out = under * at.y; I sunk = hit & (under > none);
-        nx = pick(sunk, nx + out * at.x, nx); ny = pick(sunk, ny + out * at.y, ny);
+      if (any(ny < all(highest))) {
+        Spot at = floor_at(nx); I hit = ny < at.high;
+        if (any(hit)) {
+          if (!foot[p]) broken |= way ? hit & ~loose_at(nx) : hit;
+          I into = hit & ((u * at.x + v * at.y) < none); V along = (u * at.y - v * at.x) * slide_at(at.cell);
+          u = pick(into, along * at.y, u); v = pick(into, -along * at.x, v);
+          nx = pick(into, x[p] + DTs * u, nx); ny = pick(into, y[p] + DTs * v, ny); at = floor_at(nx);
+          V under = at.high - ny, out = under * at.y; I sunk = hit & (under > none);
+          nx = pick(sunk, nx + out * at.x, nx); ny = pick(sunk, ny + out * at.y, ny);
+        }
       }
-      if (way) {
-        Beam bar = beam_of(nx); I knock = ny > bar.under;
+      if (way && any(ny > all(lowest))) {
+        Spot bar = beam_at(nx); I knock = ny > bar.high;
         if (any(knock)) {
           I into = knock & ((u * bar.x + v * bar.y) > none); V along = (u * bar.y - v * bar.x) * all(BAR_KEEPS);
           u = pick(into, along * bar.y, u); v = pick(into, -along * bar.x, v);
-          nx = pick(into, x[p] + DTs * u, nx); ny = pick(into, y[p] + DTs * v, ny); bar = beam_of(nx);
-          V above = ny - bar.under, out = above * bar.y; I sunk = knock & (above > none);
+          nx = pick(into, x[p] + DTs * u, nx); ny = pick(into, y[p] + DTs * v, ny); bar = beam_at(nx);
+          V above = ny - bar.high, out = above * bar.y; I sunk = knock & (above > none);
           nx = pick(sunk, nx - out * bar.x, nx); ny = pick(sunk, ny - out * bar.y, ny);
         }
       }

@@ -1,1 +1,8 @@
-{ "hound": { "good": 0, "of": 0, "suits": true } }
+{
+  "hound": {"good":20,"of":20,"suits":true},
+  "dromedary": {"good":20,"of":20,"suits":true},
+  "kangaroo": {"good":20,"of":20,"suits":true},
+  "stool": {"good":14,"of":20,"suits":false},
+  "tent": {"good":20,"of":20,"suits":true},
+  "worm": {"good":20,"of":20,"suits":true}
+}

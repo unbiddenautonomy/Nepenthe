@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { frameOf } from '../core/body.ts';
+import { weightsIn } from '../core/brain.ts';
 import { floorHeight, FLOORS, groundOf, trackOf } from '../core/ground.ts';
 import { brainOf } from '../core/learners.ts';
 import { MARK, marksAt, PLACE, rest, runnerFor, stateSize, stride } from '../core/sim.ts';
@@ -24,8 +25,9 @@ test('a track is the floor again and again, and each stretch begins as high as t
 
 test('the walker walks as a creature does in its test, to the bit, and then goes on', () => {
   const w = walker(), state = new Float32Array(stateSize(frame, 1)); rest(frame, state, 0);
-  runnerFor(frame, flat, 'network')(champion, state, 0, 0, episode); w.step(episode); assert.equal(w.gone, 0); assert.deepEqual(w.state, state);
-  let last = w.lengths; assert.ok(last > SPEC.walk); w.due = last;
+  // For four seconds, which is before it leaves the first stretch of the floor behind.
+  runnerFor(frame, flat, 'network')(champion, state, 0, 0, episode / 2); w.step(episode / 2); assert.equal(w.gone, 0); assert.deepEqual(w.state, state);
+  let last = w.lengths; assert.ok(last > SPEC.walk / 2); w.due = 2 * last;
   for (let at = w.at; at < 10 * episode; at += SPEC.world.tick) { w.step(SPEC.world.tick); assert.ok(Math.abs(w.lengths - last) < 0.2, `a leap at step ${w.at}`); last = w.lengths; }
   assert.ok(w.gone > 0 && w.x < 3.5); assert.ok(last > 40, `${last} body lengths`); assert.ok(w.falls.every((f) => f.includes(0) && f.includes(1)));
 });
@@ -52,7 +54,7 @@ test('one that fell lies there for a moment, and one that got lost is set on its
 test('the walker goes on as any creature of a swarm, from the middle of its test', async () => {
   const swarm = new CpuEngine(), creature = 5, size = stride(frame), limits = { ...FREE, weight: 12 }, mine = () => swarm.state.slice(creature * size, (creature + 1) * size);
   await swarm.setup({ body: dog, ground: flat, limits, brain: 'network', method: 'es', n: 8, seed: 3 }); swarm.setMiddle(champion); swarm.perturb(9); swarm.reset(); swarm.step(400);
-  const brain = brainOf('es', champion, 3, 9, creature); assert.deepEqual(brain, swarm.brains.slice(creature * champion.length, (creature + 1) * champion.length));
+  const brain = brainOf('es', champion, weightsIn('network', frame), 3, 9, creature); assert.deepEqual(brain, swarm.brains.slice(creature * champion.length, (creature + 1) * champion.length));
   const w = walker(flat, limits); w.step(1300); w.become(mine(), swarm.at, 10, 0); w.learn(brain); w.step(200); swarm.step(200);
   assert.deepEqual(w.state, mine()); assert.equal(w.gone, 10);
 });

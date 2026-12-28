@@ -4,11 +4,11 @@
  */
 export const SPEC = {
   /** Raised when the arithmetic changes in a way that no number below shows. */
-  edition: 1,
+  edition: 2,
 
   world: {
-    /** Seconds in a step, steps between two brain ticks, and steps in an episode. */
-    dt: 0.004, tick: 5, episode: 1000,
+    /** Seconds in a step, steps between two brain ticks, and steps in an episode, which is one walking test. */
+    dt: 0.004, tick: 5, episode: 2000,
     gravity: 4.8,
     /** What is left of a point's velocity after a step: exp(-5 x 0.004). */
     drag: 0.9801986733067553,
@@ -26,7 +26,7 @@ export const SPEC = {
 
   /** The floor: a row of cells, each with a height at its left edge and a grip. It is flat as far as the pad's edge. */
   floor: {
-    cell: 0.025, cells: 256, start: -1, pad: 0.4, grip: 1,
+    cell: 0.025, cells: 512, start: -1, pad: 0.4, grip: 1,
     /** A tilt in degrees at most, steps, a gap, and a patch of ice. Set so that a trained swarm stumbles and can learn on. */
     steepest: 10, riser: 0.02, tread: 0.3, gapAt: 0.6, gapCells: 3, gapDeep: 0.5, iceFrom: 0.6, iceTo: 0.8, iceGrip: 0.1,
   },
@@ -45,16 +45,32 @@ export const SPEC = {
   },
 
   /** Walking means moving this many body lengths in one episode. */
-  walk: 5,
+  walk: 10,
+
+  /**
+   * The exam that a champion sits, which no swarm ever practises: how many starts it gets and how long each lasts, in
+   * steps. It passes if this share of them ends on its feet, and if the middle one gets this many body lengths away.
+   */
+  exam: {
+    starts: 64, steps: 5000, upright: 0.9, lengths: 25,
+    /** How far a start is from rest: the spread of the whole body's speed, and of each point's own. */
+    push: 0.3, stir: 0.2,
+  },
 
   learner: {
+    /**
+     * Every sense is brought to a middle of 0 and a spread of 1, as the champion of each generation feels it. This is how
+     * much the newest walk counts for against all the walks before it, once there are enough of them, and the least
+     * spread, squared, that a sense is taken to have.
+     */
+    senses: { newest: 0.1, least: 1e-4 },
+    /** Simple random search: the spread of its noise, and its step. */
+    ars: { spread: 0.07, rate: 0.2 },
     /**
      * The evolution strategy: the spread of its noise, then the step that Adam takes. A swarm smaller than fullStep
      * knows its way less well, so its step shrinks with the square root of its size.
      */
-    es: { spread: 0.2, rate: 0.15, fullStep: 1024, beta1: 0.9, beta2: 0.999, tiny: 1e-8 },
-    /** Simple random search, V1-t: the spread, the step, and the share of the pairs it keeps. */
-    ars: { spread: 0.3, rate: 0.4, keep: 0.25 },
+    es: { spread: 0.07, rate: 0.04, fullStep: 1024, beta1: 0.9, beta2: 0.999, tiny: 1e-8 },
     /** Blind guessing: how widely it guesses. */
     random: { spread: 0.5 },
   },

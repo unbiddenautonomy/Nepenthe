@@ -10,7 +10,7 @@ struct Shape {
   long: f32,        // body length
   start_x: f32,     // the centre's x at rest
   seed: u32,
-  spare: u32,
+  weights: u32,     // the first numbers of a brain, which a swarm varies. The scale of its senses is behind them
 }
 
 struct Body {

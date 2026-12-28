@@ -9,6 +9,7 @@ struct Call { first: u32, steps: u32, spare: vec2u }
 @group(0) @binding(4) var<storage, read> brains: array<f32>;
 @group(0) @binding(5) var<storage, read_write> state: array<vec4f>;
 @group(0) @binding(6) var<storage, read_write> scores: array<f32>;
+@group(0) @binding(7) var<storage, read_write> felt: array<vec2f>;       // what the champion feels, added up: a row for each sense, and one for the ticks
 
 var<private> place: array<vec2f, MOST_POINTS>;
 var<private> speed: array<vec2f, MOST_POINTS>;
@@ -36,9 +37,18 @@ fn think(at: u32, step: u32) {
   for (var p = 0u; p < shape.points; p++) {
     let k = METRONOME + p * 4u;
     let offset = (place[p] - centre) / shape.long;
-    let felt = speed[p] * FEEL;
-    input[k] = offset.x; input[k + 1u] = offset.y; input[k + 2u] = felt.x; input[k + 3u] = felt.y;
+    let motion = speed[p] * FEEL;
+    input[k] = offset.x; input[k + 1u] = offset.y; input[k + 2u] = motion.x; input[k + 3u] = motion.y;
   }
+  // Every sense goes on the brain's own scale. Only the first creature adds up what it feels, and it is the champion.
+  let senses = shape.inputs - METRONOME;
+  let middles = at + shape.weights;
+  for (var k = 0u; k < senses; k++) {
+    let off = input[METRONOME + k] - brains[middles + k];
+    if (at == 0u) { felt[k] = felt[k] + vec2f(off, off * off); }
+    input[METRONOME + k] = off * brains[middles + senses + k];
+  }
+  if (at == 0u) { felt[senses].x = felt[senses].x + 1f; }
   if (shape.layered == 1u) {
     let bias = at + HIDDEN * shape.inputs;
     for (var h = 0u; h < HIDDEN; h++) {

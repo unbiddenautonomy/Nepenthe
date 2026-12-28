@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { problemsWith, type Body } from '../core/body.ts';
+import { frameOf, problemsWith, type Body } from '../core/body.ts';
 import { packBrain, unpackBrain } from '../core/brain.ts';
 import { addPoint, BLANK, cycleJoin, hitAt, movePoint, removePoint, removeSpring, toggleMuscle, type Draft } from '../core/draft.ts';
 import { groundOf, type Floor } from '../core/ground.ts';
@@ -63,7 +63,7 @@ test('the wobble test passes the dog and always says the same, and it stops a bo
 });
 
 test('a link carries the same creature and the same race, on the floor it was run on', () => {
-  const brain = packBrain(Float32Array.from(champion, (n, i) => n * (i % 7 ? 1 : 0.8))), floor: Floor = { kind: 'tilt', degrees: -4 };
+  const brain = packBrain(Float32Array.from(champion, (n, i) => n * (i % 7 ? 1 : 0.8)), frameOf(dog)), floor: Floor = { kind: 'tilt', degrees: -4 };
   const race = (body: Body, small: typeof brain, on: Floor) => { const r = new Race([{ body, kind: 'network', brain: unpackBrain(small) }, { body: dog, kind: 'network', brain: champion }], groundOf(on)); while (!r.over) r.step(5); return r; };
   const sent = race(dog, brain, floor), read = readLink(writeLink({ floor, points: dog.points, springs: dog.springs, brain: { kind: 'network', ...brain } }));
   assert.ok(read.ok && read.shared.brain);

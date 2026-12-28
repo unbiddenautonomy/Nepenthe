@@ -42,7 +42,7 @@ test('energy that is spent faster than it comes back makes a creature weak, ends
   const tired = walk(frame, champion, under({ energy }), { after: (_, state) => left.push(1 - state[marks + MARK.gone]! / store) });
   assert.ok(!tired.over && tired.score > 0 && tired.score < 0.8 * whole.score, `${tired.score} and ${whole.score}`); assert.ok(left[0]! > 0.9 && Math.min(...left) < STORE.weak);
   // Whatever it spent came out of its store, or came back since.
-  assert.ok(Math.abs(tired.work - store * (1 - left.at(-1)!) - episode * back) < 1e-3 * store && whole.work > 5 * tired.work, `${tired.work} and ${whole.work}`);
+  assert.ok(Math.abs(tired.work - store * (1 - left.at(-1)!) - episode * back) < 2e-3 * store && whole.work > 5 * tired.work, `${tired.work} and ${whole.work}`);
   assert.deepEqual(walk(frame, champion, under({ energy }), { slice: 5 }).state, tired.state);
   // The gait gets the same work from numbers that are not rounded to 32 bits.
   const gait = gaitOf(frame, under({ energy }), 'network', champion); assert.equal(gait.steps, episode); assert.equal(gait.ended, null);

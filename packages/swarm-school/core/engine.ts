@@ -5,7 +5,9 @@ import type { Ground } from './ground.ts';
 import { FREE, type Limits, type World } from './world.ts';
 
 export type Method = 'es' | 'ars' | 'random';
-export const METHODS: readonly Method[] = ['es', 'ars', 'random'];
+export const METHODS: readonly Method[] = ['ars', 'es', 'random'];
+/** The one that teaches everywhere but in a comparison. */
+export const MAIN: Method = 'ars';
 
 export interface Setup {
   body: Body; ground: Ground; brain: BrainKind; method: Method;

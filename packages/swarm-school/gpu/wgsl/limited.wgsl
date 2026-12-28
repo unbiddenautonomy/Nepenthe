@@ -9,10 +9,10 @@ struct Limits {
   back: f32,       // what comes back in a step
   weak: f32,       // what is left when the muscles begin to grow weak, or 0 if energy has no end
   feet: u32,       // one bit for each point that may touch the floor
-  at: vec4u,       // the step of each shove, which everybody gets
-  push: vec4f,     // and its speed
+  at: array<vec4u, SHOVES / 4u>,      // the step of each shove, which everybody gets
+  push: array<vec4f, SHOVES / 4u>,    // and its speed
 }
-@group(0) @binding(7) var<uniform> limits: Limits;
+@group(0) @binding(8) var<uniform> limits: Limits;
 var<private> before: array<f32, MOST_SPRINGS>;    // how far each muscle had got in the step before
 
 @compute @workgroup_size(WORKGROUP) fn limited(@builtin(global_invocation_id) id: vec3u) {
@@ -36,7 +36,7 @@ var<private> before: array<f32, MOST_SPRINGS>;    // how far each muscle had got
         for (var m = 0u; m < shape.muscles; m++) { signal[m] = 0f; }
       } else {
         for (var k = 0u; k < SHOVES; k++) {
-          if (limits.at[k] == step) { shove(limits.push[k]); }
+          if (limits.at[k >> 2u][k & 3u] == step) { shove(limits.push[k >> 2u][k & 3u]); }
         }
         think(creature * shape.size, step);
       }

@@ -19,7 +19,7 @@ export interface Limits {
   fragility: 0 | 1;
   /** The world's gravity. A heavier world is the same thing to a muscle as a larger animal. */
   weight: number;
-  /** Four shoves a walk, at moments that a creature cannot know. */
+  /** Eight shoves a walk, at moments that a creature cannot know. */
   shoves: boolean;
   /** What the air leaves of a speed after a step. 1 is no air at all. */
   air: number;
@@ -75,10 +75,10 @@ export function endsOf(frame: Frame, { energy, fragility, weight }: Limits): End
   };
 }
 
-/** Four shoves: the step each one falls in, and the speed it gives. It tips the top of the body more than the bottom. */
-export const SHOVE = { count: 4, first: 100, every: 220, within: 200, most: 0.6 } as const;
+/** Eight shoves: the step each one falls in, and the speed it gives. It tips the top of the body more than the bottom. */
+export const SHOVE = { count: 8, first: 100, every: 220, within: 200, most: 0.6 } as const;
 export interface Shoves { at: Uint32Array; push: Float32Array }
-/** Everybody in a generation gets the same four, so that a replay is exact. */
+/** Everybody in a generation gets the same ones, so that a replay is exact. */
 export function shovesOf(seed: number, generation: number): Shoves {
   // The key of a pair that no swarm has, so that a shove owes nothing to a brain's noise.
   const next = stream(pairKey(seed, generation, 0xffffffff)), { count, first, every, within, most } = SHOVE, { tick } = SPEC.world, at = new Uint32Array(count), push = new Float32Array(count);

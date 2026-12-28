@@ -21,7 +21,7 @@ export const limitsName = ({ energy, fragility, weight, air, joints, grip, shove
 export const barGroup = (body: string, limits: Limits): string => `${body}_${limitsName(limits)}`;
 
 const groups = (stops: (own: Limits) => Limits[]): Group[] => house.flatMap((body) =>
-  [...new Map(stops(likeAnAnimal(body.id)).map((limits) => [barGroup(body.id, limits), limits]))].map(([id, limits]): Group => ({ id, body, limits, method: 'es', brain: 'network', n: BARS.n, generations: BARS.generations, untilHalfWalks: false, floors: false })));
+  [...new Map(stops(likeAnAnimal(body.id)).map((limits) => [barGroup(body.id, limits), limits]))].map(([id, limits]): Group => ({ id, body, limits, method: 'ars', brain: 'network', n: BARS.n, generations: BARS.generations, untilHalfWalks: false, floors: false })));
 const weights = (own: Limits): Limits[] => BARS.weights.map((weight) => ({ ...own, weight }));
 /** The runs that settle the weights. They come first, because the others are made at each creature's own weight. */
 export const WEIGHT_GROUPS: readonly Group[] = groups(weights);

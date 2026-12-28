@@ -3,7 +3,7 @@
  *   npm run learn -w @nepenthe/swarm-school -- --bodies dog,kite --seeds 4
  *
  * --bodies all | ids     --seeds how many, from 1     --n swarm size         --generations the most a run may take
- * --method es|ars|random --brain network|one-layer|no-metronome              --floor flat|tilt|steps|gap|ice
+ * --method ars|es|random --brain network|one-layer|no-metronome              --floor flat|tilt|steps|gap|ice
  * --limits food=8,weight=24,fragility=1,shoves     what ends a creature's run. A leading number and a colon, as in 40:weight=24, make it
  *   hold from that generation on, and a space goes before the next one. What a later one leaves out stays as it was
  * --full keeps going after half the swarm walks       --keep a folder for the records. A run already in it is skipped
@@ -15,7 +15,7 @@ import { parseArgs } from 'node:util';
 import { isMainThread, parentPort } from 'node:worker_threads';
 import { limitsName } from '../../packages/swarm-school/board/bars.ts';
 import type { BrainKind } from '../../packages/swarm-school/core/brain.ts';
-import type { Method } from '../../packages/swarm-school/core/engine.ts';
+import { MAIN, type Method } from '../../packages/swarm-school/core/engine.ts';
 import type { FloorKind } from '../../packages/swarm-school/core/ground.ts';
 import { SPEC } from '../../packages/swarm-school/core/spec.ts';
 import { FREE, type Limits } from '../../packages/swarm-school/core/world.ts';
@@ -30,7 +30,7 @@ if (!isMainThread) parentPort!.on('message', async ({ at, job }: { at: number; j
 else {
   const { values: o } = parseArgs({ options: {
     bodies: { type: 'string', default: 'all' }, seeds: { type: 'string', default: '20' }, n: { type: 'string', default: '1024' }, generations: { type: 'string', default: '100' },
-    method: { type: 'string', default: 'es' }, brain: { type: 'string', default: 'network' }, floor: { type: 'string', default: 'flat' }, limits: { type: 'string' }, full: { type: 'boolean', default: false }, keep: { type: 'string' }, save: { type: 'string' },
+    method: { type: 'string', default: MAIN }, brain: { type: 'string', default: 'network' }, floor: { type: 'string', default: 'flat' }, limits: { type: 'string' }, full: { type: 'boolean', default: false }, keep: { type: 'string' }, save: { type: 'string' },
   } });
   const bodies = o.bodies === 'all' ? candidates : o.bodies.split(',').map((id) => { const body = candidates.find((b) => b.id === id); if (!body) throw new Error(`There is no body called ${id}.`); return body; });
   let now: Limits = FREE;

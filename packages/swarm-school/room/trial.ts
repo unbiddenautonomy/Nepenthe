@@ -43,5 +43,5 @@ export async function tryRun({ open, body, choice, seed, stop, each }: Trial): P
     const ground = groundOf(floor), on = await learn({ ...setup, ground }, (curve) => curve.length >= whole, first);
     after.push(...on.curve.slice(choice.generations).map((g) => short(g.champion)), alone(setup, on.middle, ground));
   }
-  return { engine, seed, seconds: spent / 1000, untilWalked, champion: list('champion'), median: list('median'), reached: first.curve.find(walks)?.generation ?? null, last: alone(setup, first.middle), eight: alone(setup, unpackBrain(packBrain(first.middle))), after };
+  return { engine, seed, seconds: spent / 1000, untilWalked, champion: list('champion'), median: list('median'), reached: first.curve.find(walks)?.generation ?? null, last: alone(setup, first.middle), eight: alone(setup, unpackBrain(packBrain(first.middle, frameOf(body)))), after };
 }

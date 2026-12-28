@@ -5,7 +5,7 @@
 import { frameOf, type Body } from '../core/body.ts';
 import type { Method, Setup } from '../core/engine.ts';
 import { FLOORS, groundOf, type Floor } from '../core/ground.ts';
-import { brainSize, type BrainKind } from '../core/brain.ts';
+import { brainSize, sensesOf, type BrainKind } from '../core/brain.ts';
 import { noise } from '../core/rng.ts';
 import { MARK, marksAt, stride } from '../core/sim.ts';
 import { sumUp, train } from '../core/run.ts';
@@ -30,16 +30,21 @@ export async function parity(device: GPUDevice, pipelines: Pipelines, bodies: re
   const say = (name: string, ok: boolean, found: string) => checks.push({ name, ok, found });
   const both = async (s: Setup) => { await gpu.setup(s); await cpu.setup(s); };
   const setup = (body: Body, method: Method, brain: BrainKind, kind: 'flat' | 'steps' = 'flat'): Setup => ({ body, ground: groundOf({ kind }), brain, method, n: N, seed: 20261227 });
-  /** Brains wide enough to move a body well about, the same on both. */
-  const stir = (body: Body, brain: BrainKind) => { const m = Float32Array.from({ length: brainSize(brain, frameOf(body)) }, (_, j) => noise(5, 1, 1, j) * 0.4); gpu.setMiddle(m); cpu.setMiddle(m); };
+  /** Brains wide enough to move a body well about, with their senses on a scale, the same on both. */
+  const stir = (body: Body, brain: BrainKind) => {
+    const frame = frameOf(body), size = brainSize(brain, frame), senses = sensesOf(frame), m = Float32Array.from({ length: size }, (_, j) => (j < size - 2 * senses ? 0.4 : j < size - senses ? 0.1 : 1) * noise(5, 1, 1, j)).map((n, j) => (j < size - senses ? n : 0.5 + Math.abs(n)));
+    gpu.setMiddle(m); cpu.setMiddle(m);
+  };
 
   // Perturb, then update, for each method.
   let made = 0, moved = 0;
-  for (const body of bodies) for (const [method, brain] of [['es', 'network'], ['ars', 'one-layer'], ['random', 'network']] as const) {
+  for (const body of bodies) for (const [method, brain] of [['ars', 'network'], ['es', 'one-layer'], ['random', 'network']] as const) {
     await both(setup(body, method, brain)); stir(body, brain);
     gpu.perturb(7); cpu.perturb(7);
     made = Math.max(made, furthest(await gpu.read('brains'), cpu.brains));
     const weights = Float32Array.from({ length: N / 2 }, (_, p) => (method === 'random' ? (p === 9 ? -1 : 0) : method === 'ars' && p % 4 ? 0 : noise(6, 1, 1, p) * (method === 'ars' ? 0.03 : 0.4)));
+    // Something to move the scale of the senses by: a few ticks of what a creature may feel.
+    cpu.felt.forEach((_, k) => { cpu.felt[k] = k < cpu.felt.length - 2 ? (k % 2 ? 9 : 2) * Math.abs(noise(8, 1, 1, k)) + (k % 2 ? 3 : 0) : 7 * ((k + 1) % 2); }); gpu.write('felt', cpu.felt);
     // From the same brains, so that this measures the update and nothing before it.
     gpu.write('brains', cpu.brains);
     for (let i = 0; i < 2; i++) { gpu.update(weights); cpu.update(weights); }
@@ -53,7 +58,7 @@ export async function parity(device: GPUDevice, pipelines: Pipelines, bodies: re
   // From a state 200 steps into an episode: one step, then fifty.
   let one = 0, fifty = 0;
   for (const body of bodies) for (const [brain, floor] of [['network', 'flat'], ['one-layer', 'steps'], ['no-metronome', 'flat']] as const) {
-    await both(setup(body, 'es', brain, floor)); stir(body, brain); cpu.perturb(3); gpu.write('brains', cpu.brains);
+    await both(setup(body, 'ars', brain, floor)); stir(body, brain); cpu.perturb(3); gpu.write('brains', cpu.brains);
     const frame = frameOf(body), wide = stride(frame), muscle = (i: number) => i % wide >= frame.points * 4, still = (i: number) => muscle(i) || i % 4 > 1;
     cpu.step(200);
     for (const steps of [1, 50]) {
@@ -69,7 +74,7 @@ export async function parity(device: GPUDevice, pipelines: Pipelines, bodies: re
   // The same under limits: two creatures at two weights, shoved four times a walk, and one of the two with a weak foot. Some of them have fallen by then and some have not.
   const limited = bodies.slice(0, 2).flatMap((body, i) => [12, 48].map((weight): Setup => {
     const frame = frameOf(body), pull = i ? Float32Array.from({ length: frame.muscles }, (_, m) => { const s = frame.muscle.indexOf(m); return frame.a[s] === 0 || frame.b[s] === 0 ? 0.35 : 1; }) : null;
-    return { ...setup(body, 'es', 'network'), limits: { energy: 1, fragility: 1, weight, shoves: true, air: STOPS.air[weight === 12 ? 2 : 3], joints: STOPS.joints[1], grip: weight === 12 ? 1 : 0.3 }, pull };
+    return { ...setup(body, 'ars', 'network'), limits: { energy: 1, fragility: 1, weight, shoves: true, air: STOPS.air[weight === 12 ? 2 : 3], joints: STOPS.joints[1], grip: weight === 12 ? 1 : 0.3 }, pull };
   }));
   let apartOne = 0, apartFifty = 0, spent = 0, wrongEnds = 0, ended = 0, whole = 0; const equal: number[] = [];
   for (const s of limited) {
@@ -99,7 +104,7 @@ export async function parity(device: GPUDevice, pipelines: Pipelines, bodies: re
   let alike = true;
   const apart: number[] = [], exact: number[] = [];
   for (const body of bodies) {
-    await both(setup(body, 'es', 'network')); stir(body, 'network'); cpu.perturb(3); gpu.write('brains', cpu.brains);
+    await both(setup(body, 'ars', 'network')); stir(body, 'network'); cpu.perturb(3); gpu.write('brains', cpu.brains);
     const runs: Float32Array[] = [];
     for (const slice of slices) { gpu.reset(); for (let at = 0; at < EPISODE; at += slice) gpu.step(slice); runs.push(await gpu.read('state')); }
     alike &&= runs.every((r) => sameBits(r, runs[0]!));
@@ -120,7 +125,7 @@ export async function parity(device: GPUDevice, pipelines: Pipelines, bodies: re
   say('Whole episodes: the two swarms\' median scores', Math.max(...apart) < 0.03, `${(100 * Math.max(...apart)).toFixed(2)}% apart at most. Creatures with the very same score: ${exact.join(', ')} of ${N * DRAWS}`);
 
   // Two short runs, from start to finish.
-  const run = () => train(gpu, setup(bodies[0]!, 'es', 'network'), { generations: 20, slice: 50 }), first = await run(), second = await run();
+  const run = () => train(gpu, setup(bodies[0]!, 'ars', 'network'), { generations: 20, slice: 50 }), first = await run(), second = await run();
   const same = sameBits(first.middle, second.middle) && first.generations.every((g, i) => g.median === second.generations[i]!.median);
   say('Two runs of 20 generations: the same bits', same, same ? 'identical' : 'different');
 
@@ -129,7 +134,7 @@ export async function parity(device: GPUDevice, pipelines: Pipelines, bodies: re
   let off = 0, swarm = 0;
   const walked: string[] = [];
   for (const floor of floors) {
-    await both({ ...setup(bodies[0]!, 'es', 'network'), ground: groundOf(floor) });
+    await both({ ...setup(bodies[0]!, 'ars', 'network'), ground: groundOf(floor) });
     for (const e of [gpu, cpu]) { e.setMiddle(first.middle); e.perturb(21); e.reset(); for (let at = 0; at < EPISODE; at += 50) e.step(50); }
     const ours = await gpu.scores(), theirs = await cpu.scores();
     off = Math.max(off, Math.abs(ours[0]! - theirs[0]!)); swarm = Math.max(swarm, Math.abs(sumUp(ours, 0, 0).median - sumUp(theirs, 0, 0).median));

@@ -9,8 +9,8 @@ import { MARK, marksAt, PLACE, rest, runnerFor, stateSize, STEP } from './sim.ts
 import { SPEC } from './spec.ts';
 import { shovesOf, type Limits, type Shoves, type World } from './world.ts';
 
-/** How near the floor a point is down, and the body lengths below which energy per distance says nothing. */
-export const GAIT = { near: 0.002, least: 0.1 } as const;
+/** How near the floor a point is down, the body lengths below which energy per distance says nothing, and the steps of a footfall diagram: its last four seconds. */
+export const GAIT = { near: 0.002, least: 0.1, seen: 1000 } as const;
 const { dt, stiffness, episode } = SPEC.world;
 
 export interface Gait {
@@ -87,7 +87,7 @@ export function gauge(frame: Frame, { ground, limits, pull }: World, steps: numb
   };
 }
 
-/** In how many of some walks a creature falls, when it is shoved four times in each at moments that it cannot know. */
+/** In how many of some walks a creature falls, when it is shoved in each at moments that it cannot know. */
 export function fallsWhenShoved(frame: Frame, { ground, limits, pull }: World, kind: BrainKind, brain: Float32Array, walks: readonly number[]): number {
   // It does not tire here, because what is asked is whether it falls. The key is one that no lesson uses.
   const state = new Float32Array(stateSize(frame, 1)), over = marksAt(frame) + MARK.over, safe: Limits = { ...limits, energy: null, fragility: 1 };

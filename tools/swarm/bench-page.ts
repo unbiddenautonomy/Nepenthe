@@ -26,7 +26,7 @@ const SHARE = BUDGET.frame / (1000 / 60);
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const millions = (n: number) => (n / 1e6 >= 100 ? (n / 1e6).toFixed(0) : (n / 1e6).toFixed(n / 1e6 >= 10 ? 1 : 2)), count = (n: number) => n.toLocaleString('en-GB'), ms = (n: number) => `${n.toFixed(1)} ms`;
-const setup = (body: Body, n: number, seed = 1): Setup => ({ body, ground: flat, brain: 'network', method: 'es', n, seed });
+const setup = (body: Body, n: number, seed = 1): Setup => ({ body, ground: flat, brain: 'network', method: 'ars', n, seed });
 const pause = (time: number) => new Promise((go) => setTimeout(go, time));
 const row = (table: string, cells: string[]) => { const tr = document.createElement('tr'); cells.forEach((text, i) => { const cell = document.createElement(i ? 'td' : 'th'); cell.textContent = text; tr.append(cell); }); $(table).append(tr); return tr; };
 const say = (text: string) => { $('now').textContent = text; };

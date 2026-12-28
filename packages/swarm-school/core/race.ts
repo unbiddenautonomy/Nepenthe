@@ -5,10 +5,10 @@ import type { Ground } from './ground.ts';
 import { MARK, marksAt, PLACE, rest, runnerFor, score, stateSize, type Rules, type Runner } from './sim.ts';
 import { SPEC } from './spec.ts';
 
-/** Two episodes: 8 seconds of the creatures' own time. */
-export const RACE_STEPS = 2 * SPEC.world.episode;
+/** One episode: 8 seconds of the creatures' own time. */
+export const RACE_STEPS = SPEC.world.episode;
 /** The steps in which the last body drops. */
-const DROP = SPEC.world.episode / 4;
+const DROP = SPEC.world.episode / 8;
 export interface Racer {
   body: Body; kind: BrainKind; brain: Float32Array;
   /** What it lives under. The exploit gallery uses other rules than the room's, and bodies that break the drawing rules. */

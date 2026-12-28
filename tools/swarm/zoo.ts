@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { isMainThread, parentPort } from 'node:worker_threads';
 import type { Body } from '../../packages/swarm-school/core/body.ts';
+import { frameOf } from '../../packages/swarm-school/core/body.ts';
 import { championGait } from './gaits.ts';
 import { packBrain, unpackBrain } from '../../packages/swarm-school/core/brain.ts';
 import { floatsToText } from '../../packages/swarm-school/core/bytes.ts';
@@ -44,7 +45,7 @@ async function teach({ body, kind, recorded }: Job): Promise<Kept> {
   }
   const { limits, pull } = worlds.at(-1)!; engine.setWorld(worlds.at(-1)!);
   // Creature 0 of a swarm is its middle brain, unchanged.
-  const small = packBrain(run.middle), walks = async (brain: Float32Array) => Number((await play(brain, 1))[0]!.toFixed(2)), list = (k: 'champion' | 'median' | 'best' | 'walking') => run.generations.map((g) => short(g[k]));
+  const small = packBrain(run.middle, frameOf(body)), walks = async (brain: Float32Array) => Number((await play(brain, 1))[0]!.toFixed(2)), list = (k: 'champion' | 'median' | 'best' | 'walking') => run.generations.map((g) => short(g[k]));
   return {
     lesson: { v: 1, spec: spec(), recorded, body: body.id, n, seed, champion: list('champion'), median: list('median'), best: list('best'), walking: list('walking'), reached: run.reached, ...(kind === 'free' ? {} : { worlds: stored, shows: [...shows] }), middles: middles.map(floatsToText), proofs },
     champion: { spec: spec(), n, generations, seed, lengths: await walks(run.middle), lengthsIn8Bits: await walks(unpackBrain(small)), link: writeLink({ floor: { kind: 'flat' }, points: body.points, springs: body.springs, brain: { kind: 'network', ...small }, limits, pull }) },

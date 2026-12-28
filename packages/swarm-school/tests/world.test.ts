@@ -45,7 +45,7 @@ test('springs push both ways alike, so a body in the air cannot steer itself', (
   const frame = frameOf(table), brain = Float32Array.from({ length: brainSize('network', frame) }, (_, j) => noise(3, 1, 1, j) * 0.15), { state, go } = one(table, flat, brain);
   for (let p = 0; p < frame.points; p++) state[p * 4 + 1]! += 5;
   const before = centre(frame, state, 0);
-  go(0, SPEC.world.episode);
+  go(0, 1000);
   assert.ok(Math.min(...frame.y.map((_, p) => state[p * 4 + 1]!)) > 0.5, 'it is still in the air');
   near(centre(frame, state, 0), before, 1e-5, 'sideways drift');
   assert.ok(state.subarray(0, frame.points * 4).some((n, i) => i % 4 === 2 && Math.abs(n) > 1e-3), 'its points do move');

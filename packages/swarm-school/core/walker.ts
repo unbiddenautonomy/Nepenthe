@@ -11,7 +11,7 @@ import { MARK, marksAt, PLACE, rest, runnerFor, shove, stateSize, STEP, type Run
 import { SPEC } from './spec.ts';
 import { shovesOf, STORE, type World } from './world.ts';
 
-const { dt, episode, tick } = SPEC.world, { cell, start, gapCells: DEEP } = SPEC.floor;
+const { dt, episode, tick } = SPEC.world, { seen: SEEN } = GAIT, { cell, start, gapCells: DEEP } = SPEC.floor;
 /** The steps that it lies where it fell. Then the share of the way its brain makes in a test that it has to keep up, or it is set on its feet. */
 export const RISE = { after: 200, share: 0.5 } as const;
 
@@ -25,7 +25,7 @@ export class Walker {
   gone = 0; climbed = 0;
   /** Steps since it set out, and how often it was set on its feet again. */
   at = 0; rose = 0;
-  /** For each foot, from hind to fore, whether it was down at each step of the last four seconds. Step `at` is at `at % 1000`. */
+  /** For each foot, from hind to fore, whether it was down at each step of the last four seconds. Step `at` is at `at % GAIT.seen`. */
   readonly falls: Uint8Array[];
   track!: Track; brain: Float32Array | null = null; world: World | null = null;
   /** How many body lengths its brain makes in a test, or 0 while that is not known. */
@@ -35,7 +35,7 @@ export class Walker {
   constructor(frame: Frame, kind: BrainKind, seed: number) {
     this.frame = frame; this.#kind = kind; this.#seed = seed; this.state = new Float32Array(stateSize(frame, 1)); rest(frame, this.state, 0);
     this.#was = this.state.slice(); this.#between = this.state.slice();
-    this.#feet = feetOf(frame); this.falls = this.#feet.map(() => new Uint8Array(episode));
+    this.#feet = feetOf(frame); this.falls = this.#feet.map(() => new Uint8Array(SEEN));
   }
 
   /** How it stands when `part` of the next tick has passed, from 0 to 1. A picture of this is one tick late, and it glides. */
@@ -74,7 +74,7 @@ export class Walker {
     }
   }
 
-  #feel(step: number): void { this.#feet.forEach((p, row) => { this.falls[row]![(step + this.#zero) % episode] = Number(this.state[p * PLACE + 1]! - floorHeight(this.track.ground, this.state[p * PLACE]!) < GAIT.near); }); }
+  #feel(step: number): void { this.#feet.forEach((p, row) => { this.falls[row]![(step + this.#zero) % SEEN] = Number(this.state[p * PLACE + 1]! - floorHeight(this.track.ground, this.state[p * PLACE]!) < GAIT.near); }); }
   /** A brain that got further in its test than this has lost its feet, or its way. */
   #check(): void { const share = (this.at - this.#since) / episode; if (this.due > 0 && this.lengths - this.#from < RISE.share * this.#rested * share * this.due) this.#stand(); else this.#again(); }
   /** In its test a creature starts with a full store of energy. This is the share of all that energy that it has when it walks on for good. */

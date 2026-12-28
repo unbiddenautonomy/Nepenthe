@@ -61,6 +61,6 @@ export interface StoredLesson {
   /** For every floor, a fingerprint of the shown creatures' scores in each of those generations. */
   proofs: Record<string, string[]>;
 }
-export const setupOf = (body: Body, seed: number, floor: Floor = { kind: 'flat' }): Setup => ({ body, ground: groundOf(floor), brain: 'network', method: 'es', n: LESSON.shown, seed });
+export const setupOf = (body: Body, seed: number, floor: Floor = { kind: 'flat' }): Setup => ({ body, ground: groundOf(floor), brain: 'network', method: 'ars', n: LESSON.shown, seed });
 /** The bits of a row of scores. Two devices that agree on it agree on every step. */
 export const proofOf = (scores: Float32Array): string => fingerprint(scores);

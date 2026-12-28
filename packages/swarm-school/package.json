@@ -15,6 +15,7 @@
     "zoo": "node ../../tools/swarm/zoo.ts",
     "fuzz": "node ../../tools/swarm/fuzz.ts",
     "floors": "node ../../tools/swarm/floors.ts",
+    "lanes": "node scripts/lanes.ts",
     "parity": "node ../../tools/swarm/parity.ts",
     "bench": "node ../../tools/swarm/bench.ts",
     "acceptance": "node ../../tools/swarm/acceptance.ts",

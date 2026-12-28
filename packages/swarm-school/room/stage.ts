@@ -39,7 +39,7 @@ export const player = (): Swarm => twin().replay;
 
 /** This device's speed, from a short run of this body. It takes well under a second. */
 export async function measure({ device, pipelines }: Extract<Stage, { kind: 'gpu' }>, body: Body): Promise<Speed> {
-  const engine = new GpuEngine(device, pipelines), ground = groundOf({ kind: 'flat' }), at = async (n: number, slice: number, time: number) => { await engine.setup({ body, ground, brain: 'network', method: 'es', n, seed: 1 }); engine.perturb(1); return speedOf(engine, n, slice, time); };
+  const engine = new GpuEngine(device, pipelines), ground = groundOf({ kind: 'flat' }), at = async (n: number, slice: number, time: number) => { await engine.setup({ body, ground, brain: 'network', method: 'ars', n, seed: 1 }); engine.perturb(1); return speedOf(engine, n, slice, time); };
   let speed = await at(256, SPEC.world.tick, 80);
   const next = sliceFor(speed.own, 1024);
   if (next && roomFor(device, brainSize('network', frameOf(body))) >= 1024) speed = await at(1024, next, 200);
@@ -50,7 +50,7 @@ export async function measure({ device, pipelines }: Extract<Stage, { kind: 'gpu
 /** The same for the twin: 64 creatures for one episode, on one core. */
 export async function twinSpeed(body: Body): Promise<number> {
   const { thread, replay } = twin(), n = 64, { episode } = SPEC.world;
-  await replay.setup({ body, ground: groundOf({ kind: 'flat' }), brain: 'network', method: 'es', n, seed: 1 }); replay.perturb(1); replay.reset(); replay.step(episode);
+  await replay.setup({ body, ground: groundOf({ kind: 'flat' }), brain: 'network', method: 'ars', n, seed: 1 }); replay.perturb(1); replay.reset(); replay.step(episode);
   // The first episode warms the thread up, and the second one is timed.
   await replay.scores(); replay.reset();
   const ms = await new Promise<number>((done) => { replay.spent = done; replay.step(episode); replay.spent = null; });

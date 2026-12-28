@@ -1,7 +1,7 @@
 /** The room: one field, two clocks, and a Play button. Nothing learns and nothing runs on the GPU until Play, Teach or Race is pressed. */
 import { frameOf, type Body } from '../core/body.ts';
-import { packBrain, unpackBrain } from '../core/brain.ts';
-import type { Setup, Swarm } from '../core/engine.ts';
+import { packBrain, unpackBrain, weightsIn } from '../core/brain.ts';
+import { MAIN as METHOD, type Setup, type Swarm } from '../core/engine.ts';
 import { floorHeight, FLOORS, groundOf, type Floor } from '../core/ground.ts';
 import { brainOf } from '../core/learners.ts';
 import { readLink, writeLink, type LinkBrain } from '../core/link.ts';
@@ -249,7 +249,7 @@ function forget(): void { lesson?.dispose(); lesson = null; before = []; turn++;
 /** `was` is the curve of the lesson before, which stays as a pale line. */
 async function teach(n: number, was: readonly Generation[] = []): Promise<void> {
   board?.stop(); forget(); swarm = n; before = was;
-  const setup: Setup = { body, ...chosen(), brain: 'network', method: 'es', n, seed: SEED };
+  const setup: Setup = { body, ...chosen(), brain: 'network', method: METHOD, n, seed: SEED };
   lesson = new Lesson(open(), setup);
   await lesson.start(); rest();
 }
@@ -301,7 +301,7 @@ function greet(): void { gait.begin(frame, chosen(), { id: body.id, kind: settin
 /** The world that the brain to race and to share was last taught in. */
 const taught = (): World => (lesson?.curve.length ? lesson.worldAt(lesson.curve.length) : chosen());
 /** The brain to race and to share: this swarm's champion, or the one that came with the link. It has 8 bits a number, so that a link carries exactly what raced. */
-async function best(): Promise<LinkBrain | null> { const champion = await lesson?.champion(); return champion ? { kind: 'network', ...packBrain(champion.brain) } : guest; }
+async function best(): Promise<LinkBrain | null> { const champion = await lesson?.champion(); return champion ? { kind: 'network', ...packBrain(champion.brain, frame) } : guest; }
 /** What stands on the field before Play. */
 const introduce = () => counters.say( setting.level === 'live' ? `${called(body)}, untaught. Press Play and it learns to walk, on your own device.` : `${called(body)}. Press Play to watch how it learned to walk.`);
 const the = ({ name }: Body) => `the ${name.toLowerCase()}`, called = (of: Body) => `The ${of.name.toLowerCase()}`;
@@ -363,7 +363,7 @@ async function followOne(creature: number | null): Promise<void> {
   if (lesson?.replay !== replay || lesson.showing?.generation !== generation || (state && !champion)) return;
   // Its generation is held, so that the creature stays the one that was picked.
   solo = creature === null ? null : { creature, generation, next: 0 }; lesson.held = solo !== null;
-  if (state) { walker.become(state, at, test.gone, test.climbed); walker.learn(brainOf('es', champion!, lesson.recorded ? lesson.stored.seed : SEED, generation, creature!)); walker.due = 0; }
+  if (state) { walker.become(state, at, test.gone, test.climbed); walker.learn(brainOf(METHOD, champion!, weightsIn('network', frame), lesson.recorded ? lesson.stored.seed : SEED, generation, creature!)); walker.due = 0; }
   show(); if (solo) { traces.begin(frame.muscles); looked = 0; look(); } if (!lesson.playing) draw();
 }
 /** The place in the world under a finger, and how much of the world a pixel is. */

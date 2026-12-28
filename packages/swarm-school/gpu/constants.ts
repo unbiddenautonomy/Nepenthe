@@ -1,4 +1,4 @@
-/** Writes the shaders' constants from the same values the twin uses, so that the two cannot drift apart. */
+/** Writes the constants of the shaders, and of the twin's fast lanes, from the same values the twin uses, so that none of them can drift apart. */
 import { BEAT } from '../core/brain.ts';
 import { f32, LN2, LOG, ROOT2, SINE, TANH } from '../core/maths.ts';
 import { UPDATE } from '../core/learners.ts';
@@ -14,7 +14,7 @@ const reals: Record<string, number> = {
   DT: STEP.dt, DRAG: STEP.drag, FALL: STEP.fall, PUSH: STEP.push, ANSWER: STEP.answer, SOFTENING: STEP.softening, TOP_SPEED: STEP.topSpeed, FEEL: STEP.feel,
   FLOOR_START: STEP.floorStart, CELLS_A_UNIT: STEP.cellsAUnit, LAST_CELL: STEP.lastCell,
   LN2, ROOT2, TANH_LIMIT: TANH.limit,
-  KEEP_MEAN: UPDATE.keep1, ADD_MEAN: UPDATE.add1, KEEP_SQUARE: UPDATE.keep2, ADD_SQUARE: UPDATE.add2, TINY: UPDATE.tiny, ARS_RATE: UPDATE.arsRate,
+  KEEP_MEAN: UPDATE.keep1, ADD_MEAN: UPDATE.add1, KEEP_SQUARE: UPDATE.keep2, ADD_SQUARE: UPDATE.add2, TINY: UPDATE.tiny, ARS_RATE: UPDATE.arsRate, LEAST_SPREAD: UPDATE.least,
 };
 SINE.forEach((n, i) => { reals[`SINE_${2 * i + 1}`] = n; });
 LOG.forEach((n, i) => { reals[`LOG_${2 * i + 1}`] = n; });
@@ -29,6 +29,11 @@ const wholes: Record<string, number> = {
 export const constants = (workgroup = 64): string => [
   ...Object.entries(reals).map(([name, n]) => `const ${name} = ${real(n)};`),
   ...Object.entries({ ...wholes, WORKGROUP: workgroup }).map(([name, n]) => `const ${name} = ${whole(n)};`),
+].join('\n');
+/** The same in C. */
+export const cConstants = (): string => [
+  ...Object.entries({ ...reals, STIFFNESS: STEP.stiffness }).map(([name, n]) => `#define ${name} ${Number.isInteger(f32(n)) ? `${f32(n)}.` : f32(n)}f`),
+  ...Object.entries({ ...wholes, SHOVES: SHOVE.count }).map(([name, n]) => `#define ${name} ${n >>> 0}${n > 0x7fffffff ? 'u' : ''}`),
 ].join('\n');
 /** What only the program with limits needs. It stands in front of that one alone, so that the other's text does not move. */
 export const limitedConstants = (): string => `const STIFFNESS = ${real(STEP.stiffness)};\nconst SHOVES = ${whole(SHOVE.count)};\n`;

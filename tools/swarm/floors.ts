@@ -21,7 +21,7 @@ interface Job { body: Body; seed: number; n: number; before: number; after: numb
 interface Row { floor: string; champion: number[]; walking: number[] }
 
 async function learnOn({ body, seed, n, before, after }: Job): Promise<Row[]> {
-  const setup = { body, ground: groundOf({ kind: 'flat' }), brain: 'network', method: 'es', n, seed } as const, first = await train(new CpuEngine(), setup, { generations: before }), rows: Row[] = [];
+  const setup = { body, ground: groundOf({ kind: 'flat' }), brain: 'network', method: 'ars', n, seed } as const, first = await train(new CpuEngine(), setup, { generations: before }), rows: Row[] = [];
   for (const floor of [{ kind: 'flat' } as const, ...OTHERS]) {
     const { generations } = await train(new CpuEngine(), { ...setup, ground: groundOf(floor) }, { generations: before + after, from: { generation: before, middle: first.middle } });
     rows.push({ floor: floorName(floor), champion: generations.map((g) => g.champion), walking: generations.map((g) => g.walking) });

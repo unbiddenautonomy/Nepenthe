@@ -2,7 +2,7 @@
  * The world, one creature at a time: this is the reference that the shaders are tested against. Every sum and
  * product is rounded to 32 bits, in the order the plan gives, because the order is part of the specification.
  */
-import { BEAT, brainSize, metronome, type BrainKind } from './brain.ts';
+import { BEAT, brainSize, metronome, sensesOf, weightsIn, type BrainKind } from './brain.ts';
 import type { Frame } from './body.ts';
 import { slideOf, type Ground } from './ground.ts';
 import { f32, tanh } from './maths.ts';
@@ -57,11 +57,13 @@ export function score(frame: Frame, state: Float32Array, creature: number): numb
 
 /** Runs one creature from one brain tick to a later one. `steps` is a multiple of 5. */
 export type Runner = (brains: Float32Array, state: Float32Array, creature: number, from: number, steps: number) => void;
-export interface Watch { /** Called after every step, for tests and traces. */ after?: (step: number, signals: Float32Array) => void; /** Sets the muscles' signals at each tick in place of the brain, for the wobble test. */ drive?: (step: number, signals: Float32Array) => void }
+export interface Watch { /** Called after every step, for tests and traces. */ after?: (step: number, signals: Float32Array) => void; /** Sets the muscles' signals at each tick in place of the brain, for the wobble test. */ drive?: (step: number, signals: Float32Array) => void; /** Adds up what the creature feels, for `rescale` in learners.ts. */ felt?: Float32Array }
+/** What a walk is added up in: two numbers for each sense, then the ticks and a spare. */
+export const feltSize = (frame: Frame): number => 2 * sensesOf(frame) + 2;
 
 export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: Watch = {}, { drag, answer: ANSWER, limits = FREE, pull: strength = null, shoves = null }: Rules = STEP): Runner {
-  const { points: P, springs: S, muscles: M, inputs: I, a: A, b: B, rest: REST, muscle: MUSCLE, length: LENGTH, startX: START_X } = frame, D = brainSize(kind, frame), beat = metronome(kind);
-  const { height, rise, normalX, normalY } = ground, { after, drive } = watch, deep = kind !== 'one-layer';
+  const { points: P, springs: S, muscles: M, inputs: I, a: A, b: B, rest: REST, muscle: MUSCLE, length: LENGTH, startX: START_X } = frame, D = brainSize(kind, frame), SENSES = sensesOf(frame), MIDDLES = weightsIn(kind, frame), SPREADS = MIDDLES + SENSES, beat = metronome(kind);
+  const { height, rise, normalX, normalY } = ground, { after, drive, felt } = watch, deep = kind !== 'one-layer';
   const x = new Float32Array(P), y = new Float32Array(P), vx = new Float32Array(P), vy = new Float32Array(P), dx = new Float32Array(P), dy = new Float32Array(P);
   const input = new Float32Array(I), middle = new Float32Array(HIDDEN), signals = new Float32Array(M), pull = new Float32Array(M), target = Float32Array.from(REST);
   const strung = Uint8Array.from(MUSCLE.keys()).filter((s) => MUSCLE[s]! >= 0), STRIDE = stride(frame), MARKS = marksAt(frame);
@@ -98,6 +100,12 @@ export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: 
       input[k] = f32(f32(x[p]! - cx) / LENGTH); input[k + 1] = f32(f32(y[p]! - cy) / LENGTH);
       input[k + 2] = f32(vx[p]! * FEEL); input[k + 3] = f32(vy[p]! * FEEL);
     }
+    for (let k = 0; k < SENSES; k++) {
+      const off = f32(input[METRONOME + k]! - brains[at + MIDDLES + k]!);
+      if (felt) { felt[2 * k] = felt[2 * k]! + off; felt[2 * k + 1] = felt[2 * k + 1]! + f32(off * off); }
+      input[METRONOME + k] = f32(off * brains[at + SPREADS + k]!);
+    }
+    if (felt) felt[2 * SENSES]!++;
     if (deep) { layer(brains, at, HIDDEN, I, input, middle); layer(brains, at + HIDDEN * I + HIDDEN, M, HIDDEN, middle, signals); }
     else layer(brains, at, M, I, input, signals);
   };

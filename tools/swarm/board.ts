@@ -68,7 +68,7 @@ async function run(job: Job): Promise<Kept> {
   const { group: g, seed } = job, from = performance.now(), setup: Setup = { body: g.body, ground: flat, brain: g.brain, method: g.method, n: g.n, seed }, { generations, reached, middle } = await train(new CpuEngine(), setup, { generations: g.generations, untilHalfWalks: g.untilHalfWalks });
   const list = (k: 'champion' | 'median' | 'walking') => generations.map((one) => short(one[k])), numbers: Pick<BoardRecord, 'champion' | 'median' | 'walking' | 'reached' | 'last' | 'eight' | 'floors'> = { champion: list('champion'), median: list('median'), walking: list('walking'), reached, last: alone(job, middle) };
   if (g.floors) {
-    numbers.eight = alone(job, unpackBrain(packBrain(middle))).score; numbers.floors = {};
+    numbers.eight = alone(job, unpackBrain(packBrain(middle, frameOf(g.body)))).score; numbers.floors = {};
     for (const floor of BOARD.floors) {
       const ground = groundOf(floor), on = await train(new CpuEngine(), { ...setup, ground }, { generations: g.generations + BOARD.relearn, from: { generation: g.generations, middle } });
       numbers.floors[floorName(floor)] = [...on.generations.map((one) => short(one.champion)), alone(job, on.middle, ground).score];

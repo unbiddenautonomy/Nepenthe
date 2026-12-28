@@ -15,14 +15,18 @@ export const COURSE_GROUPS: readonly Group[] = house.map((body) => ({ id: course
 /** The Board's seeds. Every number of the course was chosen on others. */
 export const COURSE_SEEDS = SEEDS;
 
+/** The champions that take the exam: one after each trial of the course, and the last. A whole exam walks about as far as a generation does. */
+export const COURSE_EVERY = HURDLES.ladder.every;
+export const examinesOf = (generations: number) => (g: number): boolean => g % COURSE_EVERY === 0 || g === generations;
+
 /** How high a hurdle a champion got over in its exam and how low a bar it got under, on average and in its own heights. */
 export type Past = [climbs: number, ducks: number];
 /** What one run left behind. Each is a line of `board/course/<group>.jsonl`. */
 export interface CourseRecord {
   v: number; spec: string; group: string; seed: number;
-  /** The champion's exam after each generation. */
+  /** The champion's exam after every fifth generation. */
   climbs: number[]; ducks: number[];
-  /** The first generation whose champion is good at both. */
+  /** The first of those whose champion is good at both. */
   reached: number | null;
   /** How high the hurdles were in the last generation and how low the bars, in the creature's own heights. */
   level: [up: number, under: number];

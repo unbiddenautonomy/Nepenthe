@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { COURSE_GROUPS, COURSE_SEEDS, courseGroup, crosses, settleClimber, topOf, type CourseRecord } from '../board/course.ts';
+import { COURSE_EVERY, COURSE_GROUPS, COURSE_SEEDS, courseGroup, crosses, settleClimber, topOf, type CourseRecord } from '../board/course.ts';
 import { frameOf, type Body } from '../core/body.ts';
 import { brainSize, packBrain, sensesOf, unpackBrain } from '../core/brain.ts';
 import { floatsFromText } from '../core/bytes.ts';
@@ -159,6 +159,6 @@ test('the one in front walks on over an endless course, and is lifted over whate
 test('what the room says of each creature follows from the records alone', () => {
   assert.equal(COURSE_GROUPS.length, house.length); assert.equal(COURSE_SEEDS.length, 20); assert.ok(COURSE_GROUPS.every((g) => g.sees && g.generations === HURDLES.lesson.generations)); assert.ok(crosses([0.2, 0.7]) && !crosses([0.2, 0.9]) && !crosses([0.1, 0.7]));
   const folder = new URL('../board/course/', import.meta.url), records = existsSync(folder) ? readdirSync(folder).filter((f) => f.endsWith('.jsonl')).flatMap((f) => readFileSync(new URL(f, folder), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as CourseRecord)) : [], now = fingerprint(hurdlesText());
-  assert.equal(records.length, COURSE_GROUPS.length * COURSE_SEEDS.length); assert.ok(records.every((r) => r.spec === now && r.climbs.length === HURDLES.lesson.generations), 'the rules of the course have changed. Record these runs again');
+  assert.equal(records.length, COURSE_GROUPS.length * COURSE_SEEDS.length); assert.ok(records.every((r) => r.spec === now && r.climbs.length === HURDLES.lesson.generations / COURSE_EVERY), 'the rules of the course have changed. Record these runs again');
   for (const { id } of house) { const settled = settleClimber(records, id), ends = records.filter((r) => r.group === courseGroup(id)).map((r) => topOf(r)[0]); assert.deepEqual((climbers as Record<string, unknown>)[id], settled, `${id}: run npm run board -- --plan course --settle`); assert.ok(ends.filter((n) => n <= settled.climbs + 0.005).length >= 10); }
 });

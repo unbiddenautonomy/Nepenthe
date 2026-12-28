@@ -15,7 +15,7 @@ export const HURDLES = {
   /** How near the next thing is, then how high a hurdle it is, then how low a bar. */
   senses: 3,
   /** The generations that only walk, all generations of a lesson, and the steps to a run in each of them. */
-  lesson: { walks: 60, generations: 260, steps: 1500 },
+  lesson: { walks: 60, generations: 340, steps: 1500 },
   /** How far the first thing stands from the start, and each next one from the last, with any distance alike in between, in body lengths. */
   nearest: 2.5, within: 1.5,
   /** The cells of a hurdle's top, which has a ramp of one cell on each side. How wide a bar is, in body lengths, and the least cells of that. */

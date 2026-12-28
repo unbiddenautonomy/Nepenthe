@@ -336,7 +336,7 @@ async function board(kind: 'gpu' | 'cpu'): Promise<void> {
     const fetched: string[] = []; page.on('request', (r) => fetched.push(new URL(r.url()).pathname));
     await page.focus('#board-open'); await page.keyboard.press('Enter'); await page.waitForSelector('#row-shrink table');
     const rows = await page.locator('#board-rows > section').count(), dots = await page.locator('#row-rivals .dot').count(), wide = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-    say(rows === 9 && dots === 60 && wide && fetched.some((f) => f.includes('/board/')) && await page.evaluate(() => sent.threads === 0 && sent.gpu === 0 && document.activeElement?.id === 'board-title'), `it is fetched when it is opened, by keyboard, and nothing runs. It has ${rows - 1} rows and a gallery, ${dots} dots in the rivals' row, and fits the screen`);
+    say(rows === 10 && dots === 60 && wide && fetched.some((f) => f.includes('/board/')) && await page.evaluate(() => sent.threads === 0 && sent.gpu === 0 && document.activeElement?.id === 'board-title'), `it is fetched when it is opened, by keyboard, and nothing runs. It has ${rows - 1} rows and a gallery, ${dots} dots in the rivals' row, and fits the screen`);
     if (shots) await page.screenshot({ path: join(shots, `board-${kind}.png`), fullPage: true });
 
     if (kind === 'gpu') {

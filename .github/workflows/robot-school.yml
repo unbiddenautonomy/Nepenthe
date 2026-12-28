@@ -1,0 +1,51 @@
+name: Robot school
+# The room's own rules and tests. They run only when this room's files change.
+on:
+  push:
+    paths: ["packages/robot-school/**", "tools/robot/**", "src/lib/messages.ts", ".github/workflows/robot-school.yml"]
+  workflow_dispatch:
+concurrency: { group: "robot-school-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build -w @nepenthe/robot-school
+      - run: npm test -w @nepenthe/robot-school
+      - name: How fast the table is on this machine
+        run: npm run speed -w @nepenthe/robot-school
+      - name: Three of the Board's records, played again to the bit
+        run: npm run board -w @nepenthe/robot-school -- --check
+      - name: The page, opened the way a person does
+        run: |
+          npx playwright-core install --with-deps chromium
+          npm run visit -w @nepenthe/robot-school -- --within 25
+  browsers:
+    # The same episodes to the last bit, in the browsers that this room's own machine does not have.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { browser: [firefox, webkit] } }
+    env: { BROWSER: "${{ matrix.browser }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build -w @nepenthe/robot-school
+      - run: npx playwright-core install --with-deps ${{ matrix.browser }}
+      - name: The same twenty episodes of each method as Node
+        run: npm run visit -w @nepenthe/robot-school -- --visits bench --within 60
+      - name: A link ends the same in a fresh page
+        if: always()
+        run: npm run visit -w @nepenthe/robot-school -- --visits hands
+      - name: The thinking view and its controls
+        if: always()
+        run: npm run visit -w @nepenthe/robot-school -- --visits room
+      - name: The Board, and any of its layouts played here
+        if: always()
+        run: npm run visit -w @nepenthe/robot-school -- --visits board

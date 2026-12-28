@@ -1,0 +1,26 @@
+name: Robot school board
+# Records Robot school's Board on GitHub's own machines. It only calls `npm run board`, which runs the same way on a
+# laptop, and it starts by hand. Records that are in the repository are skipped. It never pushes: the new ones come back
+# as files on the run, to be put in packages/robot-school/board/records.
+on: workflow_dispatch
+permissions: { contents: read }
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix: { part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: packages/robot-school/train/requirements.txt }
+      - run: npm ci
+      - run: pip install -r packages/robot-school/train/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+      - run: npm run board -w @nepenthe/robot-school -- --part ${{ matrix.part }}/14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "records-${{ matrix.part }}", path: "packages/robot-school/board/records", retention-days: 14 }

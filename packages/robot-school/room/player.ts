@@ -1,0 +1,112 @@
+/**
+ * An episode against the clock. The table waits while the policy thinks, then carries out the plan, ten moves a
+ * second. It knows nothing of the page, so the tests can run it. The table itself is only ever moved by `Run`: what is
+ * drawn between two moves lies between two tables that have both happened, and never ahead of them.
+ */
+import { LOOKS, Run, type Cast, type Outcome, type Plan } from '../core/episode.ts';
+import type { Episode } from '../core/link.ts';
+import { SPEC } from '../core/spec.ts';
+import { AT, snapshot, type World } from '../core/world.ts';
+
+/** Every few moves the page takes a look at all the plans that are weighed. Slow holds the table there while they form. Live does not. Step waits there until it is told to go on. */
+export const PACES = ['slow', 'live', 'step'] as const;
+export type Pace = (typeof PACES)[number];
+export type Why = 'the episode began' | 'its moves were carried out' | 'something was moved' | 'the method changed';
+const MOVE = 1000 * SPEC.time.dt * SPEC.time.stepsPerMove;
+
+export interface Told { /** `looks` says that this is a plan with everything that was weighed beside it. */ onPlan?(plan: Plan, why: Why, ms: number, looks: boolean): void; onEnd?(outcome: Outcome): void; now?(): number }
+
+export class Player {
+  run: Run;
+  pace: Pace;
+  /** How long a plan takes to form on the page, in thousandths of a second. */
+  hold: number;
+  phase: 'thinking' | 'moving' | 'over' = 'thinking';
+  /** Where the fingertip was when the plan was made. */
+  origin: [number, number] = [0, 0];
+  /** The last look: the plan with everything that was weighed beside it, where the fingertip was, and the move. */
+  look: { plan: Plan; origin: [number, number]; move: number } | null = null;
+  /** How long this phase has lasted. */
+  private spent = 0;
+  /** The table before the move that is being shown, and how much of that move has been. */
+  private from: World;
+  private told: Told;
+  private last: Plan | null = null;
+  private many: number;
+  private moved = false;
+
+  /** `at` plays the episode up to that move at once, without showing it, and begins there. */
+  constructor(episode: Episode, cast: Cast, pace: Pace, hold: number, candidates: number, told: Told = {}, at = 0) {
+    this.run = new Run(episode, cast, 1); this.pace = pace; this.hold = hold; this.told = told;
+    while (this.run.move < at && !this.run.over) this.run.next();
+    this.many = candidates; this.from = snapshot(this.run.world);
+    if (this.run.over) this.phase = 'over'; else this.think();
+  }
+
+  /** Asks for the next plan if one is due. True when there is a new one. */
+  private think(): boolean {
+    const { run } = this, before = { method: run.method, steps: run.steps }, clock = this.told.now ?? (() => 0), now = run.move, { changes, switches } = run.episode;
+    const looks = !this.look || this.moved || now - this.look.move >= LOOKS || changes.some((c) => c.move === now) || switches.some((s) => s.move === now);
+    run.candidates = looks ? this.many : 1;
+    const began = clock(), plan = run.think(), ms = clock() - began;
+    if (plan === this.last) return false;
+    const why: Why = !this.last ? 'the episode began' : this.moved ? 'something was moved' : run.method !== before.method || run.steps !== before.steps ? 'the method changed' : 'its moves were carried out';
+    this.last = plan; this.moved = false; this.origin = [run.world[AT.finger]!, run.world[AT.finger + 1]!]; this.phase = 'thinking'; this.spent = 0; this.from = snapshot(run.world);
+    if (looks) this.look = { plan, origin: this.origin, move: now };
+    this.told.onPlan?.(plan, why, ms, looks);
+    return true;
+  }
+
+  /** Something was put on the table by hand, or the method changed: the episode already says so, and the plan is made again now. */
+  again(byHand: boolean): void { if (this.phase === 'over') return; this.moved = byHand; this.from = snapshot(this.run.world); this.think(); }
+
+  /** Shows the move that is under way as finished, so that a hand can take hold of what is on the table now. */
+  finish(): void { if (this.phase === 'moving') this.spent = MOVE; }
+
+  /** Whether this plan is one that the page takes a look at. */
+  get looks(): boolean { return this.look?.plan === this.last; }
+
+  /** Whether time does anything here. When not, the page has nothing to draw. */
+  get waits(): boolean { return this.phase === 'over' || (this.phase === 'thinking' && this.pace === 'step' && this.looks && this.spent >= this.hold); }
+
+  /** In the step pace: go on and carry this plan out. */
+  go(): void { if (this.phase === 'thinking') this.move(0); }
+
+  private move(spent: number): void {
+    this.phase = 'moving'; this.spent = spent; this.from = snapshot(this.run.world);
+    this.run.next();
+  }
+
+  tick(ms: number): void {
+    // After a long pause the episode carries on from where it was, and does not catch up.
+    let left = Math.min(ms, 4 * MOVE);
+    while (left > 0 && this.phase !== 'over') {
+      if (this.phase === 'thinking') {
+        const hold = this.pace === 'live' || !this.looks ? 0 : this.hold, more = Math.min(left, Math.max(0, hold - this.spent));
+        this.spent += more; left -= more;
+        if (this.spent < hold || (this.pace === 'step' && this.looks)) return;
+        this.move(0);
+      }
+      const more = Math.min(left, MOVE - this.spent);
+      this.spent += more; left -= more;
+      if (this.spent < MOVE) return;
+      if (this.run.over) { this.phase = 'over'; this.from = snapshot(this.run.world); this.told.onEnd?.(this.run.outcome()); return; }
+      if (!this.think()) this.move(0);
+    }
+  }
+
+  /** How far the plan has formed, from 0 to 1. */
+  get formed(): number { return this.phase !== 'thinking' || this.pace === 'live' || !this.looks || this.hold <= 0 ? 1 : Math.min(1, this.spent / this.hold); }
+  /** How many moves have been shown since the last look, with the part of the one that is being shown. */
+  get since(): number { return this.run.move - this.look!.move - (this.phase === 'thinking' ? 0 : 1 - this.spent / MOVE); }
+  /** The table to draw: between the last two that happened. */
+  get shown(): World {
+    const { world } = this.run, t = this.phase === 'moving' ? this.spent / MOVE : 1;
+    if (t >= 1) return world;
+    const w = snapshot(world), { from } = this, mix = (i: number) => { w[i] = from[i]! + (world[i]! - from[i]!) * t; };
+    for (const at of [AT.finger, AT.finger + 1]) mix(at);
+    for (const at of [AT.thali, AT.spoon, AT.tumbler]) { for (let i = 1; i <= 4; i++) mix(at + i); const n = Math.hypot(w[at + 3]!, w[at + 4]!) || 1; w[at + 3]! /= n; w[at + 4]! /= n; }
+    if (t < 1) w[AT.tipped] = from[AT.tipped]!;
+    return w;
+  }
+}

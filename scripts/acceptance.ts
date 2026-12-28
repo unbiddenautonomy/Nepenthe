@@ -212,6 +212,24 @@ try {
       await p.locator('[data-power]').click();
       assert.equal(await p.locator('iframe').count(), 0);
     }),
+    check('Robot school plays inside the site, tells it how it goes, does what the site asks, and closes', {}, async (p) => {
+      await p.goto('/p/robot-school');
+      await p.evaluate(() => { const told: Record<string, unknown[]> = {}; Object.assign(window, { told }); document.addEventListener('project', (e) => { const m = (e as CustomEvent).detail; (told[m.name ?? m.type] ??= []).push(m.value); }); });
+      await p.locator('[data-power]').click();
+      const f = p.frameLocator('iframe'), frame = () => p.frames().find((one) => one.url().includes('/play/robot-school/'))!;
+      const ask = (m: object) => p.evaluate((message) => document.querySelector('iframe')!.contentWindow!.postMessage({ v: 1, ...message }, location.origin), m);
+      const heard = (name: string, value?: unknown) => p.waitForFunction(({ name, value }) => { const said = (window as unknown as { told: Record<string, unknown[]> }).told[name]; return value === undefined ? said?.length : said?.at(-1) === value; }, { name, value }, { timeout: 60_000 });
+      const now = () => frame().evaluate(() => { const { method, steps, lesson, move, drawn } = (globalThis as unknown as { robotSchool: Record<string, number | string> }).robotSchool; return { method, steps, lesson, move, drawn }; });
+      await heard('method', 'flow'); await heard('plan_ms');
+      assert.equal(await f.locator('.dress').isVisible(), false, 'the site has its own switch for day and night');
+      await ask({ type: 'control', name: 'lesson', value: 'A' }); await ask({ type: 'control', name: 'steps', value: 2 }); await p.waitForTimeout(300);
+      const { lesson, steps } = await now(); assert.deepEqual({ lesson, steps }, { lesson: 'A', steps: 2 });
+      await ask({ type: 'control', name: 'method', value: 'planner' }); await heard('method', 'planner'); await heard('outcome', 'success');
+      await ask({ type: 'pause' }); await p.waitForTimeout(300); const before = await now(); await p.waitForTimeout(1500); assert.deepEqual(await now(), before, 'it rests while the site asks for it');
+      await ask({ type: 'resume' }); await p.waitForTimeout(1500); assert.ok(Number((await now()).drawn) > Number(before.drawn));
+      await p.locator('[data-power]').click();
+      assert.equal(await p.locator('iframe').count(), 0);
+    }),
     check('Graded forecast opens on a graded evening, tells the site who was closest, does what the site asks, rests, and closes', {}, async (p) => {
       await p.goto('/p/graded-forecast');
       await p.evaluate(() => { const told: Record<string, unknown[]> = {}; Object.assign(window, { told }); document.addEventListener('project', (e) => { const m = (e as CustomEvent).detail; (told[m.name ?? m.type] ??= []).push(m.value); }); });

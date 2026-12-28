@@ -7,6 +7,8 @@ dist
 public/media
 public/fonts
 public/play
+__pycache__/
+packages/robot-school/.board/
 # Only the words that are on belong in a public repository.
 words/*.yaml
 !words/plaiground.yaml

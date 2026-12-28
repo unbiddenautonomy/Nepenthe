@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import worker, { readNote } from '../worker/index.ts';
 import { FILES, type Store } from '../worker/forecast.ts';
-import { checkAccount } from '../scripts/account.ts';
+import { checkAccount, whatIsWrong } from '../scripts/account.ts';
 
 test('a note keeps what was typed, and an incomplete one says what is missing', () => {
   const n = readNote({ name: ' Asha ', email: 'asha@example.com', subject: 'Something like Mausam', message: 'A till for two shops.', like: 'Mausam' });
@@ -44,4 +44,14 @@ test('the forecast hands out its own files and nothing else', async () => {
   assert.equal((await ask('today.json', 'GET', null as never)).status, 404);
   assert.equal((await ask('today.json', 'POST')).status, 405);
   assert.equal(FILES.size, 9 + 5 + 8 + 2 * 30);
+});
+test('a refused key says what is wrong with it, and never repeats it', async () => {
+  const id = 'a'.repeat(32), token = 'secret-token-value', open = (...paths: string[]) => (async (url: string) => Response.json({ success: paths.some((p) => url.endsWith(p)) })) as unknown as typeof fetch;
+  const says = async (i: string, t: string, get = open()) => { const s = (await whatIsWrong(i, t, get)).join(' '); assert.ok(!s.includes(t) && !s.includes(i)); return s; };
+  assert.match(await says(token, id), /swapped/);
+  assert.match(await says('me@example.com', token), /not an account ID/);
+  assert.match(await says(id, 'b'.repeat(37)), /Global API Key/);
+  assert.match(await says(id, token), /does not know this token/);
+  assert.match(await says(id, token, open('/user/tokens/verify')), /opens nothing in this account/);
+  assert.match(await says(id, token, open('/user/tokens/verify', `/accounts/${id}`, '/workers/scripts', '/d1/database')), /missing: Workers KV Storage \(edit\)\./);
 });

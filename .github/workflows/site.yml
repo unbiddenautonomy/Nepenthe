@@ -45,5 +45,7 @@ jobs:
           DESK_KEY: ${{ secrets.DESK_KEY }}
       - name: Visit the site that is online
         if: steps.account.outputs.deploy == 'true'
-        run: node scripts/check-live.ts
+        run: |
+          node scripts/check-live.ts
+          node scripts/visit-live.ts
         env: { DESK_KEY: "${{ secrets.DESK_KEY }}" }

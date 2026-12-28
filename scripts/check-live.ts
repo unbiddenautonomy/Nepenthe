@@ -1,4 +1,6 @@
-/** Visits the site at its real address after a deploy: every listed page, every app that runs, the note form and the desk. */
+/** Visits the site at its real address after a deploy: every file that was built, every listed page, every app that runs, the note form and the desk. */
+import { readdirSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { listed } from '../src/lib/listing.ts';
 import { loadAll } from '../src/lib/load.ts';
 
@@ -35,5 +37,9 @@ if (await visit('/', {}, 200, 30)) {
     process.env.DESK_KEY ? visit('/desk', { headers: { authorization: `Basic ${btoa(`desk:${process.env.DESK_KEY}`)}` } }, 200, 6) : visit('/desk', {}, 404),
   ]);
 }
+// Everything a page or an app may ask for later has to be there too: models, recordings, boards, fonts.
+const files = readdirSync('dist', { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && !/^[._]/.test(f.name)).map((f) => relative('dist', join(f.parentPath, f.name)));
+const queue = files.map((f) => `/${f.split('/').map(encodeURIComponent).join('/')}`.replace(/(?:(?<=\/)index)?\.html$/, ''));
+await Promise.all(Array.from({ length: 8 }, async () => { for (let path = queue.pop(); path; path = queue.pop()) await visit(path, { method: 'HEAD' }, 200, 3); }));
 if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
-console.log(`${address} is online. ${listed(data).length} pages and ${projects.filter((p) => p.status === 'live').length} apps answer.`);
+console.log(`${address} is online. ${listed(data).length} pages, ${projects.filter((p) => p.status === 'live').length} apps and all ${files.length} files answer.`);

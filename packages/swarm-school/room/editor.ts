@@ -137,7 +137,7 @@ export class Editor {
     points.forEach(([x, y], i) => this.#ink.append(make('circle', { class: `point${p?.on === 'point' && p.point === i ? ' picked' : ''}${this.#shaky === i ? ' shaky' : ''}`, cx: x, cy: up(y), r: 0.36 })));
     if (document.activeElement === grid && grid.matches(':focus-visible')) this.#ink.append(make('rect', { class: 'cursor', x: this.#cursor.x - 0.5, y: up(this.#cursor.y) - 0.5, width: 1, height: 1 }));
     undo.disabled = !this.#before.length; remove.disabled = !p; clear.disabled = !points.length; teach.disabled = problems.length > 0;
-    const text = problems.length ? PROBLEMS[problems[0]!] : `${many(points.length, 'point')} and ${many(springs.length, 'spring')}, ${springs.filter((s) => s[2]).length} of them muscles. Ready to learn.${isSlender(this.#draft) ? ` It is tall for the little that it stands on. Of the recorded bodies built like that, ${Math.round(100 * SLENDER.good)} in 100 learned to walk well, and of the others ${Math.round(100 * SLENDER.others)}.` : ''}`;
+    const text = problems.length ? PROBLEMS[problems[0]!] : `${many(points.length, 'point')} and ${many(springs.length, 'spring')}, ${springs.filter((s) => s[2]).length} of them muscles. Ready to learn.${isSlender(this.#draft) ? ` It is tall for the little that it stands on. Of ${SLENDER.of.toLocaleString('en-GB')} recorded bodies, ${Math.round(100 * SLENDER.good)} in 100 of those built like that learned to walk well, and ${Math.round(100 * SLENDER.others)} in 100 of the others.` : ''}`;
     if (needs.textContent !== text) needs.textContent = text;
     this.#answer(problems.length === 0);
   }

@@ -26,7 +26,7 @@ import { compiled } from '../../packages/swarm-school/scripts/lanes.ts';
 import { raise } from '../../packages/swarm-school/twin/raise.ts';
 import { BREED, Breeding, KINDS, lessonFor, seedOf } from '../../packages/swarm-school/zoo/breed.ts';
 import { house, likeAnAnimal } from '../../packages/swarm-school/zoo/house.ts';
-import type { StoredLesson } from '../../packages/swarm-school/zoo/lesson.ts';
+import { HURDLED, type StoredLesson } from '../../packages/swarm-school/zoo/lesson.ts';
 import { contrast, MIN_TEXT } from '../../src/lib/paint.ts';
 import { words } from '../contrast.ts';
 import { withBrowser, type Serve } from './browser.ts';
@@ -455,7 +455,7 @@ async function course(kind: 'gpu' | 'cpu'): Promise<void> {
     say(!before && put.lesson && put.floors && put.floor === 'flat' && await page.isVisible('#course') && put.now.includes('hurdles and bars') && put.says.includes('learns to climb and duck'), `the switch shows its course, lays it on the flat and starts nothing: "${put.now}"`);
     if (kind === 'cpu') {
       await page.click('#watch'); await page.waitForFunction(() => room.lesson?.recorded && room.lesson.playing, undefined, { timeout: PATIENCE });
-      for (const g of [60, 61, 260]) { await page.fill('#time', String(g)); await page.waitForFunction((n) => room.lesson!.showing!.generation === n && room.lesson!.proven?.generation === n, g, { timeout: PATIENCE }); say(await page.evaluate(() => room.lesson!.proven!.same) && (await things()).length > 0 === g > 60, `generation ${g} of its recorded lesson scored what the record says, to the bit, with ${(await things()).join(', ') || 'nothing'} in its way`); }
+      for (const g of [60, 61, HURDLED.generations]) { await page.fill('#time', String(g)); await page.waitForFunction((n) => room.lesson!.showing!.generation === n && room.lesson!.proven?.generation === n, g, { timeout: PATIENCE }); say(await page.evaluate(() => room.lesson!.proven!.same) && (await things()).length > 0 === g > 60, `generation ${g} of its recorded lesson scored what the record says, to the bit, with ${(await things()).join(', ') || 'nothing'} in its way`); }
       const read = await page.evaluate(() => ({ marks: [...document.querySelectorAll<HTMLElement>('#heights i')].map((i) => [i.textContent, i.offsetTop] as const), stands: document.querySelector('#stands')!.textContent!, counters: document.querySelector('#counters')!.textContent! })), [climbs, ducks] = read.marks;
       say(/^climbs \d+%$/.test(climbs![0]!) && /^ducks to \d+%$/.test(ducks![0]!) && climbs![1] > ducks![1] && /\d+% of its height.*\d+% of its height/.test(read.stands), `two marks on the field say "${climbs![0]}" and "${ducks![0]}", and the course reads "${read.stands}"`);
       const walked = await page.evaluate(() => { const from = room.walker.lengths, rose = room.walker.rose; room.walker.step(50_000); return { far: room.walker.lengths - from, rose: room.walker.rose - rose, ahead: room.walker.things.length }; });

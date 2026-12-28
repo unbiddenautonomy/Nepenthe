@@ -381,7 +381,7 @@ async function world(kind: 'gpu' | 'cpu'): Promise<void> {
     for (const [what, name] of [['#bar-energy', 'Energy 3'], ['#bar-weight', 'Weight 1.5×'], ['#bar-fragility', 'Falls count'], ['#bar-air', 'Thinner air'], ['#bar-joints', 'Joints rub']] as const) {
       await page.focus(what); const before = await page.evaluate(() => room.lesson!.curve.length); await page.keyboard.press('ArrowRight');
       const from = await page.evaluate(() => room.lesson!.worlds.at(-1)!.from); await learned(from + 1);
-      went &&= from > before && await page.waitForFunction((n) => document.querySelector('#curve')!.textContent!.includes(n), name, { timeout: 10_000 }).then(() => true, () => false); marks.push(`${name} from ${from}`);
+      went &&= from > before && await page.waitForFunction((n) => document.querySelector('#exam')!.textContent!.includes(n), name, { timeout: 10_000 }).then(() => true, () => false); marks.push(`${name} from ${from}`);
     }
     const lives = await page.evaluate(() => room.lesson!.worlds.at(-1)!.limits); say(went && lives.energy === 3 && lives.weight === 7 && lives.fragility === 1 && lives.air > 0.99 && lives.joints > 0, `each bar is moved while the swarm learns, the graphs mark it, and learning goes on: ${marks.join(', ')}`);
     const muscle = page.locator('#muscles g').nth(3), wide = (await muscle.locator('.reach').boundingBox())!; await muscle.focus(); await page.keyboard.press('Enter'); const weak = await page.textContent('#muscles-say'); await page.keyboard.press('Enter');

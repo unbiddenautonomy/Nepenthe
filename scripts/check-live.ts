@@ -29,7 +29,9 @@ if (await visit('/', {}, 200, 30)) {
     // The hidden field is filled in, so this note is answered and not stored.
     visit('/api/contact', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'x', email: 'x', message: 'x', website: 'x' }) }),
     visit('/api/contact', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }, 400),
-    // With the password the desk reads the stored notes, which shows that the database is there.
+    // Asks the database a question that keeps nothing, and answers for a day long closed.
+    visit('/api/forecast/crowd?day=2026-01-01', {}, 200, 6),
+    // With the password the desk reads the stored notes.
     process.env.DESK_KEY ? visit('/desk', { headers: { authorization: `Basic ${btoa(`desk:${process.env.DESK_KEY}`)}` } }, 200, 6) : visit('/desk', {}, 404),
   ]);
 }

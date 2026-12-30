@@ -3,6 +3,7 @@
  *
  *   npm run visit -w @nepenthe/robot-school                      # every visit, in Chromium
  *   npm run visit -w @nepenthe/robot-school -- --visits record
+ *   ROOM_AT=https://example.com npm run visit -w @nepenthe/robot-school -- --visits room,board   # the room that is online
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

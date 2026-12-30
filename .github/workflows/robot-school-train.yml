@@ -1,8 +1,9 @@
 name: Robot school training
 # Trains side by side on GitHub's own machines, which are free for a public repository. It runs when the list of jobs
-# changes, on any branch, and never deploys anything. What it makes is kept as files on the run for two weeks.
+# changes, on any branch but main, and never deploys anything. What it makes is kept as files on the run for two weeks.
 on:
   push:
+    branches-ignore: [main]
     paths: ["packages/robot-school/train/jobs.json"]
   workflow_dispatch:
 permissions: { contents: read }

@@ -1,4 +1,4 @@
-/** Serves the built page on this machine and opens a browser on it. BROWSER picks chromium, firefox or webkit. */
+/** Serves the built page on this machine and opens a browser on it, or on the page at `address`. BROWSER picks chromium, firefox or webkit. */
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -10,8 +10,8 @@ import { chromium, firefox, webkit, type BrowserContextOptions, type Page } from
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary' };
 export const NAME = (process.env.BROWSER ?? 'chromium') as 'chromium' | 'firefox' | 'webkit';
 
-export async function openSite(built = fileURLToPath(new URL('../../../public/play/board-games', import.meta.url))) {
-  if (!existsSync(join(built, 'index.html'))) throw new Error('Build the page first: npm run build -w packages/board-games');
+export async function openSite(built = fileURLToPath(new URL('../../../public/play/board-games', import.meta.url)), address = '') {
+  if (!address && !existsSync(join(built, 'index.html'))) throw new Error('Build the page first: npm run build -w packages/board-games');
   const server = createServer(async (q, r) => {
     const path = new URL(q.url!, 'http://x').pathname.replace(/^\/play\/board-games\//, '') || 'index.html';
     try {
@@ -20,7 +20,7 @@ export async function openSite(built = fileURLToPath(new URL('../../../public/pl
     } catch { r.writeHead(404).end(); }
   });
   await new Promise<void>((ok) => server.listen(0, ok));
-  const root = `http://localhost:${(server.address() as { port: number }).port}/play/board-games/`;
+  const root = `${address || `http://localhost:${(server.address() as { port: number }).port}`}/play/board-games/`;
   const own = [process.env.CHROME, '/opt/pw-browsers/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && existsSync(p));
   const browser = NAME === 'chromium' ? await chromium.launch({ ...(own ? { executablePath: own } : {}), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }) 
     // Firefox draws 3D in software only when told to, and only with a screen, which `xvfb-run` supplies in CI.

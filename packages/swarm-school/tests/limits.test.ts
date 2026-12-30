@@ -38,7 +38,7 @@ test('limits that never bite change nothing, to the bit', () => {
 });
 
 test('energy that is spent faster than it comes back makes a creature weak, ends nothing, and comes back when it rests', () => {
-  const frame = frameOf(dog), marks = marksAt(frame), left: number[] = [], energy = 0.1, { store, back } = endsOf(frame, { ...HOME, energy }), whole = walk(frame, champion, under({ energy: 1e6, fragility: 0 }));
+  const frame = frameOf(dog), marks = marksAt(frame), left: number[] = [], energy = 0.06, { store, back } = endsOf(frame, { ...HOME, energy }), whole = walk(frame, champion, under({ energy: 1e6, fragility: 0 }));
   const tired = walk(frame, champion, under({ energy, fragility: 0 }), { after: (_, state) => left.push(1 - state[marks + MARK.gone]! / store) });
   assert.ok(!tired.over && tired.score > 0 && tired.score < 0.8 * whole.score, `${tired.score} and ${whole.score}`); assert.ok(left[0]! > 0.9 && Math.min(...left) < STORE.weak);
   // Whatever it spent came out of its store, or came back since.

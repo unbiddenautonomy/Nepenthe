@@ -10,15 +10,15 @@ import { HOME, STRENGTH, worldAt, type Laid, type Limits } from '../core/world.t
 
 export const LESSON = {
   /** The swarm that was trained, and the first creatures of it that are played back. */
-  n: 512, shown: 64, generations: 150,
+  n: 512, shown: 64, generations: 220,
   /** The generations that can be played back: close together while the swarm finds its feet, then further apart. */
-  shows: [1, 2, 3, 5, 7, 10, 14, 20, 28, 40, 55, 75, 95, 120, 150],
+  shows: [1, 2, 3, 5, 7, 10, 14, 20, 28, 40, 55, 75, 100, 130, 170, 220],
 } as const;
 /** What a lesson was recorded in: the world that every creature is met in, the same for one that goes lame on the way, or a course of hurdles and bars. */
 export type Kind = 'home' | 'lame' | 'course';
 export const KINDS: readonly Kind[] = ['home', 'lame', 'course'];
 /** The one creature that goes lame, in a longer lesson: from this generation on one hind foot pushes no more. */
-export const LAME = { id: 'hound', from: LESSON.generations + 1, generations: 250, shows: [...LESSON.shows, 151, 152, 153, 155, 158, 163, 170, 185, 215, 250] } as const;
+export const LAME = { id: 'hound', from: LESSON.generations + 1, generations: LESSON.generations + 100, shows: [...LESSON.shows, ...[1, 2, 3, 5, 8, 13, 20, 35, 65, 100].map((g) => LESSON.generations + g)] } as const;
 /** The one with a recorded lesson on a course: it walks first, and then things stand in its way. */
 export const HURDLED = { id: 'hound', generations: HURDLES.lesson.generations, shows: [1, 3, 6, 12, 25, 45, 60, 61, 64, 70, 80, 95, 115, 140, 170, 210, 260, 340] } as const;
 /** The creatures with a lesson that not every creature has. */

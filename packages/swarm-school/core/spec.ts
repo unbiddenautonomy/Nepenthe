@@ -92,14 +92,19 @@ export const SPEC = {
     starts: 64, steps: 10000, upright: 0.9, pace: 0.6,
   },
 
-  /** How far a start is from rest, in a lesson and in the exam: the spread of the whole body's speed, and of each point's own. */
-  start: { push: 0.3, stir: 0.2 },
+  /**
+   * How far a start is from rest: the spread of the whole body's speed and of each point's own, both as shares of the
+   * pace of an unhurried walk, so that a small creature is not shoved harder than a large one. Then how far its muscles
+   * may be pulled. The exam shoves a body that hangs together. A lesson is harder than that: every joint gets a kick of
+   * its own, and every muscle is anywhere.
+   */
+  start: { lesson: { push: 0.45, stir: 0.3, pull: 1 }, exam: { push: 0.3, stir: 0.1, pull: 0 } },
 
   learner: {
     /** How many different starts the pairs of a swarm get in each generation. Each start is marked on its own, so that a hard one counts as much as an easy one. */
-    starts: 4,
+    starts: 16,
     /** So many of them are a creature that stands still, as every walk in the room begins. The others are on the move already. */
-    standing: 1,
+    standing: 2,
     /**
      * Every sense is brought to a middle of 0 and a spread of 1, as the champion of each generation feels it. This is how
      * much the newest walk counts for against all the walks before it, once there are enough of them, and the least

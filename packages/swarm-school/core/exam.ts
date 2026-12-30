@@ -17,7 +17,7 @@ export const { exam: EXAM } = SPEC;
 const STARTS = 0x5ca1e;
 
 /** Puts a creature at one of the starts of the exam. */
-export const begin = (frame: Frame, state: Float32Array, creature: number, start = creature, weight?: number): void => setOut(frame, state, creature, pairKey(STARTS, 0, start), weight);
+export const begin = (frame: Frame, state: Float32Array, creature: number, start = creature, weight?: number): void => setOut(frame, state, creature, pairKey(STARTS, 0, start), weight, 'exam');
 /** The world that the exam is held in: the creature's own, and nobody shoves. */
 export const examWorld = (world: World): World => ({ ...world, limits: { ...world.limits, shoves: false } });
 

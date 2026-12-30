@@ -113,7 +113,7 @@ async function bench() {
   row('more', ['Whole generations a second', generations.map((g) => `${count(g.creatures)}: ${g.aSecond.toFixed(1)}`).join(', ') || 'too slow to try']);
   row('more', ['The swarm it would open with', count(opening)]);
 
-  const dog = candidates.find((b) => b.id === 'dog')!, learners = opening >= 1024 ? 1024 : 256, slice = sliceFor(rate, learners);
+  const dog = candidates[0]!, learners = opening >= 1024 ? 1024 : 256, slice = sliceFor(rate, learners);
   let learned = { creatures: learners, generations: 0, seconds: 0, reached: null as number | null };
   if (slice !== null) {
     const from = performance.now();

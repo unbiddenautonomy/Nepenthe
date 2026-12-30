@@ -58,8 +58,8 @@ test('the beat is as fast as its dial says, and a swarm differs and steps by as 
 test('a walk that costs a lot is still worth more than standing still', () => {
   // Six that walk at different costs and two that only shift their feet.
   const n = 8, tallies = new Float32Array(n * TALLY.size), costs = Float32Array.of(12, 9, 14, 10, 8, 11, 0.9, 0.8), full = SPEC.world.episode / SPEC.world.tick; for (let i = 0; i < n; i++) tallies[i * TALLY.size + TALLY.paid] = full * (i < 6 ? 0.6 : 0.02);
-  const paces = Float32Array.from(costs, (_, i) => (i < 6 ? 0.6 : 0.02)), price = priceOf(costs, paces), worth = worthOf(tallies, costs, price); near(price * 9.5, SPEC.pay.most, 1e-3); const still = Math.max(...worth.subarray(6)); assert.ok(Math.min(...worth.subarray(0, 6)) > still && worth.subarray(0, 6).filter((w) => w > 2 * still).length >= 4, [...worth].join(' '));
+  const paces = Float32Array.from(costs, (_, i) => (i < 6 ? SPEC.exam.pace : 0.02)), price = priceOf(costs, paces), worth = worthOf(tallies, costs, price); near(price * 9.5, SPEC.pay.most, 1e-3); const still = Math.max(...worth.subarray(6)); assert.ok(Math.min(...worth.subarray(0, 6)) > still && worth.subarray(0, 6).filter((w) => w > 2 * still).length >= 4, [...worth].join(' '));
   const cheap = Float32Array.of(0.5, 0.6, 0.7, 0.8), all = (pace: number) => new Float32Array(4).fill(pace); assert.equal(priceOf(cheap, all(0.6)), 1);
-  // A swarm of which the middle one does not walk pays less, and one that lies still pays nothing.
-  near(priceOf(cheap, all(SPEC.walk / 2)), 0.5); assert.equal(priceOf(cheap, all(0)), 0); assert.equal(priceOf(cheap, all(-0.1)), 0);
+  // A swarm of which the middle one is slower than the exam asks pays less, and one that lies still pays nothing.
+  near(priceOf(cheap, all(SPEC.exam.pace / 2)), 0.5); assert.equal(priceOf(cheap, all(0)), 0); assert.equal(priceOf(cheap, all(-0.1)), 0);
 });

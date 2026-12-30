@@ -13,7 +13,7 @@ import type { Job, RunRecord } from './record.ts';
 
 declare const checks: Checks;
 const SEEDS = 10, N = 256, LIMIT = 60, seconds = (from: number) => `${((performance.now() - from) / 1000).toFixed(0)} seconds`;
-const kite = candidates.find((b) => b.id === 'kite')!, dog = candidates.find((b) => b.id === 'dog')!, html = pageOf(await bundle(new URL('./parity-page.ts', import.meta.url)));
+const kite = candidates.find((b) => b.id === 'kite')!, dog = house[0]!, html = pageOf(await bundle(new URL('./parity-page.ts', import.meta.url)));
 let good = true;
 const say = (ok: boolean, text: string) => { good &&= ok; console.log(`${ok ? 'pass' : 'FAIL'}  ${text}`); };
 

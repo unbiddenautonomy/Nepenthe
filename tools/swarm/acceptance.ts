@@ -32,7 +32,8 @@ import { contrast, MIN_TEXT } from '../../src/lib/paint.ts';
 import { words } from '../contrast.ts';
 import { withBrowser, type Serve } from './browser.ts';
 
-/** A generation that the recorded lesson shows, a little after one leg went lame. */
+/** A generation that the recorded lesson shows, long after it learned to walk, and one a little after a leg went lame. */
+const LATE = LESSON.shows[10]!;
 const LAME_AT = LAME.shows.find((g) => g > LAME.from + 10)!;
 declare const room: Room;
 /** Counted before the page's own code runs: work given to the GPU, threads started, and messages to them. */
@@ -273,16 +274,16 @@ async function recorded(): Promise<void> {
     await page.tap('#play'); await page.waitForFunction(() => room.lesson?.showing?.generation === 2, undefined, { timeout: PATIENCE });
     const proven = await page.evaluate(() => room.lesson!.proven?.same);
     say(proven === true, `the first generation walked as it was recorded, to the bit. It reads "${await page.textContent('#counters')}" and "${await page.textContent('#showing')}"`);
-    await page.fill('#time', '60'); await page.waitForFunction(() => room.lesson!.showing!.generation === 60 && room.lesson!.showing!.at > 500, undefined, { timeout: PATIENCE });
+    await page.fill('#time', String(LATE)); await page.waitForFunction((g) => room.lesson!.showing!.generation === g && room.lesson!.showing!.at > 500, LATE, { timeout: PATIENCE });
     if (shots) await page.screenshot({ path: join(shots, 'recorded.png'), fullPage: true });
     // The panel shows the champion of the generation on screen, and the numbers are the ones that Node gets from the same recording.
-    await page.waitForFunction(() => room.gait.at?.generation === 60, undefined, { timeout: 5000 });
-    const told = await page.evaluate(() => { const { falls, ...rest } = room.gait.at!.gait; return JSON.stringify([rest, falls.map((f) => f.join(''))]); }), stored = JSON.parse(readFileSync(new URL('../../packages/swarm-school/zoo/lessons/hound.json', import.meta.url), 'utf8')) as StoredLesson, { falls, ...rest } = gaitOf(frameOf(house[0]!), worldOf(groundOf({ kind: 'flat' }), HOME), 'network', floatsFromText(stored.middles[LESSON.shows.indexOf(60 as never)]!));
+    await page.waitForFunction((g) => room.gait.at?.generation === g, LATE, { timeout: 5000 });
+    const told = await page.evaluate(() => { const { falls, ...rest } = room.gait.at!.gait; return JSON.stringify([rest, falls.map((f) => f.join(''))]); }), stored = JSON.parse(readFileSync(new URL('../../packages/swarm-school/zoo/lessons/hound.json', import.meta.url), 'utf8')) as StoredLesson, { falls, ...rest } = gaitOf(frameOf(house[0]!), worldOf(groundOf({ kind: 'flat' }), HOME), 'network', floatsFromText(stored.middles[LESSON.shows.indexOf(LATE)]!));
     const graphs = () => page.locator('#graphs figure').evaluateAll((all) => all.filter((g) => g.checkVisibility() && g.querySelector('path')!.getAttribute('d')!.length > 50).map((g) => (g as HTMLElement).dataset['graph']!)), first = await graphs(); await page.check('#which label:nth-of-type(2) input'); await page.waitForFunction(() => document.querySelector('#curve path')?.getAttribute('d'), undefined, { timeout: 5000 });
-    say(told === JSON.stringify([rest, falls.map((f) => f.join(''))]) && first.join() === 'exam' && (await graphs()).join() === 'distance', `the gait of generation 60 is what Node measures, to the bit: "${await page.textContent('#gait-says')}" A phone shows one graph at a time`);
+    say(told === JSON.stringify([rest, falls.map((f) => f.join(''))]) && first.join() === 'exam' && (await graphs()).join() === 'distance', `the gait of generation ${LATE} is what Node measures, to the bit: "${await page.textContent('#gait-says')}" A phone shows one graph at a time`);
     // The last generation's test starts again and again, and its champion walks on.
     const come = await page.evaluate(() => { const { showing } = room.lesson!; return { showing: showing!.at, from: room.walker.lengths }; }); await page.waitForFunction((at) => room.lesson!.showing!.at < at, come.showing, { timeout: PATIENCE }); await page.waitForFunction((from) => room.walker.lengths > from + 5, come.from, { timeout: PATIENCE });
-    await page.tap('#restart'); const opened = await page.evaluate(() => room.lesson!.showing!.generation); await page.tap('#play'); await page.fill('#time', '60');
+    await page.tap('#restart'); const opened = await page.evaluate(() => room.lesson!.showing!.generation); await page.tap('#play'); await page.fill('#time', String(LATE));
     // A graph that is picked now is drawn too, though the lesson stands still.
     await page.check('#which label:nth-of-type(3) input'); say((await graphs()).join() === 'costs', 'another graph can be picked while the lesson stands still');
     // Another creature waits at rest, because this lesson stood still. Then the race, which a recorded creature runs against the next one.

@@ -17,7 +17,7 @@ export const list = (words: readonly string[]): string => (words.length < 2 ? (w
 export const heavier = (weight: number): string => { const times = weight / SPEC.world.gravity; return times < 4 ? times.toFixed(1).replace('.0', '') : times.toFixed(0); };
 /** The stops of the air, by what it leaves of a speed. */
 const AIRS: Readonly<Record<number, string>> = { [STOPS.air[0]]: 'None', [STOPS.air[1]]: 'Thin', [STOPS.air[2]]: 'Light', [STOPS.air[3]]: 'Thick', [STOPS.air[4]]: 'Like water' };
-const airWords = (air: number): string => (air === HOME.air ? 'No air' : `Air ${AIRS[air]!.toLowerCase()}`);
+const airWords = (air: number): string => (air === HOME.air ? 'No air' : air === STOPS.air[4] ? 'Air like water' : `${AIRS[air]!} air`);
 /** The bars, in the order that they stand in. */
 export const BAR_NAMES = { energy: 'Energy', weight: 'Size', fragility: 'Fragility', air: 'Air', joints: 'Joints', grip: 'Grip' } as const;
 /** Each stop of a bar: the word at its end, and what it does, in a sentence. */

@@ -82,9 +82,9 @@ test('a creature is shoved through twenty walks, and one that never learned to s
 
 test('a change has a name of its own on the graphs', () => {
   const was = worldOf(ground), names = (now: Parameters<typeof changes>[1]) => changes(was, now).join(', ');
-  assert.equal(names(worldOf(groundOf({ kind: 'ice' }), { ...HOME, energy: STOPS.energy[3], weight: 48, air: STOPS.air[2], grip: 0.3 })), 'Ice, Energy 0.4, Weight 4×, Air light, Grip 30%'); assert.equal(names(worldOf(ground, HOME, Float32Array.of(1, STRENGTH.weak, 0, 0))), '2 slack, 1 weak'); assert.equal(names(worldOf(ground)), '');
+  assert.equal(names(worldOf(groundOf({ kind: 'ice' }), { ...HOME, energy: STOPS.energy[3], weight: 48, air: STOPS.air[2], grip: 0.3 })), 'Ice, Energy 0.4, Weight 4×, Light air, Grip 30%'); assert.equal(names(worldOf(ground, HOME, Float32Array.of(1, STRENGTH.weak, 0, 0))), '2 slack, 1 weak'); assert.equal(names(worldOf(ground)), '');
   assert.equal(inShort(worldOf(ground), 'walk'), 'As every creature is met');
-  assert.equal(inShort(worldOf(ground, { ...HOME, energy: STOPS.energy[3], weight: 24, fragility: 0, air: STOPS.air[1], joints: 0 }), 'walk'), 'Changed: energy 0.4 a second, 2× as heavy, unbreakable, air thin, joints that do not rub');
+  assert.equal(inShort(worldOf(ground, { ...HOME, energy: STOPS.energy[3], weight: 24, fragility: 0, air: STOPS.air[1], joints: 0 }), 'walk'), 'Changed: energy 0.4 a second, 2× as heavy, unbreakable, thin air, joints that do not rub');
 });
 test('a run that a fall ended says so', () => {
   const endOf = (limits: object) => gaitOf(frameOf(dog), worldOf(ground, { ...HOME, weight: 48, ...limits }), 'network', champion).ended;

@@ -1,7 +1,7 @@
 /** The room: the table, the plans that are weighed, and everything a visitor can change. */
 import { COMMITS, episodeOf, OPENING, type Actor, type Outcome, type Plan } from '../core/episode.ts';
 import type { Floor } from '../core/floor.ts';
-import { MOST_CHANGES, readLink, writeLink, type Episode } from '../core/link.ts';
+import { deeds, MOST_CHANGES, readLink, writeLink, type Episode } from '../core/link.ts';
 import type { ToProject } from '../../../src/lib/messages.ts';
 import { has, LESSONS, METHODS, SPEC, STEPS, type Lesson, type Method } from '../core/spec.ts';
 import { distances, spoonDone, takeAway, thaliDone } from '../core/task.ts';
@@ -9,7 +9,7 @@ import { AT, present, type World } from '../core/world.ts';
 import { button, el } from './dom.ts';
 import { dress } from './dress.ts';
 import { drawFan } from './fan.ts';
-import { inTheWay, lift, putDown, under, withHeld, write, type Held } from './hand.ts';
+import { full, inTheWay, lift, putDown, under, withHeld, write, type Held } from './hand.ts';
 import { LOOK } from './look.ts';
 import { BODY_NAMES, LESSON_NAMES, NAMES } from './names.ts';
 import { openPanels } from './panels/index.ts';
@@ -73,8 +73,8 @@ export function roomMode(root: HTMLElement, setting: Setting, floor: Floor | nul
   tumbler.hidden = !!floor;
   const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as const;
   const handles = (['thali', 'spoon', 'tumbler'] as const).map((body) => {
-    const b = button(`Move the ${BODY_NAMES[body]}`, () => { if (held?.body === body) drop(); else if (player && canTouch()) { player.finish(); held = lift(player.run.world, body); say(`You are holding the ${BODY_NAMES[body]}. Move it with the arrow keys, and press Enter to put it down.`); wake(); } });
-    b.addEventListener('keydown', (e) => { const way = arrows[e.key as keyof typeof arrows]; if (!way) return; e.preventDefault(); if (held?.body !== body) b.click(); if (held) { held.x += way[0] * LOOK.nudge; held.y += way[1] * LOOK.nudge; draw(); } });
+    const b = button(`Move the ${BODY_NAMES[body]}`, () => { if (held?.body === body) drop(); else if (player && canTouch()) { held = lift(player.shown, body); say(`You are holding the ${BODY_NAMES[body]}. Move it with the arrow keys, and press Enter to put it down.`); wake(); } });
+    b.addEventListener('keydown', (e) => { const way = arrows[e.key as keyof typeof arrows]; if (!way) return; e.preventDefault(); if (held?.body !== body || held.go) b.click(); if (held) { held.x += way[0] * LOOK.nudge; held.y += way[1] * LOOK.nudge; draw(); } });
     b.addEventListener('blur', () => { if (held?.body === body) drop(); });
     return { body, b };
   });
@@ -139,10 +139,10 @@ export function roomMode(root: HTMLElement, setting: Setting, floor: Floor | nul
 
   // An episode.
   const told = {
-    now: () => performance.now(),
+    now: () => performance.now(), hand: () => hand(),
     onPlan(_plan: Plan, why: Why, ms: number, looks: boolean) { thought = { ms: looks ? ms : thought.ms, why }; if (!floor && ms) signals.plan(thought.ms, performance.now()); if (pace === 'step' && looks) { scrub.value = '1'; refresh(); } if (player) { describe(player.run.world); trace(); } },
     onEnd(outcome: Outcome) {
-      last = outcome; ended++; rested = 0; signals.outcome(outcome);
+      last = outcome; ended++; rested = 0; held = null; signals.outcome(outcome);
       say(outcome.success ? `${NAMES[player!.run.method]}: everything in place at move ${outcome.moves}.` : outcome.tipped ? `${NAMES[player!.run.method]}: it tipped the tumbler at move ${outcome.moves}.` : `${NAMES[player!.run.method]}: out of time after ${outcome.moves} moves.`);
       describe(player!.run.world); refresh(); trace(); settled(episode.changes.length || episode.switches.length ? null : outcome);
     },
@@ -169,14 +169,24 @@ export function roomMode(root: HTMLElement, setting: Setting, floor: Floor | nul
   function next(): void { layout = layout >= FIRST && layout < FIRST + many - 1 ? layout + 1 : FIRST; void begin(); }
 
   // What a hand does.
+  const FULL = `This episode holds ${MOST_CHANGES} changes, which is all that a link can carry. Start another to go on.`;
   const canTouch = () => !floor && !!player && player.phase !== 'over' && !player.run.over;
   /** Writes something down as done at this move, and has the policy think again. */
   function did(change: Parameters<typeof write>[1], saying: string): void {
     const now = player!.run.move;
-    if (write(episode, change, now)) { player!.again(true); say(saying); } else say(change ? `This episode holds ${MOST_CHANGES} changes, which is all that a link can carry. Start another to go on.` : 'There is no room for that there.');
+    if (write(episode, change, now)) { player!.again(true); say(saying); } else say(change ? FULL : 'There is no room for that there.');
     refresh(); wake();
   }
-  function drop(): void { const what = held; held = null; if (what && player && canTouch()) did(putDown(player.run.world, player.run.move, what), `You moved the ${BODY_NAMES[what.body]} at move ${player.run.move}. ${NAMES[player.run.method]} plans again.`); }
+  const put = (what: Held) => `You moved the ${BODY_NAMES[what.body]}. ${NAMES[player!.run.method]} plans again.`;
+  /** The hand lets go. The thing is put down now when the table rests on a plan, or at the end of the move that is under way. */
+  function drop(): void { if (!held) return; if (player?.phase === 'moving') { held.go = true; return; } const what = held; held = null; if (player && canTouch()) did(putDown(player.run.world, player.run.move, what), put(what)); }
+  /** Before every move, whatever a hand holds is put where the hand is by now, so the table goes on and the policy sees it move. */
+  function hand(): void {
+    if (!held || !player) return;
+    const what = held, { world, move } = player.run, change = putDown(world, move, what);
+    if (change && !write(episode, change, move)) { held = null; say(FULL); } else if (what.go) { held = null; say(put(what)); }
+    if (!held) refresh();
+  }
   function toggleTumbler(): void {
     if (!player || !canTouch()) return;
     player.finish(); const { world, move } = player.run;
@@ -202,14 +212,14 @@ export function roomMode(root: HTMLElement, setting: Setting, floor: Floor | nul
   addEventListener('hashchange', open);
   const reachOf = (e: PointerEvent) => (e.pointerType === 'mouse' ? LOOK.reach.mouse : LOOK.reach.finger);
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || !player || !canTouch() || held) return;
+    if (e.button !== 0 || !player || !canTouch() || (held && !held.go)) return;
     const [x, y] = view.at(e), found = under(player.shown, x, y, reachOf(e)); if (!found) return;
-    e.preventDefault(); player.finish(); held = { ...lift(player.run.world, found.body), x, y, dx: found.dx, dy: found.dy };
+    e.preventDefault(); held = found;
     canvas.setPointerCapture(e.pointerId); wake();
   });
-  canvas.addEventListener('pointermove', (e) => { const [x, y] = view.at(e); if (held && canvas.hasPointerCapture(e.pointerId)) { held.x = x; held.y = y; draw(); } else if (!held && e.pointerType === 'mouse') canvas.classList.toggle('grab', !!player && canTouch() && !!under(player.shown, x, y, LOOK.reach.mouse)); });
+  canvas.addEventListener('pointermove', (e) => { const [x, y] = view.at(e); if (held && !held.go && canvas.hasPointerCapture(e.pointerId)) { held.x = x; held.y = y; draw(); } else if (!held && e.pointerType === 'mouse') canvas.classList.toggle('grab', !!player && canTouch() && !!under(player.shown, x, y, LOOK.reach.mouse)); });
   canvas.addEventListener('pointerup', (e) => { if (held && canvas.hasPointerCapture(e.pointerId)) drop(); });
-  canvas.addEventListener('pointercancel', () => { held = null; wake(); });
+  canvas.addEventListener('pointercancel', () => { drop(); wake(); });
   // A finger on a thing moves it. A finger anywhere else scrolls the page.
   canvas.addEventListener('touchstart', (e) => { const t = e.touches[0]; if (t && player && canTouch() && under(player.shown, ...view.at(t), LOOK.reach.finger)) e.preventDefault(); }, { passive: false });
   /** Another method, or another number of steps, from the next move on. */
@@ -218,7 +228,7 @@ export function roomMode(root: HTMLElement, setting: Setting, floor: Floor | nul
     if (floor) { method = m; steps = OPENS.steps; void begin(); return; }
     if (!await fetchFor(m) || mine !== asked) { refresh(); return; }
     method = m; steps = k;
-    if (player && player.phase !== 'over') { const now = player.run.move; write(episode, null, now); if (episode.changes.length + episode.switches.length >= MOST_CHANGES) { say('This episode holds as many changes as a link can carry. Start another to go on.'); ({ method, steps } = player.run); refresh(); return; } episode.switches.push({ move: now, method, steps }); if (player.phase === 'thinking') player.again(false); say(`${NAMES[method]} takes over at move ${player.run.move}.`); refresh(); wake(); } else void begin();
+    if (player && player.phase !== 'over') { const now = player.run.move; write(episode, null, now); if (full(episode)) { say(FULL); ({ method, steps } = player.run); refresh(); return; } episode.switches.push({ move: now, method, steps }); if (player.phase === 'thinking') player.again(false); say(`${NAMES[method]} takes over at move ${player.run.move}.`); refresh(); wake(); } else void begin();
   }
 
   // Time. Nothing runs while the page is hidden, or while nothing on it changes.
@@ -226,22 +236,21 @@ export function roomMode(root: HTMLElement, setting: Setting, floor: Floor | nul
   function frame(now: number): void {
     running = 0; const ms = before ? now - before : 0; before = now;
     if (!player || document.hidden || resting) return;
-    if (player.phase === 'over') { rested += ms; if (pace !== 'step' && rested > (last?.success ? LOOK.after : LOOK.afterMiss)) { next(); return; } } else if (!held) player.tick(ms);
+    if (player.phase === 'over') { rested += ms; if (pace !== 'step' && rested > (last?.success ? LOOK.after : LOOK.afterMiss)) { next(); return; } } else player.tick(ms);
     draw();
-    if (held) return;
     if (!player.waits || (player.phase === 'over' && pace !== 'step')) running = requestAnimationFrame(frame);
   }
   function wake(): void { if (!running) { before = 0; running = requestAnimationFrame(frame); } }
   function draw(): void {
     if (!player) return;
-    const { run, origin, phase } = player, w = held ? withHeld(run.world, held) : player.shown, plan = run.plan;
-    view.draw(w, plan && phase !== 'over' && !held ? (pen) => drawFan(pen, { plan, origin, look: player!.look!, steps: run.steps, carries: episode.carries, formed: pace === 'step' && phase === 'thinking' && player!.waits ? Number(scrub.value) : player!.formed, since: player!.since }) : undefined);
+    const { run, origin, phase } = player, w = held ? withHeld(player.shown, held) : player.shown, plan = run.plan;
+    view.draw(w, plan && phase !== 'over' ? (pen) => drawFan(pen, { plan, origin, look: player!.look!, steps: run.steps, carries: episode.carries, formed: pace === 'step' && phase === 'thinking' && player!.waits ? Number(scrub.value) : player!.formed, since: player!.since }) : undefined);
     drawn++;
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
   new ResizeObserver(() => draw()).observe(canvas);
   const move = (still: boolean) => { calm = still; if (player) player.hold = calm ? 0 : LOOK.hold; };
   less.addEventListener('change', () => move(less.matches));
-  Object.defineProperty(globalThis, 'robotSchool', { configurable: true, get: (): Probe | null => player && { world: player.run.world.slice(), phase: player.phase, move: player.run.move, method: player.run.method, steps: player.run.steps, carries: episode.carries, lesson, layout: episode.layout, candidates: manyIn(player), drawn, ended, last, ms: thought.ms, why: thought.why, changes: episode.changes.length, link: writeLink(episode) } });
+  Object.defineProperty(globalThis, 'robotSchool', { configurable: true, get: (): Probe | null => player && { world: player.run.world.slice(), phase: player.phase, move: player.run.move, method: player.run.method, steps: player.run.steps, carries: episode.carries, lesson, layout: episode.layout, candidates: manyIn(player), drawn, ended, last, ms: thought.ms, why: thought.why, changes: deeds(episode.changes).length, link: writeLink(episode) } });
   open(); listen(obey);
 }

@@ -112,11 +112,14 @@ const VISITS: Record<string, (browser: Browser, address: string) => Promise<void
     if (flag('shots')) { await page.waitForTimeout(400); await page.screenshot({ path: `${flag('shots')}/hands.png` }); }
     // Drag the thali a fifth of the table away.
     const box = (await page.locator('.table').boundingBox())!, r = await until(page, 'a held table', (x) => x.phase === 'thinking'), tx = r.world[AT.thali + 1]!, ty = r.world[AT.thali + 2]!, gx = tx < 0.5 ? tx + 0.2 : tx - 0.2;
-    await page.mouse.move(box.x + tx * box.width, box.y + ty * box.height); await page.mouse.down(); await page.mouse.move(box.x + gx * box.width, box.y + ty * box.height, { steps: 5 }); const still = (await probe(page))!; await page.waitForTimeout(400); assert.equal((await probe(page))!.move, still.move, 'the table waits while something is held'); await page.mouse.up();
+    await page.mouse.move(box.x + tx * box.width, box.y + ty * box.height); await page.mouse.down(); await page.mouse.move(box.x + gx * box.width, box.y + ty * box.height, { steps: 5 }); await page.mouse.up();
     const moved = await until(page, 'the thali somewhere else', (x) => x.changes === 2); assert.ok(Math.abs(moved.world[AT.thali + 1]! - gx) < 0.13);
     // The same moment with another method: the same table, and a different driver.
     await page.locator('.same').getByRole('button', { name: 'Plain regression' }).click(); const back = await until(page, 'regression at the same moment', (x) => x.method === 'regression'); assert.ok(back.move >= moved.move - 8 && back.changes === 2);
-    await page.getByRole('radio', { name: 'Live', exact: true }).check(); const end = await until(page, 'the end', (x) => x.last !== null && x.phase === 'over'), read = readLink(end.link); assert.ok(read.ok); assert.deepEqual(play(read.episode, (m) => (m === 'planner' ? planner : shipped(m))), end.last, 'Node plays the link to the same end');
+    // The table goes on while a hand holds the thali, and the whole of it is one thing in the link.
+    await page.getByRole('radio', { name: 'Live', exact: true }).check(); const now = (await probe(page))!, at = (body: number, k: number) => now.world[body + k]! * box[k === 1 ? 'width' : 'height'] + (k === 1 ? box.x : box.y);
+    await page.mouse.move(at(AT.thali, 1), at(AT.thali, 2)); await page.mouse.down(); await page.mouse.move(box.x + 0.5 * box.width, box.y + 0.5 * box.height, { steps: 5 }); const early = (await probe(page))!; await until(page, 'the robot going on', (x) => x.move >= early.move + 5 && x.changes === 3 && x.world[AT.finger] !== early.world[AT.finger]); await page.mouse.up();
+    const end = await until(page, 'the end', (x) => x.last !== null && x.phase === 'over'), read = readLink(end.link); assert.ok(read.ok); assert.deepEqual(play(read.episode, (m) => (m === 'planner' ? planner : shipped(m))), end.last, 'Node plays the link to the same end');
     // A fresh page, opened with the link.
     const fresh = await browser.newPage({ viewport: { width: 390, height: 844 } }); await fresh.goto(address + end.link); await until(fresh, 'the linked episode', (x) => x.lesson === 'A'); await fresh.getByRole('radio', { name: 'Live', exact: true }).check();
     assert.deepEqual((await until(fresh, 'its end', (x) => x.last !== null)).last, end.last, 'the link plays the same episode in another page');

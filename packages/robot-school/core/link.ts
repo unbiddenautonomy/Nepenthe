@@ -9,6 +9,16 @@ import { asPart, PARTS, type Change } from './task.ts';
 
 export const LINK_VERSION = 1, MOST_CHANGES = 40;
 
+/** The changes of an episode as things that were done. A thing that was carried by hand is one of them, however many moves it was held for: its place at each of those moves in a row, without turning. */
+export function deeds(changes: readonly Change[]): Change[][] {
+  const all: Change[][] = [];
+  for (const c of changes) {
+    const deed = all.at(-1), last = deed?.at(-1);
+    if (deed && last && deed.length <= LONGEST && c.present && last.present && c.body === last.body && c.move === last.move + 1 && c.cos === last.cos && c.sin === last.sin) deed.push(c); else all.push([c]);
+  }
+  return all;
+}
+
 /** The visitor chose another method, or another number of steps, before a move. */
 export interface Switch { move: number; method: Method; steps: number }
 export interface Episode {
@@ -36,24 +46,26 @@ export const REFUSALS = {
 export type Refusal = keyof typeof REFUSALS;
 export type Read = { ok: true; episode: Episode } | { ok: false; why: Refusal; says: string };
 
-const DIAL = [1, 2, 4, 8, 16, 100], MOVED = ['thali', 'spoon', 'tumbler'] as const, SWITCHED = 3, HEAD = 12, EACH = 12;
+const DIAL = [1, 2, 4, 8, 16, 100], MOVED = ['thali', 'spoon', 'tumbler'] as const, SWITCHED = 3, CARRIED = 8, HEAD = 12, EACH = 12, PLACE = 4, LONGEST = 255;
 const legal = (method: Method, steps: number | undefined): steps is number => steps !== undefined && (STEPS[method] as readonly number[]).includes(steps);
 /** Two bits for the method and three for the steps. */
 const chosen = (method: Method, steps: number) => METHODS.indexOf(method) | (DIAL.indexOf(steps) << 2);
 
 export function writeLink(e: Episode): string {
-  const things = [...e.changes.map((c) => ({ at: c.move, change: c })), ...e.switches.map((s) => ({ at: s.move, change: s }))].sort((a, b) => a.at - b.at);
+  const things = [...deeds(e.changes).map(([c, ...on]) => ({ at: c!.move, change: c!, on })), ...e.switches.map((s) => ({ at: s.move, change: s, on: [] as Change[] }))].sort((a, b) => a.at - b.at);
   if (things.length > MOST_CHANGES) throw new Error(REFUSALS.many);
-  const bytes = new Uint8Array(HEAD + EACH * things.length), view = new DataView(bytes.buffer);
+  const bytes = new Uint8Array(HEAD + things.reduce((sum, { on }) => sum + EACH + PLACE * on.length, 0)), view = new DataView(bytes.buffer);
   bytes[0] = LINK_VERSION; bytes[1] = LESSONS.indexOf(e.lesson) | (chosen(e.method, e.steps) << 2); bytes[2] = e.carries;
   view.setUint32(3, e.layout); view.setUint32(7, e.seed); bytes[11] = things.length;
-  things.forEach(({ at, change }, i) => {
-    const o = HEAD + EACH * i;
+  let o = HEAD;
+  for (const { at, change, on } of things) {
     view.setUint16(o, at);
-    if ('method' in change) { bytes[o + 2] = SWITCHED; bytes[o + 11] = chosen(change.method, change.steps); return; }
-    bytes[o + 2] = MOVED.indexOf(change.body) | (change.present ? 4 : 0);
-    [change.x, change.y, (change.cos + 1) / 2, (change.sin + 1) / 2].forEach((v, k) => view.setUint16(o + 3 + 2 * k, asPart(v)));
-  });
+    if ('method' in change) { bytes[o + 2] = SWITCHED; bytes[o + 11] = chosen(change.method, change.steps); o += EACH; continue; }
+    bytes[o + 2] = MOVED.indexOf(change.body) | (change.present ? 4 : 0) | (on.length ? CARRIED : 0); bytes[o + 11] = on.length;
+    for (const [k, v] of [change.x, change.y, (change.cos + 1) / 2, (change.sin + 1) / 2].entries()) view.setUint16(o + 3 + 2 * k, asPart(v));
+    o += EACH;
+    for (const { x, y } of on) { view.setUint16(o, asPart(x)); view.setUint16(o + 2, asPart(y)); o += PLACE; }
+  }
   return `#e=${textFrom(bytes)}`;
 }
 
@@ -74,12 +86,11 @@ export function readLink(hash: string): Read {
   if (carries < 1 || carries > SPEC.policy.plans) return no('carries');
   if (layout >= SPEC.sets.end) return no('layout');
   if (many > MOST_CHANGES) return no('many');
-  if (bytes.length < HEAD + EACH * many) return no('short');
-  if (bytes.length > HEAD + EACH * many) return no('long');
   const changes: Change[] = [], switches: Switch[] = [];
-  let before = 0;
-  for (let i = 0; i < many; i++) {
-    const o = HEAD + EACH * i, move = view.getUint16(o), kind = bytes[o + 2]!, share = (k: number) => view.getUint16(o + 3 + 2 * k) / PARTS;
+  let before = 0, o = HEAD;
+  for (let i = 0; i < many; i++, o += EACH) {
+    if (bytes.length < o + EACH) return no('short');
+    const move = view.getUint16(o), kind = bytes[o + 2]!, share = (k: number) => view.getUint16(o + 3 + 2 * k) / PARTS;
     if (move < before) return no('order');
     if (move >= SPEC.time.moves) return no('move');
     before = move;
@@ -89,12 +100,17 @@ export function readLink(hash: string): Read {
       switches.push({ move, method: to.method, steps: to.steps });
       continue;
     }
-    const body = MOVED[kind & 3], here = (kind & 4) !== 0;
-    if (!body || kind > 6 || (body === 'spoon' && (lesson === 'A' || lesson === 'B'))) return no('body');
+    const body = MOVED[kind & 3], here = (kind & 4) !== 0, on = kind & CARRIED ? bytes[o + 11]! : 0;
+    if (!body || kind > 14 || ((kind & CARRIED) !== 0 && !(here && on)) || (body === 'spoon' && (lesson === 'A' || lesson === 'B'))) return no('body');
     if (!here && body !== 'tumbler') return no('away');
     const cos = share(2) * 2 - 1, sin = share(3) * 2 - 1, size = cos * cos + sin * sin;
     if (here && (size < 0.98 || size > 1.02)) return no('direction');
+    if (changes.length && changes.at(-1)!.move > move) return no('order');
     changes.push(here ? { move, body, present: true, x: share(0), y: share(1), cos, sin } : { move, body, present: false, x: 0, y: 0, cos: 1, sin: 0 });
+    if (bytes.length < o + EACH + PLACE * on) return no('short');
+    if (move + on >= SPEC.time.moves) return no('move');
+    for (let k = 1; k <= on; k++, o += PLACE) changes.push({ move: move + k, body, present: true, x: view.getUint16(o + EACH) / PARTS, y: view.getUint16(o + EACH + 2) / PARTS, cos, sin });
   }
+  if (bytes.length > o) return no('long');
   return { ok: true, episode: { lesson, layout, method, steps, carries, seed, changes, switches } };
 }

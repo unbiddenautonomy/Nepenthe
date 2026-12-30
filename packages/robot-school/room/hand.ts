@@ -1,12 +1,12 @@
 /** A visitor's hand on the table: what is under it, what it carries, and where that is put down. */
 import type { Episode } from '../core/link.ts';
-import { MOST_CHANGES } from '../core/link.ts';
+import { deeds, MOST_CHANGES } from '../core/link.ts';
 import { behind } from '../core/layout.ts';
 import { disc, gap, RADIUS, shapeOf } from '../core/shapes.ts';
-import { settle, type Change } from '../core/task.ts';
+import { freePlace, settle, type Change } from '../core/task.ts';
 import { AT, PART, present, put, snapshot, type Body, type World } from '../core/world.ts';
 
-export interface Held { body: Body; x: number; y: number; cos: number; sin: number; /** From the hand to the middle of the thing. */ dx: number; dy: number }
+export interface Held { body: Body; x: number; y: number; cos: number; sin: number; /** From the hand to the middle of the thing. */ dx: number; dy: number; /** The hand has let go, and the thing is put down before the next move. */ go?: boolean }
 const BODIES = ['tumbler', 'spoon', 'thali'] as const;
 
 /** The nearest thing within reach of a place, or null. A finger reaches further than a mouse. */
@@ -19,10 +19,10 @@ export function lift(w: World, body: Body, x?: number, y?: number): Held {
   const at = AT[body], bx = w[at + PART.x]!, by = w[at + PART.y]!, hx = x ?? bx, hy = y ?? by;
   return { body, x: hx, y: hy, cos: w[at + PART.cos]!, sin: w[at + PART.sin]!, dx: bx - hx, dy: by - hy };
 }
-/** The table as it looks while something is in the hand. Nothing is moved yet. */
+/** The table as it looks while something is in the hand: the thing is where the hand is, or beside whatever is there already. */
 export function withHeld(w: World, held: Held): World {
-  const shown = snapshot(w), inside = (v: number) => Math.min(1, Math.max(0, v));
-  put(shown, held.body, inside(held.x + held.dx), inside(held.y + held.dy), held.cos, held.sin);
+  const shown = snapshot(w), place = freePlace(w, held.body, { ...shapeOf(w, held.body), x: held.x + held.dx, y: held.y + held.dy });
+  if (place) put(shown, held.body, ...place, held.cos, held.sin);
   return shown;
 }
 export const putDown = (w: World, move: number, held: Held): Change | null => settle(w, move, held.body, held.x + held.dx, held.y + held.dy, held.cos, held.sin);
@@ -30,10 +30,12 @@ export const putDown = (w: World, move: number, held: Held): Change | null => se
 /** Writes a change into an episode. What a link had planned for later is dropped, because the visitor has taken over. False when the episode is full. */
 export function write(episode: Episode, change: Change | null, now: number): boolean {
   episode.changes = episode.changes.filter((c) => c.move <= now); episode.switches = episode.switches.filter((s) => s.move <= now);
-  if (!change || episode.changes.length + episode.switches.length >= MOST_CHANGES) return false;
+  if (!change) return false;
+  if (deeds([...episode.changes, change]).length + episode.switches.length > MOST_CHANGES) return false;
   episode.changes.push(change);
   return true;
 }
+export const full = (episode: Episode): boolean => deeds(episode.changes).length + episode.switches.length >= MOST_CHANGES;
 
 /** Where a tumbler is most in the way: halfway along the fingertip's walk to the thali, or halfway along the thali's own way when the fingertip is already there. */
 export function inTheWay(w: World): [number, number] {

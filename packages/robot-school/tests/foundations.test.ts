@@ -151,7 +151,7 @@ test('each kind of broken link is refused by name', () => {
   const broken: [string, Refusal][] = [
     ['', 'empty'], ['#e=', 'empty'], ['#e=AQ!!', 'letters'], [text(put(0, 2)), 'version'], [text([1]), 'short'], [text(bytes.slice(0, 20)), 'short'], ...[1, 2, 3].map((cut): [string, Refusal] => [writeLink(good).slice(0, -cut), 'short']), [text([...bytes, 0]), 'long'],
     [text(put(1, 1 | (4 << 4))), 'steps'], [text(put(1, 1 | (7 << 4))), 'steps'], [text(put(35, 1)), 'steps'], [text(put(2, 0)), 'carries'], [text(put(2, 17)), 'carries'], [text(put(3, 0, 15, 66, 64)), 'layout'], [text(put(11, MOST_CHANGES + 1)), 'many'],
-    [text(put(12, 0, 31)), 'order'], [text(put(36, 1, 44)), 'move'], [text(put(14, 5)), 'body'], [text(put(14, 7)), 'body'], [text(put(14, 12)), 'body'], [text(put(14, 0)), 'away'], [text(put(19, 128, 0, 128, 0)), 'direction'],
+    [text(put(12, 0, 31)), 'order'], [text(put(36, 1, 44)), 'move'], [text(put(14, 5)), 'body'], [text(put(14, 7)), 'body'], [text(put(14, 12)), 'body'], [text(put(14, 14)), 'body'], [text(put(14, 0)), 'away'], [text(put(19, 128, 0, 128, 0)), 'direction'],
   ];
   assert.ok(readLink(text(bytes)).ok); assert.ok(readLink(text(put(3, 0, 15, 66, 63))).ok);
   for (const [link, why] of broken) { const read = readLink(link); assert.ok(!read.ok, `${why}: ${link}`); assert.equal(read.why, why); assert.equal(read.says, REFUSALS[why]); }

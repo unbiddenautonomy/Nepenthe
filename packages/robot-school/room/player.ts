@@ -14,7 +14,7 @@ export type Pace = (typeof PACES)[number];
 export type Why = 'the episode began' | 'its moves were carried out' | 'something was moved' | 'the method changed';
 const MOVE = 1000 * SPEC.time.dt * SPEC.time.stepsPerMove;
 
-export interface Told { /** `looks` says that this is a plan with everything that was weighed beside it. */ onPlan?(plan: Plan, why: Why, ms: number, looks: boolean): void; onEnd?(outcome: Outcome): void; now?(): number }
+export interface Told { /** `looks` says that this is a plan with everything that was weighed beside it. */ onPlan?(plan: Plan, why: Why, ms: number, looks: boolean): void; onEnd?(outcome: Outcome): void; /** Before the next move is thought about: whatever a hand does may be written into the episode now. */ hand?(): void; now?(): number }
 
 export class Player {
   run: Run;
@@ -46,11 +46,12 @@ export class Player {
   /** Asks for the next plan if one is due. True when there is a new one. */
   private think(): boolean {
     const { run } = this, before = { method: run.method, steps: run.steps }, clock = this.told.now ?? (() => 0), now = run.move, { changes, switches } = run.episode;
-    const looks = !this.look || this.moved || now - this.look.move >= LOOKS || changes.some((c) => c.move === now) || switches.some((s) => s.move === now);
+    // A thing that a hand carries is somewhere else at every move, and those are looked at no more often than the rest.
+    const by = changes.filter((c) => c.move === now), looks = !this.look || this.moved || now - this.look.move >= LOOKS || by.some((c) => !changes.some((d) => d.body === c.body && d.move === now - 1)) || switches.some((s) => s.move === now);
     run.candidates = looks ? this.many : 1;
     const began = clock(), plan = run.think(), ms = clock() - began;
     if (plan === this.last) return false;
-    const why: Why = !this.last ? 'the episode began' : this.moved ? 'something was moved' : run.method !== before.method || run.steps !== before.steps ? 'the method changed' : 'its moves were carried out';
+    const why: Why = !this.last ? 'the episode began' : this.moved || by.length ? 'something was moved' : run.method !== before.method || run.steps !== before.steps ? 'the method changed' : 'its moves were carried out';
     this.last = plan; this.moved = false; this.origin = [run.world[AT.finger]!, run.world[AT.finger + 1]!]; this.phase = 'thinking'; this.spent = 0; this.from = snapshot(run.world);
     if (looks) this.look = { plan, origin: this.origin, move: now };
     this.told.onPlan?.(plan, why, ms, looks);
@@ -60,7 +61,7 @@ export class Player {
   /** Something was put on the table by hand, or the method changed: the episode already says so, and the plan is made again now. */
   again(byHand: boolean): void { if (this.phase === 'over') return; this.moved = byHand; this.from = snapshot(this.run.world); this.think(); }
 
-  /** Shows the move that is under way as finished, so that a hand can take hold of what is on the table now. */
+  /** Shows the move that is under way as finished, so that something can be put on the table now. */
   finish(): void { if (this.phase === 'moving') this.spent = MOVE; }
 
   /** Whether this plan is one that the page takes a look at. */
@@ -91,6 +92,7 @@ export class Player {
       this.spent += more; left -= more;
       if (this.spent < MOVE) return;
       if (this.run.over) { this.phase = 'over'; this.from = snapshot(this.run.world); this.told.onEnd?.(this.run.outcome()); return; }
+      this.told.hand?.();
       if (!this.think()) this.move(0);
     }
   }

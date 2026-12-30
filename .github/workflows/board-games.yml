@@ -4,10 +4,13 @@ on:
   push:
     paths: ["packages/board-core/**", "packages/board-games/**", "src/lib/messages.ts", ".github/workflows/board-games.yml"]
   workflow_dispatch:
-concurrency: { group: "board-games-${{ github.ref }}", cancel-in-progress: true }
+    inputs:
+      live: { description: Play whole games on the site that is online instead, type: boolean, default: false }
+concurrency: { group: "board-games-${{ github.ref }}-${{ inputs.live }}", cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
   play:
+    if: ${{ !inputs.live }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -25,3 +28,14 @@ jobs:
       - run: ${{ matrix.browser == 'firefox' && 'xvfb-run -a' || '' }} npm run check -w packages/board-games
         # Firefox has a real window here, and stops drawing one that is behind another.
         env: { BROWSER: "${{ matrix.browser }}", PAGES: "${{ matrix.browser == 'firefox' && 1 || 2 }}" }
+  live:
+    if: ${{ inputs.live }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - run: node packages/board-games/checks/live.ts

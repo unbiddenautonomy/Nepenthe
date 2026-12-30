@@ -7,8 +7,10 @@ import { groundOf, type Floor } from '../core/ground.ts';
 import { readLink, writeLink } from '../core/link.ts';
 import { Race, RACE_STEPS } from '../core/race.ts';
 import { fingerprint, stream } from '../core/rng.ts';
-import { WOBBLE, wobble } from '../core/wobble.ts';
-import { randomBody } from '../scripts/random-body.ts';
+import { standsFor, WOBBLE, wobble } from '../core/wobble.ts';
+import { HOME } from '../core/world.ts';
+import { randomAnimal, randomBody } from '../scripts/random-body.ts';
+import { house } from '../zoo/house.ts';
 import { champion, dog } from './walking-dog.ts';
 
 const drawn = (...at: [number, number][]) => at.reduce((d, [x, y]) => addPoint(d, x, y), BLANK as Draft);
@@ -70,4 +72,13 @@ test('a link carries the same creature and the same race, on the floor it was ru
   const { points, springs, mass, brain: arrived } = read.shared, opened = race({ v: 1, id: 'shared', name: 'Shared', points, springs, mass: mass! }, arrived, read.shared.floor);
   assert.equal(sent.at, RACE_STEPS); assert.deepEqual(opened.distances(), sent.distances());
   assert.deepEqual(opened.lanes.map((l) => fingerprint(l.state)), sent.lanes.map((l) => fingerprint(l.state)));
+});
+
+test('a drawing is told whether it stands by itself, and a random animal can always be drawn', () => {
+  for (const body of house) assert.equal(standsFor(body), 8, body.id);
+  // Two stilts under one end of a long back.
+  const tips: Body = { v: 1, id: 'tips', name: 'Tips', points: [[0, 0], [1, 0], [0, 4], [9, 4], [5, 6]], springs: [[0, 2, 1], [1, 2, 1], [0, 1, 1], [2, 3, 1], [2, 4, 1], [3, 4, 1]] }, falls = standsFor(tips);
+  assert.deepEqual(problemsWith(tips), []); assert.ok(falls > 0.1 && falls < 2, `${falls} s`); assert.equal(standsFor(tips), falls); assert.equal(standsFor(tips, { ...HOME, fragility: 0 }), 8);
+  let stand = 0; for (let seed = 1; seed <= 60; seed++) { const body = randomAnimal(seed); assert.deepEqual(problemsWith(body), []); stand += Number(standsFor(body) === 8); }
+  assert.ok(stand > 20 && stand < 50, `${stand} of 60 stand`);
 });

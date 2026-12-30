@@ -7,7 +7,7 @@ import { frameOf, PROBLEMS, problemsWith, type Body } from '../core/body.ts';
 import { addPoint, BLANK, cycleJoin, hitAt, movePoint, pointAt, removePoint, removeSpring, springBetween, standsOn, toggleMuscle, type Draft, type Hit } from '../core/draft.ts';
 import { pushOf } from '../core/gait.ts';
 import { SPEC } from '../core/spec.ts';
-import { wobble } from '../core/wobble.ts';
+import { standsFor, wobble } from '../core/wobble.ts';
 import type { World } from '../core/world.ts';
 import { closest } from '../zoo/animals.ts';
 import { TOUCH } from './look.ts';
@@ -17,7 +17,7 @@ const make = (name: string, set: Record<string, string | number>): SVGElement =>
 const up = (y: number) => GRID - 1 - y, many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 type Picked = { on: 'point'; point: number } | { on: 'spring'; spring: number } | null;
 
-export interface EditorParts { sheet: HTMLDialogElement; grid: SVGSVGElement; says: HTMLElement; needs: HTMLElement; /** Its feet, its push, and the animal that this is closest to. */ facts: readonly HTMLElement[]; undo: HTMLButtonElement; remove: HTMLButtonElement; clear: HTMLButtonElement; teach: HTMLButtonElement; close: HTMLButtonElement }
+export interface EditorParts { sheet: HTMLDialogElement; grid: SVGSVGElement; says: HTMLElement; needs: HTMLElement; /** Its feet, its push, the animal that this is closest to, and whether it stands by itself. */ facts: readonly HTMLElement[]; undo: HTMLButtonElement; remove: HTMLButtonElement; clear: HTMLButtonElement; teach: HTMLButtonElement; close: HTMLButtonElement }
 
 export class Editor {
   #parts: EditorParts; #livesIn: (body: Body) => Pick<World, 'limits' | 'pull'>; #ink: SVGElement; #draft: Draft = BLANK; #before: Draft[] = []; #picked: Picked = null; #shaky = -1;
@@ -143,7 +143,7 @@ export class Editor {
   }
   /** What this body would be, worked out again with every change. */
   #answer(ready: boolean): void {
-    const { points } = this.#draft, frame = ready ? frameOf(this.#body) : null, world = this.#livesIn(this.#body), like = frame && closest(frame, world);
-    [points.length ? String(standsOn(this.#draft).length) : '–', frame ? `${pushOf(frame, world).toFixed(1)}×` : '–', !like ? '–' : typeof like === 'string' ? `None, it is ${like}` : like.name].forEach((text, i) => { const fact = this.#parts.facts[i]!; if (fact.textContent !== text) fact.textContent = text; });
+    const { points } = this.#draft, frame = ready ? frameOf(this.#body) : null, world = this.#livesIn(this.#body), like = frame && closest(frame, world), stands = frame ? standsFor(this.#body, world.limits) : 0;
+    [points.length ? String(standsOn(this.#draft).length) : '–', frame ? `${pushOf(frame, world).toFixed(1)}×` : '–', !like ? '–' : typeof like === 'string' ? `None, it is ${like}` : like.name, !frame ? '–' : stands < SPEC.world.episode * SPEC.world.dt ? `Folds up in ${stands.toFixed(1)} s` : 'Yes'].forEach((text, i) => { const fact = this.#parts.facts[i]!; if (fact.textContent !== text) fact.textContent = text; });
   }
 }

@@ -43,7 +43,9 @@ async function teach({ body, kind, recorded }: Job): Promise<Kept> {
   // The lame one is judged before its foot goes, so its lesson is the sound one's, and then goes on.
   const learn = (seed: number) => train(twin(), { ...setup(seed), n }, { generations, examine, ...tries, changes: worlds, keeps: (g) => shows.some((s) => s === g + 1), checkpoint: (g, middle) => kept.set(g, middle) });
   let seed = 1, run = await learn(seed); const judged = (kind === 'lame' ? LESSON.generations : generations) - 1;
-  while (!passes(run.generations[judged]!.exam!)) { if (seed === BARS.seeds) throw new Error(`No swarm of the ${body.name.toLowerCase()} passes its exam.`); run = await learn(++seed); }
+  // Its link holds the brain in 8 bits, which has to be a good walker as well.
+  const good = () => passes(run.generations[judged]!.exam!) && (kind !== 'home' || passes(examine(unpackBrain(packBrain(run.middle, frame)), laid(stored, groundOf({ kind: 'flat' })).at(-1)!)));
+  while (!good()) { if (seed === BARS.seeds) throw new Error(`No swarm of the ${body.name.toLowerCase()} passes its exam.`); run = await learn(++seed); }
   const middles = shows.map((g) => kept.get(g - 1)!), engine = twin(), proofs: Record<string, string[]> = {};
   await engine.setup(setup(seed));
   const play = async (middle: Float32Array, g: number) => { engine.setMiddle(middle); engine.perturb(g); engine.reset(); engine.step(stepsIn({ sees })); return engine.tallies(); };

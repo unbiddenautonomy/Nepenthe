@@ -74,10 +74,8 @@ export const SPEC = {
     bears: 0.9,
     /** A slow walk pays its costs over less way. Below this share of the pace they grow no further. */
     least: 0.25,
-    /** The costs count from this generation on, and in full from the second. Before it can walk, all they teach is to lie still. */
-    from: 20, full: 80,
-    /** The most that they may come to for the middle one of a swarm. At 6, a body that walks at a high cost would rather have stood still. */
-    most: 1.5,
+    /** The most that they may come to for the middle one of a swarm. If it were much more, a body that walks at a high cost would rather have stood still. */
+    most: 3,
   },
 
   /** A run that earns this share of all it could earn is a walk. */

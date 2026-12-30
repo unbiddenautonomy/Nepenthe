@@ -8,15 +8,13 @@ import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { isMainThread, parentPort } from 'node:worker_threads';
 import { frameOf, type Body } from '../../packages/swarm-school/core/body.ts';
-import { firstBrain } from '../../packages/swarm-school/core/brain.ts';
 import { MAIN, worldIn, type Setup } from '../../packages/swarm-school/core/engine.ts';
 import { passes } from '../../packages/swarm-school/core/exam.ts';
 import { feetOf, gaitOf } from '../../packages/swarm-school/core/gait.ts';
 import { groundOf } from '../../packages/swarm-school/core/ground.ts';
 import { train } from '../../packages/swarm-school/core/run.ts';
-import { MARK, marksAt, rest, runnerFor, stateSize } from '../../packages/swarm-school/core/sim.ts';
 import { SPEC } from '../../packages/swarm-school/core/spec.ts';
-import { wobble } from '../../packages/swarm-school/core/wobble.ts';
+import { standsFor, wobble } from '../../packages/swarm-school/core/wobble.ts';
 import { compiled } from '../../packages/swarm-school/scripts/lanes.ts';
 import { randomAnimal, randomBody } from '../../packages/swarm-school/scripts/random-body.ts';
 import { CpuEngine } from '../../packages/swarm-school/twin/engine.ts';
@@ -33,19 +31,13 @@ export interface Drawn extends Job {
   /** How its champion walks: the Froude number, the energy per distance, and the share of the time with no foot down. */
   froude: number; cost: number | null; air: number;
 }
-const flat = groundOf({ kind: 'flat' }), { episode, tick, dt } = SPEC.world, lanes = compiled().module, short = (n: number) => Number(n.toFixed(3)), bodyOf = ({ made, seed }: Job): Body => (made === 'animal' ? randomAnimal(seed) : randomBody(seed));
+const flat = groundOf({ kind: 'flat' }), { episode, dt } = SPEC.world, lanes = compiled().module, short = (n: number) => Number(n.toFixed(3)), bodyOf = ({ made, seed }: Job): Body => (made === 'animal' ? randomAnimal(seed) : randomBody(seed));
 
-/** A brain of nothing but zeros pulls no muscle. */
-function standsFor(body: Body): number {
-  const frame = frameOf(body), state = new Float32Array(stateSize(frame, 1)), run = runnerFor(frame, flat, 'network'), still = firstBrain('network', frame, 1, 0); rest(frame, state, 0);
-  for (let at = 0; at < episode; at += tick) { run(still, state, 0, at, tick); if (state[marksAt(frame) + MARK.over]) return short(at * dt); }
-  return episode * dt;
-}
 async function teach(job: Job): Promise<Drawn> {
   const body = bodyOf(job), frame = frameOf(body), examine = examiner(frame, 'network', lanes), setup: Setup = { body, ground: flat, brain: 'network', method: MAIN, n: LESSON.n, seed: 1 }, world = worldIn(setup), last = LESSON.generations - 20; let steady = 0;
   const { middle } = await train(new CpuEngine({ lanes, brief: true }), setup, { generations: LESSON.generations, checkpoint: (g, m) => { if (g > last && passes(examine(m, world))) steady++; }, keeps: (g) => g > last });
   const exam = examine(middle, world), { froude, cost, air } = gaitOf(frame, world, 'network', middle);
-  return { ...job, feet: feetOf(frame).length, stands: standsFor(body), upright: exam.upright, lengths: short(exam.lengths), pace: short(exam.pace), good: passes(exam), steady, froude: short(froude), cost: cost === null ? null : short(cost), air: short(air) };
+  return { ...job, feet: feetOf(frame).length, stands: short(standsFor(body)), upright: exam.upright, lengths: short(exam.lengths), pace: short(exam.pace), good: passes(exam), steady, froude: short(froude), cost: cost === null ? null : short(cost), air: short(air) };
 }
 
 if (!isMainThread) parentPort!.on('message', async ({ at, job }: { at: number; job: Job }) => parentPort!.postMessage({ at, result: await teach(job) }));

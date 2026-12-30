@@ -40,10 +40,15 @@ export function costsOf(frame: Pick<Frame, 'hip' | 'length'>, tallies: Float32Ar
   return costs;
 }
 const middleOf = (numbers: Float32Array): number => { const sorted = numbers.slice().sort(), half = sorted.length >> 1; return (sorted[half - 1]! + sorted[half]!) / 2; };
-/** How much of the costs counts in a generation: none at first, then more and more, and never so much that the middle one of the swarm would better lie still. */
-export function priceOf(costs: Float32Array, generation: number): number {
-  const ripe = Math.max(0, Math.min(1, (generation - PAY.from) / (PAY.full - PAY.from))), middle = middleOf(costs);
-  return middle > 0 ? Math.min(ripe, PAY.most / middle) : ripe;
+/**
+ * How much of the costs counts in a generation. They grow with the walk: nothing while the swarm lies still, and in full
+ * once its middle one walks. So a swarm that has yet to learn is not taught to lie still, and one that learns to walk
+ * learns to walk softly from its first steps. A gait that is rough by then stays rough. Nor do they ever count so much
+ * that the middle one would better lie still.
+ */
+export function priceOf(costs: Float32Array, paces: Float32Array): number {
+  const walks = Math.max(0, Math.min(1, middleOf(paces) / SPEC.walk)), middle = middleOf(costs);
+  return walks * (middle > 0 ? Math.min(1, PAY.most / middle) : 1);
 }
 /** What is left of a run's pay: close to e to the power of minus its costs. */
 const left = (cost: number): number => { let share = 1 / (1 + cost / 8); share *= share; share *= share; return share * share; };

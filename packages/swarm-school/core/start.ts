@@ -19,7 +19,7 @@ export interface Start { key: number; hard: number }
 export const startOf = (seed: number, generation: number, pair: number): Start | null => { const which = pair % starts; return which < standing ? null : { key: pairKey(seed, generation, 0xffffffe0 + which), hard: which / (starts - 1) }; };
 
 /** Puts a creature at a start, as a lesson or the exam has it. The dial for harder starts is for lessons alone. */
-export function setOut(frame: Frame, state: Float32Array, creature: number, start: Start | null, limits: Pick<Limits, 'weight' | 'beat' | 'start'> = HOME, where: keyof typeof STARTS = 'lesson'): void {
+export function setOut(frame: Frame, state: Float32Array, creature: number, start: Start | null, limits: Pick<Limits, 'weight' | 'pace' | 'beat' | 'start'> = HOME, where: keyof typeof STARTS = 'lesson'): void {
   if (start === null) return rest(frame, state, creature);
   const { key } = start, hard = start.hard * (where === 'exam' ? 1 : limits.start), next = stream(key), home = creature * stride(frame), { push, stir, pull } = STARTS[where], pace = hard * paceOf(frame, limits.weight), pushed = push * pace * noiseAt(key, 0), own = stir * pace, slack = home + PLACE * frame.points;
   rest(frame, state, creature);

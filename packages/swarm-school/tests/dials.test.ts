@@ -7,7 +7,7 @@ import { MAIN, type Setup } from '../core/engine.ts';
 import { begin, lengthsAt } from '../core/exam.ts';
 import { COSTS, costParts } from '../core/gait.ts';
 import { groundOf } from '../core/ground.ts';
-import { paceOf, priceOf, ratesOf, TALLY, worthOf } from '../core/pay.ts';
+import { costsOf, paceOf, priceOf, ratesOf, TALLY, worthOf } from '../core/pay.ts';
 import { noise } from '../core/rng.ts';
 import { MARK, marksAt, PLACE, rest, stateSize } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
@@ -30,8 +30,13 @@ test('the dial of a cost turns that one and no other', () => {
   assert.ok(COSTS.every((cost) => home[cost] > 0), JSON.stringify(home));
   PRICED.forEach((dial, i) => { for (const times of [0, 4]) { const turned = at({ [dial]: times }); COSTS.forEach((cost, k) => near(turned[cost], home[cost] * (k === i ? times : 1))); } });
 });
-test('a faster pace is paid for as the root of its Froude number, and the exam asks for the same walk as before', () => {
+test('a faster pace is paid for as the root of its Froude number, its beat goes with it, and the exam asks for the same walk as before', () => {
   near(paceOf(frame, undefined, 2.5), Math.sqrt(0.5 * SPEC.world.gravity * frame.hip)); near(ratesOf(frame, { ...HOME, pace: 4 }).pace, ratesOf(frame).pace / 2);
+  const beat = beatOf(frame); near(beatOf(frame, { ...HOME, pace: 5 }) / beat, 1 / Math.sqrt(Math.sqrt(5)), 0.06); assert.ok(beatOf(frame, { ...HOME, pace: 0.25 }) > beat);
+  // The way costs a runner what it costs a walker, and what grows with the square of its speed is held against its pace.
+  const walks = ratesOf(frame), runs = ratesOf(frame, { ...HOME, pace: 4 }); for (const same of ['energy', 'scuff'] as const) assert.equal(runs[same], walks[same]); for (const eased of ['effort', 'landing', 'shake', 'haste'] as const) near(runs[eased], walks[eased] / 4);
+  const gone = (paces: number) => { const t = new Float32Array(TALLY.size), ticks = 1000; t[TALLY.alive] = ticks; t[TALLY.cost] = ticks; t[TALLY.lengths] = (paces * paceOf(frame) * ticks * SPEC.world.dt * SPEC.world.tick) / frame.length; return t; };
+  near(costsOf(frame, gone(2))[0]!, 1); near(costsOf(frame, gone(2), { ...HOME, pace: 4 })[0]!, 0.5); near(costsOf(frame, gone(9), { ...HOME, pace: 4 })[0]!, 0.5); near(costsOf(frame, gone(0.5), { ...HOME, pace: 4 })[0]!, 2);
   const walk = lengthsAt(frame); assert.equal(lengthsAt(frame, HOME.weight), walk);
 });
 test('starts go from easy to hard, and the dial makes all of them harder but not those of the exam', () => {

@@ -22,19 +22,24 @@ export interface Rates {
   force: number; load: number;
   energy: number; effort: number; landing: number; shake: number; haste: number; scuff: number; bears: number;
 }
+/**
+ * A creature that is paid for a run pays for its way as a walker does. What comes of hard pushes and quick turns is held
+ * against that pace instead, for it grows with the square of the speed, as the Froude number does.
+ */
 export function ratesOf(frame: Pick<Frame, 'hip' | 'points'>, { weight, pace: times, work, hold, land, scuff, shake, rush }: Limits = HOME): Rates {
-  const pace = paceOf(frame, weight, times), seconds = dt * tick, heavy = frame.points * weight, keeps = f32(leftAfter(seconds / PAY.even)), used = 1 / (heavy * pace * seconds);
+  const pace = paceOf(frame, weight, times), seconds = dt * tick, heavy = frame.points * weight, keeps = f32(leftAfter(seconds / PAY.even)), used = 1 / (heavy * paceOf(frame, weight, Math.min(1, times)) * seconds);
+  const eased = 1 / Math.max(1, times);
   return {
-    pace: f32(1 / pace), keeps, adds: f32(1 - keeps), often: f32(1 / seconds), force: f32(1 / heavy), load: f32(1 / (heavy * seconds)), energy: f32(work * PAY.energy * used), effort: f32((hold * PAY.effort) / tick), landing: f32(land * PAY.landing), shake: f32(shake * PAY.shake),
-    haste: f32((rush * PAY.haste * frame.hip) / (weight * seconds * seconds)), scuff: f32(scuff * PAY.scuff * used), bears: f32(PAY.bears),
+    pace: f32(1 / pace), keeps, adds: f32(1 - keeps), often: f32(1 / seconds), force: f32(1 / heavy), load: f32(1 / (heavy * seconds)), energy: f32(work * PAY.energy * used), effort: f32((eased * hold * PAY.effort) / tick), landing: f32(eased * land * PAY.landing), shake: f32(eased * shake * PAY.shake),
+    haste: f32((eased * rush * PAY.haste * frame.hip) / (weight * seconds * seconds)), scuff: f32(scuff * PAY.scuff * used), bears: f32(PAY.bears),
   };
 }
 
 /** What each run cost, for a walk as far as it should have been: a creature that is slow pays the same costs over less way. */
 export function costsOf(frame: Pick<Frame, 'hip' | 'length'>, tallies: Float32Array, limits: Pick<Limits, 'weight' | 'pace'> = HOME): Float32Array {
-  const pace = paceOf(frame, limits.weight, limits.pace), costs = new Float32Array(tallies.length / TALLY.size);
+  const pace = paceOf(frame, limits.weight, Math.min(1, limits.pace)), most = Math.sqrt(Math.max(1, limits.pace)), costs = new Float32Array(tallies.length / TALLY.size);
   for (let i = 0; i < costs.length; i++) {
-    const at = i * TALLY.size, ticks = Math.max(1, tallies[at + TALLY.alive]!), speed = (tallies[at + TALLY.lengths]! * frame.length) / (ticks * dt * tick), cost = tallies[at + TALLY.cost]! / ticks / Math.max(PAY.least, Math.min(1, speed / pace));
+    const at = i * TALLY.size, ticks = Math.max(1, tallies[at + TALLY.alive]!), speed = (tallies[at + TALLY.lengths]! * frame.length) / (ticks * dt * tick), cost = tallies[at + TALLY.cost]! / ticks / Math.max(PAY.least, Math.min(most, speed / pace));
     costs[i] = cost >= 0 ? cost : 0;
   }
   return costs;

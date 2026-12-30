@@ -34,8 +34,8 @@ export const firstBrain = (kind: BrainKind, frame: Sizes, seed: number, spread: 
   unscaled(Float32Array.from({ length: weightsIn(kind, frame) }, (_, j) => (kind === 'one-layer' ? 0 : f32(spread * noise(seed, 0, 0, j)))), frame);
 
 /** Ticks to a beat of the metronome, which is an even number: the far side of a body lives half a beat behind the near one. */
-export function beatOf({ hip }: Pick<Frame, 'hip'>, { weight, beat }: Pick<Limits, 'weight' | 'beat'> = HOME): number {
-  const half = Math.round(Math.sqrt(hip / weight) / (beat * stride * SPEC.world.dt * SPEC.world.tick) / 2);
+export function beatOf({ hip }: Pick<Frame, 'hip'>, { weight, pace, beat }: Pick<Limits, 'weight' | 'pace' | 'beat'> = HOME): number {
+  const half = Math.round(Math.sqrt(hip / weight) / (beat * Math.sqrt(Math.sqrt(pace)) * stride * SPEC.world.dt * SPEC.world.tick) / 2);
   return 2 * Math.max(3, Math.min(longest / 2, half));
 }
 /** The metronome's two inputs at each tick of a beat. A table, because no two devices need agree about a sine. */

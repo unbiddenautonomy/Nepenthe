@@ -32,7 +32,7 @@ export const STOP_WORDS = {
 
 /** Under each heading, the dials that stand there: what each is called, and what it turns. */
 export const DIAL_GROUPS: readonly (readonly [string, Partial<Record<keyof Dials, readonly [string, string]>>])[] = [
-  ['What its walk earns', { pace: ['Pace', 'It earns this pace, and nothing for going faster.'] }],
+  ['What its walk earns', { pace: ['Pace', 'It earns this pace, and nothing for going faster. Its beat goes with it.'] }],
   ['What each cost counts for', { work: ['Energy', 'The work of its muscles.'], hold: ['Holding on', 'Muscles that pull without a break.'], land: ['Hard landings', 'A foot that has to carry nearly all of the body, or more.'], scuff: ['Scuffed feet', 'Feet that hit the floor at speed, or slide on it.'], shake: ['Shaking', 'Knocks that go through the whole body.'], rush: ['Haste', 'Muscles that change their mind all the time.'] }],
   ['How the swarm is taught', { beat: ['Beat', 'The clock in its body, which ticks once a stride.'], start: ['Rough starts', 'How hard the runs of a lesson begin: pushed, and with its muscles anywhere.'], noise: ['Variety', 'How much the creatures of a swarm differ from their champion.'], step: ['Step', 'How far the champion moves after each generation, towards those that did better.'] }],
 ];

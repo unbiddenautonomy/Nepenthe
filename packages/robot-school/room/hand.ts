@@ -31,8 +31,10 @@ export const putDown = (w: World, move: number, held: Held): Change | null => se
 export function write(episode: Episode, change: Change | null, now: number): boolean {
   episode.changes = episode.changes.filter((c) => c.move <= now); episode.switches = episode.switches.filter((s) => s.move <= now);
   if (!change) return false;
-  if (deeds([...episode.changes, change]).length + episode.switches.length > MOST_CHANGES) return false;
-  episode.changes.push(change);
+  // Twice at one move is once: only where the thing ends up counts.
+  const last = episode.changes.at(-1), again = !!last && change.present && last.present && last.move === change.move && last.body === change.body, changes = [...(again ? episode.changes.slice(0, -1) : episode.changes), change];
+  if (deeds(changes).length + episode.switches.length > MOST_CHANGES) return false;
+  episode.changes = changes;
   return true;
 }
 export const full = (episode: Episode): boolean => deeds(episode.changes).length + episode.switches.length >= MOST_CHANGES;

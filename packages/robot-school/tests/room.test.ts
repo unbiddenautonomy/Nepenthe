@@ -61,6 +61,17 @@ test('the same moment: a player that begins at a move has the very table that th
   assert.equal(fingerprintOf(again.run.world), then); assert.equal(again.run.move, move); assert.equal(again.run.steps, 8);
 });
 
+test('a hand that lets go while the plan is still forming has done one thing, and the link ends it in the same place', () => {
+  const episode = episodeOf({ lesson: 'D', layout: 100007, method: 'planner' }); let held: ReturnType<typeof lift> | null = null;
+  const player: Player = new Player(episode, () => planner, 'slow', 250, 1, { hand() { const { world, move } = player.run; if (move >= 6 && held) write(episode, putDown(world, move, held), move); } });
+  while (player.run.move < 6) player.tick(20);
+  held = lift(player.run.world, 'thali'); held.x -= 0.05;
+  while (player.run.move < 8 || player.phase !== 'thinking') player.tick(20);
+  held.x -= 0.03; const { world, move } = player.run; assert.ok(write(episode, putDown(world, move, held), move)); held = null; player.again(true);
+  assert.equal(deeds(episode.changes).length, 1); assert.equal(player.run.world[AT.thali + 1], episode.changes.at(-1)!.x);
+  while (!player.run.over) player.tick(100);
+  const read = readLink(writeLink(episode)); assert.ok(read.ok); assert.deepEqual(play(read.episode, planner), player.run.outcome());
+});
 test('the table goes on while a hand carries something about, and the link plays every moment of it again', () => {
   const next = stream(21);
   for (let n = 0; n < 40; n++) {

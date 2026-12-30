@@ -60,7 +60,7 @@ Chess, checkers and backgammon live in this repository and need no server. The p
 npm run dev -w packages/board-games              # the page alone, while working on it
 npm test -w packages/board-core -w packages/board-games  # rules, move counts, 10,000 random games of each, theme folders
 npm run check -w packages/board-games            # plays the built page in a browser; BROWSER=firefox or webkit
-node packages/board-games/checks/live.ts          # plays three whole games on the site that is online
+node packages/board-games/checks/live.ts        # plays three whole games on the site that is online
 node packages/board-core/scripts/levels.ts       # plays each level against the one below it, about an hour
 node tools/train-backgammon/train.ts             # trains the first three backgammon players again
 # master.cpp and seer.cpp in the same folder train the two strongest; their first lines say how

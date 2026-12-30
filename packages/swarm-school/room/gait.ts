@@ -25,8 +25,8 @@ const RULES: readonly [(g: Told) => boolean, (g: Told) => string][] = [
   [(g) => g.air > 0.02, (g) => `It runs, with every foot off the ground ${percent(g.air)} of the time.`],
   [() => true, () => 'It walks: a foot is on the ground all the time.'],
 ];
-/** And that it fell, if that ended its run. */
-export const sentenceOf = (gait: Told): string => `${RULES.find(([fits]) => fits(gait))![1](gait)}${gait.ended ? ` It fell after ${(gait.steps * SPEC.world.dt).toFixed(1)} seconds.` : ''}`;
+/** And that it fell, if that ended its run. One that falls in the first half of its test has not shown yet how it moves. */
+export const sentenceOf = (gait: Told): string => gait.ended && gait.steps < SPEC.world.episode / 2 ? `It sets out, and falls after ${(gait.steps * SPEC.world.dt).toFixed(1)} seconds.` : `${RULES.find(([fits]) => fits(gait))![1](gait)}${gait.ended ? ` It fell after ${(gait.steps * SPEC.world.dt).toFixed(1)} seconds.` : ''}`;
 
 /** What a lesson offers to be measured. */
 interface Lesson { readonly brains: ReadonlyMap<number, Float32Array>; readonly worlds: readonly Laid[]; worldAt(g: number): Laid; readonly showing: { generation: number; at: number } | null }

@@ -21,7 +21,7 @@
 <header>
 <p class="kicker">Evolution, on your own device</p>
 <h1>Swarm school</h1>
-<p class="lead">A swarm that has never moved learns to walk. Every generation, the creatures that got further teach the next one.</p>
+<p class="lead">A swarm that has never moved learns to walk. Every generation, the ones that kept a steady pace at the least cost to their bodies teach the next.</p>
 </header>
 <div id="stage">
 <div class="frame hud"><div id="field">
@@ -91,12 +91,20 @@
 <fieldset id="dial" hidden><legend>Creatures in the swarm</legend></fieldset></div>
 </div>
 <div id="charts">
+<div class="stack">
 <section class="plate" aria-labelledby="bar-title">
 <p class="kicker">On screen</p>
 <h2 id="bar-title">How far they got in this test, in body lengths</h2>
 <svg id="bar" role="img" aria-labelledby="bar-title bar-text" preserveAspectRatio="none"></svg>
 <p id="bar-text"></p>
 </section>
+<section id="price" class="plate" aria-labelledby="price-title">
+<p class="kicker">The champion</p>
+<h2 id="price-title">What its walk costs it</h2>
+<p>It earns the pace of an animal that walks without hurry, and nothing for going faster. These are taken off.</p>
+<dl id="gait-costs"></dl>
+</section>
+</div>
 <section id="gait" class="plate" aria-labelledby="gait-title">
 <p class="kicker">The champion</p>
 <h2 id="gait-title">The Gait</h2>
@@ -104,9 +112,6 @@
 <svg id="falls" role="img" preserveAspectRatio="none"></svg>
 <p class="soft ends"><span>Hind feet at the top, fore feet below</span><span>The last 4 seconds</span></p>
 <dl id="gait-facts"></dl>
-<h3>What its walk costs it</h3>
-<p class="soft">It earns the pace of an animal that walks without hurry, and nothing for going faster. These are taken off.</p>
-<dl id="gait-costs"></dl>
 </section>
 <section id="so-far" class="plate" aria-labelledby="curve-title">
 <p class="kicker">So far</p>

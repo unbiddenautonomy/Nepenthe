@@ -67,7 +67,7 @@ test('the sentence comes from the numbers', () => {
   const gait = gaitOf(frameOf(dog), flat, 'network', champion);
   assert.equal(sentenceOf(gait), 'It walks: a foot is on the ground all the time.');
   for (const [air, says] of [[0.14, 'It runs, with every foot off the ground 14% of the time.'], [0.3, 'It hops, with every foot off the ground 30% of the time.'], [0.6, 'It bounds, with every foot off the ground 60% of the time.']] as const) assert.equal(sentenceOf({ ...gait, air }), says);
-  assert.equal(sentenceOf({ ...gait, steps: 1050, ended: 'fall' }), 'It walks: a foot is on the ground all the time. It fell after 2.1 seconds.');
+  assert.equal(sentenceOf({ ...gait, steps: 3050, ended: 'fall' }), 'It walks: a foot is on the ground all the time. It fell after 6.1 seconds.'); assert.equal(sentenceOf({ ...gait, steps: 1050, ended: 'fall' }), 'It sets out, and falls after 2.1 seconds.');
   assert.match(sentenceOf({ ...gait, dragged: 0.4 }), /^It drags itself along, with its body on the floor 40%/);
   assert.equal(sentenceOf({ ...gait, distance: 0.05 }), 'It has not learned to move yet.'); assert.equal(sentenceOf({ ...gait, distance: -2 }), 'It moves backwards.');
 });

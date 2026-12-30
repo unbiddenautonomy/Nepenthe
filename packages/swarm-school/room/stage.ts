@@ -11,6 +11,7 @@ import { GpuField } from '../gpu/field.ts';
 import type { Pair } from '../gpu/scheduler.ts';
 import { SPEC } from '../core/spec.ts';
 import { remoteExaminer, twinPair, type Judged } from '../twin/remote.ts';
+import { LESSON } from '../zoo/lesson.ts';
 import { SWARMS } from './look.ts';
 
 /** A small note in the browser's own store. It says that the GPU is at work, and a page that finds it died there last time. */
@@ -62,9 +63,10 @@ export async function twinSpeed(body: Body): Promise<number> {
   thread.terminate(); return (1000 * n * episode * episodes) / ms;
 }
 
-/** The swarms this device can carry, no larger than the setting file allows, those of them that learn at least as fast as they walk, which the room offers, and the one it opens with: the largest that finishes two generations a second in its share of every frame. */
+/** The swarms this device can carry, no larger than the setting file allows, those of them that learn at least as fast as they walk, which the room offers, and the one it opens with: the largest that finishes two generations a second in its share of every frame. A slower device waits longer for a swarm of the recorded lessons' size, because one of 128 may never get a walk out of the costs. */
 export function swarmsFor(stage: Stage, body: Body, rate: number, most: number, senses: Pick<Setup, 'sees'>): { carried: readonly number[]; offered: readonly number[]; opening: number } {
   const gpu = stage.kind === 'gpu', room = gpu ? roomFor(stage.device, brainSize('network', frameOf(body, [], senses.sees))) / 2 : Infinity, share = ((gpu ? BUDGET : TWIN_BUDGET).frame * 60) / 1000, { episode } = SPEC.world;
   const carried = SWARMS.filter((n) => n === SWARMS[0] || (n <= Math.min(room, most) && sliceFor(rate, n) !== null)), offered = carried.filter((n) => n === SWARMS[0] || rate >= n / SPEC.world.dt);
-  return { carried, offered, opening: offered.filter((n) => n <= 2048 && (share * rate) / (n * episode) >= 2).at(-1) ?? SWARMS[0] };
+  const inTime = (n: number, atLeast: number) => (share * rate) / (n * episode) >= atLeast;
+  return { carried, offered, opening: offered.filter((n) => n <= 2048 && inTime(n, n > LESSON.n ? 2 : 0.25)).at(-1) ?? SWARMS[0] };
 }

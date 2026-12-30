@@ -32,8 +32,8 @@ import { contrast, MIN_TEXT } from '../../src/lib/paint.ts';
 import { words } from '../contrast.ts';
 import { withBrowser, type Serve } from './browser.ts';
 
-/** A generation that the recorded lesson shows, long after it learned to walk, and one a little after a leg went lame. */
-const LATE = LESSON.shows[10]!;
+/** The last generation of a recorded lesson, and one a little after a leg went lame. */
+const LATE = LESSON.generations;
 const LAME_AT = LAME.shows.find((g) => g > LAME.from + 10)!;
 declare const room: Room;
 /** Counted before the page's own code runs: work given to the GPU, threads started, and messages to them. */
@@ -278,7 +278,7 @@ async function recorded(): Promise<void> {
     if (shots) await page.screenshot({ path: join(shots, 'recorded.png'), fullPage: true });
     // The panel shows the champion of the generation on screen, and the numbers are the ones that Node gets from the same recording.
     await page.waitForFunction((g) => room.gait.at?.generation === g, LATE, { timeout: 5000 });
-    const told = await page.evaluate(() => { const { falls, ...rest } = room.gait.at!.gait; return JSON.stringify([rest, falls.map((f) => f.join(''))]); }), stored = JSON.parse(readFileSync(new URL('../../packages/swarm-school/zoo/lessons/hound.json', import.meta.url), 'utf8')) as StoredLesson, { falls, ...rest } = gaitOf(frameOf(house[0]!), worldOf(groundOf({ kind: 'flat' }), HOME), 'network', floatsFromText(stored.middles[LESSON.shows.indexOf(LATE)]!));
+    const told = await page.evaluate(() => { const { falls, ...rest } = room.gait.at!.gait; return JSON.stringify([rest, falls.map((f) => f.join(''))]); }), stored = JSON.parse(readFileSync(new URL('../../packages/swarm-school/zoo/lessons/hound.json', import.meta.url), 'utf8')) as StoredLesson, { falls, ...rest } = gaitOf(frameOf(house[0]!), worldOf(groundOf({ kind: 'flat' }), HOME), 'network', floatsFromText(stored.middles[LESSON.shows.indexOf(LATE as never)]!));
     const graphs = () => page.locator('#graphs figure').evaluateAll((all) => all.filter((g) => g.checkVisibility() && g.querySelector('path')!.getAttribute('d')!.length > 50).map((g) => (g as HTMLElement).dataset['graph']!)), first = await graphs(); await page.check('#which label:nth-of-type(2) input'); await page.waitForFunction(() => document.querySelector('#curve path')?.getAttribute('d'), undefined, { timeout: 5000 });
     say(told === JSON.stringify([rest, falls.map((f) => f.join(''))]) && first.join() === 'exam' && (await graphs()).join() === 'distance', `the gait of generation ${LATE} is what Node measures, to the bit: "${await page.textContent('#gait-says')}" A phone shows one graph at a time`);
     // The last generation's test starts again and again, and its champion walks on.

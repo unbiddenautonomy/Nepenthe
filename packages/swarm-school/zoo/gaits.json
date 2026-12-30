@@ -1,13 +1,13 @@
 {
-  "beetle": {"distance":9.491,"air":0,"dragged":0,"steps":4000,"ended":null},
-  "dromedary": {"distance":15.004,"air":0,"dragged":0,"steps":4000,"ended":null},
-  "elephant": {"distance":17.602,"air":0.147,"dragged":0,"steps":4000,"ended":null},
-  "giraffe": {"distance":13.339,"air":0,"dragged":0,"steps":4000,"ended":null},
-  "hound": {"distance":12.936,"air":0,"dragged":0,"steps":4000,"ended":null},
-  "kangaroo": {"distance":15.046,"air":0.403,"dragged":0,"steps":4000,"ended":null},
-  "ostrich": {"distance":13.514,"air":0.316,"dragged":0,"steps":4000,"ended":null},
+  "beetle": {"distance":12.123,"air":0,"dragged":0,"steps":4000,"ended":null},
+  "dromedary": {"distance":10.787,"air":0,"dragged":0,"steps":4000,"ended":null},
+  "elephant": {"distance":19.286,"air":0.094,"dragged":0,"steps":4000,"ended":null},
+  "giraffe": {"distance":13.598,"air":0,"dragged":0,"steps":4000,"ended":null},
+  "hound": {"distance":13.475,"air":0,"dragged":0,"steps":4000,"ended":null},
+  "kangaroo": {"distance":16.374,"air":0.385,"dragged":0,"steps":4000,"ended":null},
+  "ostrich": {"distance":15.068,"air":0.332,"dragged":0,"steps":4000,"ended":null},
   "person": {"distance":10.785,"air":0,"dragged":0,"steps":4000,"ended":null},
-  "stool": {"distance":24.048,"air":0.006,"dragged":0,"steps":4000,"ended":null},
-  "tent": {"distance":18.931,"air":0.115,"dragged":0,"steps":4000,"ended":null},
-  "worm": {"distance":10.529,"air":0,"dragged":0,"steps":4000,"ended":null}
+  "stool": {"distance":20.187,"air":0.232,"dragged":0,"steps":4000,"ended":null},
+  "tent": {"distance":18.135,"air":0.167,"dragged":0,"steps":4000,"ended":null},
+  "worm": {"distance":9.998,"air":0,"dragged":0,"steps":4000,"ended":null}
 }

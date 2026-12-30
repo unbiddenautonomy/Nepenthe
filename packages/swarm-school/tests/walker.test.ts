@@ -44,7 +44,7 @@ test('a new brain takes over in mid-stride, and a new floor begins under the fee
 test('one that fell lies there for a moment, and one that got lost is set on its feet, each where it is', () => {
   const fallen = walker(), over = marksAt(frame) + MARK.over; fallen.step(500); const { lengths } = fallen;
   fallen.live(worldOf(flat, { ...HOME, weight: 12 })); fallen.state[over] = 1; fallen.step(RISE.after); assert.equal(fallen.rose, 0); fallen.step(10); assert.equal(fallen.rose, 1); assert.equal(fallen.state[over], 0); assert.ok(Math.abs(fallen.lengths - lengths) < 1.5);
-  // The tent stands without a brain. A dog folds up.
+  // The tent stands without a brain, on any floor.
   const tent = frameOf(house.find(({ id }) => id === 'tent')!), idle = (ground = flat) => { const w = new Walker(tent, 'network', 1); w.live(worldOf(ground, HOME)); w.learn(new Float32Array(brainSize('network', tent))); return w; };
   const lost = idle(); lost.step(2 * episode); assert.equal(lost.rose, 0, 'a brain that never moved is not lost');
   lost.due = 8; lost.step(episode); assert.equal(lost.rose, 1);

@@ -68,7 +68,7 @@ export const FLOOR_NAMES: Record<FloorKind, string> = { flat: 'Flat', tilt: 'Til
 export const SWARMS = [128, 512, 2048, 8192] as const;
 /** Whether the visitor asked for less motion, on their device or through the site. */
 export interface Still { readonly matches: boolean }
-/** The seed of the opening run, and the first that a recorded lesson is tried with. Of six dogs taught with seeds 1 to 6 all but one pass their exam. With this one the dog never has all its feet off the ground, as a dog that walks. Seeds 3 and 6 do that, and the others end in a trot. */
-export const SEED = 6;
+/** The seed of the opening run, and the first that a recorded lesson is tried with. It stays the same when a body changes. With it the dog is a good walker after 33 generations. With seeds 1 to 20 that takes 16 to 64, and it walks with each of the first six. */
+export const SEED = 4;
 /** How see-through a creature of the crowd is made as the swarm grows, so that a large one is still a cloud and a small one can be seen. */
 export const fade = (alpha: number, creatures: number): number => Math.max(0.01, alpha * Math.min(2.5, SWARMS[0] / creatures));

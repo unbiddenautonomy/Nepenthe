@@ -75,8 +75,8 @@ test('a link carries the same creature and the same race, on the floor it was ru
 });
 
 test('a drawing is told whether it stands by itself, and a random animal can always be drawn', () => {
-  // A leg with a knee and an ankle folds unless a muscle holds it, and the dog, the giraffe and the person go down in under a second.
-  for (const body of house) { const long = standsFor(body); assert.ok(['hound', 'giraffe', 'person'].includes(body.id) ? long < 1 : long === 8, `${body.id}: ${long} s`); }
+  // A leg with a knee and an ankle folds unless a muscle holds it, and the giraffe and the person go down in under a second.
+  for (const body of house) { const long = standsFor(body); assert.ok(['giraffe', 'person'].includes(body.id) ? long < 1 : long === 8, `${body.id}: ${long} s`); }
   // Two stilts under one end of a long back.
   const tips: Body = { v: 1, id: 'tips', name: 'Tips', points: [[0, 0], [1, 0], [0, 4], [9, 4], [5, 6]], springs: [[0, 2, 1], [1, 2, 1], [0, 1, 1], [2, 3, 1], [2, 4, 1], [3, 4, 1]] }, falls = standsFor(tips);
   assert.deepEqual(problemsWith(tips), []); assert.ok(falls > 0.1 && falls < 2, `${falls} s`); assert.equal(standsFor(tips), falls); assert.equal(standsFor(tips, { ...HOME, fragility: 0 }), 8);

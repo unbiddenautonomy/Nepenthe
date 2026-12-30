@@ -84,12 +84,12 @@ test('weight is gravity, and it makes a creature less strong for its size', () =
   walk(frame, slack, under({ weight: 24 }), { start: (state) => { for (let p = 0; p < 4; p++) state[p * PLACE + 1]! += 1; }, after: (step, state) => { if (step === 9) fallen.push(-[0, 1, 2, 3].reduce((sum, p) => sum + frame.mass[p]! * state[p * PLACE + 3]!, 0) / 4); } });
   let v = 0; for (let i = 0; i < 10; i++) v += dt * 24;
   assert.ok(Math.abs(fallen[0]! - v) < 1e-4);
-  assert.ok(Math.abs(pushOf(frameOf(dog), under({ weight: 48 })) - 3.85 / 4) < 0.01);
+  assert.ok(Math.abs(pushOf(frameOf(dog), under({ weight: 48 })) - 2.95 / 4) < 0.01);
 });
 
 test('a slack muscle does not pull, and a weak one pulls less', () => {
   const frame = frameOf(dog), all = (n: number) => new Float32Array(frame.muscles).fill(n);
-  assert.ok(Math.abs(walk(frame, champion, under({}, all(0))).score) < 0.5, 'it crumples where it stands'); assert.deepEqual(walk(frame, champion, under({}, all(1))).state, walk(frame, champion, under({})).state);
+  assert.ok(Math.abs(walk(frame, champion, under({}, all(0))).score) < 0.03); assert.deepEqual(walk(frame, champion, under({}, all(1))).state, walk(frame, champion, under({})).state);
   assert.ok(Math.abs(pushOf(frame, under({}, all(0.5))) - pushOf(frame, under({})) / 2) < 1e-4);
 });
 
@@ -136,5 +136,5 @@ test('a race under limits: whoever ends stops there, the other goes on, and it i
   const limits: Limits = { ...HOME, weight: 48 }, frail = { ...STEP, limits }, racer = { body: dog, kind: 'network' as const, brain: champion };
   const run = (rules: (typeof frail | undefined)[]) => { const race = new Race(rules.map((r) => ({ ...racer, ...(r ? { rules: r } : {}) })), flat); while (!race.over) race.step(5); return race; };
   const mixed = run([frail, undefined]), both = run([frail, frail]), [mine, theirs] = mixed.distances() as [number, number];
-  assert.equal(mixed.at, RACE_STEPS); assert.ok(mine > 0 && theirs > 1.5 * mine, `${mine} and ${theirs}`); assert.ok(both.at < RACE_STEPS && both.at > 250); assert.equal(both.distances()[0], mine);
+  assert.equal(mixed.at, RACE_STEPS); assert.ok(theirs > 100 && Math.abs(mine) < theirs / 1.5, `${mine} and ${theirs}`); assert.ok(both.at < RACE_STEPS && both.at > 250); assert.equal(both.distances()[0], mine);
 });

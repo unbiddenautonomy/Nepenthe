@@ -63,7 +63,7 @@ test('the dog that goes lame has one lesson with two worlds in it', () => {
   assert.ok(passes(gradeOf(frameOf(body), { upright: lesson.upright[end]!, lengths: lesson.lengths[end]! })));
   // One hind foot of the dog hangs loose, and no other muscle.
   const [whole, lame] = worldsOf(house[0]!, 'lame'), frame = frameOf(house[0]!); assert.equal(whole!.pull, undefined); assert.equal(lame!.from, LESSON.generations + 1);
-  const foot = 10; assert.ok(frame.y[foot] === 0 && Math.min(...frame.x.filter((_, p) => frame.y[p] === 0)) === frame.x[foot]);
+  const foot = 9; assert.ok(frame.y[foot] === 0 && Math.min(...frame.x.filter((_, p) => frame.y[p] === 0)) === frame.x[foot]);
   assert.deepEqual(lame!.pull!.flatMap((s, m) => (s ? [] : [frame.muscle.indexOf(m)])), [...frame.a.keys()].filter((s) => frame.muscle[s]! >= 0 && (frame.a[s] === foot || frame.b[s] === foot)));
   // What the room says before anything has run is what the champions do.
   for (const [name, champion] of Object.entries(champions)) assert.deepEqual(gaits[name as 'stool'], championGait(champion.link), `${name}: run npm run zoo`);

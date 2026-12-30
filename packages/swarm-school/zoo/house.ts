@@ -12,7 +12,7 @@ export const draw = (id: string, name: string, points: Points, joins: string): B
  * places. Whatever joins a near limb to something joins the far one to the same. `mass` has a weight for each of the
  * points named here.
  */
-function animal(id: string, name: string, trunk: Points, legs: Points, bones: string, muscles: string, mass?: readonly number[]): Body {
+export function animal(id: string, name: string, trunk: Points, legs: Points, bones: string, muscles: string, mass?: readonly number[]): Body {
   const first = trunk.length, far = (p: number) => (p < first ? p : p + legs.length), both = (joins: string, muscle: 0 | 1) => { const near = listed(joins, muscle); return [...near, ...near.filter(([a, b]) => a >= first || b >= first).map(([a, b]) => [far(a), far(b), muscle] as const)]; };
   return { v: 1, id, name, points: [...trunk, ...legs, ...legs], springs: [...both(bones, 0), ...both(muscles, 1)], ...(mass && { mass: [...mass, ...mass.slice(first)] }) };
 }
@@ -23,25 +23,30 @@ function animal(id: string, name: string, trunk: Points, legs: Points, bones: st
  * front they are the shoulder blade, which turns at the withers, the upper arm and the forearm. See "Basic limb
  * kinematics of small therian mammals" (Fischer and others, 2002).
  */
-const TRUNK = '0-2 2-3 0-3 0-4 3-4 1-4 1-3 0-1 2-4';
+export const TRUNK = '0-2 2-3 0-3 0-4 3-4 1-4 1-3 0-1 2-4';
+/** A body with a skeleton that is written out in full. */
+const boned = (id: string, name: string, points: Points, bones: string, muscles: string, mass?: readonly number[]): Body => ({ v: 1, id, name, points, springs: [...listed(bones, 0), ...listed(muscles, 1)], ...(mass && { mass }) });
 /**
- * What each part of a dog weighs, in thousandths of the whole dog, for the points of the trunk and then for one leg of
- * each pair. What is below the hip and below the shoulder is from "Inertial properties of the German Shepherd Dog"
- * (PLoS ONE, 2018), for which six dogs were weighed part by part. The shoulder blade is a guess, and so is how the
- * trunk and the head are spread over their points. The other animals have the same flesh all over.
+ * The dog and the camel. Points 0 to 7 are the hip, the shoulder, the seat, the rump, the withers, the belly, and two
+ * for the neck and the head. Each leg has a knee and no heel. Hip and shoulder are joined as well, because without that
+ * bone a hard step folds the shoulder inwards. Of each leg's two muscles one swings it, from the belly to the knee, and
+ * the other lifts the paw. With a heel, a shoulder blade and more muscles the dog walked in 2 lessons of 6, and like
+ * this in all 6. That dog is in `tools/swarm/candidates.ts`, until it walks as well.
  */
-const DOG = [125, 150, 85, 110, 160, 50, 72, 12, 32, 13, 7, 36, 18, 12];
+const BONES = '0-2 2-3 0-3 0-5 3-5 3-4 4-5 1-5 1-4 4-6 1-6 6-7 1-7 4-7 3-6 2-5 0-4 0-1 0-8 8-9 0-10 10-11 1-12 12-13 1-14 14-15', MUSCLES = '5-8 0-9 5-10 0-11 5-12 1-13 5-14 1-15';
+/**
+ * What each part of a dog weighs, in thousandths of the whole dog. The legs are from "Inertial properties of the
+ * German Shepherd Dog" (PLoS ONE, 2018), for which six dogs were weighed part by part. The trunk and the head are spread
+ * over their points. The other animals have the same flesh all over.
+ */
+const DOG = [115, 164, 40, 70, 160, 160, 46, 77, 30, 16, 30, 16, 19, 14, 19, 14];
 /** The animals, and three simple bodies that are muscle all through. The room offers them in this order. */
 export const house: readonly Body[] = [
-  // 5 and 6 are the head, and 7 is the tail.
-  animal('hound', 'Dog', [[3, 8], [10, 8], [2, 10], [9, 11], [6, 7], [13, 13], [15, 12], [0, 6]], [[5, 5], [2, 3], [3, 0], [11, 8], [9, 4], [10, 0]],
-    `${TRUNK} 3-5 1-5 5-6 1-6 2-7 0-8 8-9 9-10 3-11 11-12 12-13`, '0-7 1-8 2-9 8-10 4-11 4-12 11-13', DOG),
-  // 5 is the hump, 6 and 7 are the head, and 8 is the tail.
-  animal('dromedary', 'Camel', [[3, 10], [10, 9], [2, 11], [9, 12], [6, 8], [6, 14], [14, 14], [15, 13], [1, 8]], [[5, 7], [3, 3], [3, 0], [11, 8], [8, 5], [11, 0]],
-    `${TRUNK} 2-5 3-5 3-6 1-6 6-7 3-7 1-7 2-8 0-9 9-10 10-11 3-12 12-13 13-14`, '0-8 1-9 2-10 9-11 4-12 4-13 12-14'),
-  // The hip, the rump, the back, the belly, the shoulder, two for the head and two for the tail. Then a knee, a heel, a toe, an elbow and a hand.
-  animal('kangaroo', 'Kangaroo', [[4, 6], [2, 8], [5, 10], [7, 7], [8, 11], [11, 12], [13, 11], [1, 5], [0, 3]], [[8, 4], [3, 0], [9, 0], [9, 9], [10, 7]],
-    '0-1 1-2 0-2 0-3 2-3 2-4 3-4 4-5 3-5 1-3 2-5 5-6 4-6 1-7 0-7 7-8 0-9 9-10 10-11 4-12 12-13', '1-8 2-9 0-10 9-11 3-12 4-13'),
+  boned('hound', 'Dog', [[2, 8], [9, 8], [0, 9], [2, 11], [9, 11], [6, 7], [11, 12], [13, 11], [4, 4], [2, 0], [4, 4], [2, 0], [8, 4], [9, 0], [8, 4], [9, 0]], BONES, MUSCLES, DOG),
+  boned('dromedary', 'Camel', [[2, 9], [10, 9], [0, 10], [4, 14], [9, 12], [6, 8], [12, 10], [14, 13], [4, 5], [2, 0], [4, 5], [2, 0], [9, 5], [10, 0], [9, 5], [10, 0]], BONES, MUSCLES),
+  // The hip, the rump, the back, the belly, the shoulder, the head and the tail. Then a knee, a heel and a toe for each leg.
+  boned('kangaroo', 'Kangaroo', [[4, 6], [2, 8], [5, 10], [7, 7], [8, 11], [11, 12], [0, 5], [8, 4], [4, 0], [9, 0], [8, 4], [4, 0], [9, 0]],
+    '0-1 1-2 0-2 0-3 2-3 2-4 3-4 4-5 3-5 1-6 0-6 1-3 2-5 2-6 0-7 7-8 8-9 0-10 10-11 11-12', '2-7 0-8 7-9 2-10 0-11 10-12'),
   // 5 and 6 are the head, 7 and 8 the trunk that hangs from it, and 9 is the tail. It walks on straight legs, with its heel near the floor.
   animal('elephant', 'Elephant', [[3, 8], [9, 8], [1, 10], [9, 13], [6, 6], [12, 14], [13, 9], [14, 6], [14, 3], [0, 6]], [[4, 4], [3, 0], [11, 7], [9, 4], [10, 0]],
     `${TRUNK} 3-5 1-5 5-6 1-6 3-6 6-7 7-8 2-9 0-10 10-11 3-12 12-13 13-14`, '0-9 5-7 6-8 4-10 2-11 4-12 3-13 12-14'),

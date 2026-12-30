@@ -7,7 +7,7 @@ import { start } from '../core/layout.ts';
 import { readSetting, USUAL } from '../room/setting.ts';
 import { shipped } from '../scripts/golden.ts';
 import { planner } from '../core/planner.ts';
-import { MOST_CHANGES, readLink, writeLink } from '../core/link.ts';
+import { deeds, MOST_CHANGES, readLink, writeLink } from '../core/link.ts';
 import { LESSONS } from '../core/spec.ts';
 import { gap, shapesOn, wallGap } from '../core/shapes.ts';
 import { takeAway } from '../core/task.ts';
@@ -61,7 +61,22 @@ test('the same moment: a player that begins at a move has the very table that th
   assert.equal(fingerprintOf(again.run.world), then); assert.equal(again.run.move, move); assert.equal(again.run.steps, 8);
 });
 
-test('a hand takes the nearest thing under it, and nothing moves until it lets go', () => {
+test('the table goes on while a hand carries something about, and the link plays every moment of it again', () => {
+  const next = stream(21);
+  for (let n = 0; n < 40; n++) {
+    const body = (['thali', 'spoon', 'tumbler'] as const)[n % 3]!, episode = episodeOf({ lesson: 'D', layout: 100000 + n, method: 'planner' }), from = 3 + Math.floor(20 * next()), long = 10 + Math.floor(280 * next()), turn = 6 * next(); let went = 0, held: ReturnType<typeof lift> | null = null;
+    const player: Player = new Player(episode, () => planner, 'live', 0, 1, { hand() {
+      const { world, move } = player.run; if (!present(world, body) || move < from || move > from + long) return;
+      held ??= lift(world, body); const angle = turn + move / 7, change = putDown(world, move, { ...held, x: 0.5 + 0.45 * Math.cos(angle), y: 0.5 + 0.45 * Math.sin(1.3 * angle), dx: 0, dy: 0 }); assert.ok(write(episode, change, move) || !change);
+    } });
+    while (player.phase !== 'over') { const { move } = player.run, x = player.run.world[AT.finger]!, y = player.run.world[AT.finger + 1]!; player.tick(100); if (move >= from && move < from + long) went += Math.hypot(player.run.world[AT.finger]! - x, player.run.world[AT.finger + 1]! - y); const now = shapesOn(player.run.world).map(([, s]) => s); now.forEach((a, i) => now.slice(i + 1).forEach((b) => assert.ok(gap(a, b) > -0.005, 'nothing sinks in'))); }
+    if (present(start('D', episode.layout), body)) { assert.ok(went > 0.05, 'the fingertip goes on'); assert.ok(episode.changes.length > 5 && deeds(episode.changes).length <= 3, `${episode.changes.length} places in ${deeds(episode.changes).length} deeds`); }
+    const link = writeLink(episode), read = readLink(link); assert.ok(read.ok); assert.ok(link.length < 1800); assert.deepEqual(read.episode.changes, episode.changes); assert.deepEqual(play(read.episode, planner), player.run.outcome());
+    if (episode.changes.length > 5) { const cut = readLink(link.slice(0, -8)); assert.ok(!cut.ok && cut.why === 'short'); }
+  }
+});
+
+test('a hand takes the nearest thing under it, and a look at it in the hand moves nothing', () => {
   const { world } = new Player(episodeOf({ lesson: 'D', layout: 100310, method: 'planner' }), () => planner, 'live', 0, 1).run, before = snapshot(world), x = world[AT.tumbler + 1]!, y = world[AT.tumbler + 2]!;
   const held = under(world, x + 0.01, y, 0.004)!; assert.equal(held.body, 'tumbler'); assert.equal(under(world, world[AT.finger]!, world[AT.finger + 1]!, 0.001), null);
   const shown = withHeld(world, { ...held, x: 0.5, y: 0.5 }); assert.ok(Math.abs(shown[AT.tumbler + 1]! - 0.49) < 1e-9); assert.deepEqual(world, before);

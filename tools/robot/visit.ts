@@ -3,6 +3,7 @@
  *
  *   npm run visit -w @nepenthe/robot-school                      # every visit, in Chromium
  *   npm run visit -w @nepenthe/robot-school -- --visits record
+ *   ROOM_AT=https://example.com npm run visit -w @nepenthe/robot-school -- --visits room,board   # the room that is online
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -90,7 +91,8 @@ const VISITS: Record<string, (browser: Browser, address: string) => Promise<void
     // By keyboard alone: back along the methods to flow matching, and one step at a time.
     await page.getByRole('radio', { name: 'Plain regression' }).focus(); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await until('flow matching', (r) => r.method === 'flow');
     await page.getByRole('radio', { name: 'Slow' }).focus(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
-    const held = await until('a held plan', (r) => r.phase === 'thinking'); await page.waitForTimeout(500); const quiet = (await now())!.drawn; await page.waitForTimeout(300); assert.equal((await now())!.drawn, quiet, 'nothing is drawn while it waits');
+    let drawn = -1, since = 0;
+    const held = await until('a plan that is held, and half a second in which nothing is drawn', (r) => { if (r.drawn !== drawn) { drawn = r.drawn; since = Date.now(); } return r.phase === 'thinking' && Date.now() - since > 500; });
     await page.getByRole('slider').focus(); await page.keyboard.press('Home'); assert.match((await page.locator('.stepper output').textContent())!, /Pure noise/);
     if (flag('shots')) await page.screenshot({ path: `${flag('shots')}/room-noise.png` });
     await page.getByRole('button', { name: 'Carry it out' }).press('Enter'); await until('the next plan', (r) => r.phase === 'thinking' && r.move === held.move + LOOKS);

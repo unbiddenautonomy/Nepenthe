@@ -8,8 +8,9 @@ import { addPoint, BLANK, cycleJoin, hitAt, movePoint, pointAt, removePoint, rem
 import { pushOf } from '../core/gait.ts';
 import { SPEC } from '../core/spec.ts';
 import { standsFor, wobble } from '../core/wobble.ts';
-import type { World } from '../core/world.ts';
+import { alike, HOME, type World } from '../core/world.ts';
 import { closest } from '../zoo/animals.ts';
+import ODDS from '../zoo/odds.json' with { type: 'json' };
 import { TOUCH } from './look.ts';
 
 const { grid: GRID } = SPEC.body, NS = 'http://www.w3.org/2000/svg', EDGE = 0.9, SIDE = GRID - 1 + 2 * EDGE;
@@ -137,13 +138,13 @@ export class Editor {
     points.forEach(([x, y], i) => this.#ink.append(make('circle', { class: `point${p?.on === 'point' && p.point === i ? ' picked' : ''}${this.#shaky === i ? ' shaky' : ''}`, cx: x, cy: up(y), r: 0.36 })));
     if (document.activeElement === grid && grid.matches(':focus-visible')) this.#ink.append(make('rect', { class: 'cursor', x: this.#cursor.x - 0.5, y: up(this.#cursor.y) - 0.5, width: 1, height: 1 }));
     undo.disabled = !this.#before.length; remove.disabled = !p; clear.disabled = !points.length; teach.disabled = problems.length > 0;
-    const text = problems.length ? PROBLEMS[problems[0]!] : `${many(points.length, 'point')} and ${many(springs.length, 'spring')}, ${springs.filter((s) => s[2]).length} of them muscles. Ready to learn.`;
+    const odds = this.#answer(problems.length === 0), text = problems.length ? PROBLEMS[problems[0]!] : `${many(points.length, 'point')} and ${many(springs.length, 'spring')}, ${springs.filter((s) => s[2]).length} of them muscles. Ready to learn.${odds}`;
     if (needs.textContent !== text) needs.textContent = text;
-    this.#answer(problems.length === 0);
   }
-  /** What this body would be, worked out again with every change. */
-  #answer(ready: boolean): void {
-    const { points } = this.#draft, frame = ready ? frameOf(this.#body) : null, world = this.#livesIn(this.#body), like = frame && closest(frame, world), stands = frame ? standsFor(this.#body, world.limits) : 0;
-    [points.length ? String(standsOn(this.#draft).length) : '–', frame ? `${pushOf(frame, world).toFixed(1)}×` : '–', !like ? '–' : typeof like === 'string' ? `None, it is ${like}` : like.name, !frame ? '–' : stands < SPEC.world.episode * SPEC.world.dt ? `Folds up in ${stands.toFixed(1)} s` : 'Yes'].forEach((text, i) => { const fact = this.#parts.facts[i]!; if (fact.textContent !== text) fact.textContent = text; });
+  /** What this body would be, worked out again with every change. Gives back how random animals did that stand as well as it does, which `drawn.ts` has taught in the world that every creature is met in. */
+  #answer(ready: boolean): string {
+    const { points } = this.#draft, frame = ready ? frameOf(this.#body) : null, world = this.#livesIn(this.#body), like = frame && closest(frame, world), stands = frame ? standsFor(this.#body, world.limits) : 0, up = stands >= SPEC.world.episode * SPEC.world.dt, [walk, of] = up ? ODDS.stands : ODDS.folds;
+    [points.length ? String(standsOn(this.#draft).length) : '–', frame ? `${pushOf(frame, world).toFixed(1)}×` : '–', !like ? '–' : typeof like === 'string' ? `None, it is ${like}` : like.name, !frame ? '–' : up ? 'Yes' : `Folds up in ${stands.toFixed(1)} s`].forEach((text, i) => { const fact = this.#parts.facts[i]!; if (fact.textContent !== text) fact.textContent = text; });
+    return frame && alike(world.limits, HOME) ? ` Of ${of} random animals that ${up ? 'stand by themselves' : 'fold up too'}, ${walk} learned to walk.` : '';
   }
 }

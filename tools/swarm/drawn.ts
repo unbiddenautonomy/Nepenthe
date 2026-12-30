@@ -1,7 +1,7 @@
 /**
  * Teaches creatures that nobody chose: bodies drawn at random as a visitor might draw them, and plain tangles. It tells
  * how many of them come to walk, and what became of the others.
- *   npm run drawn -w @nepenthe/swarm-school                    # 40 animals and 20 tangles, into results/drawn.json
+ *   npm run drawn -w @nepenthe/swarm-school                    # 40 animals and 20 tangles, into results/drawn.json and the room's zoo/odds.json
  *   npm run drawn -w @nepenthe/swarm-school -- --animals 8 --tangles 0 --from 100
  */
 import { writeFileSync } from 'node:fs';
@@ -48,5 +48,8 @@ else {
   const from = performance.now(); await onEveryCore<Job, Drawn>(new URL(import.meta.url), [...jobs('animal', Number(o.animals)), ...jobs('tangle', Number(o.tangles))], (d) => { all.push(d); console.log(`${((performance.now() - from) / 60_000).toFixed(1)} min  ${d.made} ${d.seed}: ${d.good ? 'walks' : 'no'}, up on ${d.upright}, ${(100 * d.pace).toFixed(0)}% of the pace, ${d.steady} of 20 steady. ${d.feet} feet, stands ${d.stands} s, Froude ${d.froude}, energy ${d.cost}, air ${d.air}`); });
   all.sort((a, b) => a.made.localeCompare(b.made) || a.seed - b.seed);
   for (const made of ['animal', 'tangle'] as const) { const of = all.filter((d) => d.made === made), count = (some: Drawn[]) => `${some.filter((d) => d.good).length} of ${some.length}`; console.log(`${made}s: ${count(of)} walk. Of those that stand by themselves ${count(of.filter((d) => d.stands >= episode * dt))}, of those that do not ${count(of.filter((d) => d.stands < episode * dt))}`); }
+  // The room tells the odds to whoever draws a creature, so they are those of the animals alone.
+  const odds = (stands: boolean) => { const of = all.filter((d) => d.made === 'animal' && d.stands >= episode * dt === stands); return [of.filter((d) => d.good).length, of.length]; };
+  if (!o.dry) writeFileSync(new URL('../../packages/swarm-school/zoo/odds.json', import.meta.url), `${JSON.stringify({ spec: spec(), stands: odds(true), folds: odds(false) })}\n`);
   if (!o.dry) writeFileSync(new URL('results/drawn.json', import.meta.url), `${JSON.stringify({ spec: spec(), n: LESSON.n, generations: LESSON.generations, drawn: all }, null, 1)}\n`);
 }

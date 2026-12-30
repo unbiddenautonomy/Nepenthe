@@ -89,10 +89,18 @@ export interface Frame {
   muscle: Int8Array;
 }
 
-/** How long a body is, and how high its hip. This much follows from its points alone. */
-export function sizeOf(points: Body['points']): { length: number; hip: number } {
-  const { cell } = SPEC.floor, ys = points.map((p) => p[1]), tall = f32((Math.max(...ys) - Math.min(...ys)) * cell);
-  return { length: f32(spanOf(points) * cell), hip: f32(tall * SPEC.body.hip) };
+/**
+ * How long a body is, and how high its hip. A leg is a chain of bones that goes up from the floor to where the trunk
+ * begins, which is the first bone that is in a triangle, and the hip is as high as the legs are on average. A body
+ * without such a leg has its hip at two thirds of its height.
+ */
+export function sizeOf({ points, springs }: Pick<Body, 'points' | 'springs'>): { length: number; hip: number } {
+  const { cell } = SPEC.floor, ys = points.map((p) => p[1]), low = Math.min(...ys), tall = f32((Math.max(...ys) - low) * cell), next = points.map((): number[] => []); for (const [a, b, muscle] of springs) if (!muscle) { next[a]!.push(b); next[b]!.push(a); }
+  const trunk = next.map((to) => to.some((q) => to.some((r) => next[q]!.includes(r)))), roots = points.flatMap(([, y], foot) => {
+    if (y > low || trunk[foot]) return [];
+    for (let at = foot, from = -1; ;) { const on = next[at]!.filter((p) => p !== from); if (trunk[at]) return [points[at]![1] - low]; if (on.length !== 1) return []; from = at; at = on[0]!; }
+  });
+  return { length: f32(spanOf(points) * cell), hip: roots.length ? f32((roots.reduce((n, y) => n + y, 0) / roots.length) * cell) : f32(tall * SPEC.body.hip) };
 }
 
 /** `allowed` lets a body break a rule, for the exploit gallery and for nothing else. */
@@ -118,7 +126,7 @@ export function frameOf(body: Body, allowed: readonly Problem[] = [], sees = fal
     const [px, py] = body.points[p]!, [qx, qy] = body.points[q]!, [rx, ry] = body.points[r]!, turn = (qx - px) * (ry - py) - (qy - py) * (rx - px);
     if (turn && bones.has(p * 256 + q) && bones.has(q * 256 + r) && bones.has(p * 256 + r)) { triangles.push(p, q, r); round.push(turn > 0 ? 1 : -1); }
   }
-  const { bone, muscle: strong, stroke, most, gravity } = SPEC.world, { length, hip } = sizeOf(body.points), centre = (of: Float32Array) => { let sum = 0; for (let p = 0; p < points; p++) sum = f32(sum + f32(mass[p]! * of[p]!)); return f32(sum / points); };
+  const { bone, muscle: strong, stroke, most, gravity } = SPEC.world, { length, hip } = sizeOf(body), centre = (of: Float32Array) => { let sum = 0; for (let p = 0; p < points; p++) sum = f32(sum + f32(mass[p]! * of[p]!)); return f32(sum / points); };
   return {
     body, points, springs, muscles, sees, own, inputs: METRONOME + senses, mass, light: mass.map((m) => 1 / m), twin, voices, voice, side, feet, mirror,
     length, startX: centre(x), hip, x, y, muscle, triangles: Uint8Array.from(triangles), round: Int8Array.from(round),

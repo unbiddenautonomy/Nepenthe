@@ -6,10 +6,9 @@ import { COURSE_EXAM_IS, EXAM, EXAM_IS, lengthsAt, passes, type Exam } from '../
 import { HURDLES } from '../core/hurdles.ts';
 import type { Floor } from '../core/ground.ts';
 import { SPEC } from '../core/spec.ts';
-import { house } from '../zoo/house.ts';
 import { floorName } from '../zoo/lesson.ts';
 import { COURSE_EVERY, crosses, type Past } from './course.ts';
-import { BOARD } from './plan.ts';
+import { BOARD, onBoard } from './plan.ts';
 import type { Band, Middle, Results, Side, Two } from './results.ts';
 
 /** One line of a strip chart: a dot for each run, and the middle of them. Null is a run that never got there. `good` is how many of them ended with a good walker, where that is what counts. */
@@ -66,7 +65,7 @@ export function owned({ rivals }: { rivals: Record<string, Pick<Side, 'all'>> })
 
 const FLOORS: Record<string, string> = Object.fromEntries(BOARD.floors.map((f) => [floorName(f), f.kind === 'tilt' ? `${Math.abs(f.degrees)} degrees ${f.degrees > 0 ? 'up' : 'down'}` : { steps: 'steps', gap: 'a gap', ice: 'an ice patch' }[f.kind]]));
 const usual = { method: MAIN, brain: 'network', n: BOARD.n, generations: BOARD.generations, untilPassed: false } as const, millions = (n: number, generations: number) => (n * generations * SPEC.world.episode) / 1e6;
-const FRAMES: Readonly<Record<string, Frame>> = Object.fromEntries(house.map((b) => [b.id, frameOf(b)])), good = (creature: string) => lengthsAt(FRAMES[creature]!), GOOD = (creature: string) => ({ at: good(creature), says: `in the exam, in body lengths. A good walker of its height goes ${num(good(creature), 0)}` });
+const FRAMES: Readonly<Record<string, Frame>> = Object.fromEntries(onBoard.map((b) => [b.id, frameOf(b)])), good = (creature: string) => lengthsAt(FRAMES[creature]!), GOOD = (creature: string) => ({ at: good(creature), says: `in the exam, in body lengths. A good walker of its height goes ${num(good(creature), 0)}` });
 
 /** How much higher and lower something makes a creature climb and duck, in points of its height, for each that is sure. An interval that holds zero shows nothing. */
 export function adds([climbs, ducks]: readonly [Middle, Middle]): string {

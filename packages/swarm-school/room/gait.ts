@@ -92,7 +92,7 @@ export class GaitPanel {
   }
   /** What its walk costs it, each part beside the largest of them. */
   #pays(costs: Record<Cost, number> | null): void { const most = costs && Math.max(1, ...Object.values(costs)); COSTS.forEach((cost, i) => { const { value, bar } = this.#costs[i]!; value.textContent = costs ? figures(costs[cost]) : '–'; bar.style.width = `${costs ? (100 * costs[cost]) / most! : 0}%`; }); }
-  #push(frame: Frame, world: World): void { const fact = this.#facts[3]!; fact.textContent = `${figures(pushOf(frame, world))}×`; fact.nextElementSibling!.textContent = `With its two hind feet. That is ${pushesLike(frame, world)}.`; }
+  #push(frame: Frame, world: World): void { const fact = this.#facts[3]!; fact.textContent = `${figures(pushOf(frame, world))}×`; fact.nextElementSibling!.textContent = `With its two rearmost feet. That is ${pushesLike(frame, world)}.`; }
   /** Shoves the walk on screen about, a few times between two frames. */
   #shake(walked: Walked): void {
     const { shaken, gait, brain, world } = walked, frame = this.#frame;

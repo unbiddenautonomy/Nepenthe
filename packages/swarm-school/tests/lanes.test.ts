@@ -14,7 +14,7 @@ import { randomBody } from '../scripts/random-body.ts';
 import { CpuEngine } from '../twin/engine.ts';
 import { house } from '../zoo/house.ts';
 
-const { module: lanes, from } = compiled(), flat = groundOf({ kind: 'flat' });
+const { module: lanes, from } = compiled(), flat = groundOf({ kind: 'flat' }), stool = house.find((b) => b.id === 'stool')!;
 const same = (a: Float32Array, b: Float32Array) => { const p = new Uint32Array(a.buffer, a.byteOffset, a.length), q = new Uint32Array(b.buffer, b.byteOffset, b.length); return p.length === q.length && p.every((n, i) => n === q[i]); };
 /** A brain that moves a body well about, with its senses on a scale. */
 const stirred = (body: Body, kind: BrainKind, seed: number) => { const frame = frameOf(body), size = brainSize(kind, frame), senses = sensesOf(frame); return Float32Array.from({ length: size }, (_, j) => { const n = noise(seed, 1, 1, j); return j < size - 2 * senses ? 0.5 * n : j < size - senses ? 0.1 * n : 1 + Math.abs(n); }); };
@@ -52,7 +52,7 @@ test('a swarm that nobody watches may leave its fallen where they are, and score
 
 test('whole runs come out the same on both, for each method', async () => {
   for (const [method, brain] of [['ars', 'network'], ['es', 'one-layer'], ['random', 'network']] as const) {
-    const setup: Setup = { body: house[3]!, ground: flat, limits: HOME, brain, method, n: 32, seed: 9 }, run = (engine: CpuEngine) => train(engine, setup, { generations: 4 });
+    const setup: Setup = { body: stool, ground: flat, limits: HOME, brain, method, n: 32, seed: 9 }, run = (engine: CpuEngine) => train(engine, setup, { generations: 4 });
     assert.deepEqual(await run(new CpuEngine({ lanes, brief: true })), await run(new CpuEngine()), method);
   }
 });

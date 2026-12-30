@@ -1,4 +1,4 @@
-/** The six creatures of the house, and six more that never were in it. The checks use some of them, because nothing in the room was set with them in mind. */
+/** The creatures of the house, and six more that never were in it. The checks use some of them, because nothing in the room was set with them in mind. */
 import type { Body } from '../../packages/swarm-school/core/body.ts';
 import { draw, house } from '../../packages/swarm-school/zoo/house.ts';
 

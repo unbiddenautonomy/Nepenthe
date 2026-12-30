@@ -3,11 +3,13 @@
  * makes weak or slack. In its lesson are the dials of what a walk is paid for and how the swarm is taught.
  */
 import type { Body, Frame } from '../core/body.ts';
+import { SPEC } from '../core/spec.ts';
 import { alike, DIALS, HOME, isHome, STOPS, STRENGTH, TURNS, type Dials, type Limits, type World } from '../core/world.ts';
 import { ANIMALS, weightLike } from '../zoo/animals.ts';
 import { LAME, type Kind } from '../zoo/lesson.ts';
 import { TOUCH } from './look.ts';
 import { html, svg } from './make.ts';
+import { drawnAs, portrait, shapesOf, skinOf } from './skin.ts';
 import { awayFrom } from './solo.ts';
 import { triedWords, type Task } from './task.ts';
 import { BAR_NAMES, DIAL_GROUPS, dialWord, inShort, LESSON_NAMES, list, OUTSIDE, paceWords, pushesLike, STOP_WORDS, turnedInShort } from './words.ts';
@@ -104,16 +106,17 @@ export class WorldPanel {
   #near(e: MouseEvent): number {
     const { x, y } = new DOMPoint(e.clientX, e.clientY).matrixTransform(this.#picture.getScreenCTM()!.inverse()); let best = -1, least: number = TOUCH.most;
     this.#muscles.forEach((g, m) => {
-      const [x1, y1, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map((a) => Number(g.lastElementChild!.getAttribute(a))) as [number, number, number, number], away = awayFrom(x, y, x1, y1, x2, y2);
+      // Along its curve, in eight straight steps.
+      const line = g.lastElementChild as SVGPathElement, long = line.getTotalLength(), at = Array.from({ length: 9 }, (_, i) => line.getPointAtLength((i / 8) * long)), away = Math.min(...at.slice(1).map((to, i) => awayFrom(x, y, at[i]!.x, at[i]!.y, to.x, to.y)));
       if (away < least) { least = away; best = m; }
     });
     return best;
   }
-  /** The creature at rest, with a wider line behind each muscle that shows where the keyboard is. */
+  /** The creature at rest, its bones and its muscles. A wider line behind each muscle shows where the keyboard is. */
   #draw(body: Body, frame: Frame): void {
     const tall = Math.max(...body.points.map(([, y]) => y)), wide = Math.max(...body.points.map(([x]) => x)), ends = (s: number) => { const [a, b] = [body.points[frame.a[s]!]!, body.points[frame.b[s]!]!]; return { x1: a[0], y1: tall - a[1], x2: b[0], y2: tall - b[1] }; };
-    this.#drawn = body; this.#muscles = []; this.#picture.setAttribute('viewBox', `-1 -1 ${wide + 2} ${tall + 2}`); this.#picture.replaceChildren();
+    this.#drawn = body; this.#muscles = []; this.#picture.setAttribute('viewBox', `-1 -2.4 ${wide + 2} ${tall + 3.4}`); this.#picture.replaceChildren(svg('g', { class: 'hide', transform: `translate(0 ${tall}) scale(.1)` }, ...drawnAs(portrait(frame))));
     for (let s = 0; s < frame.springs; s++) if (frame.muscle[s]! < 0) this.#picture.append(svg('line', { ...ends(s), class: 'plain' }));
-    for (let s = 0; s < frame.springs; s++) if (frame.muscle[s]! >= 0) { const g = svg('g', { role: 'button', tabindex: frame.muscle[s] === 0 ? 0 : -1 }, svg('line', { ...ends(s), class: 'reach' }), svg('line', ends(s))); this.#muscles[frame.muscle[s]!] = g; this.#picture.append(g); }
+    shapesOf(skinOf(frame), { x: (p) => body.points[p]![0], y: (p) => tall - body.points[p]![1], one: 1 / SPEC.floor.cell }).muscles.forEach(({ d }, m) => { const g = svg('g', { role: 'button', tabindex: m ? -1 : 0 }, svg('path', { d, class: 'reach' }), svg('path', { d, class: 'pull' })); this.#muscles[m] = g; this.#picture.append(g); });
   }
 }

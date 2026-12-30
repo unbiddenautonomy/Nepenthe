@@ -65,9 +65,9 @@ test('the wobble test passes the dog and always says the same, and it stops a bo
 });
 
 test('a link carries the same creature and the same race, on the floor it was run on', () => {
-  const brain = packBrain(Float32Array.from(champion, (n, i) => n * (i % 7 ? 1 : 0.8)), frameOf(dog)), floor: Floor = { kind: 'tilt', degrees: -4 };
+  const heavy = { ...dog, mass: dog.points.map((_, p) => 40 + p) }, brain = packBrain(Float32Array.from(champion, (n, i) => n * (i % 7 ? 1 : 0.8)), frameOf(dog)), floor: Floor = { kind: 'tilt', degrees: -4 };
   const race = (body: Body, small: typeof brain, on: Floor) => { const r = new Race([{ body, kind: 'network', brain: unpackBrain(small) }, { body: dog, kind: 'network', brain: champion }], groundOf(on)); while (!r.over) r.step(5); return r; };
-  const sent = race(dog, brain, floor), read = readLink(writeLink({ floor, points: dog.points, springs: dog.springs, mass: dog.mass!, brain: { kind: 'network', ...brain } }));
+  const sent = race(heavy, brain, floor), read = readLink(writeLink({ floor, points: dog.points, springs: dog.springs, mass: heavy.mass, brain: { kind: 'network', ...brain } }));
   assert.ok(read.ok && read.shared.brain);
   const { points, springs, mass, brain: arrived } = read.shared, opened = race({ v: 1, id: 'shared', name: 'Shared', points, springs, mass: mass! }, arrived, read.shared.floor);
   assert.equal(sent.at, RACE_STEPS); assert.deepEqual(opened.distances(), sent.distances());
@@ -75,7 +75,8 @@ test('a link carries the same creature and the same race, on the floor it was ru
 });
 
 test('a drawing is told whether it stands by itself, and a random animal can always be drawn', () => {
-  for (const body of house) assert.equal(standsFor(body), 8, body.id);
+  // A leg with a knee and an ankle folds unless a muscle holds it, and the giraffe and the person go down in under a second.
+  for (const body of house) { const long = standsFor(body); assert.ok(['giraffe', 'person'].includes(body.id) ? long < 1 : long === 8, `${body.id}: ${long} s`); }
   // Two stilts under one end of a long back.
   const tips: Body = { v: 1, id: 'tips', name: 'Tips', points: [[0, 0], [1, 0], [0, 4], [9, 4], [5, 6]], springs: [[0, 2, 1], [1, 2, 1], [0, 1, 1], [2, 3, 1], [2, 4, 1], [3, 4, 1]] }, falls = standsFor(tips);
   assert.deepEqual(problemsWith(tips), []); assert.ok(falls > 0.1 && falls < 2, `${falls} s`); assert.equal(standsFor(tips), falls); assert.equal(standsFor(tips, { ...HOME, fragility: 0 }), 8);

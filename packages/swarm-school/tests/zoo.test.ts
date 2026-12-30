@@ -32,9 +32,9 @@ async function watch(lesson: Recording, done: () => boolean): Promise<void> {
 }
 let now = 0;
 
-test('there are six house creatures, each with a sound body, a champion that walks well and a lesson from this world', () => {
+test('there are eleven house creatures, each with a sound body, a champion that walks well and a lesson from this world', () => {
   const spec = fingerprint(specText());
-  assert.equal(house.length, 6); assert.equal(new Set(house.map((b) => b.id)).size, 6);
+  assert.equal(house.length, 11); assert.equal(new Set(house.map((b) => b.id)).size, 11);
   assert.deepEqual(Object.keys(champions).sort(), house.map(({ id }) => id).sort()); assert.deepEqual(Object.keys(LESSONS).sort(), house.flatMap(({ id }) => recordedOf(id).map((kind) => lessonId(id, kind))).sort());
   for (const body of house) {
     const { id } = body, champion = champions[id]!, lesson = stored(id), end = LESSON.generations - 1;
@@ -49,11 +49,11 @@ test('there are six house creatures, each with a sound body, a champion that wal
   }
 });
 
-test('the animals of the house move as such animals do: the dog and the camel walk, and the kangaroo hops', () => {
-  const gait = (at: number) => { const body = house[at]!, { kind, brain } = houseRacer(body); return gaitOf(frameOf(body), worldOf(flat), kind, brain); };
+test('the animals of the house move as such animals do: those on four legs walk, and the kangaroo hops', () => {
+  const gait = (id: string) => { const body = house.find((b) => b.id === id)!, { kind, brain } = houseRacer(body); return gaitOf(frameOf(body), worldOf(flat), kind, brain); };
   // A walking dog has each foot down for 60 to 63% of a stride.
-  for (const at of [0, 1]) { const { air, duty, ended } = gait(at); assert.equal(ended, null); assert.ok(air < 0.02 && duty > 0.5 && duty < 0.75, `${house[at]!.id}: every foot off the ground ${air} of the time, and each foot down ${duty}`); }
-  const { air, ended } = gait(2); assert.equal(ended, null); assert.ok(air > 0.25, `${air}`);
+  for (const id of ['hound', 'dromedary', 'elephant', 'giraffe']) { const { air, duty, ended } = gait(id); assert.equal(ended, null); assert.ok(air < 0.02 && duty > 0.5 && duty < 0.75, `${id}: every foot off the ground ${air} of the time, and each foot down ${duty}`); }
+  const { air, ended } = gait('kangaroo'); assert.equal(ended, null); assert.ok(air > 0.25, `${air}`);
 });
 
 test('the dog that goes lame has one lesson with two worlds in it', () => {
@@ -63,7 +63,7 @@ test('the dog that goes lame has one lesson with two worlds in it', () => {
   assert.ok(passes(gradeOf(frameOf(body), { upright: lesson.upright[end]!, lengths: lesson.lengths[end]! })));
   // One hind foot of the dog hangs loose, and no other muscle.
   const [whole, lame] = worldsOf(house[0]!, 'lame'), frame = frameOf(house[0]!); assert.equal(whole!.pull, undefined); assert.equal(lame!.from, LESSON.generations + 1);
-  const foot = 9; assert.ok(frame.y[foot] === 0 && Math.min(...frame.x.filter((_, p) => frame.y[p] === 0)) === frame.x[foot]);
+  const foot = 10; assert.ok(frame.y[foot] === 0 && Math.min(...frame.x.filter((_, p) => frame.y[p] === 0)) === frame.x[foot]);
   assert.deepEqual(lame!.pull!.flatMap((s, m) => (s ? [] : [frame.muscle.indexOf(m)])), [...frame.a.keys()].filter((s) => frame.muscle[s]! >= 0 && (frame.a[s] === foot || frame.b[s] === foot)));
   // What the room says before anything has run is what the champions do.
   for (const [name, champion] of Object.entries(champions)) assert.deepEqual(gaits[name as 'stool'], championGait(champion.link), `${name}: run npm run zoo`);
@@ -82,7 +82,7 @@ test('every house creature passed the learning check', () => {
 
 test('a recorded lesson walks as it was recorded, to the bit, on every kind of floor', async () => {
   for (const [i, body] of house.entries()) {
-    const floor = ([{ kind: 'flat' }, { kind: 'steps' }, { kind: 'gap' }, { kind: 'ice' }, { kind: 'tilt', degrees: -7 }, { kind: 'tilt', degrees: 10 }] as const)[i]!, lesson = new Recording(new Quick(), stored(body.id), body, groundOf(floor)), shown = 20;
+    const floor = ([{ kind: 'flat' }, { kind: 'steps' }, { kind: 'gap' }, { kind: 'ice' }, { kind: 'tilt', degrees: -7 }, { kind: 'tilt', degrees: 10 }] as const)[i % 6]!, lesson = new Recording(new Quick(), stored(body.id), body, groundOf(floor)), shown = 20;
     await lesson.start(); lesson.show(24); assert.equal(lesson.showing!.generation, shown);
     await watch(lesson, () => lesson.proven !== null);
     assert.deepEqual(lesson.proven, { generation: shown, same: true }, `${body.id} on ${floor.kind}`);

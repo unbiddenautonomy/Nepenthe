@@ -41,12 +41,28 @@ export const feetOf = (frame: Frame): number[] => [...frame.y.keys()].filter((p)
 /** A muscle that was made weak or slack reaches less far. A spring that is no muscle does not reach at all. */
 const strengthOf = (frame: Frame, pull: Float32Array | null, s: number): number => (frame.muscle[s]! < 0 ? 0 : pull ? pull[frame.muscle[s]!]! : 1);
 
-/** How many times its own weight a creature pushes on the ground with its two hindmost feet, standing at rest. */
+/**
+ * How many times its own weight a creature pushes on the ground with its two hindmost feet, standing at rest. A leg of
+ * bones pushes no harder than its weakest joint can hold: the ground turns each joint by its force times how far the
+ * foot stands to the side of it, and the muscles that cross the joint turn it back. A foot that hangs from muscles alone
+ * pushes with as much of their pull as goes straight up.
+ */
 export function pushOf(frame: Frame, { limits, pull }: Pick<World, 'limits' | 'pull'>): number {
-  const hind = feetOf(frame).slice(0, 2), up = (foot: number, s: number) => (frame.a[s] === foot ? frame.y[frame.b[s]!]! : frame.b[s] === foot ? frame.y[frame.a[s]!]! : 0);
-  let force = 0;
-  for (const foot of hind) for (let s = 0; s < frame.springs; s++) force += (frame.stiff[s]! * strengthOf(frame, pull, s) * frame.reach[s]! * up(foot, s)) / frame.rest[s]!;
-  return force / (frame.points * limits.weight);
+  const { springs: S, a: A, b: B, x: X, y: Y } = frame, every = [...Array(S).keys()], most = every.map((s) => frame.stiff[s]! * strengthOf(frame, pull, s) * frame.reach[s]!);
+  const boned = (p: number) => every.flatMap((s) => (frame.muscle[s]! >= 0 ? [] : A[s] === p ? [B[s]!] : B[s] === p ? [A[s]!] : []));
+  const push = (foot: number): number => {
+    let least = Infinity; const above = boned(foot).filter((p) => Y[p]! > 0);
+    for (let joint = above.length === 1 ? above[0]! : -1; joint >= 0; ) {
+      // What hangs from the joint, and what it hangs from. Where that is nothing, the foot is on more than a leg.
+      const below = new Set([foot]); for (const p of below) for (const q of boned(p)) if (q !== joint) below.add(q);
+      const on = boned(joint).filter((p) => !below.has(p)), aside = Math.abs(X[joint]! - X[foot]!); if (!on.length) break;
+      const turn = every.reduce((sum, s) => { const a = A[s]!, b = B[s]!; return below.has(a) === below.has(b) ? sum : sum + (most[s]! * Math.abs((X[joint]! - X[a]!) * (Y[b]! - Y[a]!) - (Y[joint]! - Y[a]!) * (X[b]! - X[a]!))) / frame.rest[s]!; }, 0);
+      if (aside > 1e-6) least = Math.min(least, turn / aside);
+      joint = on.length === 1 ? on[0]! : -1;
+    }
+    return least < Infinity ? least : every.reduce((sum, s) => sum + (A[s] === foot ? most[s]! * Y[B[s]!]! : B[s] === foot ? most[s]! * Y[A[s]!]! : 0) / frame.rest[s]!, 0);
+  };
+  return feetOf(frame).slice(0, 2).reduce((sum, foot) => sum + push(foot), 0) / (frame.points * limits.weight);
 }
 
 /** Adds a walk up, one step at a time. `add` takes one creature's state after each step, and the walk starts at rest. */

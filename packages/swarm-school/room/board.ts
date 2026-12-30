@@ -35,7 +35,7 @@ const keyOf = ({ body, method, brain, n, generations, floor, untilPassed, sees }
 const so = (exam?: Exam) => (exam?.past ? `In the exam the champion climbs ${num(100 * exam.past.climbs, 0)}% of its height and ducks to ${num(100 * exam.past.ducks, 0)}%.` : `In the exam the champion goes ${num(exam?.lengths ?? 0)} body lengths.`);
 
 export function openBoard(into: HTMLElement, host: Host): OpenBoard {
-  const rows = rowsOf(told), ran = new Map<string, Ran>(), made: Ran[] = []; let creature = host.creature, going: AbortController | null = null, seed = 0;
+  const rows = rowsOf(told), ran = new Map<string, Ran>(), made: Ran[] = []; let creature = told.creatures.some(({ id }) => id === host.creature) ? host.creature : told.creatures[0]!.id, going: AbortController | null = null, seed = 0;
   const picker = html('fieldset', { id: 'board-creature' }, html('legend', {}, 'Show the runs of'), ...told.creatures.map(({ id, name }) => { const input = html('input', { type: 'radio', name: 'board-creature', value: id, checked: id === creature }); return html('label', {}, input, name); }));
   const bodyOf = (id: string) => house.find((b) => b.id === id)!;
 

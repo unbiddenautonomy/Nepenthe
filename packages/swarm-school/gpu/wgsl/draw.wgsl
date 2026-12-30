@@ -1,9 +1,10 @@
 // Draws the replay straight from the buffer that it was worked out in. Nothing is read back.
 struct View {
-  // Clip space is (place - middle) * scale, and a line is `thick` pixels wide on a canvas of `size` pixels.
+  // Clip space is (place - middle) * scale, and a line is at least `thick` pixels wide on a canvas of `size` pixels.
   middle: vec2f, scale: vec2f,
   size: vec2f,
   crowd: vec4f, floor: vec4f, edge: vec4f, ice: vec4f,        // colours, already multiplied by their alpha
+  front: vec4f, back: vec4f,                                  // the few that are drawn solid go from one to the other, and the last number is how many they are
   creatures: u32,                                             // how many are drawn
   thick: f32,
   line: f32,                                                  // the floor's edge, in pixels
@@ -16,6 +17,7 @@ struct View {
 @group(0) @binding(2) var<uniform> view: View;
 @group(0) @binding(3) var<storage, read> state: array<vec4f>;
 @group(0) @binding(4) var<storage, read> stretch: array<vec4f>;    // each cell's height, its rise, and 1 if it slides
+@group(0) @binding(5) var<storage, read> girth: array<f32>;         // how thick each spring is, or 0 for one that is not drawn
 
 fn seen(place: vec2f) -> vec2f { return (place - view.middle) * view.scale; }
 
@@ -27,16 +29,21 @@ struct Out { @builtin(position) at: vec4f, @location(0) @interpolate(flat) colou
   let i = vertex / 6u;
   let creature = view.creatures - 1u - i / shape.springs;
   let ends = body.ends[i % shape.springs];
+  let wide = girth[i % shape.springs];
+  let thick = select(max(view.thick, wide * view.scale.x * view.size.x * 0.5), 0f, wide == 0f);
   let home = creature * shape.stride;
   let a = seen(state[home + ends.x].xy) * view.size;
   let b = seen(state[home + ends.y].xy) * view.size;
   let along = (b - a) / max(length(b - a), 1e-3);
   // Two triangles, corner by corner: which side of the line, and which end of it.
   let side = select(-1f, 1f, corner == 1u || corner == 2u || corner == 4u);
-  let end = select(a - along * view.thick * 0.5, b + along * view.thick * 0.5, corner == 2u || corner >= 4u);
-  let place = end + vec2f(-along.y, along.x) * side * view.thick;
+  let end = select(a - along * thick * 0.5, b + along * thick * 0.5, corner == 2u || corner >= 4u);
+  let place = end + vec2f(-along.y, along.x) * side * thick;
   // A creature whose run is over is drawn paler. The mark is the third of the last twelve numbers of its state.
-  return Out(vec4f(place / view.size, 0f, 1f), view.crowd * select(1f, view.pale, state[home + shape.stride - 3u].z > 0f));
+  let over = select(1f, view.pale, state[home + shape.stride - 3u].z > 0f);
+  let depth = f32(creature) / view.back.w;
+  let solid = vec4f(mix(view.back.rgb, view.front.rgb, (1f - depth) * over), 1f);
+  return Out(vec4f(place / view.size, 0f, 1f), select(view.crowd * over, solid, depth < 1f));
 }
 @fragment fn paint(in: Out) -> @location(0) vec4f { return in.colour; }
 

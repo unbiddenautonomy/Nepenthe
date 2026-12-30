@@ -78,10 +78,10 @@ test('a body is measured, and each thing wrong with one is named', () => {
   assert.equal(weightsIn('network', { inputs: 52, voices: 13 }), 16 * 53 + 13 * 17);
   const wrong = (change: Partial<Body>, problem: Problem) => assert.ok(problemsWith({ ...square, ...change }).includes(problem), problem);
   const row = (n: number) => Array.from({ length: n }, (_, i) => [i % 16, 5 * Math.floor(i / 16)] as [number, number]);
-  wrong({ points: square.points.slice(0, 2), springs: [[0, 1, 1]] }, 'points'); wrong({ points: row(17) }, 'points');
+  wrong({ points: square.points.slice(0, 2), springs: [[0, 1, 1]] }, 'points'); wrong({ points: row(25) }, 'points');
   wrong({ points: [[0, 0], [4, 0], [0, 4], [16, 4]] }, 'off-grid'); wrong({ points: [[0, 0], [4, 0], [0, 4], [1.5, 4]] }, 'off-grid');
   wrong({ points: [[0, 0], [4, 0], [0, 4], [0, 0]] }, 'shared-cell');
-  wrong({ points: row(16), springs: Array.from({ length: 41 }, (_, i) => [i % 16, (i + 1 + Math.floor(i / 16)) % 16, 1] as const) }, 'springs');
+  wrong({ points: row(16), springs: Array.from({ length: 65 }, (_, i) => [i % 16, (i + 1 + Math.floor(i / 16)) % 16, 1] as const) }, 'springs');
   wrong({ springs: [...square.springs, [2, 2, 0]] }, 'loose-spring'); wrong({ springs: [...square.springs, [2, 4, 0]] }, 'loose-spring');
   wrong({ springs: [...square.springs, [1, 0, 1]] }, 'twin-spring'); wrong({ springs: square.springs.map(([a, b]) => [a, b, 0] as const) }, 'no-muscle');
   wrong({ points: row(12), springs: Array.from({ length: 11 }, (_, i) => [0, i + 1, 1] as const) }, 'crowded');
@@ -114,7 +114,7 @@ test('a thousand random bodies, each with an 8-bit brain, survive a link and bac
     longest = Math.max(longest, link.length);
     if (read.shared.brain) { const back = unpackBrain(read.shared.brain), weights = weightsIn(kind, frame); brain.forEach((n, j) => near(back[j]!, n, j < weights ? read.shared.brain!.scale * 0.5001 : 0, 'a brain number')); }
   }
-  assert.ok(longest > 1200 && longest < 3400, `the longest link has ${longest} characters`);
+  assert.ok(longest > 1200 && longest < 6500, `the longest link has ${longest} characters`);
   assert.deepEqual([...packBrain(new Float32Array(4), { inputs: METRONOME }).bytes], [0, 0, 0, 0]);
 });
 
@@ -134,20 +134,20 @@ test('each kind of broken link is refused by name', () => {
   const brain = packBrain(firstBrain('network', frameOf(square), 3), frameOf(square)), good = { floor: { kind: 'flat' }, points: square.points, springs: square.springs, brain: { kind: 'network', ...brain } } as const;
   const bytes = [...Buffer.from(writeLink(good).slice(3), 'base64url')], bare = [...Buffer.from(writeLink({ ...good, brain: null }).slice(3), 'base64url')];
   const text = (b: readonly number[]) => `#s=${Buffer.from(b).toString('base64url')}`, put = (from: readonly number[], at: number, n: number) => from.map((old, i) => (i === at ? n : old));
-  // In a square: 1 version, 3 bytes of the world, 1 floor, 1 count, 4 points from byte 6, 1 count at byte 10, 6 springs from byte 11, 2 bytes of muscles at 17, the brain at 19, its scale from 20.
+  // In a square: 1 version, 3 bytes of the world, 1 floor, 1 count, 4 points from byte 6, 1 count at byte 10, 6 springs of two bytes each from byte 11, 2 bytes of muscles at 23, the brain at 25, its scale from 26.
   const broken: [string, Refusal][] = [
     ['#s=', 'empty'], ['#s=AQ!!', 'letters'], [text(put(bytes, 0, 9)), 'version'], [text(bytes.slice(0, 40)), 'short'], [text(bytes.slice(0, 9)), 'short'], [text([LINK_VERSION]), 'short'], ...[1, 2, 3, 4].map((cut): [string, Refusal] => [writeLink(good).slice(0, -cut), 'short']), [text(put(bytes, 4, 4)), 'floor'], [text(put(bytes, 4, 43)), 'floor'],
-    [text(put(bytes, bytes.length - 1, 0xbf)), 'scale'], [text([...bytes, 0]), 'long'], [text([...bare, 7]), 'long'], [text(put(bytes, 19, 3)), 'brain'], [text(bytes.map((n, i) => (i === 22 ? 0xc0 : i === 23 ? 0x7f : n))), 'scale'], [text(put(bytes, 30, 128)), 'value'],
-    [text(put(bytes, 18, 0b10000)), 'spare-bits'], [text(put(bytes, 5, 2)), 'points'], [text(put(bytes, 5, 200)), 'points'], [text(put(bytes, 10, 41)), 'springs'],
-    [text(put(bare, 9, bare[6]!)), 'shared-cell'], [text(put(bare, 11, 0x14)), 'loose-spring'], [text(put(bare, 12, 0x10)), 'twin-spring'], [text(put(put(bare, 17, 0), 18, 0)), 'no-muscle'],
+    [text(put(bytes, bytes.length - 1, 0xbf)), 'scale'], [text([...bytes, 0]), 'long'], [text([...bare, 7]), 'long'], [text(put(bytes, 25, 3)), 'brain'], [text(bytes.map((n, i) => (i === 28 ? 0xc0 : i === 29 ? 0x7f : n))), 'scale'], [text(put(bytes, 36, 128)), 'value'],
+    [text(put(bytes, 24, 0b10000)), 'spare-bits'], [text(put(bytes, 5, 2)), 'points'], [text(put(bytes, 5, 200)), 'points'], [text(put(bytes, 10, 65)), 'springs'],
+    [text(put(bare, 9, bare[6]!)), 'shared-cell'], [text(put(bare, 11, 4)), 'loose-spring'], [text(put(put(bare, 13, 1), 14, 0)), 'twin-spring'], [text(put(put(bare, 23, 0), 24, 0)), 'no-muscle'],
     // The rooms of before had other muscles and another gravity, and no brain of theirs would walk here.
-    ...[1, 3, 5].map((old): [string, Refusal] => [text(put(bytes, 0, old)), 'version']), [text(put([...Buffer.from(writeLink({ ...good, mass: [3, 1, 4, 1] }).slice(3), 'base64url')], 21, 0)), 'weightless'],
+    ...[1, 3, 5, 6].map((old): [string, Refusal] => [text(put(bytes, 0, old)), 'version']), [text(put([...Buffer.from(writeLink({ ...good, mass: [3, 1, 4, 1] }).slice(3), 'base64url')], 27, 0)), 'weightless'],
   ];
   for (const [link, why] of broken) { const read = readLink(link); assert.ok(!read.ok, why); assert.equal(read.why, why); assert.equal(read.says, REFUSALS[why]); }
   // The three bytes of the world: energy at 0.4 is stop 3, the weight of 48 is stop 5, a fall is 1, thin air is stop 2, joints are at stop 1 and grip at stop 3, no shoves, in 2 dimensions.
   const limited = [...Buffer.from(writeLink({ ...good, limits: { ...HOME, energy: STOPS.energy[3], fragility: 1, weight: 48, shoves: false, air: STOPS.air[2], joints: STOPS.joints[1], grip: STOPS.grip[3] } }).slice(3), 'base64url')];
   assert.deepEqual(limited.slice(0, 5), [LINK_VERSION, 0b01101011, 0b01101010, 0b10, 0]); assert.equal(limited.length, bytes.length);
-  for (const [at, n, why] of [[0, 2, 'version'], [1, 0b01101101, 'world'], [1, 0b01110011, 'world'], [1, 0b11101011, 'world'], [2, 0b01101101, 'world'], [3, 0b110, 'world'], [3, 0b11, 'dimensions'], [18, 0b10000, 'spare-bits']] as const) broken.push([text(put(limited, at, n)), why]);
+  for (const [at, n, why] of [[0, 2, 'version'], [1, 0b01101101, 'world'], [1, 0b01110011, 'world'], [1, 0b11101011, 'world'], [2, 0b01101101, 'world'], [3, 0b110, 'world'], [3, 0b11, 'dimensions'], [24, 0b10000, 'spare-bits']] as const) broken.push([text(put(limited, at, n)), why]);
   for (const [link, why] of broken.slice(-8)) { const read = readLink(link); assert.ok(!read.ok && read.why === why, `${why}, and not ${read.ok ? 'read' : read.why}`); }
   assert.ok(new Set(broken.map(([, why]) => why)).size >= 12);
   // Six bytes of dials behind the brain's kind: one of them turned too far, one that is not there, and a link that ends among them.

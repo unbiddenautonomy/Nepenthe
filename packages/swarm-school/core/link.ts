@@ -8,8 +8,8 @@ import type { Floor, FloorKind } from './ground.ts';
 import { SPEC } from './spec.ts';
 import { alike, DIALS, HOME, STOPS, STRENGTH, TURNS, type Dials, type Limits } from './world.ts';
 
-/** Raised when a brain of before would not work any more. This one is of the room in which every part of a body weighs what it weighs. */
-export const LINK_VERSION = 6;
+/** Raised when a brain of before would not work any more. This one is of the room in which a leg can have a knee and an ankle. */
+export const LINK_VERSION = 7;
 export type LinkBrain = { kind: 'network' | 'one-layer' } & SmallBrain;
 export interface Shared { floor: Floor; points: Body['points']; springs: Body['springs']; /** What each point weighs, if anybody said so. */ mass?: Body['mass']; brain: LinkBrain | null; limits: Limits; /** One strength for each muscle, or null when all are whole. */ pull: Float32Array | null; /** Whether it sees what stands in its way. */ sees?: boolean }
 
@@ -107,7 +107,7 @@ export function writeLink({ floor, points, springs, mass, brain, limits = HOME, 
   const muscles = new Uint8Array(Math.ceil(springs.length / 4));
   let m = 0;
   springs.forEach((s, i) => { if (s[2]) muscles[i >> 2]! |= (1 + STRENGTHS.indexOf((pull?.[m++] ?? STRENGTH.whole) as 1)) << (2 * (i & 3)); });
-  const bytes = [LINK_VERSION, ...worldBytes(limits), numberOf(floor), points.length, ...points.map(([x, y]) => (x << 4) | y), springs.length, ...springs.map(([a, b]) => (a << 4) | b), ...muscles];
+  const bytes = [LINK_VERSION, ...worldBytes(limits), numberOf(floor), points.length, ...points.map(([x, y]) => (x << 4) | y), springs.length, ...springs.flatMap(([a, b]) => [a, b]), ...muscles];
   const turned = !alike(limits, HOME, TURNS), more = (sees ? SEES : 0) + (mass ? WEIGHED : 0) + (turned ? TURNED : 0), weights = [...(mass ?? []), ...(turned ? dialBytes(limits) : [])]; if (!brain) return `#s=${toText(Uint8Array.from([...bytes, more, ...weights]))}`;
   const reals = (numbers: ArrayLike<number>) => { const view = new DataView(new ArrayBuffer(4 * numbers.length)); for (let i = 0; i < numbers.length; i++) view.setFloat32(4 * i, numbers[i]!, true); return new Uint8Array(view.buffer); };
   return `#s=${toText(Uint8Array.from([...bytes, KINDS.indexOf(brain.kind) + more, ...weights, ...reals([brain.scale]), ...brain.bytes, ...reals(brain.senses)], (n) => n & 255))}`;
@@ -136,11 +136,11 @@ export function readLink(hash: string): Read {
   const points = Array.from({ length: many }, () => { const n = bytes[at++]!; return [n >> 4, n & 15] as const; });
   const joins = bytes[at++]!, flags = Math.ceil(joins / 4);
   if (joins > mostSprings) return no('springs');
-  if (left() < joins + flags + 1) return no('short');
-  const ends = Array.from({ length: joins }, () => bytes[at++]!), bits = bytes.subarray(at, at + flags);
+  if (left() < 2 * joins + flags + 1) return no('short');
+  const ends = Array.from({ length: joins }, () => [bytes[at++]!, bytes[at++]!] as const), bits = bytes.subarray(at, at + flags);
   at += flags;
   if (joins % 4 && bits[flags - 1]! >> (2 * (joins % 4))) return no('spare-bits');
-  const kinds = ends.map((_, i) => (bits[i >> 2]! >> (2 * (i & 3))) & 3), springs = ends.map((n, i) => [n >> 4, n & 15, (kinds[i] ? 1 : 0) as 0 | 1] as const);
+  const kinds = ends.map((_, i) => (bits[i >> 2]! >> (2 * (i & 3))) & 3), springs = ends.map(([a, b], i) => [a, b, (kinds[i] ? 1 : 0) as 0 | 1] as const);
   const pull = kinds.some((k) => k > 1) ? Float32Array.from(kinds.filter((k) => k), (k) => STRENGTHS[k - 1]!) : null;
   const problems = problemsWith({ points, springs });
   if (problems.length) return no(problems[0]!);

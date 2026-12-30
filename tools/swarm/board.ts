@@ -24,7 +24,7 @@ import { parseArgs } from 'node:util';
 import { isMainThread, parentPort } from 'node:worker_threads';
 import { BAR_GROUPS, BAR_SEEDS, type BarRecord } from '../../packages/swarm-school/board/bars.ts';
 import { COURSE_EVERY, COURSE_GROUPS, COURSE_SEEDS, courseGroup, examinesOf, pastIn, settleClimber, type CourseRecord } from '../../packages/swarm-school/board/course.ts';
-import { BOARD, GROUPS, SEEDS, type BoardRecord, type Group } from '../../packages/swarm-school/board/plan.ts';
+import { BOARD, GROUPS, onBoard, SEEDS, type BoardRecord, type Group } from '../../packages/swarm-school/board/plan.ts';
 import { frameOf } from '../../packages/swarm-school/core/body.ts';
 import { packBrain, unpackBrain } from '../../packages/swarm-school/core/brain.ts';
 import { stepsIn, type Setup } from '../../packages/swarm-school/core/engine.ts';
@@ -40,7 +40,6 @@ import { worldOf } from '../../packages/swarm-school/core/world.ts';
 import { compiled } from '../../packages/swarm-school/scripts/lanes.ts';
 import { CpuEngine } from '../../packages/swarm-school/twin/engine.ts';
 import { crosser, examiner } from '../../packages/swarm-school/twin/examiner.ts';
-import { house } from '../../packages/swarm-school/zoo/house.ts';
 import { floorName } from '../../packages/swarm-school/zoo/lesson.ts';
 import { onEveryCore } from './pool.ts';
 import { spec } from './record.ts';
@@ -109,7 +108,7 @@ else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const jobs: Job[] = groups.filter((g) => g.id.includes(o.only)).flatMap((group) => seeds.slice(0, Number(o.seeds)).map((seed) => ({ group, seed, bars: home === PLANS['bars']!.home })));
   if (o.settle) {
     if (o.plan !== 'course') throw new Error('Only the course settles anything.');
-    const lines = house.map(({ id }) => { const has = kept.filter((r) => r.group === courseGroup(id)).length, one = settleClimber(kept as CourseRecord[], id); if (has !== seeds.length) throw new Error(`${id} has ${has} of ${seeds.length} runs.`); console.log(`${id.padEnd(9)} climbs ${one.climbs} of its height and ducks to ${one.ducks}`); return `  ${JSON.stringify(id)}: ${JSON.stringify(one)}`; });
+    const lines = onBoard.map(({ id }) => { const has = kept.filter((r) => r.group === courseGroup(id)).length, one = settleClimber(kept as CourseRecord[], id); if (has !== seeds.length) throw new Error(`${id} has ${has} of ${seeds.length} runs.`); console.log(`${id.padEnd(9)} climbs ${one.climbs} of its height and ducks to ${one.ducks}`); return `  ${JSON.stringify(id)}: ${JSON.stringify(one)}`; });
     writeFileSync(at('../zoo/climbers.json'), `{\n${lines.join(',\n')}\n}\n`);
   } else if (o.join) {
     const have = new Map(kept.map((r) => [key(r), r]));

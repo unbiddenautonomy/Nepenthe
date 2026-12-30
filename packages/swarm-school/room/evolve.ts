@@ -72,7 +72,7 @@ export async function openWall(into: HTMLElement, host: Host): Promise<OpenWall>
     const sharp = Math.min(2, devicePixelRatio), width = Math.round(canvas.clientWidth * sharp), height = Math.round(canvas.clientHeight * sharp); if (!width) return; if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     // All of them on one scale, so that a small one looks small.
     const wide = SIZE.evolved.cells * SPEC.floor.cell, ink = host.ink();
-    drawPlainly(canvas, walker.frame, host.still.matches ? walker.state : walker.between(pace.part), { x: camera - walker.gone, y: -walker.climbed + (0.5 - SIZE.evolved.floorAt) * wide * (height / width), wide }, { ...ink, thickStar: SIZE.evolved.thick * sharp, line: ink.line * sharp }, walker.track, null);
+    drawPlainly(canvas, walker.frame, host.still.matches ? walker.state : walker.between(pace.part), { x: camera - walker.gone, y: -walker.climbed + (0.5 - SIZE.evolved.floorAt) * wide * (height / width), wide }, { ...ink, line: ink.line * sharp }, walker.track, null);
     // Marks on the floor show how it goes on.
     const pen = canvas.getContext('2d')!, one = width / wide, apart = SIZE.evolved.marks * SPEC.floor.cell, floor = height * (1 - SIZE.evolved.floorAt); pen.fillStyle = getComputedStyle(canvas).color;
     for (let at = Math.ceil((camera - wide / 2) / apart) * apart; at < camera + wide / 2; at += apart) pen.fillRect(width / 2 + (at - camera) * one, floor + 3 * sharp, sharp, 5 * sharp);

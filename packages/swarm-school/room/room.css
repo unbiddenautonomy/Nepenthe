@@ -2,8 +2,8 @@
 @import url('./tokens.css');
 @font-face{font-family:Inter;src:url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');font-weight:100 900;font-display:swap}
 @font-face{font-family:"JetBrains Mono";src:url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2');font-weight:100 800;font-display:swap}
-:root{--crowd:#9fb3d4;--floor:#1d2a42;--floor-edge:#4b5e80;--ice:#2c6183;--series-1:#1f86e6;--series-2:#c77f1c;--series-3:#1fa67c}
-:root[data-theme="light"]{--crowd:#3c4f6e;--floor:#dbe3ed;--floor-edge:#a3b3c8;--ice:#a9dcf2;--series-1:#1766c4;--series-2:#935600;--series-3:#0a7a58}
+:root{--hide-top:#7b8fb8;--hide:#465980;--hide-far:#2f3d5a;--hide-edge:#121b2b;--hide-lit:var(--l1);--hide-dark:#2a3856;--hide-light:#ffffff;--hide-shadow:#000208;--rival-top:#4c5a75;--rival:#36435c;--rival-far:#232f45;--rival-edge:#121b2b;--rival-lit:#7587a5;--crowd:#9fb3d4;--herd:#7f95bd;--herd-back:#1d2940;--floor:#1d2a42;--floor-edge:#4b5e80;--ice:#2c6183;--series-1:#1f86e6;--series-2:#c77f1c;--series-3:#1fa67c}
+:root[data-theme="light"]{--hide-top:#4c5f80;--hide:#33435f;--hide-far:#8a99b3;--hide-edge:#eef2f7;--hide-lit:var(--acc-base);--hide-dark:#141d2e;--hide-shadow:#0a1a33;--rival-top:#a9b6ca;--rival:#8796b0;--rival-far:#c0cbda;--rival-edge:#eef2f7;--rival-lit:#dfe6ee;--crowd:#3c4f6e;--herd:#5c6f92;--herd-back:#d5dde8;--floor:#dbe3ed;--floor-edge:#a3b3c8;--ice:#a9dcf2;--series-1:#1766c4;--series-2:#935600;--series-3:#0a7a58}
 
 *{box-sizing:border-box;min-width:0}
 html{background:var(--base)}
@@ -80,8 +80,8 @@ fieldset:disabled label{cursor:default;border-style:dashed;border-color:var(--li
 fieldset input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 fieldset label:has(:checked){border-color:var(--acc);color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 fieldset label:has(:focus-visible){outline:2px solid var(--acc);outline-offset:3px}
-#zoo{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}#zoo label{flex-direction:column;gap:4px;padding:10px 6px 7px;border-radius:14px}
-#zoo svg{width:100%;max-width:64px;height:53px}#zoo path{fill:none;stroke:var(--mute);stroke-width:.55;stroke-linecap:round}#zoo :checked+svg path{stroke:var(--acc);stroke-width:.75}
+#zoo{grid-column:1/-1;display:grid;grid-template-columns:repeat(11,minmax(0,1fr))}#zoo label{flex-direction:column;gap:4px;padding:10px 6px 7px;border-radius:14px}
+#zoo svg{width:100%;max-width:64px;height:53px}.hide{--ink:var(--mute)}.hide path{fill:var(--ink)}.hide .far,.hide .shade{fill:color-mix(in srgb,var(--ink) 50%,var(--solid))}.hide .near{stroke:var(--solid);stroke-width:2;paint-order:stroke}.hide .trunk{stroke:var(--ink);stroke-width:5;stroke-linejoin:round}.hide circle,.hide .light{fill:var(--solid)}.hide .dark{fill:color-mix(in srgb,var(--ink) 70%,var(--fg))}#zoo :checked+.hide{--ink:var(--acc)}#muscles .hide{opacity:.28}
 input[type=range],input[type=checkbox]{accent-color:var(--acc)}
 input[type=range]{display:block;width:100%;height:44px;margin:0}
 /* Half a thumb is left free at both ends, because the middle of the thumb never gets there. Every second name has a row of its own, so that none of them meet. */
@@ -95,7 +95,7 @@ summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-height:4
 .bars{display:grid;gap:14px 32px;align-content:start}.bars>div{display:grid;grid-template-columns:1fr auto;gap:0 12px;align-content:start}.bars label{font-weight:500}.bars b{font-weight:600;color:var(--acc)}.bars :is(input,span){grid-column:1/-1}.bars span{line-height:1.45}#bars span{min-height:3em}#dials{display:grid;gap:20px;margin:16px 0}#dials h3{margin:0 0 8px;font-size:16px}
 .tick,#cover{display:flex;gap:10px;align-items:center;min-height:44px}:is(.tick,#cover) input{width:20px;height:20px;flex:none;margin:0}.tick b{font-weight:600}#tasks{display:grid;gap:12px;margin-top:12px;max-width:76ch}
 #course{display:grid;gap:12px}#stands{display:flex;flex-wrap:wrap;gap:8px 40px;margin:0}#stands dt{font:500 11.5px/1.4 var(--mono);color:var(--mute)}#stands dd{margin:0;font:500 23px/1.25 var(--mono);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-#strengths{display:grid;gap:10px;place-content:start stretch;justify-items:start}#muscles{display:block;width:100%;height:190px}#muscles line{stroke-linecap:round;stroke:var(--acc);stroke-width:.42}#muscles{cursor:pointer}#muscles g{outline:none}#muscles .reach{stroke:transparent;stroke-width:1.4}#muscles g:focus-visible .reach{stroke:color-mix(in srgb,var(--acc) 40%,transparent)}#muscles .weak :last-child{stroke-width:.16}#muscles .slack :last-child{stroke:var(--mute);stroke-width:.22;stroke-dasharray:.05 .5}#muscles .plain{stroke:var(--mute);stroke-width:.2}
+#strengths{display:grid;gap:10px;place-content:start stretch;justify-items:start}#muscles{display:block;width:100%;height:190px}#muscles g>.pull,#muscles .reach{fill:none;stroke-linecap:round;stroke:var(--acc);stroke-width:.42}#muscles{cursor:pointer}#muscles g{outline:none}#muscles .reach{stroke:transparent;stroke-width:1.4}#muscles g:focus-visible .reach{stroke:color-mix(in srgb,var(--acc) 40%,transparent)}#muscles .weak>.pull{stroke-width:.16}#muscles .slack>.pull{stroke:var(--mute);stroke-width:.22;stroke-dasharray:.05 .5}#muscles .plain{stroke-linecap:round;stroke:var(--mute);stroke-width:.14;opacity:.75}
 .named{paint-order:stroke;stroke:var(--solid);stroke-width:4px}
 #settings+p{margin-top:12px}
 #solo{display:grid;gap:10px}#solo-says{font-variant-numeric:tabular-nums}#traces{display:block;width:100%;color:var(--acc)}
@@ -145,7 +145,7 @@ select{font:500 16px var(--sans);color:var(--fg);background:var(--solid);border:
 .strips tbody th{min-width:11rem}
 #field{height:min(46svh,460px)}#swarm{height:104px}
 #stage:has(dialog[open]){grid-template-columns:minmax(0,1fr) 380px}dialog[open]{position:static;width:auto;padding:0}#grid{max-width:none}
-#tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+#tools{grid-template-columns:auto minmax(0,1fr);align-items:end}
 .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(min-width:960px){#evolved-places{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 28px}#evolved-places>div{gap:8px}#bars span{min-height:5.8em}#alive{grid-template-columns:minmax(0,1fr) 300px}#bars,#dials .bars{grid-template-columns:repeat(3,minmax(0,1fr))}#strengths{grid-row:1/span 4;grid-column:2}#alive>:not(#strengths){grid-column:1}.strips tbody th{min-width:7.75rem}.strips .strip{min-width:8rem}#charts{grid-template-columns:repeat(2,minmax(0,1fr))}#so-far{grid-column:1/-1}#graphs{grid-template-columns:repeat(6,minmax(0,1fr))}#graphs>*{grid-column:span 2}#graphs>:nth-child(-n+2){grid-column:span 3}.charts>:only-child{grid-column:1/-1}.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -157,7 +157,7 @@ main{width:100%;margin:0;padding:26px 14px 22px;border-radius:0;box-shadow:none;
 #counters{min-height:84px}.gl{padding:6px 4px;gap:4px;flex-direction:column}.gl:last-child:not(:first-child){flex-grow:1.55}.gl:nth-last-child(2){flex-grow:1.35}.rd b{font-size:17px;white-space:nowrap}.rd span{font-size:10.5px}.dial{width:52px;margin-bottom:-8px}
 /* The buttons that a thumb needs most stay at the foot of the screen. */
 #dock{position:sticky;bottom:0;z-index:3;margin:0 -14px;padding:8px 14px calc(8px + env(safe-area-inset-bottom));background:var(--pan);box-shadow:0 -1px 0 var(--line);flex-wrap:nowrap;overflow-x:auto}#dock .btn{padding:0 14px}#play{min-width:88px}
-#zoo{grid-template-columns:repeat(3,minmax(0,1fr))}.more{display:none}#which{display:flex;margin-bottom:12px}#which label{padding:0 12px}#graphs figure:not(.on){display:none}#dock .btn{flex:1 1 auto}
+#zoo{grid-template-columns:repeat(4,minmax(0,1fr))}#zoo label{font-size:13px}.more{display:none}#which{display:flex;margin-bottom:12px}#which label{padding:0 12px}#graphs figure:not(.on){display:none}#dock .btn{flex:1 1 auto}
 .sw button{width:36px}.plate{padding:18px 16px}:is(#world,#lesson)>summary{display:grid;grid-template-columns:1fr auto}:is(#world,#lesson)>summary::after{grid-area:1/2/3}
 .strips,.strips :is(thead,tbody,caption){display:block}.strips tr{display:grid;grid-template-columns:minmax(0,1fr) 2.75rem 6rem 3.5rem;gap:0 .5rem;padding-top:.5rem}.strips.with-mine tr{grid-template-columns:minmax(0,1fr) 2.75rem 5.75rem 3.25rem 3rem}.strips :is(th,td){padding:0}.strips tbody th{max-width:none}.strips .strip{grid-row:2;grid-column:1/-1;min-width:0}.strips thead .strip{display:none}.strips .axis{padding:0}
 }

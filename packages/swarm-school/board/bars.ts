@@ -1,14 +1,13 @@
 /**
- * The runs behind the bars: each house creature at the stops of one bar, while the other bars stand as they do
+ * The runs behind the bars: each creature of the Board at the stops of one bar, while the other bars stand as they do
  * when a creature is met.
  */
 import { MAIN } from '../core/engine.ts';
 import { passes, type Exam } from '../core/exam.ts';
 import type { Gait } from '../core/gait.ts';
 import { HOME, STOPS, TURNS, type Limits } from '../core/world.ts';
-import { house } from '../zoo/house.ts';
 import { LESSON } from '../zoo/lesson.ts';
-import type { Group } from './plan.ts';
+import { onBoard, type Group } from './plan.ts';
 
 export const BARS = {
   /** These runs choose a setting, so they keep away from the Board's seeds, on which nothing is chosen. */
@@ -20,7 +19,7 @@ export const limitsName = ({ energy, fragility, weight, air, joints, grip, shove
 export const barGroup = (body: string, limits: Limits): string => `${body}_${limitsName(limits)}`;
 
 /** Every stop of every bar, with all the other bars as they are when a creature is met. */
-export const BAR_GROUPS: readonly Group[] = house.flatMap((body) =>
+export const BAR_GROUPS: readonly Group[] = onBoard.flatMap((body) =>
   [...new Map((Object.keys(STOPS) as (keyof typeof STOPS)[]).flatMap((bar) => STOPS[bar].map((stop): Limits => ({ ...HOME, [bar]: stop }))).map((limits) => [barGroup(body.id, limits), limits]))].map(([id, limits]): Group => ({ id, body, limits, method: MAIN, brain: 'network', n: BARS.n, generations: BARS.generations, untilPassed: false, floors: false })));
 export const BAR_SEEDS: readonly number[] = Array.from({ length: BARS.seeds }, (_, i) => BARS.firstSeed + i);
 

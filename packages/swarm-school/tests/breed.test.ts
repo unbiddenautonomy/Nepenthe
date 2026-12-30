@@ -20,7 +20,7 @@ import { house } from '../zoo/house.ts';
 import { recorded } from './recorded.ts';
 import { added, middleRun } from '../../../tools/swarm/breed.ts';
 
-const { module: lanes } = compiled();
+const { module: lanes } = compiled(), stool = house.find((b) => b.id === 'stool')!;
 /** A mark that follows from the body alone, so that a run needs no lessons. */
 const marked = ({ points, springs }: Shape): Grade => { const next = stream(parseInt(fingerprint(JSON.stringify([points, springs])), 16)); return { upright: Math.floor(next() * 65), lengths: next() * 60 }; };
 /** A run whose lessons end in an order of its own, on so many threads. */
@@ -69,8 +69,8 @@ test('a stored run goes on just as it would have', () => {
 });
 
 test('a body is taught as every other creature is, and one that shakes itself apart scores nothing', async () => {
-  const setup = { ...lessonFor(house[3]!, 11), n: 64 }, { exam, brain } = await raise(setup, 6, lanes), { middle } = await train(new CpuEngine({ lanes }), setup, { generations: 6 });
-  assert.deepEqual(brain, middle); assert.deepEqual(exam, examiner(frameOf(house[3]!), 'network', lanes)(middle, worldIn(setup))); assert.deepEqual(await raise(setup, 6, null), { exam, brain }, 'and the plain twin agrees');
+  const setup = { ...lessonFor(stool, 11), n: 64 }, { exam, brain } = await raise(setup, 6, lanes), { middle } = await train(new CpuEngine({ lanes }), setup, { generations: 6 });
+  assert.deepEqual(brain, middle); assert.deepEqual(exam, examiner(frameOf(stool), 'network', lanes)(middle, worldIn(setup))); assert.deepEqual(await raise(setup, 6, null), { exam, brain }, 'and the plain twin agrees');
   const wild = randomBody(36); assert.ok(!wobble(wild, setup.limits).ok); assert.deepEqual(await raise({ ...setup, body: wild }, 6, lanes), { exam: { upright: 0, lengths: 0, pace: 0 }, brain: null });
 });
 

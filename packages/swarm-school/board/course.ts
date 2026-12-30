@@ -1,5 +1,5 @@
 /**
- * The runs over hurdles and under bars that the Board shows: each house creature in a whole lesson on
+ * The runs over hurdles and under bars that the Board shows: each of its creatures in a whole lesson on
  * a course. Every champion is examined with its eyes open and with its eyes shut. And every swarm is taught a second
  * time with nothing in its way, so that a reader can see what the course adds to a walk.
  */
@@ -7,12 +7,11 @@ import { MAIN } from '../core/engine.ts';
 import { passes, type Exam } from '../core/exam.ts';
 import { HURDLES } from '../core/hurdles.ts';
 import { HOME } from '../core/world.ts';
-import { house } from '../zoo/house.ts';
 import { LESSON } from '../zoo/lesson.ts';
-import { SEEDS, type Group } from './plan.ts';
+import { onBoard, SEEDS, type Group } from './plan.ts';
 
 export const courseGroup = (body: string): string => `${body}_course`;
-export const COURSE_GROUPS: readonly Group[] = house.map((body) => ({ id: courseGroup(body.id), body, method: MAIN, brain: 'network', n: LESSON.n, generations: HURDLES.lesson.generations, untilPassed: false, floors: false, limits: HOME, sees: true }));
+export const COURSE_GROUPS: readonly Group[] = onBoard.map((body) => ({ id: courseGroup(body.id), body, method: MAIN, brain: 'network', n: LESSON.n, generations: HURDLES.lesson.generations, untilPassed: false, floors: false, limits: HOME, sees: true }));
 /** The Board's seeds. Every number of the course was chosen on others. */
 export const COURSE_SEEDS = SEEDS;
 

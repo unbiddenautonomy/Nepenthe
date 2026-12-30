@@ -15,10 +15,14 @@ export const BOARD = {
   n: LESSON.n, generations: LESSON.generations,
   /** How long a flat champion's swarm learns on each other floor. */
   relearn: 20,
+  /** The creatures that it is about: three animals, and three that are muscle all through. Those that came to the house later have a lesson and a learning check, and no rows here. */
+  creatures: ['hound', 'dromedary', 'kangaroo', 'stool', 'tent', 'worm'],
   floors: [{ kind: 'tilt', degrees: 5 }, { kind: 'tilt', degrees: -5 }, { kind: 'steps' }, { kind: 'gap' }, { kind: 'ice' }] as const satisfies readonly Floor[],
   /** The swarms that are compared for size, on two creatures, and the most generations each may take. The Board's usual size is not run twice. */
   sizes: [{ n: 128, generations: 120 }, { n: 2048, generations: 60 }, { n: 8192, generations: 40 }], sizedOn: ['hound', 'kangaroo'],
 } as const;
+
+export const onBoard: readonly Body[] = house.filter(({ id }) => (BOARD.creatures as readonly string[]).includes(id));
 
 /** One line of the plan: twenty runs that differ only in their seed. */
 export interface Group {
@@ -36,9 +40,9 @@ const group = (body: Body, method: Method, brain: BrainKind, over: Partial<Group
   return { id: groupId(body.id, method, brain, g.n), ...g };
 };
 export const GROUPS: readonly Group[] = [
-  ...house.map((b) => group(b, MAIN, 'network', { floors: true })),
-  ...house.flatMap((b) => [group(b, 'es', 'network'), group(b, 'random', 'network'), group(b, MAIN, 'one-layer'), group(b, MAIN, 'no-metronome')]),
-  ...house.filter((b) => (BOARD.sizedOn as readonly string[]).includes(b.id)).flatMap((b) => BOARD.sizes.map((size) => group(b, MAIN, 'network', { ...size, untilPassed: true }))),
+  ...onBoard.map((b) => group(b, MAIN, 'network', { floors: true })),
+  ...onBoard.flatMap((b) => [group(b, 'es', 'network'), group(b, 'random', 'network'), group(b, MAIN, 'one-layer'), group(b, MAIN, 'no-metronome')]),
+  ...onBoard.filter((b) => (BOARD.sizedOn as readonly string[]).includes(b.id)).flatMap((b) => BOARD.sizes.map((size) => group(b, MAIN, 'network', { ...size, untilPassed: true }))),
 ];
 export const SEEDS: readonly number[] = Array.from({ length: BOARD.seeds }, (_, i) => BOARD.firstSeed + i);
 

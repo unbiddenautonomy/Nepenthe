@@ -36,6 +36,7 @@ import { html, svg } from './make.ts';
 import type { ToProject } from '../../../src/lib/messages.ts';
 import type { Scene } from './panels.ts';
 import { drawPlainly, drawSwarm } from './plain-field.ts';
+import { drawnAs, portrait, skinOf } from './skin.ts';
 import { RaceView } from './race-view.ts';
 import type { OpenBoard } from './board.ts';
 import { Recording } from './recording.ts';
@@ -91,7 +92,7 @@ let test: { of: Showing | null; gone: number; climbed: number } = { of: null, go
 stand();
 /** The generation whose end has been looked at. With reduced motion only that moment is drawn, once and from the right place. */
 let ended = 0;
-let ink = readInk(narrow.matches), looked = 0, looking = false, drawing = false, wrote = 0, curveDrawn = '', told = 0, passed = { at: 0, work: 0 };
+let ink = readInk(), looked = 0, looking = false, drawing = false, wrote = 0, curveDrawn = '', told = 0, passed = { at: 0, work: 0 };
 const curves = { exam: $<SVGSVGElement>('exam'), examNow: $('exam-now'), test: $<SVGSVGElement>('curve'), costs: $<SVGSVGElement>('costs'), costNow: $('costs-now'), says: $('curve-text') };
 const chart = new DistanceChart($('bar'), $('bar-text')), wall = new Wall($('wall'), $('tape')), counters = new Instruments($('counters')), traces = new Traces($<HTMLCanvasElement>('traces'));
 const gait = new GaitPanel({ title: $('gait-title'), says: $('gait-says'), facts: $('gait-facts'), costs: $('gait-costs'), falls: $<SVGSVGElement>('falls'), graphs: $('graphs') });
@@ -113,7 +114,7 @@ function stripView(): View {
 /** Marks the start, and every distance at which a lamp stands on the wall. */
 function mark({ x, wide }: View): void { marks.forEach((m, i) => { m.style.left = `${(100 * ((frame.startX + i * SIZE.bay * frame.length - x) / wide + 0.5)).toFixed(2)}%`; }); }
 const marks = ['Start', ...[1, 2, 3, 4].map((n) => String(n * SIZE.bay))].map((name) => html('i', {}, name)); $('marks').append(...marks);
-const inkFor = (creatures: number) => { const { crowd: [r, g, b, a], thick, thickStar, line } = ink; return { ...ink, crowd: [r, g, b, fade(a, creatures)] as const, thick: thick * sharp(), thickStar: thickStar * sharp(), line: line * sharp() }; };
+const inkFor = (creatures: number) => { const { crowd: [r, g, b, a], thick, line } = ink; return { ...ink, crowd: [r, g, b, fade(a, creatures)] as const, thick: thick * sharp(), line: line * sharp() }; };
 /** Slides the wall and the tape under the camera. */
 function slide({ wide }: View): void { const one = (field.clientWidth * frame.length) / wide; wall.place(field.clientWidth / 2 + ((frame.startX - camera) * field.clientWidth) / wide, one, field.clientWidth); }
 function fit(): void {
@@ -137,7 +138,7 @@ function draw(again = false): void {
   if (solo) traces.add(walker.at % GAIT.seen, walker.state.slice(PLACE * frame.points, PLACE * frame.points + frame.muscles));
   if (!seen && !again) return;
   drawOne();
-  if (stage.kind === 'gpu' && replay instanceof GpuEngine) { stage.field.draw(replay, lesson!.shown, walker.track, stripView(), inkFor(lesson!.shown)); return; }
+  if (stage.kind === 'gpu' && replay instanceof GpuEngine) { stage.field.draw(replay, lesson!.shown, skinOf(frame).girths, walker.track, stripView(), inkFor(lesson!.shown)); return; }
   if (drawing) return;
   drawing = true;
   void (replay as RemoteSwarm).state().then((state) => {
@@ -500,9 +501,8 @@ for (const kind of FLOORS) {
   Object.assign(input, { type: 'radio', name: 'floor', value: kind, checked: kind === 'flat' }); label.append(input, FLOOR_NAMES[kind]); floors.append(label);
 }
 for (const creature of house) {
-  const tall = Math.max(...creature.points.map(([, y]) => y)), wide = Math.max(...creature.points.map(([x]) => x));
-  // Its picture: every spring, and all six on one scale, so that the tent looks smaller than the camel.
-  const picture = svg('svg', { viewBox: `${wide / 2 - 8} ${tall - 12.6} 16 13.2`, 'aria-hidden': 'true' }, svg('path', { d: creature.springs.map(([a, b]) => `M${creature.points[a]!.map((n, i) => (i ? tall - n : n)).join(' ')}L${creature.points[b]!.map((n, i) => (i ? tall - n : n)).join(' ')}`).join('') }));
+  // Its picture, all of them on one scale, so that the tent looks smaller than the camel.
+  const wide = Math.max(...creature.points.map(([x]) => x)), picture = svg('svg', { class: 'hide', viewBox: `${5 * wide - 86} -170 172 174`, 'aria-hidden': 'true' }, ...drawnAs(portrait(frameOf(creature))));
   zoo.append(html('label', {}, html('input', { type: 'radio', name: 'creature', value: creature.id, checked: creature === body }), picture, html('span', {}, creature.name)));
 }
 /** Another creature. It starts to learn at once only if the one before it was learning. */
@@ -533,7 +533,7 @@ addEventListener('hashchange', () => location.reload());
 
 /** For the acceptance run, which looks at the lesson and not only at the words about it. */
 (globalThis as unknown as { room: Room }).room = { get lesson() { return lesson; }, get stage() { return stage; }, get race() { return race?.view ?? null; }, get board() { return board; }, get evolved() { return evolved; }, get solo() { return solo?.creature ?? null; }, get walker() { return walker; }, gait, goOn: (from) => teach(swarm, [], from) };
-const wear = dress($('dress'), () => { ink = readInk(narrow.matches); fit(); });
+const wear = dress($('dress'), () => { ink = readInk(); fit(); });
 
 /** What the site may ask. None of it starts a lesson: only the visitor's Play does. */
 function obey(message: ToProject): void {
@@ -550,7 +550,7 @@ const signals = joined((message) => {
   if (message.type === 'hello') { calm = message.reducedMotion; wear(message.theme); } else if (ready) obey(message); else waiting.push(message);
 });
 // A wide screen shows graphs that a narrow one hid, and a hidden graph is not drawn.
-narrow.addEventListener('change', () => { ink = readInk(narrow.matches); fit(); redraw(); });
+narrow.addEventListener('change', () => { ink = readInk(); fit(); redraw(); });
 new ResizeObserver(fit).observe(field);
 const sight = new Set<Element>(), eye = new IntersectionObserver((all) => { for (const { target, isIntersecting } of all) if (isIntersecting) sight.add(target); else sight.delete(target); const was = seen; seen = sight.size > 0; if (seen && !was) fit(); }); eye.observe(field); eye.observe(strip);
 dine(); greet();

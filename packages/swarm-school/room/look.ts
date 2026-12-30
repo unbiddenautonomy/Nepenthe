@@ -7,32 +7,33 @@ import type { Colour, Ink } from '../gpu/field.ts';
 
 /** The site's seven accents, as `tokens.css` has them. */
 export const ACCENTS = ['blue', 'cyan', 'violet', 'mint', 'amber', 'coral', 'lime'] as const;
-/** How thick a creature drawn in full is, and its rival in a race, on a wide field and on a narrow one, where bodies are half the size. */
-const STAR = { wide: { thickStar: 4.5, thickRival: 3 }, narrow: { thickStar: 2.6, thickRival: 1.8 } } as const;
-/** The field's inks, the house creature's in a race, and what the names over the racers are written in. */
-export type RoomInk = Ink & { rival: Colour; thickRival: number; words: string; font: string };
+/** What a creature drawn in full is coloured in: its back and its belly, its far legs, its ears and its eye, the edge of a near leg, its muscles, and its shadow. */
+export type Hide = Readonly<Record<'top' | 'body' | 'far' | 'dark' | 'light' | 'edge' | 'muscle' | 'shadow', Colour>>;
+/** The field's inks, the visitor's creature and the house creature in a race, and what the names over the racers are written in. */
+export type RoomInk = Ink & { mine: Hide; house: Hide; words: string; font: string };
 /** Reads the inks from the style sheet, so that day, night and the accent reach the canvases too. */
-export function readInk(narrow: boolean): RoomInk {
+export function readInk(): RoomInk {
   const swatch = document.body.appendChild(document.createElement('i')), pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })!;
   const ink = (name: string, alpha = 1): Colour => {
     swatch.style.color = `var(--${name})`; pen.fillStyle = getComputedStyle(swatch).color; pen.fillRect(0, 0, 1, 1);
     const [r, g, b] = pen.getImageData(0, 0, 1, 1).data; return [r! / 255, g! / 255, b! / 255, alpha];
   };
-  const inks = { crowd: ink('crowd', 0.1), muscle: ink('acc'), bone: ink('fg'), floor: ink('floor'), edge: ink('floor-edge'), ice: ink('ice'), rival: ink('mute'), words: getComputedStyle(document.body).color, font: getComputedStyle(document.body).fontFamily };
+  const dark = ink('hide-dark'), light = ink('hide-light'), shadow = ink('hide-shadow', 0.16), hide = (of: string): Hide => ({ top: ink(`${of}-top`), body: ink(of), far: ink(`${of}-far`), dark, light, edge: ink(`${of}-edge`, 0.6), muscle: ink(`${of}-lit`), shadow });
+  const inks = { crowd: ink('crowd', 0.05), front: ink('herd'), back: ink('herd-back'), floor: ink('floor'), edge: ink('floor-edge'), ice: ink('ice'), mine: hide('hide'), house: hide('rival'), words: getComputedStyle(document.body).color, font: getComputedStyle(document.body).fontFamily };
   swatch.remove();
-  return { thick: 1, ...STAR[narrow ? 'narrow' : 'wide'], line: 2, pale: 0.4, ...inks };
+  return { thick: 1, line: 2, pale: 0.4, herd: 5, ...inks };
 }
 /** The Board's strip charts, in pixels: how tall one is, its dots, and how far the dots are spread so that they can be told apart. Then the share of the width that the scale takes when some runs never got there, and the edge that keeps a dot whole. */
 export const CHART = { strip: 32, dot: 4, spread: 4.5, never: 0.78, edge: 0.03 } as const;
 export const SIZE = {
   /** Body lengths across the field, on a narrow screen and on a wide one. */
-  narrow: 7, wide: 12, wideFrom: 720,
+  narrow: 4.5, wide: 6.5, wideFrom: 720,
   /** How far up the field the floor lies, as a share of its height. */
   floorAt: 0.22,
   /** Body lengths across a picture in the exploit gallery, and the shortest body that this is counted for, in the world's own units. */
   exploit: 8, exploitLeast: 0.15,
-  /** On the wall of bodies that evolve: how many squares of the drawing grid a place shows, how far up it the floor lies, and how thick a muscle is, in pixels. Then the squares between two marks on the floor, and the steps in which the camera catches up. */
-  evolved: { cells: 20, floorAt: 0.14, thick: 2.2, marks: 5, follow: 25 },
+  /** On the wall of bodies that evolve: how many squares of the drawing grid a place shows, and how far up it the floor lies. Then the squares between two marks on the floor, and the steps in which the camera catches up. */
+  evolved: { cells: 20, floorAt: 0.14, marks: 5, follow: 25 },
   /** Body lengths between two lamps on the wall behind the field. */
   bay: 5,
   /** The swarm's strip: where it begins and how much it shows, in body lengths, how far up it the floor lies, and the room that a creature needs over its floor. The chart of how far they got has the same scale. */
@@ -70,4 +71,4 @@ export interface Still { readonly matches: boolean }
 /** The seed of the opening run. A typical one: 512 dogs in an animal's world make a good walker in 21 generations, the middle of seeds 1 to 20, which take from 12 to 35. */
 export const SEED = 4;
 /** How see-through a creature of the crowd is made as the swarm grows, so that a large one is still a cloud and a small one can be seen. */
-export const fade = (alpha: number, creatures: number): number => Math.max(0.02, alpha * Math.min(2.5, SWARMS[0] / creatures));
+export const fade = (alpha: number, creatures: number): number => Math.max(0.01, alpha * Math.min(2.5, SWARMS[0] / creatures));

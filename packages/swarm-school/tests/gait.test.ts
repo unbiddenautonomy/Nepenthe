@@ -60,7 +60,7 @@ test('feet are the points that touch the floor at rest, from hind to fore, and t
   const frame = frameOf(dog), feet = feetOf(frame);
   assert.ok(feet.length === 4 && feet.every((p, i) => frame.y[p] === 0 && (!i || frame.x[p]! >= frame.x[feet[i - 1]!]!)));
   // Alexander measured 3.2 times its weight for a dog that jumps.
-  near(pushOf(frame, flat), 2.95, 'push', 0.01);
+  near(pushOf(frame, flat), 2.79, 'push', 0.01);
 });
 
 test('the sentence comes from the numbers', () => {

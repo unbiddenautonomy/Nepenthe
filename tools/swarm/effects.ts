@@ -11,7 +11,7 @@ import { estimate, TIMES } from '../../packages/swarm-school/board/stats.ts';
 import { passes } from '../../packages/swarm-school/core/exam.ts';
 import { fingerprint } from '../../packages/swarm-school/core/rng.ts';
 import { HOME, STOPS } from '../../packages/swarm-school/core/world.ts';
-import { house } from '../../packages/swarm-school/zoo/house.ts';
+import { onBoard } from '../../packages/swarm-school/board/plan.ts';
 import { PLANS, readRecords } from './board.ts';
 import { spec } from './record.ts';
 
@@ -25,12 +25,12 @@ function stopOf(id: string, bar: Bar, stop: unknown): Stop {
 }
 const bars = Object.keys(STOPS) as Bar[], effects: Effects = {
   v: 1, spec: spec(), from: fingerprint([...records.values()].map((r) => r.hash).join(' ')), runs: records.size, seeds: BAR_SEEDS.length,
-  each: Object.fromEntries(house.map(({ id }) => [id, Object.fromEntries(bars.map((bar) => [bar, STOPS[bar].map((stop) => stopOf(id, bar, stop))])) as Record<Bar, Stop[]>])),
+  each: Object.fromEntries(onBoard.map(({ id }) => [id, Object.fromEntries(bars.map((bar) => [bar, STOPS[bar].map((stop) => stopOf(id, bar, stop))])) as Record<Bar, Stop[]>])),
 };
 const file = new URL('../../packages/swarm-school/board/effects.json', import.meta.url), text = `${JSON.stringify(effects)}\n`;
 if (check) {
   const same = readFileSync(file, 'utf8') === text; console.log(same ? 'The page shows what the runs behind the bars say.' : 'The page\'s numbers are not what the runs behind the bars say. Run npm run effects.'); process.exit(same ? 0 : 1);
 }
 writeFileSync(file, text);
-for (const { id, name } of house) for (const bar of bars) console.log(`${name}, ${bar}: ${STOPS[bar].map((stop, i) => { const s = effects.each[id]![bar][i]!; return `${stop ?? 'endless'} ${s.good} good, ${MEASURES.map((m) => s[m].middle.mean).join(' ')}`; }).join(' | ')}`);
+for (const { id, name } of onBoard) for (const bar of bars) console.log(`${name}, ${bar}: ${STOPS[bar].map((stop, i) => { const s = effects.each[id]![bar][i]!; return `${stop ?? 'endless'} ${s.good} good, ${MEASURES.map((m) => s[m].middle.mean).join(' ')}`; }).join(' | ')}`);
 console.log(`${effects.runs} runs, ${(text.length / 1000).toFixed(0)} KB.`);

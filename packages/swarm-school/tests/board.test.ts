@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { COURSE_GROUPS, courseGroup, examinesOf, type CourseRecord } from '../board/course.ts';
-import { BOARD, groupId, GROUPS, SEEDS, type BoardRecord } from '../board/plan.ts';
+import { BOARD, groupId, GROUPS, onBoard, SEEDS, type BoardRecord } from '../board/plan.ts';
 import type { Middle, Results } from '../board/results.ts';
 import { num, owned, ranking, rowsOf, said, type Choice, type Ran } from '../board/rows.ts';
 import { estimate, interquartileMean, profile, TIMES } from '../board/stats.ts';
@@ -22,7 +22,6 @@ import { tryRun } from '../room/trial.ts';
 import { CpuEngine } from '../twin/engine.ts';
 import { compiled } from '../scripts/lanes.ts';
 import { crosser, examiner } from '../twin/examiner.ts';
-import { house } from '../zoo/house.ts';
 import { recorded } from './recorded.ts';
 
 const theirs = JSON.parse(readFileSync(new URL('./fixtures/rliable.json', import.meta.url), 'utf8')) as { scores: number[][]; all: { mean: number; low: number; high: number }; one: { mean: number; low: number; high: number }; marks: number[]; profile: number[] };
@@ -72,13 +71,13 @@ test('the page\'s numbers come from the records that are stored beside it, all o
   assert.equal(results.spec, fingerprint(specText()), 'the world has changed. Record the Board again');
   assert.equal(records.length, GROUPS.length * SEEDS.length); assert.ok(records.every((r) => r.spec === results.spec)); assert.equal(new Set(records.map((r) => `${r.group} ${r.seed}`)).size, records.length);
   assert.equal(results.from, fingerprint([...records, ...sent].map((r) => r.hash).join(' ')), 'run npm run board-results');
-  for (const { id } of house) assert.deepEqual(results.learning[id]!.reached, SEEDS.map((s) => records.find((r) => r.group === groupId(id) && r.seed === s)!.reached));
+  for (const { id } of onBoard) assert.deepEqual(results.learning[id]!.reached, SEEDS.map((s) => records.find((r) => r.group === groupId(id) && r.seed === s)!.reached));
 });
 
 test('every row has twenty runs on every line, for every creature, and says so in whole sentences', () => {
   assert.equal(rows.length, 8);
   const sound = (text: string) => { assert.doesNotMatch(text, /undefined|NaN|Infinity|null/, text); assert.match(text, /\.$/, text); };
-  for (const row of rows) for (const { id } of house) {
+  for (const row of rows) for (const { id } of onBoard) {
     sound(row.says); sound(row.note);
     for (const line of row.strips(id).lines) assert.equal(line.values.length, SEEDS.length, `${row.id}: ${line.name}`);
     for (const choice of row.choices(id)) {
@@ -95,7 +94,7 @@ test('every row has twenty runs on every line, for every creature, and says so i
 test('a run made on the page is the run that the recorder makes, to the bit', async () => {
   let now = 0; const page = globalThis as { requestAnimationFrame?: unknown }; page.requestAnimationFrame = (go: (now: number) => void) => setImmediate(() => go((now += 16)));
   class Quick extends CpuEngine { override step(steps: number): void { super.step(steps); this.spent?.(0.01); } override perturb(g: number): void { super.perturb(g); this.spent?.(0.01); } override update(w: Float32Array): void { super.update(w); this.spent?.(0.01); } }
-  const lanes = compiled().module, open = async () => ({ learner: new Quick({ lanes, brief: true }), replay: new Quick({ lanes }), lost: new Promise<void>(() => {}), stepsASecond: 1e8, budget: TWIN_BUDGET }), body = house.find((b) => b.id === 'tent')!, flat = groundOf({ kind: 'flat' }), short = (n: number) => Number(n.toFixed(3));
+  const lanes = compiled().module, open = async () => ({ learner: new Quick({ lanes, brief: true }), replay: new Quick({ lanes }), lost: new Promise<void>(() => {}), stepsASecond: 1e8, budget: TWIN_BUDGET }), body = onBoard.find((b) => b.id === 'tent')!, flat = groundOf({ kind: 'flat' }), short = (n: number) => Number(n.toFixed(3));
   const seen: number[] = [], one = (over: Partial<Choice> = {}): Choice => ({ name: '', body: 'tent', method: MAIN, brain: 'network', n: 32, generations: 6, untilPassed: false, ...over }), stop = new AbortController();
   for (const choice of [one({ floor: { kind: 'steps' } }), one({ method: 'random' }), one({ method: 'es' }), one({ brain: 'one-layer' }), one({ sees: true, generations: HURDLES.lesson.walks + 6 }), one({ n: 128, generations: 40, untilPassed: true })]) {
     const sees = choice.sees ?? false, limits = HOME, frame = frameOf(body, [], sees), examine = examiner(frame, choice.brain, lanes), course = sees ? crosser(frame, choice.brain, lanes) : null, setup = { body, ground: flat, limits, method: choice.method, brain: choice.brain, n: choice.n, seed: 1001, sees }, theirs = await train(new CpuEngine({ lanes, brief: true }), setup, { generations: choice.generations, examine, untilPassed: choice.untilPassed, ...(course ? { tries: course.tries, examines: examinesOf(choice.generations) } : {}) });

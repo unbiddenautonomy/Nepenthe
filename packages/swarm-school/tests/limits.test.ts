@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BAR_GROUPS, BAR_SEEDS } from '../board/bars.ts';
-import { SEEDS } from '../board/plan.ts';
+import { onBoard, SEEDS } from '../board/plan.ts';
 import { frameOf, type Body, type Frame } from '../core/body.ts';
 import { firstBrain } from '../core/brain.ts';
 import { gaitOf, pushOf } from '../core/gait.ts';
@@ -84,7 +84,7 @@ test('weight is gravity, and it makes a creature less strong for its size', () =
   walk(frame, slack, under({ weight: 24 }), { start: (state) => { for (let p = 0; p < 4; p++) state[p * PLACE + 1]! += 1; }, after: (step, state) => { if (step === 9) fallen.push(-[0, 1, 2, 3].reduce((sum, p) => sum + frame.mass[p]! * state[p * PLACE + 3]!, 0) / 4); } });
   let v = 0; for (let i = 0; i < 10; i++) v += dt * 24;
   assert.ok(Math.abs(fallen[0]! - v) < 1e-4);
-  assert.ok(Math.abs(pushOf(frameOf(dog), under({ weight: 48 })) - 2.95 / 4) < 0.01);
+  assert.ok(Math.abs(pushOf(frameOf(dog), under({ weight: 48 })) - 2.79 / 4) < 0.01);
 });
 
 test('a slack muscle does not pull, and a weak one pulls less', () => {
@@ -118,7 +118,7 @@ test('a change in the middle of a run holds from its generation on, and the lear
 
 test('the plan for the bars has every stop of each creature once, and none of the Board\'s seeds', () => {
   assert.equal(new Set(BAR_GROUPS.map((g) => g.id)).size, BAR_GROUPS.length); assert.ok(BAR_SEEDS.every((s) => !SEEDS.includes(s)));
-  for (const { id } of house) {
+  for (const { id } of onBoard) {
     const own = HOME, mine = BAR_GROUPS.filter((g) => g.body.id === id).map((g) => g.limits!), at = (k: keyof Limits) => new Set(mine.filter((l) => LIMITS.every((other) => other === k || l[other] === own[other])).map((l) => l[k]));
     assert.ok(STOPS.weight.some((w) => w === own.weight), `the bar stops at the ${id}'s own weight`);
     assert.deepEqual(at('weight'), new Set<unknown>(STOPS.weight)); for (const k of ['energy', 'fragility', 'air', 'joints', 'grip'] as const) assert.deepEqual(at(k), new Set<unknown>(STOPS[k]), k);

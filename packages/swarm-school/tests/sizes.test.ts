@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BAR_SEEDS, barGroup, good, type BarRecord } from '../board/bars.ts';
 import { besides, MEASURES, type Bar, type Effects } from '../board/effects.ts';
+import { onBoard } from '../board/plan.ts';
 import stored from '../board/effects.json' with { type: 'json' };
 import { frameOf, type Body } from '../core/body.ts';
 import { standsOn } from '../core/draft.ts';
@@ -44,12 +45,12 @@ test('the drawing sheet answers for a body that was worked out by hand', () => {
 
 test('what the page says about each bar is what the runs behind the bars say', recorded, () => {
   assert.equal(effects.from, fingerprint(records.filter((r) => r.spec === spec()).map((r) => r.hash).join(' ')), 'run npm run effects'); assert.equal(effects.runs, records.length);
-  for (const { id } of house) for (const bar of Object.keys(STOPS) as Bar[]) STOPS[bar].forEach((stop, i) => {
+  for (const { id } of onBoard) for (const bar of Object.keys(STOPS) as Bar[]) STOPS[bar].forEach((stop, i) => {
     const group = barGroup(id, { ...HOME, [bar]: stop }), shown = effects.each[id]![bar][i]!; assert.equal(shown.good, good(records, group), group);
     for (const m of MEASURES) { assert.equal(shown[m].values.length, BAR_SEEDS.length); const { mean, low, high } = shown[m].middle; if (mean !== null && low !== null && high !== null) assert.ok(low <= mean && mean <= high, `${group} ${m}`); }
   });
   // In every creature a heavier body spends less of its time in the air, by more than luck would do.
-  for (const { id } of house) { const [light, heavy] = [effects.each[id]!.weight[0]!, effects.each[id]!.weight.at(-1)!]; assert.ok(heavy.air.middle.high! < light.air.middle.low!, id); }
+  for (const { id } of onBoard) { const [light, heavy] = [effects.each[id]!.weight[0]!, effects.each[id]!.weight.at(-1)!]; assert.ok(heavy.air.middle.high! < light.air.middle.low!, id); }
 });
 
 test('a creature stands beside the runs only if no more than that bar is another one', () => {

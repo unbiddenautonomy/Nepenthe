@@ -3,7 +3,7 @@
  * which is stored as the link that a visitor would share. Last it measures how each champion moves, which the room says before anything has run.
  *   npm run zoo -w @nepenthe/swarm-school -- --bodies dog
  *
- * --bodies house | all | ids. `house` is the six in the zoo, and `all` is every body ever drawn for it
+ * --bodies house | all | ids. `house` is those in the zoo, and `all` is every body ever drawn for it
  * --kinds home,lame,course. Only the dog has a lame one, and one with hurdles and bars
  * --to a folder to write to instead of the zoo
  */

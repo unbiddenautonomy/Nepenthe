@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { COURSE_GROUPS, courseGroup, crosses, topOf, type CourseRecord } from '../../packages/swarm-school/board/course.ts';
-import { BOARD, groupId, GROUPS, SEEDS, type BoardRecord } from '../../packages/swarm-school/board/plan.ts';
+import { BOARD, groupId, GROUPS, onBoard, SEEDS, type BoardRecord } from '../../packages/swarm-school/board/plan.ts';
 import type { Band, Middle, Past, Reached, Results, Runs, Side, Two } from '../../packages/swarm-school/board/results.ts';
 import { estimate, TIMES } from '../../packages/swarm-school/board/stats.ts';
 import type { BrainKind } from '../../packages/swarm-school/core/brain.ts';
@@ -18,7 +18,6 @@ import { HURDLES } from '../../packages/swarm-school/core/hurdles.ts';
 import { fingerprint } from '../../packages/swarm-school/core/rng.ts';
 import { SPEC } from '../../packages/swarm-school/core/spec.ts';
 import { floorName } from '../../packages/swarm-school/zoo/lesson.ts';
-import { house } from '../../packages/swarm-school/zoo/house.ts';
 import { PLANS, readRecords } from './board.ts';
 import { spec } from './record.ts';
 
@@ -28,7 +27,7 @@ const sent = readRecords<CourseRecord>(PLANS['course']!.home).filter((r) => r.sp
 const lacks = (of: ReadonlyMap<string, unknown>, groups: readonly { id: string }[]) => groups.flatMap((g) => seeds.map((s) => `${g.id} ${s}`).filter((k) => !of.has(k))), missing = [...lacks(by, GROUPS), ...lacks(climber, COURSE_GROUPS)];
 if (missing.length) { console.error(`${missing.length} runs have no record yet, such as ${missing[0]}. A Board with holes in it is not shown.`); process.exit(1); }
 
-const runsOf = (id: string): BoardRecord[] => seeds.map((s) => by.get(`${id} ${s}`)!), group = (body: string, method?: Method, brain?: BrainKind, n?: number) => runsOf(groupId(body, method, brain, n)), frames = Object.fromEntries(house.map((b) => [b.id, frameOf(b)])), ended = (r: BoardRecord) => gradeOf(frames[r.group.split('_')[0]!]!, { upright: last(r.upright), lengths: last(r.lengths) }), good = (runs: readonly BoardRecord[]) => runs.filter((r) => passes(ended(r))).length;
+const runsOf = (id: string): BoardRecord[] => seeds.map((s) => by.get(`${id} ${s}`)!), group = (body: string, method?: Method, brain?: BrainKind, n?: number) => runsOf(groupId(body, method, brain, n)), frames = Object.fromEntries(onBoard.map((b) => [b.id, frameOf(b)])), ended = (r: BoardRecord) => gradeOf(frames[r.group.split('_')[0]!]!, { upright: last(r.upright), lengths: last(r.lengths) }), good = (runs: readonly BoardRecord[]) => runs.filter((r) => passes(ended(r))).length;
 const short = (n: number, places = 3) => Number(n.toFixed(places)), end = (n: number) => (Number.isFinite(n) ? short(n) : null), last = (list: readonly number[]) => list.at(-1)!, share = (n: number) => short(100 * n, 1);
 const middle = (...rows: (readonly number[])[]): Middle => { const { mean, low, high } = estimate(rows, TIMES.headline); return { mean: end(mean), low: end(low), high: end(high) }; };
 /** One list of values a run becomes a mean and an interval a generation. */
@@ -37,22 +36,22 @@ function band(...rows: (readonly (readonly number[])[])[]): Band {
   return { mean: list('mean'), low: list('low'), high: list('high') };
 }
 const reached = (runs: readonly BoardRecord[]): Reached => ({ reached: runs.map((r) => r.reached), generations: middle(runs.map((r) => r.reached ?? Infinity)) });
-const each = <T>(of: (id: string) => T): Record<string, T> => Object.fromEntries(house.map(({ id }) => [id, of(id)]));
+const each = <T>(of: (id: string) => T): Record<string, T> => Object.fromEntries(onBoard.map(({ id }) => [id, of(id)]));
 const two = (runs: readonly BoardRecord[], a: (r: BoardRecord) => number, b: (r: BoardRecord) => number): Two => { const values: Two['values'] = [runs.map(a), runs.map(b)]; return { values, middles: [middle(values[0]), middle(values[1])] }; };
 /** The exam of each run's champion at every generation, and of the one it ended with. */
-const compare = (method?: Method, brain?: BrainKind): Side => { const runs = each((id) => group(id, method, brain)), ends = (of: readonly BoardRecord[]) => of.map((r) => last(r.lengths)); return { all: middle(...house.map(({ id }) => ends(runs[id]!))), good: good(Object.values(runs).flat()), each: each((id): Runs => ({ band: band(runs[id]!.map((r) => r.lengths)), ends: ends(runs[id]!), middle: middle(ends(runs[id]!)), good: good(runs[id]!) })) }; };
+const compare = (method?: Method, brain?: BrainKind): Side => { const runs = each((id) => group(id, method, brain)), ends = (of: readonly BoardRecord[]) => of.map((r) => last(r.lengths)); return { all: middle(...onBoard.map(({ id }) => ends(runs[id]!))), good: good(Object.values(runs).flat()), each: each((id): Runs => ({ band: band(runs[id]!.map((r) => r.lengths)), ends: ends(runs[id]!), middle: middle(ends(runs[id]!)), good: good(runs[id]!) })) }; };
 
 /** How high the champions climbed or how low they ducked, in % of their height. */
 const { up, under } = HURDLES.good, went = (runs: readonly CourseRecord[], of: (r: CourseRecord) => number, enough: (n: number) => boolean): Past => { const values = runs.map((r) => short(100 * of(r), 1)); return { values, middle: middle(values), good: runs.filter((r) => enough(of(r))).length }; }, high = (n: number) => n >= up, low = (n: number) => n <= under;
 const climbers = each((id) => { const runs = seeds.map((s) => climber.get(`${courseGroup(id)} ${s}`)!); return { good: runs.filter((r) => crosses(topOf(r))).length, reached: runs.map((r) => r.reached), bands: [band(runs.map((r) => r.climbs.map((n) => 100 * n))), band(runs.map((r) => r.ducks.map((n) => 100 * n)))], lines: [went(runs, (r) => topOf(r)[0], high), went(runs, (r) => topOf(r)[1], low), went(runs, (r) => r.walked[0], high), went(runs, (r) => r.walked[1], low)] } satisfies Results['course']['each'][string]; });
 /** What the last champions have over others of the same seeds, for how high they climb and how low they duck. */
-const over = (than: (r: CourseRecord) => CourseRecord['shut']): [Middle, Middle] => { const by = (k: 0 | 1) => middle(...house.map(({ id }) => seeds.map((s) => { const r = climber.get(`${courseGroup(id)} ${s}`)!; return short(100 * (topOf(r)[k] - than(r)[k]), 1); }))); return [by(0), by(1)]; };
+const over = (than: (r: CourseRecord) => CourseRecord['shut']): [Middle, Middle] => { const by = (k: 0 | 1) => middle(...onBoard.map(({ id }) => seeds.map((s) => { const r = climber.get(`${courseGroup(id)} ${s}`)!; return short(100 * (topOf(r)[k] - than(r)[k]), 1); }))); return [by(0), by(1)]; };
 const everyRun = [...records, ...sent];
-const own = compare(), main = each((id) => group(id)), pooled = (of: (r: BoardRecord) => number) => middle(...house.map(({ id }) => main[id]!.map(of))), worst = records.reduce((a, b) => (b.clamped > a.clamped ? b : a));
+const own = compare(), main = each((id) => group(id)), pooled = (of: (r: BoardRecord) => number) => middle(...onBoard.map(({ id }) => main[id]!.map(of))), worst = records.reduce((a, b) => (b.clamped > a.clamped ? b : a));
 const results: Results = {
   v: 3, spec: spec(), from: fingerprint(everyRun.map((r) => r.hash).join(' ')), recorded: new Date().toISOString().slice(0, 10), runs: everyRun.length, onGithub: everyRun.filter((r) => r.on === 'github').length, hours: short(everyRun.reduce((sum, r) => sum + r.seconds, 0) / 3600, 1), node: [...new Set(everyRun.map((r) => r.node))].sort(),
   twin: each((id) => { const made = main[id]!.filter((r) => r.on === 'github'), steps = (BOARD.n * SPEC.world.episode + EXAM.starts * EXAM.steps) * (BOARD.generations + BOARD.floors.length * BOARD.relearn); return made.length ? Math.round((made.length * steps) / made.reduce((sum, r) => sum + r.seconds, 0)) : null; }),
-  seeds: [...seeds], n: BOARD.n, generations: BOARD.generations, relearn: BOARD.relearn, creatures: house.map(({ id, name }) => ({ id, name })),
+  seeds: [...seeds], n: BOARD.n, generations: BOARD.generations, relearn: BOARD.relearn, creatures: onBoard.map(({ id, name }) => ({ id, name })),
   learning: each((id) => reached(main[id]!)),
   rivals: { ars: own, es: compare('es'), random: compare('random') },
   brains: { network: own, 'one-layer': compare(MAIN, 'one-layer'), 'no-metronome': compare(MAIN, 'no-metronome') },
@@ -72,8 +71,8 @@ writeFileSync(file, text(results));
 const say = ({ mean, low, high }: Middle) => `${mean?.toFixed(2) ?? 'never'} (${low?.toFixed(2) ?? 'never'} to ${high?.toFixed(2) ?? 'never'})`;
 console.log(`${results.runs} runs, ${results.onGithub} of them made on GitHub, ${results.hours} hours of one core. ${(text(results).length / 1000).toFixed(0)} KB.`);
 for (const { id, name } of results.creatures) console.log(`${name}: a good walker at generation ${say(results.learning[id]!.generations)}, and at the end in ${results.rivals[MAIN]!.each[id]!.good} of ${seeds.length} runs`);
-for (const [k, v] of Object.entries(results.rivals)) console.log(`${k}: ${say(v.all)} body lengths, ${v.good} good walkers of ${house.length * seeds.length}`);
-for (const [k, v] of Object.entries(results.brains)) console.log(`${k}: ${say(v.all)} body lengths, ${v.good} good walkers of ${house.length * seeds.length}`);
+for (const [k, v] of Object.entries(results.rivals)) console.log(`${k}: ${say(v.all)} body lengths, ${v.good} good walkers of ${onBoard.length * seeds.length}`);
+for (const [k, v] of Object.entries(results.brains)) console.log(`${k}: ${say(v.all)} body lengths, ${v.good} good walkers of ${onBoard.length * seeds.length}`);
 for (const [id, of] of Object.entries(results.sizes)) for (const [n, v] of Object.entries(of)) console.log(`${id}, ${n} creatures: ${say(v.steps)} million creature-steps, generation ${say(v.generations)}`);
 console.log(`flat: ${say(results.floors.flat)}`); for (const [k, v] of Object.entries(results.floors.each)) console.log(`${k}: ${say(v.before)}, then ${say(v.after)}`);
 console.log(`champion ${say(results.champion.champion)}, middle of the swarm ${say(results.champion.median)}`); console.log(`8 bits: ${say(results.shrink.eight)} against ${say(results.shrink.full)}, a change of ${say(results.shrink.change)}`);

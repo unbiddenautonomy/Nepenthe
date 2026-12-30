@@ -66,6 +66,14 @@
 <canvas id="traces" role="img" aria-label="How hard each muscle pulls, over the last four seconds"></canvas>
 <p class="soft">Each line is one muscle, over four seconds. It goes up as the muscle shortens and down as it stretches.</p>
 </section>
+<div id="tools">
+<fieldset id="zoo"><legend>House creatures</legend></fieldset>
+<div><div class="row"><button id="watch" type="button" class="btn">Watch its recorded lesson</button><button id="share" type="button" class="btn" disabled>Copy link</button><button id="again" type="button" class="btn" hidden>Try the GPU again</button></div>
+<div id="shared" hidden><label for="link">A link to this creature</label><input id="link" type="text" readonly><label id="light"><input id="short" type="checkbox"> Shorter, without its brain. It learns again where it is opened</label></div></div>
+<div><fieldset id="floors"><legend>Floor</legend></fieldset>
+<p id="slope" hidden><label for="tilt">Tilt</label> <span id="tilt-now"></span><input id="tilt" type="range" step="1" value="5"></p>
+<fieldset id="dial" hidden><legend>Creatures in the swarm</legend></fieldset></div>
+</div>
 <details id="world" class="plate">
 <summary><h2>Its world</h2><span id="world-now" class="soft"></span></summary>
 <fieldset id="settings" hidden><legend>Each of these is a recorded lesson</legend></fieldset>
@@ -88,14 +96,6 @@
 <div id="dials"></div>
 <div class="row"><button id="unturned" type="button" class="btn" hidden>Put the dials back</button></div>
 </details>
-<div id="tools">
-<div><fieldset id="zoo"><legend>House creatures</legend></fieldset>
-<div class="row"><button id="watch" type="button" class="btn">Watch its recorded lesson</button><button id="share" type="button" class="btn" disabled>Copy link</button><button id="again" type="button" class="btn" hidden>Try the GPU again</button></div>
-<div id="shared" hidden><label for="link">A link to this creature</label><input id="link" type="text" readonly><label id="light"><input id="short" type="checkbox"> Shorter, without its brain. It learns again where it is opened</label></div></div>
-<div><fieldset id="floors"><legend>Floor</legend></fieldset>
-<p id="slope" hidden><label for="tilt">Tilt</label> <span id="tilt-now"></span><input id="tilt" type="range" step="1" value="5"></p>
-<fieldset id="dial" hidden><legend>Creatures in the swarm</legend></fieldset></div>
-</div>
 <div id="charts">
 <div class="stack">
 <section class="plate" aria-labelledby="bar-title">
@@ -116,7 +116,7 @@
 <h2 id="gait-title">The Gait</h2>
 <p id="gait-says"></p>
 <svg id="falls" role="img" preserveAspectRatio="none"></svg>
-<p class="soft ends"><span>Hind feet at the top, fore feet below</span><span>The last 4 seconds</span></p>
+<p class="soft ends"><span>The rearmost foot is at the top</span><span>The last 4 seconds</span></p>
 <dl id="gait-facts"></dl>
 </section>
 <section id="so-far" class="plate" aria-labelledby="curve-title">

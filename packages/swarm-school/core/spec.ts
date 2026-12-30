@@ -40,7 +40,7 @@ export const SPEC = {
   },
 
   /** What counts as a body. Points sit on the cells of a square grid, and a grid cell is as wide as a floor cell. */
-  body: { grid: 16, fewestPoints: 3, mostPoints: 16, mostSprings: 40, mostOnAPoint: 10, shortest: 4, /** How high its hip is, as a share of its height. */ hip: 2 / 3,
+  body: { grid: 16, fewestPoints: 3, mostPoints: 24, mostSprings: 64, mostOnAPoint: 10, shortest: 4, /** How high its hip is, as a share of its height, in a body that shows no leg. */ hip: 2 / 3,
     /** How thick a limb is, for a body as long as 1, and into how many squares a body is cut to measure its flesh. */
     limb: 0.08, sampled: 200,
     /** The least that a point weighs for each spring that ends in it, where 1 is an even share of the body. A lighter one would be shaken apart between two steps. */

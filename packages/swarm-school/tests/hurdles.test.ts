@@ -21,7 +21,7 @@ import { crosser } from '../twin/examiner.ts';
 import { house } from '../zoo/house.ts';
 import { champion } from './walking-dog.ts';
 
-const { module: lanes } = compiled(), flat = groundOf({ kind: 'flat' }), { cell, cells, start } = SPEC.floor, dog = house[0]!, frame = frameOf(dog, [], true), limits = HOME, tall = (f: { y: ArrayLike<number> }) => Math.max(...Array.from(f.y));
+const { module: lanes } = compiled(), flat = groundOf({ kind: 'flat' }), { cell, cells, start } = SPEC.floor, dog = house[0]!, tent = house.find((b) => b.id === 'tent')!, frame = frameOf(dog, [], true), limits = HOME, tall = (f: { y: ArrayLike<number> }) => Math.max(...Array.from(f.y));
 const same = (a: Float32Array, b: Float32Array) => { const p = new Uint32Array(a.buffer, a.byteOffset, a.length), q = new Uint32Array(b.buffer, b.byteOffset, b.length); return p.length === q.length && p.every((n, i) => n === q[i]); };
 const stirred = (body: Body, seed: number) => { const f = frameOf(body, [], true), size = brainSize('network', f), senses = sensesOf(f); return Float32Array.from({ length: size }, (_, j) => { const n = noise(seed, 1, 1, j); return j < size - 2 * senses ? 0.5 * n : j < size - senses ? 0.1 * n : 1 + Math.abs(n); }); };
 const level: Level = { up: 0.2, under: 0.8 }, begun = worldOf(flat, HOME, null, HURDLES.begins);
@@ -109,7 +109,7 @@ test('the fast lanes take every creature over a course to the very bits of the t
   }
   assert.ok(fell > 5, `${fell} fell`);
   // Across the generation in which the course begins, and the next one in which it may change.
-  const setup: Setup = { body: house[4]!, ground: flat, limits: HOME, brain: 'network', method: 'ars', n: 32, seed: 9, sees: true }, from = { generation: HURDLES.lesson.walks - 1, middle: stirred(house[4]!, 2) }, judge = crosser(frameOf(house[4]!, [], true), 'network', lanes), run = (engine: CpuEngine) => train(engine, setup, { generations: from.generation + 8, from, tries: judge.tries });
+  const setup: Setup = { body: tent, ground: flat, limits: HOME, brain: 'network', method: 'ars', n: 32, seed: 9, sees: true }, from = { generation: HURDLES.lesson.walks - 1, middle: stirred(tent, 2) }, judge = crosser(frameOf(tent, [], true), 'network', lanes), run = (engine: CpuEngine) => train(engine, setup, { generations: from.generation + 8, from, tries: judge.tries });
   const ours = await run(new CpuEngine({ lanes, brief: true })); assert.deepEqual(ours, await run(new CpuEngine())); assert.deepEqual(ours.generations.map((g) => g.level === undefined), [true, false, false, false, false, false, false, false]);
 });
 

@@ -1,14 +1,14 @@
 /** The Board: what 500 layouts that nothing was taught on have to say. Every number comes from the recorded file, and any layout can be played again here and held against its record. */
 import type { Actor } from '../../core/episode.ts';
 import { bytesFrom } from '../../core/bytes.ts';
-import type { Outcome } from '../../core/feast/game.ts';
+import { FEASTS, isBig, isFeast, PROBLEMS, type Outcome, type Problem } from '../../core/feast/game.ts';
 import { episodeOf, OPENING, type Episode } from '../../core/feast/run.ts';
 import { start } from '../../core/layout.ts';
-import { LESSONS, METHODS, SPEC, type Lesson, type Method } from '../../core/spec.ts';
+import { METHODS, SPEC, type Lesson, type Method } from '../../core/spec.ts';
 import { button, el } from '../dom.ts';
 import { NAMES, PROBLEM_NAMES } from '../names.ts';
 import { percent, range, strips, type StripRow } from './strip.ts';
-import type { BoardFile, Kept } from './types.ts';
+import type { BigBoard, BoardFile, Kept } from './types.ts';
 
 export interface Host {
   /** Whether runs may be made here, and whether a kept episode can be played at all. */
@@ -32,14 +32,14 @@ const table = (caption: string, heads: readonly string[], rows: readonly (readon
 const EASIER = ['A', 'B', 'C'] as const;
 
 /** How one layout ended, from the file or from here. */
-export interface Ended { success: boolean; tipped: boolean; moves: number; print: string }
-export function recordedEnd(board: BoardFile, method: Method, lesson: Lesson, layout: number): Ended | null {
-  const kept = board.replay[method]?.[lesson], i = layout - TEST; if (!kept || i < 0 || i >= board.layouts) return null;
+export interface Ended { success: boolean; tipped: boolean; moves: number; print: string; /** On a big table or a puzzle, how many outlines were filled, of how many. */ done?: number; of?: number }
+export function recordedEnd(board: BoardFile, method: Method, problem: Problem, layout: number): Ended | null {
+  const big = board.big?.problems.find((p) => p.problem === problem), kept = isBig(problem) ? board.big?.replay[problem]?.[method] : board.replay[method]?.[problem], i = layout - TEST; if (!kept || i < 0 || i >= (big?.layouts ?? board.layouts)) return null;
   const how = bytesFrom(kept.ends)![i]!, moves = bytesFrom(kept.moves)!, prints = bytesFrom(kept.prints)!;
-  return { success: how === 1, tipped: how === 2, moves: (moves[2 * i]! << 8) | moves[2 * i + 1]!, print: Array.from(prints.subarray(4 * i, 4 * i + 4), (b) => b.toString(16).padStart(2, '0')).join('') };
+  return { success: how === 1, tipped: how === 2, moves: (moves[2 * i]! << 8) | moves[2 * i + 1]!, print: Array.from(prints.subarray(4 * i, 4 * i + 4), (b) => b.toString(16).padStart(2, '0')).join(''), ...(big ? { done: bytesFrom(kept.done!)![i]!, of: big.of } : {}) };
 }
-export const endOf = (o: Outcome): Ended => ({ success: o.success, tipped: o.tipped > 0, moves: o.moves, print: o.fingerprint });
-export const inWords = (e: Ended): string => (e.success ? `success at move ${e.moves}` : e.tipped ? `the tumbler tipped at move ${e.moves}` : `out of time at move ${e.moves}`);
+export const endOf = (o: Outcome, problem: Problem = 'D'): Ended => ({ success: o.success, tipped: !isBig(problem) && o.tipped > 0, moves: o.moves, print: o.fingerprint, ...(isBig(problem) ? { done: o.done, of: o.of } : {}) });
+export const inWords = (e: Ended): string => { const at = e.moves.toLocaleString('en-GB'); return e.success ? `success at move ${at}` : e.of ? `${e.done} of ${e.of} in place at move ${at}` : e.tipped ? `the tumbler tipped at move ${at}` : `out of time at move ${at}`; };
 
 /** Says who is ahead of whom, and only as firmly as the interval lets it. */
 export function ahead(board: BoardFile, than: Method, lesson: Lesson = 'D'): string {
@@ -59,15 +59,16 @@ export function openBoard(into: HTMLElement, board: BoardFile, host: Host): void
   const byMethod = (rows: typeof full): StripRow[] => rows.map((r) => ({ name: NAMES[r.method], bar: r, more: [percent(r.tipped), percent(r.placement.mean)], strong: r.method === 'flow' }));
 
   // Run it here.
-  const which = el('input', { type: 'number', min: '1', max: String(board.layouts), value: '1', inputMode: 'numeric', id: 'board-layout' }), method = el('select', { id: 'board-method' }, ...METHODS.map((m) => el('option', { value: m }, NAMES[m]))), lesson = el('select', { id: 'board-lesson' }, ...LESSONS.map((l) => el('option', { value: l, selected: l === 'D' }, PROBLEM_NAMES[l]))), said = el('p', { className: 'ran' });
+  const which = el('input', { type: 'number', min: '1', max: String(board.layouts), value: '1', inputMode: 'numeric', id: 'board-layout' }), method = el('select', { id: 'board-method' }, ...METHODS.map((m) => el('option', { value: m }, NAMES[m]))), played = PROBLEMS.filter((p) => !isBig(p) || board.big?.replay[p]), lesson = el('select', { id: 'board-lesson' }, ...played.map((l) => el('option', { value: l, selected: l === 'D' }, PROBLEM_NAMES[l]))), said = el('p', { className: 'ran' });
   said.setAttribute('role', 'status');
+  const many = () => board.big?.problems.find((p) => p.problem === lesson.value)?.layouts ?? board.layouts; lesson.addEventListener('change', () => { which.max = String(many()); });
   const run = button('Run it here', () => {
-    const m = method.value as Method, l = lesson.value as Lesson, layout = TEST + Math.min(board.layouts, Math.max(1, Math.round(Number(which.value)) || 1)) - 1, was = recordedEnd(board, m, l, layout); which.value = String(layout - TEST + 1);
+    const m = method.value as Method, l = lesson.value as Problem, layout = TEST + Math.min(many(), Math.max(1, Math.round(Number(which.value)) || 1)) - 1, was = recordedEnd(board, m, l, layout); which.value = String(layout - TEST + 1);
     if (!was) return;
     said.textContent = `Recorded: ${inWords(was)}. Playing it on the table now.`;
     void host.play(episodeOf({ problem: l, layout, method: m })).then((o) => {
       if (!o) { said.textContent = `Recorded: ${inWords(was)}. It did not play to its end here.`; return; }
-      const here = endOf(o), same = here.print === was.print && here.moves === was.moves;
+      const here = endOf(o, l), same = here.print === was.print && here.moves === was.moves;
       said.textContent = `Recorded: ${inWords(was)}. Here: ${inWords(here)}. ${same ? 'They agree to the last bit.' : 'They should agree to the last bit, so this is a bug, and worth telling us about.'}`; said.classList.toggle('warn', !same);
     });
   });
@@ -96,7 +97,8 @@ export function openBoard(into: HTMLElement, board: BoardFile, host: Host): void
       strips({ caption: 'Full trays set, of 500', of: 'network', rows: byMethod(full), heads: ['Tipped', 'Placed'], line: { at: board.bar.D, says: clears(board) } }),
       table('The easier lessons', EASIER.map((l) => PROBLEM_NAMES[l]), METHODS.map((m) => [NAMES[m], ...EASIER.map((l) => { const r = of(m, board.success[l]); return el('span', { title: range(r) }, percent(r.mean)); })])),
       soft('Placed is the share of the way that the objects were brought, and it counts trays that were not finished.')),
-    ...(host.live ? [section('Can you check that?', 'Pick any of the 500 layouts. It plays on the table, on your device, and has to end exactly as its record says.', el('div', { className: 'row fields' }, el('label', {}, 'Layout ', which), el('label', {}, 'Method ', method), el('label', {}, 'On the table ', lesson), run), said)] : []),
+    ...(board.big ? [bigger(board.big)] : []),
+    ...(host.live ? [section('Can you check that?', 'Pick any of the 500 layouts, or of the 50 to 200 of a big table or a puzzle. It plays on the table, on your device, and has to end exactly as its record says.', el('div', { className: 'row fields' }, el('label', {}, 'Layout ', which), el('label', {}, 'Method ', method), el('label', {}, 'On the table ', lesson), run), said)] : []),
     section('What if it is knocked?', `At move ${SPEC.shove.move} the thing being pushed is knocked aside. Knocked ${Math.round(100 * board.shoved.at(-1)!.far)} hundredths of the table, ${listed(board.shoved.at(-1)!.rows)}.`,
       ...board.shoved.map(({ far, rows }) => strips({ caption: `Knocked ${Math.round(100 * far)} hundredths of the table`, of: 'network', rows: byMethod(rows), heads: ['Tipped', 'Placed'] }))),
     section('What if a tumbler comes down in its way?', `On a table without one, a tumbler is put in the way at move ${board.dropped.move}, as the room's own button does it. Then ${listed(board.dropped.rows)}. With nothing put down, ${listed(board.success.C)}.`,
@@ -115,6 +117,15 @@ export function openBoard(into: HTMLElement, board: BoardFile, host: Host): void
       ...(forks.kept.length ? [el('h4', {}, `Where they end differently, carrying out ${forks.carries} moves`), gallery(forks.kept)] : [])),
     section('What can it not do?', 'These full trays are missed the most often. Pick one to watch it go wrong.', ...board.misses.map(({ method: m, kept }) => el('details', {}, el('summary', {}, `${NAMES[m]}: ${kept.length} trays`), gallery(kept)))),
   );
+}
+
+/** Bigger tables and puzzles: a table of what each method gets done on each. */
+function bigger({ problems }: BigBoard): HTMLElement {
+  const cells = (of: 'whole' | 'things') => problems.map(({ problem, rows }): [string, ...Node[]] => [PROBLEM_NAMES[problem], ...METHODS.map((m) => { const bar = rows.find((r) => r.method === m)![of]; return el('span', { title: range(bar) }, percent(bar.mean)); })]);
+  const four = problems.find((p) => p.problem === 'F')!, walls = problems.filter((p) => !isFeast(p.problem)), heads = METHODS.map((m) => NAMES[m]), mean = (m: Method) => walls.reduce((sum, p) => sum + p.rows.find((r) => r.method === m)!.whole.mean, 0) / walls.length, fell = (m: Method) => four.rows.find((r) => r.method === m)!.tipped.toFixed(1);
+  return section('And on bigger tables and puzzles?', `On a table for ${FEASTS.F.people === 4 ? 'four' : FEASTS.F.people}, of ${four.of} things, flow matching puts ${percent(four.rows.find((r) => r.method === 'flow')!.things.mean)} in place, diffusion ${percent(four.rows.find((r) => r.method === 'diffusion')!.things.mean)}, plain regression ${percent(four.rows.find((r) => r.method === 'regression')!.things.mean)} and the planner ${percent(four.rows.find((r) => r.method === 'planner')!.things.mean)}. Of the puzzles, flow matching solves ${percent(mean('flow'))}, diffusion ${percent(mean('diffusion'))}, plain regression ${percent(mean('regression'))} and the planner ${percent(mean('planner'))}.`,
+    table('Things in their place at the end', heads, cells('things')), table('Everything in its place', heads, cells('whole')),
+    soft(`One network of each method plays all of these, on ${Math.min(...problems.map((p) => p.layouts))} to ${Math.max(...problems.map((p) => p.layouts))} layouts of each that nothing was taught on. None of them was taught on a table for more than four. On a table for four, flow matching tips ${fell('flow')} tumblers, diffusion ${fell('diffusion')}, plain regression ${fell('regression')} and the planner ${fell('planner')}.`));
 }
 
 /** What each rule asks its network for. Flow matching's paper asks for the direction, and diffusion's for the noise. */

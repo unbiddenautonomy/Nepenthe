@@ -1,4 +1,5 @@
 /** What the four panels show. Each panel is given one of these and nothing else, so the site's own panels can take over. */
+import type { Problem } from '../../core/feast/game.ts';
 import type { Lesson, Method } from '../../core/spec.ts';
 import type { Interval } from '../../core/stats.ts';
 
@@ -6,7 +7,9 @@ import type { Interval } from '../../core/stats.ts';
 export interface Bar extends Interval { dots: number[] }
 export interface Row extends Bar { method: Method; tipped: number; placement: Bar }
 /** How every test layout ended for one shipped network, so that a visitor's own device can be held against it: base64 of a byte, two bytes and four bytes for each layout. */
-export interface Recorded { ends: string; moves: string; prints: string }
+export interface Recorded { ends: string; moves: string; prints: string; /** On the big tables and the puzzles: how many outlines were filled, a byte for each layout. */ done?: string }
+/** The big tables and the puzzles, each played by one network of each method and by the planner: how often everything was in place, the share of the things that were, and the tumblers that fell for each table. */
+export interface BigBoard { recorded: string; problems: { problem: Problem; layouts: number; of: number; rows: { method: Method; whole: Bar; things: Bar; tipped: number }[] }[]; replay: Partial<Record<Problem, Record<Method, Recorded>>> }
 export interface Kept { link: string; layout: number; says: string }
 
 /** The methods that were taught, as against the planner. */
@@ -29,6 +32,7 @@ export interface BoardFile {
   naming: { method: 'flow' | 'diffusion'; names: 'the plan' | 'the direction' | 'the noise'; steps: number; bar: Bar }[];
   shrink: { method: Method; small: number; full: number; layouts: number }[];
   pusht: { rows: { method: Method; steps: number; success: Bar; coverage: Bar }[]; episodes: number; training: number; minutes: number; networks: number } | null;
+  big: BigBoard | null;
   replay: Partial<Record<Method, Partial<Record<Lesson, Recorded>>>>;
   misses: { method: Method; kept: Kept[] }[];
   /** A tumbler stands exactly in the way. `kept` are layouts where the three end differently, at the longer commitment. */
@@ -38,6 +42,8 @@ export interface BoardFile {
 export interface CardFile {
   v: 1; hidden: number; blocks: number; weights: number; bytes: Record<string, number>;
   demos: { planner: number; human: number }; steps: number; batch: number;
+  /** The networks for the big tables and the puzzles. */
+  big: { inputs: number; seen: number; weights: number; bytes: number; tables: number; steps: number } | null;
 }
 /** What the room is doing now. */
 export interface TraceNow { move: number; most: number; why: string; ms: number; steps: number; carries: number; candidates: number; fast: boolean; layout: string; seed: number }

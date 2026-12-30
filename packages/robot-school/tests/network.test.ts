@@ -9,7 +9,7 @@ import { levelsFor, Policy, readWeights } from '../core/policy.ts';
 import { gaussians } from '../scripts/made-up.ts';
 import { SPEC, SPEC_HASH } from '../core/spec.ts';
 import { AT } from '../core/world.ts';
-import { recordedWords, words } from '../scripts/golden.ts';
+import { bigWords, recordedBig, recordedWords, words } from '../scripts/golden.ts';
 import { kernelText } from '../scripts/build-kernel.ts';
 import { madeUpWeights } from '../scripts/made-up.ts';
 import { specJson } from '../scripts/spec-json.ts';
@@ -85,3 +85,5 @@ test('the weights that ship play the same twenty episodes that were recorded, an
   assert.deepEqual(words(), recordedWords());
   for (const method of ['flow', 'diffusion', 'regression'] as const) assert.ok(statSync(new URL(`../public/weights/${method}.rsw`, import.meta.url)).size < 700_000, method);
 });
+
+test('and so do the big tables and the puzzles', async () => { assert.deepEqual(await bigWords(), recordedBig()); });

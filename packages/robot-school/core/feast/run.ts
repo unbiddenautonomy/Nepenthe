@@ -1,7 +1,8 @@
 /** An episode on any of the room's tables: who drives, what was done by hand, and how it ends. The small table's (`core/episode.ts`) is the same thing for the tools that teach and score there. */
 import { COMMITS, LOOKS, OPENING, type Actor, type Plan, type PlanKey } from '../episode.ts';
+import { fingerprint } from '../rng.ts';
 import type { Method } from '../spec.ts';
-import { apply, over, outcomeOf, smallOf, startOf, type Change, type Outcome, type Problem } from './game.ts';
+import { apply, isBig, over, outcomeOf, PROBLEMS, smallOf, startOf, type Change, type Outcome, type Problem } from './game.ts';
 import { move, moveOf } from './step.ts';
 import { count } from './task.ts';
 import { PART, snapshot, thingAt, type Table } from './world.ts';
@@ -84,3 +85,10 @@ export function play(episode: Episode, cast: Cast | Driver, onMove?: (world: Tab
 }
 export const episodeOf = (some: Pick<Episode, 'problem' | 'layout' | 'method'> & Partial<Episode>): Episode => ({ ...OPENING, seed: some.layout, changes: [], switches: [], ...some });
 export { COMMITS, LOOKS, OPENING, type Plan, type PlanKey };
+
+/** The first moves of one layout of every big table and puzzle, played on two devices and compared by one word. */
+export async function bigWord(driver: Driver, rest: () => unknown = () => 0): Promise<string> {
+  const ends: string[] = [];
+  for (const [i, problem] of PROBLEMS.filter(isBig).entries()) { const run = new Run(episodeOf({ problem, layout: 100000 + i, method: driver.method }), () => driver); while (!run.over && run.move < 160) run.next(); ends.push(run.outcome().fingerprint); await rest(); }
+  return fingerprint(ends.join());
+}

@@ -3,9 +3,11 @@ import { start } from '../core/layout.ts';
 import { sameEpisodes, sameWord } from '../core/same.ts';
 import { checkingLayouts, METHODS, SPEC, type Method } from '../core/spec.ts';
 import { play, type Actor, type Outcome } from '../core/episode.ts';
+import { bigWord } from '../core/feast/run.ts';
+import recordedBig from '../golden/big.json';
 import recorded from '../golden/policies.json';
 import { button, el } from './dom.ts';
-import { actorFor, type Learned } from './weights.ts';
+import { actorFor, driverFor, type Learned } from './weights.ts';
 
 export interface Speed { method: Learned; steps: number; candidates: number; ms: number; slowest: number }
 export interface BenchResult { device: string; cores: number; fast: boolean; speeds: Speed[]; same: Record<Method, boolean>; done: boolean }
@@ -42,8 +44,9 @@ export async function benchMode(root: HTMLElement): Promise<void> {
     for (const method of METHODS) {
       const actor = await actorFor(method), line = el('li', {}, `${NAMES[method]}: playing twenty episodes`); same.append(line); await rest();
       const ends: Outcome[] = []; for (const e of sameEpisodes(method)) { ends.push(play(e, actor)); await rest(); }
-      result.same[method] = recorded[method] === sameWord(ends);
-      line.textContent = `${NAMES[method]}: ${result.same[method] ? 'the same twenty episodes, to the last bit' : 'different episodes. That is a bug, and worth telling us'}`;
+      line.textContent = `${NAMES[method]}: playing nine more on big tables and puzzles`; const big = await bigWord(await driverFor(method, true), rest);
+      result.same[method] = recorded[method] === sameWord(ends) && recordedBig[method] === big;
+      line.textContent = `${NAMES[method]}: ${result.same[method] ? 'the same episodes, to the last bit' : 'different episodes. That is a bug, and worth telling us'}`;
     }
   } catch (e) { says.textContent = `The measuring stopped. ${(e as Error).message}`; return; }
   const four = result.speeds.find((s) => s.steps === 4 && s.candidates === 30)!, whole = 1000 * SPEC.time.dt * SPEC.time.stepsPerMove;

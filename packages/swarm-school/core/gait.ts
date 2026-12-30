@@ -104,7 +104,7 @@ export function costParts(frame: Frame, { ground, limits, pull }: World, kind: B
   const none = Object.fromEntries(COSTS.map((c) => [c, 0]));
   return Object.fromEntries(COSTS.map((only) => {
     const { [only]: _, ...others } = none, state = new Float32Array(stateSize(frame, 1)); rest(frame, state, 0);
-    runnerFor(frame, ground, kind, {}, { ...STEP, limits, pull, counts: others })(brain, state, 0, 0, episode); return [only, costsOf(frame, talliesOf(frame, state), limits.weight)[0]!];
+    runnerFor(frame, ground, kind, {}, { ...STEP, limits, pull, counts: others })(brain, state, 0, 0, episode); return [only, costsOf(frame, talliesOf(frame, state), limits)[0]!];
   })) as Record<Cost, number>;
 }
 

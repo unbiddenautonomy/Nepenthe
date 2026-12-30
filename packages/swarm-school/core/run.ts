@@ -33,9 +33,9 @@ export function sumUp(paces: Float32Array, generation: number, champion: number,
 }
 
 /** What a generation came to, and one weight for each pair to move the middle brain by. */
-export function assess(setup: Setup, frame: Frame, { limits: { weight }, level }: Pick<World, 'limits' | 'level'>, generation: number, tallies: Float32Array, memory: Memory): { now: Generation; weights: Float32Array } {
+export function assess(setup: Setup, frame: Frame, { limits, level }: Pick<World, 'limits' | 'level'>, generation: number, tallies: Float32Array, memory: Memory): { now: Generation; weights: Float32Array } {
   // Blind guessing keeps its best guess from one generation to the next. So for that one the price never changes: it is told nothing of costs.
-  const { method } = setup, blind = method === 'random', steps = stepsIn(setup), costs = costsOf(frame, tallies, weight), price = blind ? 0 : priceOf(costs, generation), weights = weighPairs(method, worthOf(tallies, costs, price, steps), memory);
+  const { method } = setup, blind = method === 'random', steps = stepsIn(setup), costs = costsOf(frame, tallies, limits), price = blind ? 0 : priceOf(costs, generation), weights = weighPairs(method, worthOf(tallies, costs, price, steps), memory, limits.step);
   const paces = Float32Array.from(costs, (_, i) => earned(tallies, i, steps) || 0), now = sumUp(paces, generation, blind ? memory.best : paces[0]!, costs[0]!, price);
   if (level) now.level = level;
   return { now, weights };

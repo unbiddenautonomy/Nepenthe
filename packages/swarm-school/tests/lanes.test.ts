@@ -8,7 +8,7 @@ import { fingerprint, noise, stream } from '../core/rng.ts';
 import { train } from '../core/run.ts';
 import { MARK, marksAt, stride } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
-import { HOME, isHome, STOPS, STRENGTH, type Limits } from '../core/world.ts';
+import { DIALS, HOME, isHome, STOPS, STRENGTH, type Limits } from '../core/world.ts';
 import { compiled, laneSource } from '../scripts/lanes.ts';
 import { randomBody } from '../scripts/random-body.ts';
 import { CpuEngine } from '../twin/engine.ts';
@@ -34,7 +34,7 @@ test('the fast lanes walk every creature to the very bits of the twin', async ()
   const bodies = [...house, ...Array.from({ length: 18 }, (_, i) => randomBody(700 + i))]; let fell = 0, tired = 0;
   for (const [i, body] of bodies.entries()) {
     const kind = FLOORS[i % FLOORS.length]!, ground = groundOf({ kind, degrees: i % 2 ? 7 : -7 }), { muscles } = frameOf(body);
-    const limits: Limits = i % 4 === 0 ? HOME : { energy: pick(STOPS.energy), weight: pick(STOPS.weight), fragility: pick(STOPS.fragility), air: pick(STOPS.air), joints: pick(STOPS.joints), grip: pick(STOPS.grip), shoves: next() < 0.5 };
+    const limits: Limits = i % 4 === 0 ? HOME : { ...HOME, ...(i % 4 === 1 ? {} : Object.fromEntries(Object.entries(DIALS).map(([dial, stops]) => [dial, pick<number>(stops)]))), energy: pick(STOPS.energy), weight: pick(STOPS.weight), fragility: pick(STOPS.fragility), air: pick(STOPS.air), joints: pick(STOPS.joints), grip: pick(STOPS.grip), shoves: next() < 0.5 };
     // Twenty is a whole group of lanes and a part of one.
     const [twin, fast] = await both({ body, ground, limits, pull: i % 3 || isHome(limits) ? null : Float32Array.from({ length: muscles }, () => pick([STRENGTH.whole, STRENGTH.weak, STRENGTH.slack])), brain: BRAINS[i % BRAINS.length]!, method: 'ars', n: 20, seed: i + 1 }, i % 2 ? [600] : [10, 390, 100, 100]);
     for (const part of ['brains', 'state', 'felt'] as const) assert.ok(same(twin[part], fast[part]), `${part} of ${body.id} on ${kind}, under ${JSON.stringify(limits)}`);

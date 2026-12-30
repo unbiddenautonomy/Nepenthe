@@ -5,7 +5,7 @@
 import { MAIN } from '../core/engine.ts';
 import { passes, type Exam } from '../core/exam.ts';
 import type { Gait } from '../core/gait.ts';
-import { HOME, STOPS, type Limits } from '../core/world.ts';
+import { HOME, STOPS, TURNS, type Limits } from '../core/world.ts';
 import { house } from '../zoo/house.ts';
 import { LESSON } from '../zoo/lesson.ts';
 import type { Group } from './plan.ts';
@@ -15,8 +15,8 @@ export const BARS = {
   firstSeed: 1, seeds: 20, n: LESSON.n, generations: LESSON.generations,
 } as const;
 
-/** Limits in a few characters: energy, fragility, weight, the stops of air, joints and grip, then an s for shoves. */
-export const limitsName = ({ energy, fragility, weight, air, joints, grip, shoves }: Limits): string => `${energy ?? 'endless'}-${fragility}-${weight}-${(STOPS.air as readonly number[]).indexOf(air)}${(STOPS.joints as readonly number[]).indexOf(joints)}${(STOPS.grip as readonly number[]).indexOf(grip)}${shoves ? '-s' : ''}`;
+/** Limits in a few characters: energy, fragility, weight, the stops of air, joints and grip, then an s for shoves, and each dial of the lesson that was turned. */
+export const limitsName = ({ energy, fragility, weight, air, joints, grip, shoves, ...dials }: Limits): string => `${energy ?? 'endless'}-${fragility}-${weight}-${(STOPS.air as readonly number[]).indexOf(air)}${(STOPS.joints as readonly number[]).indexOf(joints)}${(STOPS.grip as readonly number[]).indexOf(grip)}${shoves ? '-s' : ''}${TURNS.filter((dial) => dials[dial] !== 1).map((dial) => `-${dial}${dials[dial]}`).join('')}`;
 export const barGroup = (body: string, limits: Limits): string => `${body}_${limitsName(limits)}`;
 
 /** Every stop of every bar, with all the other bars as they are when a creature is met. */

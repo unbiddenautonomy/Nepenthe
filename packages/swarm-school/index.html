@@ -74,13 +74,19 @@
 </div>
 <p id="measured" class="soft"></p>
 <div id="alive">
-<div id="bars"></div>
+<div id="bars" class="bars"></div>
 <div id="strengths"><svg id="muscles" role="group" aria-label="The creature's muscles"></svg><p id="muscles-say" class="soft"></p><button id="whole" type="button" class="btn" hidden>Make all of them whole</button></div>
 <label id="shoving" class="tick"><input id="shoves" type="checkbox"> <span><b>Shoves.</b> Eight in every test, at moments that no creature can know</span></label>
 <p class="soft">All of it can be changed while the swarm learns. The next generation lives in the new world. This is free play, and one run proves nothing.</p>
 <div class="row"><button id="home" type="button" class="btn" hidden>Put it back as it was</button><button id="anew" type="button" class="btn" hidden>Start again from nothing</button></div>
 </div>
 <details id="effects" hidden><summary><h3>What each bar does</h3><span class="soft">Measured on 20 swarms at every stop</span></summary></details>
+</details>
+<details id="lesson" class="plate">
+<summary><h2>Its lesson</h2><span id="lesson-now" class="soft"></span></summary>
+<p class="soft">Turn a dial while the swarm learns, and the next generation lives by it. Make landings free and it stamps, or pay for a trot. The exam stays the same, and it asks for a walk.</p>
+<div id="dials"></div>
+<div class="row"><button id="unturned" type="button" class="btn" hidden>Put the dials back</button></div>
 </details>
 <div id="tools">
 <div><fieldset id="zoo"><legend>House creatures</legend></fieldset>
@@ -101,7 +107,7 @@
 <section id="price" class="plate" aria-labelledby="price-title">
 <p class="kicker">The champion</p>
 <h2 id="price-title">What its walk costs it</h2>
-<p>It earns the pace of an animal that walks without hurry, and nothing for going faster. These are taken off.</p>
+<p>It earns the pace of <span id="paid">an unhurried walk</span>, and nothing for going faster. These are taken off.</p>
 <dl id="gait-costs"></dl>
 </section>
 </div>
@@ -117,7 +123,7 @@
 <p class="kicker">So far</p>
 <h2 id="curve-title">What each generation learned</h2>
 <fieldset id="which"><legend class="unseen">Graph</legend></fieldset>
-<div id="graphs"><figure data-graph="exam"><figcaption id="exam-name">The exam, in body lengths <b id="exam-now"></b></figcaption><svg id="exam" role="img" aria-labelledby="exam-name curve-text" preserveAspectRatio="none"></svg></figure><figure data-graph="distance"><figcaption id="curve-name">The pace it keeps up in the test, against an unhurried walk</figcaption><svg id="curve" role="img" aria-labelledby="curve-name curve-text" preserveAspectRatio="none"></svg></figure><figure data-graph="costs"><figcaption id="costs-name">What the walk costs its body <b id="costs-now"></b></figcaption><svg id="costs" role="img" aria-labelledby="costs-name curve-text" preserveAspectRatio="none"></svg></figure></div>
+<div id="graphs"><figure data-graph="exam"><figcaption id="exam-name">The exam, in body lengths <b id="exam-now"></b></figcaption><svg id="exam" role="img" aria-labelledby="exam-name curve-text" preserveAspectRatio="none"></svg></figure><figure data-graph="distance"><figcaption id="curve-name">The pace it keeps up in the test, against the one it is paid for</figcaption><svg id="curve" role="img" aria-labelledby="curve-name curve-text" preserveAspectRatio="none"></svg></figure><figure data-graph="costs"><figcaption id="costs-name">What the walk costs its body <b id="costs-now"></b></figcaption><svg id="costs" role="img" aria-labelledby="costs-name curve-text" preserveAspectRatio="none"></svg></figure></div>
 <p id="curve-text"></p>
 <p id="exam-is"></p>
 <p id="past" hidden><label for="time">Replay generation</label> <span id="past-now"></span><input id="time" type="range" min="1" value="1"></p>

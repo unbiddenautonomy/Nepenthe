@@ -89,7 +89,7 @@ export class GpuEngine implements Swarm {
 
   perturb(generation: number): void {
     const { method, n } = this.#setup, noise = new DataView(new ArrayBuffer(16)); this.#generation = generation;
-    noise.setUint32(0, generation, true); noise.setUint32(4, method === 'random' ? 1 : 0, true); noise.setFloat32(8, spreadOf(method), true);
+    noise.setUint32(0, generation, true); noise.setUint32(4, method === 'random' ? 1 : 0, true); noise.setFloat32(8, spreadOf(method, this.#world.limits), true);
     this.#write('noise', noise.buffer);
     this.#dispatch('perturb', Math.ceil(this.#size / this.workgroup), n);
   }
@@ -98,7 +98,7 @@ export class GpuEngine implements Swarm {
     const { ground, limits, level } = this.#world, { seed } = this.#setup, frame = this.#frame, starts = new Float32Array(stateSize(frame, SPEC.learner.starts));
     if (level) this.#write('ground', groundData(layOut(frame, courseKey(seed, this.#generation), level), limits.grip)); else if (this.#waiting) this.#write('ground', groundData(ground, limits.grip));
     if (this.#waiting) { this.#write('body', this.#bodyData()); this.#waiting = false; }
-    for (let k = 0; k < SPEC.learner.starts; k++) setOut(frame, starts, k, startOf(seed, this.#generation, k), limits.weight);
+    for (let k = 0; k < SPEC.learner.starts; k++) setOut(frame, starts, k, startOf(seed, this.#generation, k), limits);
     this.#write('starts', starts.buffer); this.#write('life', this.#lifeData());
     this.#write('felt', new ArrayBuffer(this.#buffers['felt']!.size)); this.at = 0;
     this.#dispatch('reset', Math.ceil(this.#setup.n / this.workgroup));
@@ -127,7 +127,7 @@ export class GpuEngine implements Swarm {
   update(pairWeights: Float32Array): void {
     const { method, n } = this.#setup, change = new DataView(new ArrayBuffer(32)), pair = pairWeights.findIndex((w) => w !== 0);
     change.setUint32(0, METHOD[method], true); change.setUint32(4, method === 'random' && pair >= 0 ? 2 * pair + (pairWeights[pair]! < 0 ? 1 : 0) : NO_BEST, true);
-    change.setFloat32(8, UPDATE.unspread(method), true); change.setFloat32(12, UPDATE.esScale(n), true); change.setFloat32(24, UPDATE.esRate(n), true); change.setFloat32(28, UPDATE.newest(this.#generation), true);
+    change.setFloat32(8, UPDATE.unspread(method, this.#world.limits), true); change.setFloat32(12, UPDATE.esScale(n, this.#world.limits), true); change.setFloat32(24, UPDATE.esRate(n), true); change.setFloat32(28, UPDATE.newest(this.#generation), true);
     if (method === 'es') warmUp(this.#fades).forEach((c, i) => change.setFloat32(16 + 4 * i, c, true));
     this.#write('change', change.buffer); this.#write('weights', pairWeights.slice().buffer);
     this.#dispatch('update', Math.ceil(this.#size / this.workgroup));
@@ -169,7 +169,7 @@ export class GpuEngine implements Swarm {
   }
   /** Follows `Body` in common.wgsl. */
   #bodyData(): ArrayBuffer {
-    const { mostPoints, mostSprings } = SPEC.body, f = this.#frame, { pull: strength, limits } = this.#world, rub = rubOf(f, limits.joints), beats = beatOf(f, limits.weight), beat = metronome(this.#setup.brain, beats), data = new DataView(new ArrayBuffer(BODY)); let from = 0;
+    const { mostPoints, mostSprings } = SPEC.body, f = this.#frame, { pull: strength, limits } = this.#world, rub = rubOf(f, limits.joints), beats = beatOf(f, limits), beat = metronome(this.#setup.brain, beats), data = new DataView(new ArrayBuffer(BODY)); let from = 0;
     /** One list of rows of four, of which `rows` have a place and `many` are there. */
     const list = (rows: number, many: number, row: (i: number) => readonly number[], how: 'setFloat32' | 'setUint32' | 'setInt32' = 'setFloat32') => { for (let i = 0; i < many; i++) row(i).forEach((n, k) => data[how](from + 16 * i + 4 * k, n, true)); from += 16 * rows; };
     list(mostPoints, f.points, (p) => [f.mass[p]!, f.light[p]!]);
@@ -185,9 +185,9 @@ export class GpuEngine implements Swarm {
   /** Follows runnerFor(), and `Life` in simulate.wgsl. Energy without end is a store of 0, of which nothing is ever weak. */
   #lifeData(): ArrayBuffer {
     const { limits, level } = this.#world, frame = this.#frame, { foot, store, back } = endsOf(frame, limits), data = new DataView(new ArrayBuffer(LIFE)), shoves = limits.shoves ? shovesOf(this.#setup.seed, this.#generation) : null;
-    const { pace, keeps, adds, often, force, load, energy, effort, landing, shake, haste, scuff, bears } = ratesOf(frame, limits.weight);
+    const { pace, keeps, adds, often, force, load, energy, effort, landing, shake, haste, scuff, bears } = ratesOf(frame, limits);
     [f32(SPEC.world.dt * limits.weight), Math.max(...frame.y), f32(limits.air), ...(limits.energy === null ? [0, 0, 0] : [store, back, f32(store * STORE.weak)]), pace, keeps, adds, often, force, load, energy, effort, landing, shake, haste, scuff, bears].forEach((n, i) => data.setFloat32(4 * i, n, true));
-    [foot.reduce((bits, is, p) => bits | (is << p), 0), Number(Boolean(level)), Number(limits.fragility > 0), beatOf(frame, limits.weight), shoves?.at.length ?? 0].forEach((n, i) => data.setUint32(76 + 4 * i, n, true));
+    [foot.reduce((bits, is, p) => bits | (is << p), 0), Number(Boolean(level)), Number(limits.fragility > 0), beatOf(frame, limits), shoves?.at.length ?? 0].forEach((n, i) => data.setUint32(76 + 4 * i, n, true));
     shoves?.at.forEach((step, i) => { data.setUint32(96 + 4 * i, step, true); data.setFloat32(96 + 4 * (SHOVE.count + i), shoves.push[i]!, true); });
     return data.buffer;
   }

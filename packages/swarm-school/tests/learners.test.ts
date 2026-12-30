@@ -47,11 +47,12 @@ test('ranks become weights, and equal scores go by creature number', () => {
 });
 
 test('simple random search matches a case worked by hand', () => {
-  // Sixteen creatures make eight pairs. Pair 0 is left out although it did best. The others share four starts, and each
-  // start is marked on its own. Pairs 1 and 5 scored 0, 1, 4, 3, whose variance is 10 / 4. Pairs 2 and 6 scored 4, 8, 6, 6, with 8 / 4.
-  // Pairs 3 and 7 scored 7, 4, 10, 3, with 30 / 4. Pair 4 is alone, and its 5 and 6 are so close that a quarter of the spread of all 14 counts.
-  const w = weighPairs('ars', Float32Array.of(20, 20, 0, 1, 4, 8, 7, 4, 5, 6, 4, 3, 6, 6, 10, 3), noMemory()), first = Math.sqrt(10 / 4), second = Math.sqrt(8 / 4), third = Math.sqrt(30 / 4), alone = Math.sqrt(413 / 14 - (67 / 14) * (67 / 14)) / 4;
-  assert.equal(w[0], 0); [-1 / first, -4 / second, 3 / third, -1 / alone, 1 / first, 0, 7 / third].forEach((apart, i) => near(w[i + 1]!, apart / 7, 1e-6, `pair ${i + 1}`));
+  // Thirty-six creatures make eighteen pairs. Pair 0 is left out although it did best. The others share sixteen starts, and
+  // each start is marked on its own. Pairs 1 and 17 scored 0, 1, 4, 3, whose variance is 10 / 4. All the rest are alone and
+  // scored 5 and 5, but for the second half of pair 4 with 5.5, which is so close that a quarter of the spread of all 34 counts.
+  const scores = new Float32Array(36).fill(5); scores.set([20, 20, 0, 1]); scores[9] = 5.5; scores.set([4, 3], 34);
+  const first = Math.sqrt(10 / 4), alone = Math.sqrt(781.25 / 34 - (158.5 / 34) * (158.5 / 34)) / 4, hand = new Map([[1, -1 / first], [4, -0.5 / alone], [17, 1 / first]]);
+  for (const step of [1, 2]) weighPairs('ars', scores, noMemory(), step).forEach((w, pair) => near(w, (step * (hand.get(pair) ?? 0)) / 17, 1e-6, `pair ${pair}`));
   assert.ok(weighPairs('ars', new Float32Array(16), noMemory()).every((n) => n === 0), 'a swarm that never moved gives no step');
 });
 

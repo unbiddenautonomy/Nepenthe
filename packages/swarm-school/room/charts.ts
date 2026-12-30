@@ -3,7 +3,7 @@ import { EXAM, lengthsAt, passes, type Exam } from '../core/exam.ts';
 import type { Frame } from '../core/body.ts';
 import { SPEC } from '../core/spec.ts';
 import type { Generation } from '../core/run.ts';
-import type { Laid } from '../core/world.ts';
+import type { Laid, Limits } from '../core/world.ts';
 import { HURDLES } from '../core/hurdles.ts';
 import { SIZE } from './look.ts';
 import { WORDS, type Task } from './task.ts';
@@ -14,9 +14,9 @@ const LETTER = 6.7;
 const NS = 'http://www.w3.org/2000/svg';
 /** What the bars stand for: body lengths from, to, and to a bar, then the dashed line and the words on the scale. */
 interface Scale { from: number; to: number; step: number; mark: number; at: readonly (readonly [number, string])[] }
-/** How far an animal of a creature's height gets in one test, when it walks without hurry, and how much of that counts as walking. */
-export const strolled = (frame: Pick<Frame, 'hip' | 'length'>, weight?: number): number => (lengthsAt(frame, weight, 1) * SPEC.world.episode) / EXAM.steps;
-const scaleOf = (full: number): Scale => ({ ...SIZE.bar, mark: SPEC.walk * full, at: [[0, '0'], [SPEC.walk * full, 'walking'], [full, `${Math.round(full)}, unhurried`]] });
+/** How far an animal of a creature's height gets in one test at the pace that is paid for, and how much of that counts as walking. */
+export const strolled = (frame: Pick<Frame, 'hip' | 'length'>, { weight, pace }: Limits): number => (lengthsAt(frame, weight, Math.sqrt(pace)) * SPEC.world.episode) / EXAM.steps;
+const scaleOf = (full: number): Scale => ({ ...SIZE.bar, mark: SPEC.walk * full, at: [[0, '0'], [SPEC.walk * full, 'walking'], [full, `${Math.round(full)}, full pay`]] });
 const make = <K extends keyof SVGElementTagNameMap>(name: K, into: SVGElement, set: Record<string, string | number>): SVGElementTagNameMap[K] => { const e = document.createElementNS(NS, name); for (const [k, v] of Object.entries(set)) e.setAttribute(k, String(v)); into.append(e); return e; };
 
 /** Counts of creatures by distance. The two end bars also hold everything past them. */
@@ -30,7 +30,7 @@ const PAD = 18;
 export class DistanceChart {
   #svg: SVGSVGElement; #bars: SVGRectElement[] = []; #text: HTMLElement; #key = ''; #scale = scaleOf(1); #full = 0;
   constructor(svg: SVGSVGElement, text: HTMLElement) { this.#svg = svg; this.#text = text; }
-  /** How far an unhurried walk gets a creature like these in one test. */
+  /** How far the pace that is paid for gets a creature like these in one test. */
   set full(lengths: number) { if (lengths === this.#full) return; this.#full = lengths; this.#scale = scaleOf(lengths); this.clear(); }
   /** Draws the frame of the chart again when its size changes. */
   #lay(): { width: number; height: number } {
@@ -110,5 +110,5 @@ export function drawCurves(at: { exam: SVGSVGElement; examNow: HTMLElement; test
   const paid = curve.slice(Math.min(curve.length - 1, 10)).map((g) => g.cost), top = Math.max(2, ...paid) * 1.1, round = roundUnder(top);
   drawGraph(at.costs, { lines: [...(before.length ? [{ at: line((g) => g.cost, before), old: true }] : []), { at: line((g) => g.cost) }], top, line: round, name: [String(round)], last, shown, worlds, turn });
   const now = curve.at(-1), was = before.findLast((g) => g.exam), known = curve.findLast((g) => g.exam); at.examNow.textContent = known ? says(known.exam!) : ''; at.costNow.textContent = now ? places(now.cost) : '';
-  at.says.textContent = now ? `${known ? `A${after(known.generation).slice(1)} the champion ${examWords(known.exam!)}${passes(known.exam!) ? `, so it ${WORDS[task].does}` : ''}. ` : ''}In the test of generation ${now.generation} it kept up ${percent(now.champion)} of the pace of an unhurried walk, and the middle of the swarm ${percent(now.median)}.${was ? ` The pale line is the champion of the lesson before, which came to ${says(was.exam!)} ${after(was.generation)}.` : ''}` : 'No generation has finished.';
+  at.says.textContent = now ? `${known ? `A${after(known.generation).slice(1)} the champion ${examWords(known.exam!)}${passes(known.exam!) ? `, so it ${WORDS[task].does}` : ''}. ` : ''}In the test of generation ${now.generation} it kept up ${percent(now.champion)} of the pace it is paid for, and the middle of the swarm ${percent(now.median)}.${was ? ` The pale line is the champion of the lesson before, which came to ${says(was.exam!)} ${after(was.generation)}.` : ''}` : 'No generation has finished.';
 }

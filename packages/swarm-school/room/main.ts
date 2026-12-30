@@ -168,7 +168,7 @@ function walkOn(now: number): void {
     const { gone, climbed, x, track } = walker, turn = Math.round((x - frame.startX) / track.long), flat = world.ground.floor.kind === 'flat';
     layStrip(); test = still.matches ? { of: showing, gone: 0, climbed: 0 } : { of: showing, gone: gone + (flat ? x - frame.startX : turn * track.long), climbed: climbed + turn * track.climb };
   }
-  if (!solo || solo.creature < 2) { if (brain && brain !== walker.brain) walker.learn(brain); walker.due = (lesson.curve[generation - 1]?.champion ?? 0) * strolled(frame, world.limits.weight); }
+  if (!solo || solo.creature < 2) { if (brain && brain !== walker.brain) walker.learn(brain); walker.due = (lesson.curve[generation - 1]?.champion ?? 0) * strolled(frame, world.limits); }
   if (still.matches) return;
   walker.step(pace.due(now, WATCH.atOnce)); wall.reached(walker.lengths);
   if (!solo || solo.creature < 2) gait.live(walker.falls, walker.at);
@@ -189,7 +189,7 @@ function look(): void {
     if (solo) { const { place, of, next } = placeOf(now, star); solo.next = next; if (star > 1) walker.due = over ? now[star]! : 0; say('solo-says', `${star < 2 ? 'The champion' : `Creature ${count(star + 1)}`} of generation ${count(showing.generation)} has come ${lengths(walker.lengths)} body lengths. In the test, which starts again and again around it, it is number ${count(place)} of ${count(of)}.`); }
     if (picture) { walker.become(picture, showing.at, 0, 0, courseKey(seed(), showing.generation)); wall.reached(walker.lengths); camera = walker.x; level = floorAhead(); draw(); }
     if (over) ended = showing.generation;
-    if (!still.matches || over) { chart.full = strolled(frame, lesson.worldAt(showing.generation).limits.weight); chart.draw(now); }
+    if (!still.matches || over) { chart.full = strolled(frame, lesson.worldAt(showing.generation).limits); chart.draw(now); }
   })().catch(() => {}).finally(() => { looking = false; });
 }
 
@@ -434,7 +434,7 @@ async function followOne(creature: number | null): Promise<void> {
   if (lesson?.replay !== replay || lesson.showing?.generation !== generation || (state && !champion)) return;
   // Its generation is held, so that the creature stays the one that was picked.
   solo = creature === null ? null : { creature, generation, next: 0 }; lesson.held = solo !== null;
-  if (state) { walker.become(state, at, test.gone, test.climbed, courseKey(seed(), generation)); walker.learn(brainOf(METHOD, champion!, weightsIn('network', frame), seed(), generation, creature!)); walker.due = 0; }
+  if (state) { walker.become(state, at, test.gone, test.climbed, courseKey(seed(), generation)); walker.learn(brainOf(METHOD, champion!, weightsIn('network', frame), seed(), generation, creature!, lesson.worldAt(generation).limits)); walker.due = 0; }
   show(); if (solo) { traces.begin(frame.muscles); looked = 0; look(); } if (!lesson.playing) draw();
 }
 /** The place in the world under a finger, and how much of the world a pixel is. */
@@ -485,7 +485,7 @@ const its = new WorldPanel({ change, start: settle, teach: aim }), track = new C
 /** One shove for the creature that is followed, from behind and from ahead in turn. */
 let ahead = false;
 shoving.addEventListener('click', () => { if (solo) walker.shove((ahead = !ahead) ? SHOVE.most : -SHOVE.most); });
-$<HTMLDetailsElement>('world').open = !narrow.matches; $('effects').addEventListener('toggle', weigh);
+for (const drawer of ['world', 'lesson']) $<HTMLDetailsElement>(drawer).open = !narrow.matches; $('effects').addEventListener('toggle', weigh);
 
 /** A fresh swarm of another size, which learns at once only if the one before it was learning. */
 function resize(n: number): void { const playing = lesson?.playing; dial.querySelectorAll('input').forEach((i) => { i.checked = Number(i.value) === n; }); void teach(n).then(() => { if (!playing) lesson!.pause(); show(); }); }

@@ -46,14 +46,14 @@ export class CpuEngine implements Swarm {
   setWorld(w: World): void { this.#world = w; }
   take(from: CpuEngine): void { this.brains.set(from.brains.subarray(0, this.brains.length)); this.#world = from.#world; this.#generation = from.#generation; }
   perturb(generation: number): void {
-    const { method, seed, n, brain } = this.#setup; this.#generation = generation;
-    for (let p = 0; p < n / 2; p++) if (this.#lanes) this.#lanes.perturb(this.#middle, p, pairKey(seed, generation, p), f32(spreadOf(method)), method === 'random'); else perturbPair(method, this.#middle, weightsIn(brain, this.#frame), this.brains, seed, generation, p);
+    const { method, seed, n, brain } = this.#setup, { limits } = this.#world; this.#generation = generation;
+    for (let p = 0; p < n / 2; p++) if (this.#lanes) this.#lanes.perturb(this.#middle, p, pairKey(seed, generation, p), f32(spreadOf(method, limits)), method === 'random'); else perturbPair(method, this.#middle, weightsIn(brain, this.#frame), this.brains, seed, generation, p, p, limits);
   }
   reset(): void {
     const { limits, pull, level } = this.#world, { brain, seed, n } = this.#setup, ground = level ? layOut(this.#frame, courseKey(seed, this.#generation), level) : this.#world.ground, rules = { ...STEP, ...this.#with.rules, limits, pull, shoves: limits.shoves ? shovesOf(seed, this.#generation) : null };
     if (this.#lanes) this.#lanes.live(ground, rules); else { this.#first = runnerFor(this.#frame, ground, brain, { felt: this.felt }, rules); this.#run = runnerFor(this.#frame, ground, brain, {}, rules); }
     this.at = 0; this.felt.fill(0);
-    for (let i = 0; i < n; i++) setOut(this.#frame, this.state, i, startOf(seed, this.#generation, i >> 1), limits.weight);
+    for (let i = 0; i < n; i++) setOut(this.#frame, this.state, i, startOf(seed, this.#generation, i >> 1), limits);
   }
   step(steps: number): void {
     if (steps % SPEC.world.tick) throw new Error(`A slice is a multiple of ${SPEC.world.tick} steps.`);
@@ -67,7 +67,7 @@ export class CpuEngine implements Swarm {
   }
   async tallies(): Promise<Float32Array> { return talliesOf(this.#frame, this.state, this.#setup.n); }
   update(pairWeights: Float32Array): void {
-    const { method } = this.#setup; moveMiddle(method, this.#middle, weightsIn(this.#setup.brain, this.#frame), this.brains, pairWeights, this.#adam);
+    const { method } = this.#setup; moveMiddle(method, this.#middle, weightsIn(this.#setup.brain, this.#frame), this.brains, pairWeights, this.#adam, this.#world.limits);
     // Blind guessing keeps a brain because of how it walked, and with another scale it would walk another way.
     if (method !== 'random') rescale(this.#middle, this.felt, this.#generation, this.#frame.own);
   }

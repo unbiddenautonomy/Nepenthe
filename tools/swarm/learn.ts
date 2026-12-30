@@ -19,7 +19,7 @@ import { MAIN, type Method } from '../../packages/swarm-school/core/engine.ts';
 import { passes } from '../../packages/swarm-school/core/exam.ts';
 import type { FloorKind } from '../../packages/swarm-school/core/ground.ts';
 import { SPEC } from '../../packages/swarm-school/core/spec.ts';
-import { HOME, type Limits } from '../../packages/swarm-school/core/world.ts';
+import { HOME, TURNS, type Dials, type Limits } from '../../packages/swarm-school/core/world.ts';
 import { LESSON } from '../../packages/swarm-school/zoo/lesson.ts';
 import { candidates } from './candidates.ts';
 import { onEveryCore } from './pool.ts';
@@ -40,7 +40,7 @@ else {
     const [, from = '1', list] = /^(?:(\d+):)?(.*)$/.exec(one)!, set = Object.fromEntries(list!.split(',').map((part) => part.split('='))) as Record<string, string | undefined>;
     for (const name of Object.keys(set)) if (!(name in HOME)) throw new Error(`There is no limit called ${name}.`);
     const number = (name: Exclude<keyof Limits, 'shoves' | 'energy'>) => Number(set[name] ?? now[name]);
-    now = { energy: set['energy'] ? (set['energy'] === 'endless' ? null : Number(set['energy'])) : now.energy, weight: number('weight'), fragility: number('fragility') as Limits['fragility'], air: number('air'), joints: number('joints'), grip: number('grip'), shoves: 'shoves' in set ? set['shoves'] !== 'off' : now.shoves };
+    now = { ...Object.fromEntries(TURNS.map((dial) => [dial, number(dial)])) as Record<keyof Dials, number>, energy: set['energy'] ? (set['energy'] === 'endless' ? null : Number(set['energy'])) : now.energy, weight: number('weight'), fragility: number('fragility') as Limits['fragility'], air: number('air'), joints: number('joints'), grip: number('grip'), shoves: 'shoves' in set ? set['shoves'] !== 'off' : now.shoves };
     return { from: Number(from), ...now };
   });
   const jobs: Job[] = Array.from({ length: Number(o.seeds) }, (_, i) => bodies.map((body) => ({ body, floor: { kind: o.floor as FloorKind }, brain: o.brain as BrainKind, method: o.method as Method, n: Number(o.n), seed: i + 1, generations: Number(o.generations), ...(o.full ? {} : { until: 'passes' as const }), checkpoints: false, ...(limits ? { limits } : {}) }))).flat();

@@ -7,7 +7,7 @@ import trained from '../zoo/gaits.json' with { type: 'json' };
 import { lessonId, type Kind } from '../zoo/lesson.ts';
 import { drawGraph, roomFor, roundUnder } from './charts.ts';
 import { html, svg } from './make.ts';
-import { pushesLike } from './words.ts';
+import { COSTS_ARE, pushesLike } from './words.ts';
 
 const { seen } = GAIT, percent = (share: number) => `${Math.round(100 * share)}%`;
 /** Two figures, or one place once a number is small: 34, 5.4, 0.97. */
@@ -43,11 +43,6 @@ const GRAPHS = [
 ] as const;
 /** What the graphs are called where one is picked. */
 export const GRAPH_NAMES: Readonly<Record<string, string>> = { exam: 'Exam', distance: 'Test', costs: 'Costs', energy: 'Energy', air: 'In the air', jolts: 'Jolts' };
-/** What each part of the costs is called, and what it is. */
-const COST_NAMES: Readonly<Record<Cost, readonly [string, string]>> = {
-  energy: ['Energy', 'The work of its muscles.'], effort: ['Holding on', 'Muscles that pull without a break.'], landing: ['Hard landings', 'A foot that has to carry nearly all of the body, or more.'], scuff: ['Scuffed feet', 'Feet that hit the floor at speed, or slide on it.'], shake: ['Shaking', 'Knocks that go through the whole body.'], haste: ['Haste', 'Muscles that change their mind all the time.'],
-};
-
 /** A sentence that goes on from another one's beginning. */
 const start = (sentence: string) => sentence[0]!.toLowerCase() + sentence.slice(1);
 
@@ -55,7 +50,7 @@ export class GaitPanel {
   #walks = new Map<number, Walked>(); #frame: Frame | null = null; #says: HTMLElement; #facts: HTMLElement[]; #falls: SVGSVGElement; #cursor = svg('path', { class: 'now' }); #bars: SVGPathElement[] = []; #shown: Gait | null = null; #graphs: { svg: SVGSVGElement; value: HTMLElement }[]; #title: HTMLElement; #costs: { value: HTMLElement; bar: HTMLElement }[];
 
   constructor({ title, says, facts, costs, falls, graphs }: { title: HTMLElement; says: HTMLElement; facts: HTMLElement; costs: HTMLElement; falls: SVGSVGElement; graphs: HTMLElement }) {
-    this.#costs = COSTS.map((cost) => { const [name, is] = COST_NAMES[cost], value = html('b', {}, '–'), bar = html('i', { 'aria-hidden': 'true' }); costs.append(html('div', {}, html('dt', {}, name), html('dd', {}, value, bar, html('span', {}, is)))); return { value, bar }; });
+    this.#costs = COSTS_ARE.map(([name, is]) => { const value = html('b', {}, '–'), bar = html('i', { 'aria-hidden': 'true' }); costs.append(html('div', {}, html('dt', {}, name), html('dd', {}, value, bar, html('span', {}, is)))); return { value, bar }; });
     this.#title = title; this.#says = says; this.#falls = falls;
     this.#facts = ([['Speed for its size', 'An unhurried walk is about 0.2. Animals change from a walk to a run at about 0.5.'], ['Energy per distance', 'A running animal spends less than 0.2, whatever its size.'], ['Jolts to the head', 'In gravities. A steady head has none.'], ['Push for its weight', ''], ['Falls when shoved', `Out of ${SHAKE.walks} walks with ${SHOVE.count} shoves each, at moments it cannot know.`]] as const).map(([name, beside]) => {
       const value = html('b', {}, '–'); facts.append(html('div', {}, html('dt', {}, name), html('dd', {}, value, html('span', {}, beside)))); return value;

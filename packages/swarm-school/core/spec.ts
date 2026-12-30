@@ -76,8 +76,8 @@ export const SPEC = {
     least: 0.25,
     /** The costs count from this generation on, and in full from the second. Before it can walk, all they teach is to lie still. */
     from: 20, full: 80,
-    /** The most that they may come to for the middle one of a swarm. A body that cannot do better would stop moving. */
-    most: 6,
+    /** The most that they may come to for the middle one of a swarm. At 6, a body that walks at a high cost would rather have stood still. */
+    most: 1.5,
   },
 
   /** A run that earns this share of all it could earn is a walk. */
@@ -89,14 +89,14 @@ export const SPEC = {
    * an unhurried walk. For the dog that is 25.6 body lengths.
    */
   exam: {
-    starts: 64, steps: 10000, upright: 0.9, pace: 0.6,
+    starts: 64, steps: 10000, upright: 0.95, pace: 0.6,
   },
 
   /**
    * How far a start is from rest: the spread of the whole body's speed and of each point's own, both as shares of the
    * pace of an unhurried walk, so that a small creature is not shoved harder than a large one. Then how far its muscles
-   * may be pulled. The exam shoves a body that hangs together. A lesson is harder than that: every joint gets a kick of
-   * its own, and every muscle is anywhere.
+   * may be pulled. The exam shoves a body that hangs together. The hardest starts of a lesson are harder than that:
+   * every joint gets a kick of its own, and every muscle is anywhere.
    */
   start: { lesson: { push: 0.45, stir: 0.3, pull: 1 }, exam: { push: 0.3, stir: 0.1, pull: 0 } },
 

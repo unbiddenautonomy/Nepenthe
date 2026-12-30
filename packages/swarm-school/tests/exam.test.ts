@@ -18,8 +18,8 @@ import { house } from '../zoo/house.ts';
 
 const flat = groundOf({ kind: 'flat' }), lanes = compiled().module, brainOf = (name: string) => { const read = readLink(champions[name]!.link); assert.ok(read.ok && read.shared.brain); return unpackBrain(read.shared.brain); };
 
-test('a good walker is up on nine starts of ten and keeps up the pace on the middle one', () => {
-  const least = Math.ceil(EXAM.upright * EXAM.starts); assert.equal(least, 58);
+test('a good walker is up on 61 of its 64 starts and keeps up the pace on the middle one', () => {
+  const least = Math.ceil(EXAM.upright * EXAM.starts); assert.equal(least, 61);
   for (const [upright, pace, good] of [[least, EXAM.pace, true], [least - 1, 2, false], [EXAM.starts, EXAM.pace - 0.001, false]] as const) assert.equal(passes({ upright, pace }), good);
   // By hand, for the dog: a Froude number of 0.2 is the root of 0.2 x 12 x the height of its hip, for 20 seconds.
   const dog = frameOf(house[0]!), far = (Math.sqrt(0.2 * SPEC.world.gravity * dog.hip) * 20) / dog.length; assert.ok(Math.abs(lengthsAt(dog, undefined, 1) - far) < 1e-3 * far, `${far}`); assert.ok(Math.abs(gradeOf(dog, { upright: 64, lengths: lengthsAt(dog) }).pace - EXAM.pace) < 1e-9);

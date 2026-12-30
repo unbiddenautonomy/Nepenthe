@@ -27,12 +27,12 @@ const ONLY: Partial<Record<Kind, string>> = { lame: LAME.id, course: 'nobody, un
 export const recordedOf = (id: string): Kind[] => KINDS.filter((kind) => !ONLY[kind] || id === ONLY[kind]);
 /** The name of its file, and of its champion. */
 export const lessonId = (id: string, kind: Kind): string => (kind === 'home' ? id : `${id}_${kind}`);
-/** A world without its floor, as a lesson keeps it. */
-export interface StoredWorld { from: number; limits: Limits; pull?: readonly number[] }
+/** A world without its floor, as a lesson keeps it: only what is not as at home. */
+export interface StoredWorld { from: number; limits: Partial<Limits>; pull?: readonly number[] }
 /** From which generation on hurdles were how high and bars how low. */
 export interface StoredLevel extends Level { from: number }
 export function worldsOf(body: Body, kind: Kind): StoredWorld[] {
-  const limits = HOME, frame = frameOf(body);
+  const limits = {}, frame = frameOf(body);
   // The hindmost foot. Slack are the muscles that end in it.
   const foot = frame.y.reduce((least, y, p) => (y === 0 && (least < 0 || frame.x[p]! < frame.x[least]!) ? p : least), -1), pull = new Array<number>(frame.muscles).fill(STRENGTH.whole);
   frame.muscle.forEach((m, s) => { if (m >= 0 && (frame.a[s] === foot || frame.b[s] === foot)) pull[m] = STRENGTH.slack; });
@@ -40,7 +40,7 @@ export function worldsOf(body: Body, kind: Kind): StoredWorld[] {
 }
 /** The same on a floor, as an engine takes it. */
 export function laid(worlds: readonly StoredWorld[], ground: Ground, levels: readonly StoredLevel[] = []): Laid[] {
-  const all: Laid[] = worlds.map(({ from, limits, pull }) => ({ from, ground, limits, pull: pull ? Float32Array.from(pull) : null }));
+  const all: Laid[] = worlds.map(({ from, limits, pull }) => ({ from, ground, limits: { ...HOME, ...limits }, pull: pull ? Float32Array.from(pull) : null }));
   return [...all, ...levels.map(({ from, up, under }) => ({ ...worldAt(all, from)!, from, level: { up, under } }))];
 }
 

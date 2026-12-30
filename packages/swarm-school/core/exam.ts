@@ -10,14 +10,14 @@ import { paceOf } from './pay.ts';
 import { MARK, marksAt, score, stride } from './sim.ts';
 import { SPEC } from './spec.ts';
 import { setOut } from './start.ts';
-import type { World } from './world.ts';
+import type { Limits, World } from './world.ts';
 
 export const { exam: EXAM } = SPEC;
 /** The seed of the starts. No lesson uses it. */
 const STARTS = 0x5ca1e;
 
 /** Puts a creature at one of the starts of the exam. */
-export const begin = (frame: Frame, state: Float32Array, creature: number, start = creature, weight?: number): void => setOut(frame, state, creature, pairKey(STARTS, 0, start), weight, 'exam');
+export const begin = (frame: Frame, state: Float32Array, creature: number, start = creature, limits?: Limits): void => setOut(frame, state, creature, { key: pairKey(STARTS, 0, start), hard: 1 }, limits, 'exam');
 /** The world that the exam is held in: the creature's own, and nobody shoves. */
 export const examWorld = (world: World): World => ({ ...world, limits: { ...world.limits, shoves: false } });
 

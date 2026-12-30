@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { beatOf, brainSize, firstBrain, metronome, packBrain, sensesOf, unpackBrain, weightsIn } from '../core/brain.ts';
 import { frameOf, problemsWith, type Body, type Problem } from '../core/body.ts';
 import { FLOORS, floorHeight, groundOf, type Floor } from '../core/ground.ts';
-import { HOME, STOPS, STRENGTH } from '../core/world.ts';
+import { DIALS, HOME, STOPS, STRENGTH } from '../core/world.ts';
 import { LINK_VERSION, readLink, REFUSALS, writeLink, type Refusal } from '../core/link.ts';
 import { cosineOfTurn, f32, logOfPart, leftAfter, smallTangent, tanh } from '../core/maths.ts';
 import { noise, noiseAt, pairKey, pcg, stream } from '../core/rng.ts';
@@ -55,7 +55,7 @@ test('the swarm\'s own maths agrees with the reference functions', () => {
 
 test('the metronome beats once a stride, more slowly for a longer leg, and is silent for the brain without one', () => {
   // By hand: a hip 0.2 high under a gravity of 5 falls by half its height in 0.2 seconds, and 0.3 of a stride takes as long. A tick is 0.02 seconds.
-  assert.equal(beatOf({ hip: 0.2 }, 5), 34); assert.ok(beatOf({ hip: 0.1 }) < beatOf({ hip: 0.2 })); assert.equal(beatOf({ hip: 9 }), SPEC.brain.longest);
+  assert.equal(beatOf({ hip: 0.2 }, { ...HOME, weight: 5 }), 34); assert.equal(beatOf({ hip: 0.2 }, { ...HOME, weight: 5, beat: 2 }), 16); assert.ok(beatOf({ hip: 0.1 }) < beatOf({ hip: 0.2 })); assert.equal(beatOf({ hip: 9 }), SPEC.brain.longest);
   const beat = 34, table = metronome('network', beat), { loud } = SPEC.brain;
   for (let tick = 0; tick < beat; tick++) {
     const turn = (2 * Math.PI * tick) / beat;
@@ -123,7 +123,7 @@ test('a link carries every world that the bars can make, and each muscle as it i
   // Every stop of each bar, together with many of the others.
   const pick = <T,>(stops: readonly T[], by: number): T => stops[Math.floor(at / by) % stops.length]!;
   for (; at < 6 * 5 * 2 * 5 * 3 * 4 * 2; at += 11) {
-    const body = randomBody(at), limits = { weight: pick(STOPS.weight, 1), energy: pick(STOPS.energy, 6), fragility: pick(STOPS.fragility, 30), air: pick(STOPS.air, 60), joints: pick(STOPS.joints, 300), grip: pick(STOPS.grip, 900), shoves: pick([false, true], 3600) }, { muscles } = frameOf(body), pull = at % 3 ? Float32Array.from({ length: muscles }, (_, m) => [STRENGTH.whole, STRENGTH.weak, STRENGTH.slack][(m + at) % 3]!) : null;
+    const body = randomBody(at), limits = { ...HOME, ...(at % 5 ? Object.fromEntries(Object.entries(DIALS).map(([dial, stops], i) => [dial, stops[(at + i * i) % stops.length]!])) : {}), weight: pick(STOPS.weight, 1), energy: pick(STOPS.energy, 6), fragility: pick(STOPS.fragility, 30), air: pick(STOPS.air, 60), joints: pick(STOPS.joints, 300), grip: pick(STOPS.grip, 900), shoves: pick([false, true], 3600) }, { muscles } = frameOf(body), pull = at % 3 ? Float32Array.from({ length: muscles }, (_, m) => [STRENGTH.whole, STRENGTH.weak, STRENGTH.slack][(m + at) % 3]!) : null;
     const shared = { floor: { kind: 'ice' }, points: body.points, springs: body.springs, brain: null, limits, pull, ...(at % 2 ? { mass: body.points.map((_, p) => 1 + ((at + 50 * p) % 255)) } : {}) } as const, read = readLink(writeLink(shared));
     assert.ok(read.ok, read.ok ? '' : read.says); assert.deepEqual(read.shared, { ...shared, pull: pull?.some((n) => n !== 1) ? pull : null, sees: false });
   }
@@ -145,14 +145,17 @@ test('each kind of broken link is refused by name', () => {
   ];
   for (const [link, why] of broken) { const read = readLink(link); assert.ok(!read.ok, why); assert.equal(read.why, why); assert.equal(read.says, REFUSALS[why]); }
   // The three bytes of the world: energy at 0.4 is stop 3, the weight of 48 is stop 5, a fall is 1, thin air is stop 2, joints are at stop 1 and grip at stop 3, no shoves, in 2 dimensions.
-  const limited = [...Buffer.from(writeLink({ ...good, limits: { energy: STOPS.energy[3], fragility: 1, weight: 48, shoves: false, air: STOPS.air[2], joints: STOPS.joints[1], grip: STOPS.grip[3] } }).slice(3), 'base64url')];
+  const limited = [...Buffer.from(writeLink({ ...good, limits: { ...HOME, energy: STOPS.energy[3], fragility: 1, weight: 48, shoves: false, air: STOPS.air[2], joints: STOPS.joints[1], grip: STOPS.grip[3] } }).slice(3), 'base64url')];
   assert.deepEqual(limited.slice(0, 5), [LINK_VERSION, 0b01101011, 0b01101010, 0b10, 0]); assert.equal(limited.length, bytes.length);
   for (const [at, n, why] of [[0, 2, 'version'], [1, 0b01101101, 'world'], [1, 0b01110011, 'world'], [1, 0b11101011, 'world'], [2, 0b01101101, 'world'], [3, 0b110, 'world'], [3, 0b11, 'dimensions'], [18, 0b10000, 'spare-bits']] as const) broken.push([text(put(limited, at, n)), why]);
   for (const [link, why] of broken.slice(-8)) { const read = readLink(link); assert.ok(!read.ok && read.why === why, `${why}, and not ${read.ok ? 'read' : read.why}`); }
   assert.ok(new Set(broken.map(([, why]) => why)).size >= 12);
+  // Six bytes of dials behind the brain's kind: one of them turned too far, one that is not there, and a link that ends among them.
+  const turned = [...Buffer.from(writeLink({ ...good, brain: null, limits: { ...HOME, pace: 2.5, step: 0 } }).slice(3), 'base64url')]; assert.deepEqual(turned.slice(bare.length - 1), [32, 0x33, 0x33, 0x33, 0x23, 0x22, 0]);
+  for (const [cut, why] of [[put(turned, bare.length, 0x36), 'dial'], [put(turned, bare.length + 5, 0x10), 'dial'], [turned.slice(0, -1), 'short'], [[...turned, 0], 'long']] as const) { const read = readLink(text(cut)); assert.ok(!read.ok && read.why === why, `${why}, and not ${read.ok ? 'read' : read.why}`); }
   // Whatever arrives, the reader answers.
   const next = stream(5);
-  for (const from of [bytes, limited]) for (let i = 0; i < 20000; i++) readLink(text(from.slice(0, Math.floor(next() * 60)).map((n) => (next() < 0.1 ? Math.floor(next() * 256) : n))));
+  for (const from of [bytes, limited, turned]) for (let i = 0; i < 20000; i++) readLink(text(from.slice(0, Math.floor(next() * 60)).map((n) => (next() < 0.1 ? Math.floor(next() * 256) : n))));
 });
 
 test('the build rules hold, and catch each break', () => {

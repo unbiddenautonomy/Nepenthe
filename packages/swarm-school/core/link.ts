@@ -6,7 +6,7 @@ import { sensesOf, weightsIn, type SmallBrain } from './brain.ts';
 import { frameOf, PROBLEMS, problemsWith, type Body, type Problem } from './body.ts';
 import type { Floor, FloorKind } from './ground.ts';
 import { SPEC } from './spec.ts';
-import { HOME, STOPS, STRENGTH, type Limits } from './world.ts';
+import { alike, DIALS, HOME, STOPS, STRENGTH, TURNS, type Dials, type Limits } from './world.ts';
 
 /** Raised when a brain of before would not work any more. This one is of the room in which every part of a body weighs what it weighs. */
 export const LINK_VERSION = 6;
@@ -26,6 +26,7 @@ export const REFUSALS = {
   scale: 'The brain in this link has a broken scale.',
   value: 'The brain in this link has a broken number.',
   weightless: 'A part of the creature in this link weighs nothing.',
+  dial: 'This link turns a dial further than it goes.',
   'spare-bits': 'The list of muscles in this link is damaged.',
   ...PROBLEMS,
 } as const satisfies Record<Problem, string> & Record<string, string>;
@@ -46,6 +47,16 @@ function floorFrom(n: number): Floor | null {
  * each bar, one bit for shoves, and the number of dimensions.
  */
 const WORLD = [['energy', 3], ['weight', 3], ['fragility', 2], ['air', 3], ['joints', 2], ['grip', 2], ['shoves', 1], ['flat', 2]] as const, WORLD_BYTES = 3, FLAT = 2;
+/** The dials of the lesson take half a byte each. A link holds them only if one of them was turned. */
+const TURNED_BYTES = Math.ceil(TURNS.length / 2);
+function dialBytes(limits: Limits): number[] {
+  const at = TURNS.map((dial) => (DIALS[dial] as readonly number[]).indexOf(limits[dial])); if (at.includes(-1)) throw new Error('A link holds only what the dials can say.');
+  return Array.from({ length: TURNED_BYTES }, (_, i) => at[2 * i]! | ((at[2 * i + 1] ?? 0) << 4));
+}
+function dialsFrom(bytes: Uint8Array): Partial<Dials> | null {
+  const at = [...bytes].flatMap((byte) => [byte & 15, byte >> 4]), turned = TURNS.map((dial, i) => [dial, DIALS[dial][at[i]!]] as const);
+  return turned.some(([, stop]) => stop === undefined) || at.slice(TURNS.length).some((n) => n) ? null : Object.fromEntries(turned);
+}
 function worldBytes(limits: Limits): number[] {
   let held = 0, bit = 0;
   for (const [name, bits] of WORLD) {
@@ -56,15 +67,15 @@ function worldBytes(limits: Limits): number[] {
   return Array.from({ length: WORLD_BYTES }, (_, i) => (held >> (8 * i)) & 255);
 }
 function worldFrom(bytes: Uint8Array): Limits | Refusal {
-  let held = bytes.reduce((sum, byte, i) => sum | (byte << (8 * i)), 0); const limits: Record<string, unknown> = {};
+  let held = bytes.reduce((sum, byte, i) => sum | (byte << (8 * i)), 0); const limits: Record<string, unknown> = { ...HOME };
   for (const [name, bits] of WORLD) {
     const at = held & ((1 << bits) - 1); held >>= bits;
     if (name === 'flat') { if (at !== FLAT) return 'dimensions'; } else if (name === 'shoves') limits[name] = at === 1; else if (at < STOPS[name].length) limits[name] = STOPS[name][at]; else return 'world';
   }
   return held ? 'world' : (limits as unknown as Limits);
 }
-/** The byte behind the body: the kind of its brain, or 0 for none, and these if the creature sees what stands in its way, or if a byte for the weight of each point comes next. */
-const KINDS = [null, 'network', 'one-layer'] as const, SEES = 8, WEIGHED = 16;
+/** The byte behind the body: the kind of its brain, or 0 for none, and these if the creature sees what stands in its way, if a byte for the weight of each point comes next, or if the dials of its lesson come after that. */
+const KINDS = [null, 'network', 'one-layer'] as const, SEES = 8, WEIGHED = 16, TURNED = 32;
 /** In two bits: a plain spring, then a muscle that is whole, weak or slack. */
 const STRENGTHS = [STRENGTH.whole, STRENGTH.weak, STRENGTH.slack] as const;
 
@@ -97,7 +108,7 @@ export function writeLink({ floor, points, springs, mass, brain, limits = HOME, 
   let m = 0;
   springs.forEach((s, i) => { if (s[2]) muscles[i >> 2]! |= (1 + STRENGTHS.indexOf((pull?.[m++] ?? STRENGTH.whole) as 1)) << (2 * (i & 3)); });
   const bytes = [LINK_VERSION, ...worldBytes(limits), numberOf(floor), points.length, ...points.map(([x, y]) => (x << 4) | y), springs.length, ...springs.map(([a, b]) => (a << 4) | b), ...muscles];
-  const more = (sees ? SEES : 0) + (mass ? WEIGHED : 0), weights = mass ?? []; if (!brain) return `#s=${toText(Uint8Array.from([...bytes, more, ...weights]))}`;
+  const turned = !alike(limits, HOME, TURNS), more = (sees ? SEES : 0) + (mass ? WEIGHED : 0) + (turned ? TURNED : 0), weights = [...(mass ?? []), ...(turned ? dialBytes(limits) : [])]; if (!brain) return `#s=${toText(Uint8Array.from([...bytes, more, ...weights]))}`;
   const reals = (numbers: ArrayLike<number>) => { const view = new DataView(new ArrayBuffer(4 * numbers.length)); for (let i = 0; i < numbers.length; i++) view.setFloat32(4 * i, numbers[i]!, true); return new Uint8Array(view.buffer); };
   return `#s=${toText(Uint8Array.from([...bytes, KINDS.indexOf(brain.kind) + more, ...weights, ...reals([brain.scale]), ...brain.bytes, ...reals(brain.senses)], (n) => n & 255))}`;
 }
@@ -133,12 +144,15 @@ export function readLink(hash: string): Read {
   const pull = kinds.some((k) => k > 1) ? Float32Array.from(kinds.filter((k) => k), (k) => STRENGTHS[k - 1]!) : null;
   const problems = problemsWith({ points, springs });
   if (problems.length) return no(problems[0]!);
-  const which = bytes[at++]!, sees = (which & SEES) > 0, weighed = (which & WEIGHED) > 0, kind = KINDS[which % SEES];
-  if (kind === undefined || which >= 2 * WEIGHED) return no('brain');
+  const which = bytes[at++]!, sees = (which & SEES) > 0, weighed = (which & WEIGHED) > 0, turned = (which & TURNED) > 0, kind = KINDS[which % SEES];
+  if (kind === undefined || which >= 2 * TURNED) return no('brain');
   if (weighed && left() < many) return no('short');
   const mass = weighed ? [...bytes.subarray(at, at += many)] : undefined;
   if (mass?.includes(0)) return no('weightless');
-  const shared = { floor, points, springs, ...(mass && { mass }), limits, pull, sees };
+  if (turned && left() < TURNED_BYTES) return no('short');
+  const dials = turned ? dialsFrom(bytes.subarray(at, at += TURNED_BYTES)) : {};
+  if (!dials) return no('dial');
+  const shared = { floor, points, springs, ...(mass && { mass }), limits: { ...limits, ...dials }, pull, sees };
   if (!kind) return left() ? no('long') : { ok: true, shared: { ...shared, brain: null } };
   const frame = frameOf({ v: 1, id: 'link', name: 'Shared creature', ...shared }, [], sees), size = weightsIn(kind, frame), senses = sensesOf(frame), long = 4 + size + 8 * senses;
   if (left() < long) return no('short');

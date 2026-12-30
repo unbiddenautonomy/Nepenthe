@@ -12,7 +12,7 @@ import { noise } from '../core/rng.ts';
 import { MARK, marksAt, stride } from '../core/sim.ts';
 import { train } from '../core/run.ts';
 import { SPEC } from '../core/spec.ts';
-import { STOPS } from '../core/world.ts';
+import { HOME, STOPS } from '../core/world.ts';
 import { CpuEngine } from '../twin/engine.ts';
 import { GpuEngine, type Pipelines } from './engine.ts';
 
@@ -77,10 +77,11 @@ export async function parity(device: GPUDevice, pipelines: Pipelines, bodies: re
   say('One step from the same state: every position and velocity', one <= 1e-5, shown(one)); say('Fifty steps from the same state: every position', fifty <= 1e-3, shown(fifty));
 
   // The same under limits: two creatures at two weights, shoved four times a walk, and one of the two with a weak foot. Some of them have fallen by then and some have not.
+  // At one of the weights every dial of the lesson is turned as well.
   // Then two on a course.
   const limited = [...bodies.slice(0, 2).flatMap((body, i) => [12, 48].map((weight): Setup => {
     const frame = frameOf(body), pull = i ? Float32Array.from({ length: frame.muscles }, (_, m) => { const s = frame.muscle.indexOf(m); return frame.a[s] === 0 || frame.b[s] === 0 ? 0.35 : 1; }) : null;
-    return { ...setup(body, 'ars', 'network'), limits: { energy: 1, fragility: 1, weight, shoves: true, air: STOPS.air[weight === 12 ? 1 : 2], joints: STOPS.joints[1], grip: weight === 12 ? 1 : 0.3 }, pull };
+    return { ...setup(body, 'ars', 'network'), limits: { ...HOME, ...(weight === 48 ? { pace: 5, work: 2, hold: 0.5, land: 4, scuff: 0.25, shake: 8, rush: 2, beat: 1.4, start: 2, noise: 2, step: 0.5 } : {}), energy: 1, fragility: 1, weight, shoves: true, air: STOPS.air[weight === 12 ? 1 : 2], joints: STOPS.joints[1], grip: weight === 12 ? 1 : 0.3 }, pull };
   })), ...bodies.slice(0, 2).map((body) => ({ ...setup(body, 'ars', 'network'), sees: true, level: { up: 0.2, under: 0.8 } }))], g = 3;
   let apartOne = 0, bumped = 0, met = 0, apartFifty = 0, spent = 0, wrongEnds = 0, ended = 0, whole = 0; const equal: number[] = [];
   for (const s of limited) {

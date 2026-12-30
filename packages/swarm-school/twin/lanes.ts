@@ -35,7 +35,7 @@ export class Lanes {
 
   /** The world from here on. Follows what `runnerFor` works out before its first step. */
   live(ground: Ground, { answer, limits = HOME, pull = null, shoves = null }: Rules): void {
-    const f = this.#frame, kernel = this.#kernel, way = ground.hurdles, ends = endsOf(f, limits), { foot, store, back } = ends, hungry = limits.energy !== null, rub = rubOf(f, limits.joints), slide = slideOf(ground, limits.grip), gusts = shoves ?? { at: [], push: [] }, beats = beatOf(f, limits.weight), rates = ratesOf(f, limits.weight);
+    const f = this.#frame, kernel = this.#kernel, way = ground.hurdles, ends = endsOf(f, limits), { foot, store, back } = ends, hungry = limits.energy !== null, rub = rubOf(f, limits.joints), slide = slideOf(ground, limits.grip), gusts = shoves ?? { at: [], push: [] }, beats = beatOf(f, limits), rates = ratesOf(f, limits);
     const same = (row: Float32Array) => row.every((n) => n === row[0]), level = [ground.height, ground.rise, ground.normalX, ground.normalY, slide].every(same);
     const wholes = [f.points, f.springs, f.muscles, f.inputs, f.voices, f.feet.length, f.round.length, beats, brainSize(this.#kind, f), weightsIn(this.#kind, f), Number(this.#kind !== 'one-layer'), Number(f.side.includes(1)), Number(hungry), Number(limits.fragility > 0), Number(level), gusts.at.length, Number(f.sees), Number(way !== undefined)];
     for (let s = 0; s < f.springs; s++) wholes.push(f.a[s]!, f.b[s]!, f.muscle[s]!);

@@ -15,6 +15,7 @@
     "ledger": "node ../../tools/swarm/ledger.ts",
     "zoo": "node ../../tools/swarm/zoo.ts",
     "breed": "node ../../tools/swarm/breed.ts",
+    "drawn": "node ../../tools/swarm/drawn.ts",
     "fuzz": "node ../../tools/swarm/fuzz.ts",
     "floors": "node ../../tools/swarm/floors.ts",
     "lanes": "node scripts/lanes.ts",

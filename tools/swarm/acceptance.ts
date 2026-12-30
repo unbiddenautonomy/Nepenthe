@@ -30,6 +30,7 @@ import { house } from '../../packages/swarm-school/zoo/house.ts';
 import { LAME, LESSON, type StoredLesson } from '../../packages/swarm-school/zoo/lesson.ts';
 import { contrast, MIN_TEXT } from '../../src/lib/paint.ts';
 import { words } from '../contrast.ts';
+import { MARK } from '../../packages/swarm-school/core/sim.ts';
 import { withBrowser, type Serve } from './browser.ts';
 
 /** The last generation of a recorded lesson, and one a little after a leg went lame. */
@@ -47,7 +48,7 @@ const home = fileURLToPath(new URL('../../public', import.meta.url)), PATH = '/p
 const serve: Serve = (path) => { const file = join(home, path.endsWith('/') ? `${path}index.html` : path); return path.startsWith(PATH) && existsSync(file) ? { type: TYPES[file.split('.').at(-1)!] ?? 'application/octet-stream', body: readFileSync(file) } : path === '/favicon.ico' ? { type: 'image/x-icon', body: '' } : null; };
 
 /** Milliseconds. A shared machine that also plays the part of a GPU can be ten times slower than a laptop, and draws a picture nine times a second at best. */
-const PATIENCE = 120_000;
+const PATIENCE = 240_000;
 const watch = () => {
   const counts = { gpu: 0, threads: 0, messages: 0 };
   Object.assign(globalThis, { sent: counts });
@@ -400,12 +401,15 @@ async function world(kind: 'gpu' | 'cpu'): Promise<void> {
     const greeting = await page.textContent('#gait-says'); say(/^In its recorded lesson it came to this\. It /.test(greeting!) && (await page.textContent('#world-now')) === 'As every creature is met', `the room opens on the recorded dog in the one world of all creatures, with "${greeting}"`);
     await page.click('#play'); const learned = (n: number) => page.waitForFunction((g) => (room.lesson?.curve.length ?? 0) >= g, n, { timeout: PATIENCE }); await learned(2);
     // By keyboard, stop by stop. The curve goes on, the change has a line and a name, and the replay still scores what the learner scored.
-    const marks: string[] = []; let went = true;
+    // The software GPU takes half a minute for a generation, so there everything is turned in one or two of them.
+    const marks: string[] = [], named = (name: string) => page.waitForFunction((n) => document.querySelector('#exam')!.textContent!.includes(n), name, { timeout: 10_000 }).then(() => true, () => false); let went = true, latest = 0;
     for (const [what, way, name] of [['#bar-energy', 'ArrowRight', 'Energy 1.5'], ['#bar-weight', 'ArrowRight', 'Weight 1.4×'], ['#bar-fragility', 'ArrowLeft', 'Unbreakable'], ['#bar-air', 'ArrowRight', 'Thin air'], ['#bar-joints', 'ArrowRight', 'Joints rub'], ['#bar-pace', 'ArrowRight', 'Paid for a trot'], ['#bar-land', 'ArrowRight', 'Hard landings cost 2×'], ['#bar-noise', 'ArrowLeft', 'Variety 0.5×'], ['#bar-step', 'ArrowRight', 'Step 2×']] as const) {
       await page.focus(what); const before = await page.evaluate(() => room.lesson!.curve.length); await page.keyboard.press(way);
-      const from = await page.evaluate(() => room.lesson!.worlds.at(-1)!.from); await learned(from + 1);
-      went &&= from > before && await page.waitForFunction((n) => document.querySelector('#exam')!.textContent!.includes(n), name, { timeout: 10_000 }).then(() => true, () => false); marks.push(`${name} from ${from}`);
+      latest = await page.evaluate(() => room.lesson!.worlds.at(-1)!.from); went &&= latest > before; marks.push(`${name} from ${latest}`);
+      if (phone) { await learned(latest + 1); went &&= await named(name); }
     }
+    // Changes that were made at once share a line, which names the first and counts the others.
+    if (!phone) { await learned(latest + 1); const made = marks.map((mark) => mark.split(' from ')); for (const from of new Set(made.map((m) => m[1]))) { const some = made.filter((m) => m[1] === from); went &&= await named(some.length > 1 ? `${some[0]![0]} +${some.length - 1}` : some[0]![0]!); } }
     const lives = await page.evaluate(() => room.lesson!.worlds.at(-1)!.limits); say(went && lives.energy === 1.5 && lives.weight === 17 && lives.fragility === 0 && lives.air < 1 && lives.joints === 0.08 && lives.pace === 2.5 && lives.land === 2 && lives.noise === 0.5 && lives.step === 2, `each bar and four dials are moved while the swarm learns, the graphs mark it, and learning goes on: ${marks.join(', ')}`);
     const muscle = page.locator('#muscles g').nth(3), wide = (await muscle.locator('.reach').boundingBox())!; await muscle.focus(); await page.keyboard.press('Enter'); const weak = await page.textContent('#muscles-say'); await page.keyboard.press('Enter');
     const slack = await page.evaluate(() => [...room.lesson!.worlds.at(-1)!.pull!].map((s, m) => [s, m]).filter(([s]) => s !== 1)), from = await page.evaluate(() => room.lesson!.worlds.at(-1)!.from); await learned(from + 1);
@@ -420,7 +424,8 @@ async function world(kind: 'gpu' | 'cpu'): Promise<void> {
     say(reads === 'Changed: energy 1.5 a second, 1.4× as heavy, unbreakable, thin air, joints that rub a little, not all muscles whole' && taught === 'Paid for a trot, Hard landings cost 2×, Variety 0.5×, Step 2×' && JSON.stringify(there) === JSON.stringify(ran), `a link brings its world and its lesson along, "${reads}" and "${taught}", and the race under it is the same to the bit`); await friend.close(); await page.click('#back');
 
     // One shove changes the walk in front and nothing that is learned. A creature that lies where it fell can't be shoved.
-    await page.click('#play'); await page.click('#follow'); await page.waitForFunction(() => room.lesson!.showing!.at < 1200 && room.walker.brain && room.walker.state.at(-2) === 0, undefined, { timeout: PATIENCE });
+    // It is one of the second generation, which has its scores already: beside a walk without end the software GPU takes minutes to learn another.
+    await page.click('#play'); await page.fill('#time', '2'); await page.waitForFunction(() => room.lesson!.showing!.generation === 2, undefined, { timeout: PATIENCE }); await page.click('#follow'); await page.waitForFunction((over) => room.lesson!.showing!.at < 1200 && room.walker.brain && room.walker.state.at(over) === 0, MARK.over - MARK.all, { timeout: PATIENCE });
     const speeds = await page.evaluate(() => { const speed = () => { let sum = 0; const { points } = room.walker.frame; for (let p = 0; p < points; p++) sum += room.walker.state[4 * p + 2]!; return sum / points; }, before = speed(); (room.lesson as { proven: unknown }).proven = null; document.querySelector<HTMLButtonElement>('#shove')!.click(); return [before, speed()]; });
     await page.waitForFunction(() => room.lesson!.proven !== null, undefined, { timeout: PATIENCE }); const after = await page.evaluate(() => room.lesson!.proven!);
     say(speeds[1]! > speeds[0]! + 0.2 && after.same, `the creature that is followed can be shoved, from a speed of ${speeds.map((v) => v.toFixed(2)).join(' to ')}, and the test around it ${after.same ? 'scores what it scored before' : 'scores something else'}`); await page.click('#back');

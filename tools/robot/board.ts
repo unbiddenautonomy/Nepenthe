@@ -23,7 +23,7 @@ import { Policy, readWeights, type WeightsHead } from '../../packages/robot-scho
 import { fingerprint } from '../../packages/robot-school/core/rng.ts';
 import { checkingLayouts, SPEC, SPEC_HASH, type Method } from '../../packages/robot-school/core/spec.ts';
 import { shove } from '../../packages/robot-school/core/task.ts';
-import { inTheWay, putDown } from '../../packages/robot-school/room/hand.ts';
+import { inTheWay, putDown } from './small-hand.ts';
 import { LESSON, RUNS, SHIPPED, TRAINING, type Question, type Run } from './board-plan.ts';
 import { flag, shared } from './pool.ts';
 

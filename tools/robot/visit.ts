@@ -79,7 +79,7 @@ const VISITS: Record<string, (browser: Browser, address: string) => Promise<void
     await until('thirty plans', (r) => r.candidates === 30 && r.phase === 'thinking');
     if (flag('shots')) await page.screenshot({ path: `${flag('shots')}/room.png` });
     await pick('Live'); await pick('Full tray');
-    const end = await until('a full tray end', (r) => r.lesson === 'D' && r.ended > 0); assert.ok(end.last!.success || end.last!.tipped || end.last!.moves === 300);
+    const end = await until('a full tray end', (r) => r.problem === 'D' && r.ended > 0); assert.ok(end.last!.success || end.last!.tipped || end.last!.moves === 300);
     // The page ends where the same episode ends in Node.
     assert.deepEqual(end.last, play(episodeOf({ lesson: 'D', layout: end.layout, method: 'flow' }), shipped('flow')));
     await pick('Slow'); await pick('Diffusion'); await until('diffusion', (r) => r.method === 'diffusion' && r.candidates === 30);
@@ -107,7 +107,7 @@ const VISITS: Record<string, (browser: Browser, address: string) => Promise<void
     const probe = (p: Page) => p.evaluate(() => { const r = (globalThis as unknown as { robotSchool: RoomProbe | null }).robotSchool; return r && { ...r, world: [...r.world] }; }) as Promise<unknown> as Promise<RoomProbe | null>;
     const until = async (p: Page, what: string, is: (r: RoomProbe) => boolean) => { for (const end = Date.now() + 60000; Date.now() < end; await p.waitForTimeout(20)) { const r = await probe(p); if (r && is(r)) return r; } throw new Error(`Never saw ${what}.`); };
     await page.goto(address); await until(page, 'the room', (r) => r.phase === 'moving');
-    await page.getByRole('radio', { name: 'Thali', exact: true }).check(); await until(page, 'lesson A', (r) => r.lesson === 'A' && r.move >= 2); await page.getByRole('radio', { name: 'Step by step', exact: true }).check();
+    await page.getByRole('radio', { name: 'Thali', exact: true }).check(); await until(page, 'lesson A', (r) => r.problem === 'A' && r.move >= 2); await page.getByRole('radio', { name: 'Step by step', exact: true }).check();
     await page.getByRole('button', { name: 'Put a tumbler in the way' }).click(); const put = await until(page, 'a tumbler', (r) => r.changes === 1 && r.world[AT.tumbler] === 1); assert.equal(put.why, 'something was moved');
     if (flag('shots')) { await page.waitForTimeout(400); await page.screenshot({ path: `${flag('shots')}/hands.png` }); }
     // Drag the thali a fifth of the table away.
@@ -121,7 +121,7 @@ const VISITS: Record<string, (browser: Browser, address: string) => Promise<void
     await page.mouse.move(at(AT.thali, 1), at(AT.thali, 2)); await page.mouse.down(); await page.mouse.move(box.x + 0.5 * box.width, box.y + 0.5 * box.height, { steps: 5 }); const early = (await probe(page))!; await until(page, 'the robot going on', (x) => x.move >= early.move + 5 && x.changes === 3 && x.world[AT.finger] !== early.world[AT.finger]); await page.mouse.up();
     const end = await until(page, 'the end', (x) => x.last !== null && x.phase === 'over'), read = readLink(end.link); assert.ok(read.ok); assert.deepEqual(play(read.episode, (m) => (m === 'planner' ? planner : shipped(m))), end.last, 'Node plays the link to the same end');
     // A fresh page, opened with the link.
-    const fresh = await browser.newPage({ viewport: { width: 390, height: 844 } }); await fresh.goto(address + end.link); await until(fresh, 'the linked episode', (x) => x.lesson === 'A'); await fresh.getByRole('radio', { name: 'Live', exact: true }).check();
+    const fresh = await browser.newPage({ viewport: { width: 390, height: 844 } }); await fresh.goto(address + end.link); await until(fresh, 'the linked episode', (x) => x.problem === 'A'); await fresh.getByRole('radio', { name: 'Live', exact: true }).check();
     assert.deepEqual((await until(fresh, 'its end', (x) => x.last !== null)).last, end.last, 'the link plays the same episode in another page');
     // A broken link opens the room anyway, and says so.
     const broken = await browser.newPage(); await broken.goto(`${address}#e=${end.link.slice(3, 20)}`); await until(broken, 'a table', () => true); assert.match((await broken.locator('.says').textContent())!, /This link was cut short/);
@@ -156,7 +156,7 @@ const VISITS: Record<string, (browser: Browser, address: string) => Promise<void
     const probe = () => page.evaluate(() => { const r = (globalThis as unknown as { robotSchool: RoomProbe | null }).robotSchool; return r && { ...r, world: [...r.world] }; }), until = async (what: string, is: (r: RoomProbe) => boolean) => { for (const end = Date.now() + 60000; Date.now() < end; await page.waitForTimeout(30)) { const r = (await probe()) as unknown as RoomProbe | null; if (r && is(r)) return r; } throw new Error(`Never saw ${what}.`); };
     await page.goto(address); await until('twelve recorded plans', (r) => r.candidates === 12);
     assert.match((await page.locator('.recorded').textContent())!, /^Recorded on \d+ \w+ \d{4}\./); assert.ok(await page.getByRole('button', { name: 'Put a tumbler in the way' }).isHidden()); assert.ok(await page.getByRole('group', { name: 'Steps', exact: true }).getByRole('radio', { name: '4', exact: true }).isDisabled());
-    await page.getByRole('radio', { name: 'Thali', exact: true }).check(); const end = await until('an end', (r) => r.lesson === 'A' && r.last !== null && r.ended > 0 && r.phase === 'over');
+    await page.getByRole('radio', { name: 'Thali', exact: true }).check(); const end = await until('an end', (r) => r.problem === 'A' && r.last !== null && r.ended > 0 && r.phase === 'over');
     assert.deepEqual(end.last, play(episodeOf({ lesson: 'A', layout: end.layout, method: 'flow' }), shipped('flow')), 'the recording ends where the network would have');
     await page.getByRole('radio', { name: 'Plain regression' }).check(); await until('regression', (r) => r.method === 'regression' && r.candidates === 1);
     if (flag('shots')) await page.screenshot({ path: `${flag('shots')}/recorded.png` });

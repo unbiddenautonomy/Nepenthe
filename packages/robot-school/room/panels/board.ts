@@ -1,12 +1,12 @@
 /** The Board: what 500 layouts that nothing was taught on have to say. Every number comes from the recorded file, and any layout can be played again here and held against its record. */
-import type { Actor, Outcome } from '../../core/episode.ts';
-import { episodeOf, OPENING } from '../../core/episode.ts';
+import type { Actor } from '../../core/episode.ts';
 import { bytesFrom } from '../../core/bytes.ts';
-import type { Episode } from '../../core/link.ts';
+import type { Outcome } from '../../core/feast/game.ts';
+import { episodeOf, OPENING, type Episode } from '../../core/feast/run.ts';
 import { start } from '../../core/layout.ts';
 import { LESSONS, METHODS, SPEC, type Lesson, type Method } from '../../core/spec.ts';
 import { button, el } from '../dom.ts';
-import { LESSON_NAMES, NAMES } from '../names.ts';
+import { NAMES, PROBLEM_NAMES } from '../names.ts';
 import { percent, range, strips, type StripRow } from './strip.ts';
 import type { BoardFile, Kept } from './types.ts';
 
@@ -38,7 +38,7 @@ export function recordedEnd(board: BoardFile, method: Method, lesson: Lesson, la
   const how = bytesFrom(kept.ends)![i]!, moves = bytesFrom(kept.moves)!, prints = bytesFrom(kept.prints)!;
   return { success: how === 1, tipped: how === 2, moves: (moves[2 * i]! << 8) | moves[2 * i + 1]!, print: Array.from(prints.subarray(4 * i, 4 * i + 4), (b) => b.toString(16).padStart(2, '0')).join('') };
 }
-export const endOf = (o: Outcome): Ended => ({ success: o.success, tipped: o.tipped, moves: o.moves, print: o.fingerprint });
+export const endOf = (o: Outcome): Ended => ({ success: o.success, tipped: o.tipped > 0, moves: o.moves, print: o.fingerprint });
 export const inWords = (e: Ended): string => (e.success ? `success at move ${e.moves}` : e.tipped ? `the tumbler tipped at move ${e.moves}` : `out of time at move ${e.moves}`);
 
 /** Says who is ahead of whom, and only as firmly as the interval lets it. */
@@ -59,13 +59,13 @@ export function openBoard(into: HTMLElement, board: BoardFile, host: Host): void
   const byMethod = (rows: typeof full): StripRow[] => rows.map((r) => ({ name: NAMES[r.method], bar: r, more: [percent(r.tipped), percent(r.placement.mean)], strong: r.method === 'flow' }));
 
   // Run it here.
-  const which = el('input', { type: 'number', min: '1', max: String(board.layouts), value: '1', inputMode: 'numeric', id: 'board-layout' }), method = el('select', { id: 'board-method' }, ...METHODS.map((m) => el('option', { value: m }, NAMES[m]))), lesson = el('select', { id: 'board-lesson' }, ...LESSONS.map((l) => el('option', { value: l, selected: l === 'D' }, LESSON_NAMES[l]))), said = el('p', { className: 'ran' });
+  const which = el('input', { type: 'number', min: '1', max: String(board.layouts), value: '1', inputMode: 'numeric', id: 'board-layout' }), method = el('select', { id: 'board-method' }, ...METHODS.map((m) => el('option', { value: m }, NAMES[m]))), lesson = el('select', { id: 'board-lesson' }, ...LESSONS.map((l) => el('option', { value: l, selected: l === 'D' }, PROBLEM_NAMES[l]))), said = el('p', { className: 'ran' });
   said.setAttribute('role', 'status');
   const run = button('Run it here', () => {
     const m = method.value as Method, l = lesson.value as Lesson, layout = TEST + Math.min(board.layouts, Math.max(1, Math.round(Number(which.value)) || 1)) - 1, was = recordedEnd(board, m, l, layout); which.value = String(layout - TEST + 1);
     if (!was) return;
     said.textContent = `Recorded: ${inWords(was)}. Playing it on the table now.`;
-    void host.play(episodeOf({ lesson: l, layout, method: m })).then((o) => {
+    void host.play(episodeOf({ problem: l, layout, method: m })).then((o) => {
       if (!o) { said.textContent = `Recorded: ${inWords(was)}. It did not play to its end here.`; return; }
       const here = endOf(o), same = here.print === was.print && here.moves === was.moves;
       said.textContent = `Recorded: ${inWords(was)}. Here: ${inWords(here)}. ${same ? 'They agree to the last bit.' : 'They should agree to the last bit, so this is a bug, and worth telling us about.'}`; said.classList.toggle('warn', !same);
@@ -94,7 +94,7 @@ export function openBoard(into: HTMLElement, board: BoardFile, host: Host): void
     soft(`A dot is one trained network. The upright mark is their mean, and the bar is its 95% interval, over the luck of the training and of the layouts. The network that plays in this room is always the first one, settled before it was trained.`),
     section('How often does it set the whole tray?', `Of the full trays, ${listed(full)}. Flow matching, which the room opens with, is ${ahead(board, 'regression')}, ${ahead(board, 'diffusion')}, and ${ahead(board, 'planner')}.`,
       strips({ caption: 'Full trays set, of 500', of: 'network', rows: byMethod(full), heads: ['Tipped', 'Placed'], line: { at: board.bar.D, says: clears(board) } }),
-      table('The easier lessons', EASIER.map((l) => LESSON_NAMES[l]), METHODS.map((m) => [NAMES[m], ...EASIER.map((l) => { const r = of(m, board.success[l]); return el('span', { title: range(r) }, percent(r.mean)); })])),
+      table('The easier lessons', EASIER.map((l) => PROBLEM_NAMES[l]), METHODS.map((m) => [NAMES[m], ...EASIER.map((l) => { const r = of(m, board.success[l]); return el('span', { title: range(r) }, percent(r.mean)); })])),
       soft('Placed is the share of the way that the objects were brought, and it counts trays that were not finished.')),
     ...(host.live ? [section('Can you check that?', 'Pick any of the 500 layouts. It plays on the table, on your device, and has to end exactly as its record says.', el('div', { className: 'row fields' }, el('label', {}, 'Layout ', which), el('label', {}, 'Method ', method), el('label', {}, 'On the table ', lesson), run), said)] : []),
     section('What if it is knocked?', `At move ${SPEC.shove.move} the thing being pushed is knocked aside. Knocked ${Math.round(100 * board.shoved.at(-1)!.far)} hundredths of the table, ${listed(board.shoved.at(-1)!.rows)}.`,

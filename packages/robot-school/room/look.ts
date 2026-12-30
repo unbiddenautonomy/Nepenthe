@@ -6,6 +6,8 @@ export const LOOK = {
   line: 0.0035, dash: [0.012, 0.009] as const,
   /** How far the shadow of a thing falls, and how soft it is. */
   shadow: { down: 0.006, soft: 0.02 },
+  /** The cloth at each place of a big table, from the middle of its thali. */
+  cloth: { left: -0.255, top: -0.27, wide: 0.5, tall: 0.4 },
   /** The thinking view: how faint the plans that are not taken are, how thick the lines, and how many moves the others take to fade. */
   fan: { faint: 0.34, thin: 0.0026, thick: 0.0085, fades: 5 },
   /** How near a hand has to be to take hold of a thing, and how far an arrow key moves one. */

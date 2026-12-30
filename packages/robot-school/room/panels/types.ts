@@ -40,6 +40,6 @@ export interface CardFile {
   demos: { planner: number; human: number }; steps: number; batch: number;
 }
 /** What the room is doing now. */
-export interface TraceNow { move: number; why: string; ms: number; steps: number; carries: number; candidates: number; fast: boolean; layout: string; seed: number }
+export interface TraceNow { move: number; most: number; why: string; ms: number; steps: number; carries: number; candidates: number; fast: boolean; layout: string; seed: number }
 /** `training` adds up what each network took by its own clock, and `recording` the time of processor cores, both in minutes. `person` is what somebody spent teaching by hand. */
 export interface LedgerFile { v: 1; gpu: 0; training: number; recording: number; person: number; dollars: 0; machines: string[] }

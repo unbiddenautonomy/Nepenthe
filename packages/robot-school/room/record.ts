@@ -4,6 +4,7 @@
  * that replays the file do the same thing.
  */
 import { asWritten, type Demo } from '../core/demo.ts';
+import { tableOf } from '../core/feast/game.ts';
 import { start } from '../core/layout.ts';
 import { LEAD } from '../core/sides.ts';
 import { SPEC, TABLE_HASH, type Lesson } from '../core/spec.ts';
@@ -81,7 +82,7 @@ export function recordMode(root: HTMLElement): void {
     else if (state === 'over' && (over -= passed) <= 0) next();
     if (state === 'going') for (clock += passed; clock >= TICK; clock -= TICK) tick();
     (bar.firstChild as HTMLElement).style.width = `${(100 * moves.length) / MOST}%`;
-    view.draw(world, (pen) => {
+    view.draw(tableOf(world), (pen) => {
       if (state === 'waiting' || state === 'held') { pen.beginPath(); pen.arc(finger[0], finger[1], LOOK.take, 0, 2 * Math.PI); pen.lineWidth = LOOK.line * 1.5; pen.strokeStyle = state === 'held' ? INK.done : INK.stretched; pen.stroke(); }
       if (state !== 'going' || !pointer) return;
       const [x, y] = pointer, long = far(pointer, finger) > LEAD; pen.strokeStyle = long ? INK.stretched : INK.thread; pen.lineWidth = LOOK.line * (long ? 2 : 1); pen.beginPath(); pen.moveTo(finger[0], finger[1]); pen.lineTo(x, y); pen.stroke();

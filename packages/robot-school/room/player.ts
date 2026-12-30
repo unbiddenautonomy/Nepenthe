@@ -3,16 +3,16 @@
  * second. It knows nothing of the page, so the tests can run it. The table itself is only ever moved by `Run`: what is
  * drawn between two moves lies between two tables that have both happened, and never ahead of them.
  */
-import { LOOKS, Run, type Cast, type Outcome, type Plan } from '../core/episode.ts';
-import type { Episode } from '../core/link.ts';
+import type { Outcome } from '../core/feast/game.ts';
+import { LOOKS, Run, type Cast, type Episode, type Plan } from '../core/feast/run.ts';
+import { HEAD, PART, snapshot, thingAt, type Table } from '../core/feast/world.ts';
 import { SPEC } from '../core/spec.ts';
-import { AT, snapshot, type World } from '../core/world.ts';
 
-/** Every few moves the page takes a look at all the plans that are weighed. Slow holds the table there while they form. Live does not. Step waits there until it is told to go on. */
-export const PACES = ['slow', 'live', 'step'] as const;
+/** Every few moves the page takes a look at all the plans that are weighed. Slow holds the table there while they form. Live does not, and fast is four times as fast as that. Step waits there until it is told to go on. */
+export const PACES = ['slow', 'live', 'fast', 'step'] as const;
 export type Pace = (typeof PACES)[number];
 export type Why = 'the episode began' | 'its moves were carried out' | 'something was moved' | 'the method changed';
-const MOVE = 1000 * SPEC.time.dt * SPEC.time.stepsPerMove;
+const MOVE = 1000 * SPEC.time.dt * SPEC.time.stepsPerMove, FAST = 4, holds = (pace: Pace): boolean => pace === 'slow' || pace === 'step';
 
 export interface Told { /** `looks` says that this is a plan with everything that was weighed beside it. */ onPlan?(plan: Plan, why: Why, ms: number, looks: boolean): void; onEnd?(outcome: Outcome): void; /** Before the next move is thought about: whatever a hand does may be written into the episode now. */ hand?(): void; now?(): number }
 
@@ -29,7 +29,7 @@ export class Player {
   /** How long this phase has lasted. */
   private spent = 0;
   /** The table before the move that is being shown, and how much of that move has been. */
-  private from: World;
+  private from: Table;
   private told: Told;
   private last: Plan | null = null;
   private many: number;
@@ -47,12 +47,12 @@ export class Player {
   private think(): boolean {
     const { run } = this, before = { method: run.method, steps: run.steps }, clock = this.told.now ?? (() => 0), now = run.move, { changes, switches } = run.episode;
     // A thing that a hand carries is somewhere else at every move, and those are looked at no more often than the rest.
-    const by = changes.filter((c) => c.move === now), looks = !this.look || this.moved || now - this.look.move >= LOOKS || by.some((c) => !changes.some((d) => d.body === c.body && d.move === now - 1)) || switches.some((s) => s.move === now);
+    const by = changes.filter((c) => c.move === now), looks = !this.look || this.moved || now - this.look.move >= LOOKS || by.some((c) => !changes.some((d) => d.thing === c.thing && d.move === now - 1)) || switches.some((s) => s.move === now);
     run.candidates = looks ? this.many : 1;
     const began = clock(), plan = run.think(), ms = clock() - began;
     if (plan === this.last) return false;
     const why: Why = !this.last ? 'the episode began' : this.moved || by.length ? 'something was moved' : run.method !== before.method || run.steps !== before.steps ? 'the method changed' : 'its moves were carried out';
-    this.last = plan; this.moved = false; this.origin = [run.world[AT.finger]!, run.world[AT.finger + 1]!]; this.phase = 'thinking'; this.spent = 0; this.from = snapshot(run.world);
+    this.last = plan; this.moved = false; this.origin = [run.world[HEAD.finger]!, run.world[HEAD.finger + 1]!]; this.phase = 'thinking'; this.spent = 0; this.from = snapshot(run.world);
     if (looks) this.look = { plan, origin: this.origin, move: now };
     this.told.onPlan?.(plan, why, ms, looks);
     return true;
@@ -80,10 +80,10 @@ export class Player {
 
   tick(ms: number): void {
     // After a long pause the episode carries on from where it was, and does not catch up.
-    let left = Math.min(ms, 4 * MOVE);
+    let left = Math.min(ms, 4 * MOVE) * (this.pace === 'fast' ? FAST : 1);
     while (left > 0 && this.phase !== 'over') {
       if (this.phase === 'thinking') {
-        const hold = this.pace === 'live' || !this.looks ? 0 : this.hold, more = Math.min(left, Math.max(0, hold - this.spent));
+        const hold = !holds(this.pace) || !this.looks ? 0 : this.hold, more = Math.min(left, Math.max(0, hold - this.spent));
         this.spent += more; left -= more;
         if (this.spent < hold || (this.pace === 'step' && this.looks)) return;
         this.move(0);
@@ -98,17 +98,16 @@ export class Player {
   }
 
   /** How far the plan has formed, from 0 to 1. */
-  get formed(): number { return this.phase !== 'thinking' || this.pace === 'live' || !this.looks || this.hold <= 0 ? 1 : Math.min(1, this.spent / this.hold); }
+  get formed(): number { return this.phase !== 'thinking' || !holds(this.pace) || !this.looks || this.hold <= 0 ? 1 : Math.min(1, this.spent / this.hold); }
   /** How many moves have been shown since the last look, with the part of the one that is being shown. */
   get since(): number { return this.run.move - this.look!.move - (this.phase === 'thinking' ? 0 : 1 - this.spent / MOVE); }
   /** The table to draw: between the last two that happened. */
-  get shown(): World {
+  get shown(): Table {
     const { world } = this.run, t = this.phase === 'moving' ? this.spent / MOVE : 1;
     if (t >= 1) return world;
     const w = snapshot(world), { from } = this, mix = (i: number) => { w[i] = from[i]! + (world[i]! - from[i]!) * t; };
-    for (const at of [AT.finger, AT.finger + 1]) mix(at);
-    for (const at of [AT.thali, AT.spoon, AT.tumbler]) { for (let i = 1; i <= 4; i++) mix(at + i); const n = Math.hypot(w[at + 3]!, w[at + 4]!) || 1; w[at + 3]! /= n; w[at + 4]! /= n; }
-    if (t < 1) w[AT.tipped] = from[AT.tipped]!;
+    for (const at of [HEAD.finger, HEAD.finger + 1]) mix(at);
+    for (let i = 0; i < w[HEAD.things]!; i++) { const at = thingAt(i); for (let k = PART.x; k <= PART.sin; k++) mix(at + k); const n = Math.hypot(w[at + PART.cos]!, w[at + PART.sin]!) || 1; w[at + PART.cos]! /= n; w[at + PART.sin]! /= n; w[at + PART.tipped] = from[at + PART.tipped]!; }
     return w;
   }
 }

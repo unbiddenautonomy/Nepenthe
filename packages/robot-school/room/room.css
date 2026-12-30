@@ -49,7 +49,7 @@ summary{min-height:44px;padding:10px 0;cursor:pointer;color:var(--soft);font-siz
 .top::before{inset:auto 0 0 0;height:8px;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),var(--tick) calc(10% - 1px) 10%)}
 .top::after{inset:0 auto 0 0;width:8px;background:repeating-linear-gradient(180deg,transparent 0 calc(10% - 1px),var(--tick) calc(10% - 1px) 10%)}
 .table{display:block;position:relative;width:100%;aspect-ratio:1;user-select:none;-webkit-user-select:none}
-.table.grab{cursor:grab}
+.table.grab{cursor:grab}.table.mine{cursor:crosshair}
 
 /* The glass bar. */
 .glass{display:flex;gap:6px;padding:6px;border-radius:22px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line),inset 0 2px 5px -2px var(--shade)}

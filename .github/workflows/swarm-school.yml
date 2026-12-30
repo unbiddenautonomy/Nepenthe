@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 14
     strategy:
       fail-fast: false
-      matrix: { visits: ["gpu", "cpu,draw,site", "recorded,look,board", "board-gpu", "world,world-gpu", "food,food-gpu", "course", "course-gpu"] }
+      matrix: { visits: ["gpu", "cpu,draw,site", "recorded,look,board", "board-gpu", "world,world-gpu", "course"] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,7 +40,8 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - run: npm run acceptance -w @nepenthe/swarm-school -- --visits ${{ matrix.visits }}
 
-  # Records made anywhere are checked here: a few cheap ones are made again, others each day.
+  # Records made anywhere are checked here: a few cheap ones are made again, others each day. While the setting file
+  # keeps the records out of the room there is nothing to check, because they are from an older world.
   records:
     runs-on: ubuntu-latest
     timeout-minutes: 6
@@ -48,8 +49,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm run board -w @nepenthe/swarm-school -- --check 3
-      - run: npm run board -w @nepenthe/swarm-school -- --plan bars --check 1
-      - run: npm run board -w @nepenthe/swarm-school -- --plan food --check 1
-      - run: npm run board-results -w @nepenthe/swarm-school -- --check
-      - run: npm run effects -w @nepenthe/swarm-school -- --check
+      - id: room
+        run: jq -r '"records=\(.records)"' packages/swarm-school/public/setting.json | tee -a "$GITHUB_OUTPUT"
+      - if: steps.room.outputs.records == 'on'
+        run: |
+          npm run board -w @nepenthe/swarm-school -- --check 3
+          npm run board -w @nepenthe/swarm-school -- --plan bars --check 1
+          npm run board-results -w @nepenthe/swarm-school -- --check
+          npm run effects -w @nepenthe/swarm-school -- --check

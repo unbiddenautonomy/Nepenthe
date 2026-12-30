@@ -40,7 +40,7 @@ declare const sent: { gpu: number; threads: number; messages: number };
 
 /** What a visitor of the room as it stands can open. */
 const { records } = readSetting(JSON.parse(readFileSync(new URL('../../packages/swarm-school/public/setting.json', import.meta.url), 'utf8')));
-const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: `gpu,cpu,draw,recorded,look,${records ? 'board,board-gpu,wall,' : ''}world,world-gpu,course,site` } } });
+const { values: { shots, visits } } = parseArgs({ options: { shots: { type: 'string' }, visits: { type: 'string', default: 'gpu,cpu,draw,recorded,look,board,board-gpu,world,world-gpu,course,wall,site' } } });
 if (shots) mkdirSync(shots, { recursive: true });
 const home = fileURLToPath(new URL('../../public', import.meta.url)), PATH = '/play/swarm-school/', TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2', wasm: 'application/wasm' };
 const serve: Serve = (path) => { const file = join(home, path.endsWith('/') ? `${path}index.html` : path); return path.startsWith(PATH) && existsSync(file) ? { type: TYPES[file.split('.').at(-1)!] ?? 'application/octet-stream', body: readFileSync(file) } : path === '/favicon.ico' ? { type: 'image/x-icon', body: '' } : null; };
@@ -506,8 +506,10 @@ async function framed(): Promise<void> {
   }, false);
 }
 
-const began = performance.now(), asked = visits.split(','), all: Record<string, () => Promise<void>> = { gpu: () => visit('gpu'), cpu: () => visit('cpu'), draw: draws, recorded, look: looks, board: () => board('cpu'), 'board-gpu': () => board('gpu'), world: () => world('cpu'), 'world-gpu': () => world('gpu'), course, wall, site: framed };
-const unknown = asked.filter((name) => !(name in all)); if (unknown.length) throw new Error(`There is no visit called ${unknown.join(', ')}`);
+const began = performance.now(), wanted = visits.split(','), all: Record<string, () => Promise<void>> = { gpu: () => visit('gpu'), cpu: () => visit('cpu'), draw: draws, recorded, look: looks, board: () => board('cpu'), 'board-gpu': () => board('gpu'), world: () => world('cpu'), 'world-gpu': () => world('gpu'), course, wall, site: framed };
+const unknown = wanted.filter((name) => !(name in all)); if (unknown.length) throw new Error(`There is no visit called ${unknown.join(', ')}`);
+const closed = records ? [] : ['board', 'board-gpu', 'wall'], asked = wanted.filter((name) => !closed.includes(name));
+if (asked.length < wanted.length) console.log(`The setting file keeps the records out of the room, so there is no visit to ${wanted.filter((name) => closed.includes(name)).join(' or ')}.`);
 /** The software GPU takes most of a processor to itself, so the visits without one share the rest, one after the other. */
 const inTurn = async (...names: string[]) => { for (const name of names) if (asked.includes(name)) await all[name]!(); };
 await Promise.all([inTurn('gpu', 'board-gpu', 'world-gpu'), inTurn('cpu', 'draw', 'recorded', 'look', 'board', 'world', 'course', 'wall', 'site')]);

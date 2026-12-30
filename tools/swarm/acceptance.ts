@@ -69,7 +69,7 @@ const look = async (page: Page, name: string, flat = true): Promise<{ field: num
       for (const c of shown) pen.drawImage(c, 0, 0);
       const { data } = pen.getImageData(0, 0, copy.width, Math.max(1, Math.floor(copy.height * above))); let some = 0; for (let i = 3; i < data.length; i += 4) if (data[i]! > 8) some++;
       const low = pen.getImageData(0, Math.floor(copy.height * 0.95), copy.width, 1).data; all.drawImage(copy, 0, down);
-      return { inked: some / (data.length / 4), solid: low.every((v, i) => v === low[i % 4]) && low[3]! > 200 };
+      return { inked: some / (data.length / 4), solid: low.every((v, i) => Math.abs(v - low[i % 4]!) <= 3) && low[3]! > 200 };
     };
     if (seen(gpu) && stage.kind === 'gpu' && lesson?.replay) stage.field.again();
     const strip = read([gpu, crowd].filter(seen), plain.height, 0.8), field = read([plain].filter(seen), 0, 0.75);

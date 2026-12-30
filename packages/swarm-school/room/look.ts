@@ -27,7 +27,7 @@ export function readInk(): RoomInk {
 export const CHART = { strip: 32, dot: 4, spread: 4.5, never: 0.78, edge: 0.03 } as const;
 export const SIZE = {
   /** Body lengths across the field, on a narrow screen and on a wide one. */
-  narrow: 4.5, wide: 6.5, wideFrom: 720,
+  narrow: 3.4, wide: 5.5, wideFrom: 720,
   /** How far up the field the floor lies, as a share of its height. */
   floorAt: 0.22,
   /** Body lengths across a picture in the exploit gallery, and the shortest body that this is counted for, in the world's own units. */

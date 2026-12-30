@@ -52,7 +52,7 @@ function lay(canvas: HTMLCanvasElement, floor: Ground | Track, view: View, ink: 
     const over = shown(frame, state, 0), hide = over < 1 ? (Object.fromEntries(Object.entries(lively).map(([tone, c]) => [tone, [...([0, 1, 2] as const).map((k) => ink.back[k] + (c[k] - ink.back[k]) * over), c[3]]])) as unknown as Hide) : lively;
     const skin = skinOf(frame), P = frame.points, long = frame.length * one, xs = frame.x.map((_, p) => x(state[PLACE * p]!)), ys = frame.y.map((_, p) => y(state[PLACE * p + 1]!)), high = Math.min(...ys), shapes = shapesOf(skin, { x: (p) => xs[p]!, y: (p) => ys[p]!, one });
     const body = pen.createLinearGradient(0, high, 0, high + 0.8 * long), tones = { body, shade: css(hide.far), dark: css(hide.dark), light: css(hide.light) }; body.addColorStop(0, css(hide.top)); body.addColorStop(1, css(hide.body));
-    const [far, tail, trunk, near] = [shapes.far, shapes.tail, shapes.trunk, shapes.near].map((d) => new Path2D(d)) as [Path2D, Path2D, Path2D, Path2D], parts = shapes.parts.map((p) => ({ ...p, path: new Path2D(p.d) })), fill = (path: Path2D, tone: Tone) => { pen.fillStyle = tones[tone]; pen.fill(path); };
+    const [far, tail, trunk, near] = [shapes.far, shapes.tail, shapes.trunk, shapes.near].map((d) => new Path2D(d)) as [Path2D, Path2D, Path2D, Path2D], parts = shapes.parts.map((p) => ({ ...p, path: new Path2D(p.d) })), fill = (path: Path2D, tone: Tone) => { pen.fillStyle = tones[tone]; pen.fill(path); if (tone === 'light') { pen.strokeStyle = tones.shade; pen.lineWidth = 0.008 * long; pen.stroke(path); } };
     const paint = () => {
       for (const { where, tone, path } of parts) if (where === 'behind') fill(path, tone);
       fill(far, 'shade'); fill(tail, 'body'); fill(trunk, 'body');

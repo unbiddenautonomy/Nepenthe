@@ -27,8 +27,6 @@ export async function whatIsWrong(id: string, token: string, get: typeof fetch =
 /** The mark on every Worker that this repository puts online. */
 export const MADE_BY = 'nepenthe';
 export const demoName = (id: string) => `plaiground-${id}`;
-/** The dashboard's empty "Hello World" that held the site's name. The owner agreed on 30 December 2026 that the site takes its place, as long as nobody has touched it since. */
-const STARTER = { name: 'plaiground', changed: '2026-12-28T12:58:12.935312Z' };
 /** The stores that the first deploy makes, by the names wrangler gives them. */
 const STORES = [['KV store', 'plaiground-forecast', '/storage/kv/namespaces?per_page=1000'], ['D1 database', 'plaiground-notes', '/d1/database?per_page=1000&name=plaiground-notes']] as const;
 /** When a Worker was made and what it holds, so that its owner can recognise it. Its code and the names of its settings stay out of this public log. */
@@ -53,10 +51,6 @@ export async function checkNames(names: string[], env = process.env, get: typeof
     if (!result) throw new Error(`Could not tell whether the account already has a Worker named "${name}" (status ${r.status}). Nothing was deployed.`);
     const ours = !!result.bindings?.some((b) => b.name === 'MADE_BY' && b.text === MADE_BY);
     if (name === 'plaiground') online = ours;
-    if (!ours && name === STARTER.name) {
-      const all = ((await (await ask('/workers/scripts')).json()) as { result?: { id: string; modified_on?: string }[] }).result;
-      if (Array.isArray(all) && all.find((s) => s.id === name)?.modified_on === STARTER.changed) continue;
-    }
     if (!ours) taken.push(`a Worker named "${name}"\n${await history(name, result.bindings ?? [], ask)}`);
   }
   // Once the site is online the stores are its own.

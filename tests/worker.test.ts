@@ -67,9 +67,6 @@ test('a deploy never replaces a Worker or uses a store that this repository did 
   const ours = [{ name: 'MADE_BY', type: 'plain_text', text: 'nepenthe' }];
   await checkNames(['plaiground', 'plaiground-rangrez'], env, has({ rangrez: [] }, ['somebody-elses']));
   await checkNames(['plaiground', 'plaiground-rangrez'], env, has({ plaiground: ours, 'plaiground-rangrez': ours }, ['plaiground-forecast', 'plaiground-notes']));
-  const starter = (modified_on: string) => (async (url: string) => (url.endsWith('/workers/scripts') ? Response.json({ result: [{ id: 'plaiground', modified_on }] }) : has({ plaiground: [] })(url))) as unknown as typeof fetch;
-  await checkNames(['plaiground'], env, starter('2026-12-28T12:58:12.935312Z'));
-  await assert.rejects(checkNames(['plaiground'], env, starter('2026-12-28T15:00:00.000000Z')), /did not make/);
   await assert.rejects(checkNames(['plaiground'], env, has({ plaiground: [] })), /did not make[^]*a Worker named "plaiground"/);
   await assert.rejects(checkNames(['plaiground'], env, has({}, ['plaiground-forecast'])), /a KV store named/);
   await assert.rejects(checkNames(['plaiground'], env, has({}, ['plaiground-notes'])), /a D1 database named/);

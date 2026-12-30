@@ -22,8 +22,8 @@ const at = (weight: number = HOME.weight, pull: Float32Array | null = null) => (
 const effects = stored as unknown as Effects, records = readRecords<BarRecord>(fileURLToPath(new URL('../board/bars', import.meta.url)));
 
 test('each real animal stands on the size bar where the creature pushes as hard for its weight as it was measured to', () => {
-  // The dog pushes with 2.95 times its weight at 12. By hand: 2.95 x 12 / 18 for the two feet of the bushbaby, and 1.475 x 12 / 4.3 for the one of the hare.
-  const frame = frameOf(dog); assert.deepEqual(ANIMALS.map((animal) => Math.round(weightLike(frame, at(), animal))), [2, 4, 11, 18]);
+  // The dog pushes with 3.85 times its weight at 12. By hand: 3.85 x 12 / 18 for the two feet of the bushbaby, and 1.925 x 12 / 4.3 for the one of the hare.
+  const frame = frameOf(dog); assert.deepEqual(ANIMALS.map((animal) => Math.round(weightLike(frame, at(), animal))), [3, 5, 14, 23]);
   for (const animal of ANIMALS) {
     const weight = weightLike(frame, at(), animal); assert.ok(Math.abs(weightLike(frame, at(48), animal) - weight) < 1e-3, 'the place does not hang on the weight it has now');
     assert.ok(Math.abs(pushOf(frame, at(weight)) / (animal.feet === 1 ? 2 : 1) - animal.push) < 1e-3); assert.equal(closest(frame, at(weight)), animal); assert.match(animal.at, /^https:\/\/doi\.org\/10\./);
@@ -33,8 +33,8 @@ test('each real animal stands on the size bar where the creature pushes as hard 
 });
 
 test('a creature is called after the animal that it is closest to, and after none far from all of them', () => {
-  assert.deepEqual(house.map((body) => name(body)), ['Dog', 'Dog', 'Dog', 'Hare', 'Dog', 'Elephant'], 'in the one world that all of them live in');
-  const stool = house.find((b) => b.id === 'stool')!; assert.equal(name(stool, 1.5), 'stronger'); assert.equal(pushesLike(frameOf(stool), at(1.5)), 'harder than a bushbaby'); assert.equal(pushesLike(frameOf(dog), at(48)), 'less hard than an elephant'); assert.equal(pushesLike(frameOf(dog), at(18)), 'about as hard as an elephant');
+  assert.deepEqual(house.map((body) => name(body)), ['Dog', 'Dog', 'Elephant', 'Hare', 'Dog', 'Elephant', 'weaker', 'Elephant', 'Hare', 'Dog', 'Elephant'], 'in the one world that all of them live in');
+  const stool = house.find((b) => b.id === 'stool')!; assert.equal(name(stool, 1.5), 'stronger'); assert.equal(pushesLike(frameOf(stool), at(1.5)), 'harder than a bushbaby'); assert.equal(pushesLike(frameOf(dog), at(48)), 'less hard than an elephant'); assert.equal(pushesLike(frameOf(dog), at(24)), 'about as hard as an elephant');
 });
 
 test('the drawing sheet answers for a body that was worked out by hand', () => {

@@ -71,7 +71,7 @@ test('a stored run goes on just as it would have', () => {
 test('a body is taught as every other creature is, and one that shakes itself apart scores nothing', async () => {
   const setup = { ...lessonFor(stool, 11), n: 64 }, { exam, brain } = await raise(setup, 6, lanes), { middle } = await train(new CpuEngine({ lanes }), setup, { generations: 6 });
   assert.deepEqual(brain, middle); assert.deepEqual(exam, examiner(frameOf(stool), 'network', lanes)(middle, worldIn(setup))); assert.deepEqual(await raise(setup, 6, null), { exam, brain }, 'and the plain twin agrees');
-  const wild = randomBody(36); assert.ok(!wobble(wild, setup.limits).ok); assert.deepEqual(await raise({ ...setup, body: wild }, 6, lanes), { exam: { upright: 0, lengths: 0, pace: 0 }, brain: null });
+  const wild = randomBody(817); assert.ok(!wobble(wild, setup.limits).ok); assert.deepEqual(await raise({ ...setup, body: wild }, 6, lanes), { exam: { upright: 0, lengths: 0, pace: 0 }, brain: null });
 });
 
 const at = (file: string) => new URL(`../${file}`, import.meta.url), read = <T>(file: string) => JSON.parse(readFileSync(at(file), 'utf8')) as T;

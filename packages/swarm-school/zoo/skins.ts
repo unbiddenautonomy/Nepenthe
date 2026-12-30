@@ -1,5 +1,6 @@
 /** What the animals of the zoo look like over their bones. Each is our own drawing, on the grid of its body. None of it is known to the simulation. */
 export type Tone = 'body' | 'shade' | 'dark' | 'light';
+export type Where = 'on' | 'behind' | 'over';
 type XY = readonly [number, number];
 export interface Skin {
   /** The trunk with the neck and the head, once round. */
@@ -8,8 +9,8 @@ export interface Skin {
   girth?: Readonly<Record<number, number>>; root?: Readonly<Record<number, number>>;
   /** How far a paw or a hoof reaches in front of the last joint. */
   foot?: number;
-  /** Ears, horns, a beak: a closed curve that moves with the head, or with the bone it names. */
-  parts?: readonly { tone: Tone; behind?: boolean; shape: readonly XY[]; on?: XY }[];
+  /** Ears, horns, a beak: a closed curve that moves with the bones it lies on. It is painted on the trunk, behind all of the body, or over the near legs. */
+  parts?: readonly { tone: Tone; where?: Where; shape: readonly XY[] }[];
   eye: readonly [number, number, number?];
 }
 export const SKINS: Readonly<Record<string, Skin>> = {
@@ -26,13 +27,13 @@ export const SKINS: Readonly<Record<string, Skin>> = {
   },
   kangaroo: {
     outline: [[0.9, 6], [1.4, 8], [2.5, 9.4], [4.4, 10.8], [7, 11.7], [8.8, 12.4], [9.8, 13.3], [11, 13.6], [12.4, 12.7], [13.8, 11.8], [13.6, 10.9], [12, 10.7], [10.6, 10.8], [9.6, 10], [8.6, 8.4], [7.6, 6.6], [6, 5.4], [4, 4.7], [2.4, 4.3], [0.9, 4], [0.2, 4.8]],
-    girth: { 7: 0.7, 8: 0.28, 9: 1, 10: 0.45, 11: 0.4, 12: 0.4, 13: 0.32 }, root: { 9: 1.8, 12: 0.55, 7: 1.2 },
+    girth: { 7: 0.95, 8: 0.42, 9: 1, 10: 0.45, 11: 0.4, 12: 0.4, 13: 0.32 }, root: { 9: 1.8, 12: 0.55, 7: 1.5 },
     parts: [{ tone: 'dark', shape: [[10.3, 13.2], [9.2, 15.6], [10.2, 15.6], [11.2, 13.6]] }, { tone: 'dark', shape: [[13.3, 11.9], [13.9, 11.8], [13.8, 11.2], [13.3, 11.3]] }], eye: [11.8, 12.5],
   },
   elephant: {
     outline: [[0.6, 9.6], [1.6, 11.2], [4, 12.2], [6.6, 12.9], [9, 13.4], [10.4, 13], [11.6, 14.4], [13.2, 14.6], [14.4, 13.4], [14.8, 11.4], [14.6, 9.4], [13.6, 8.2], [12.4, 8.2], [11.4, 7.6], [10, 6], [7, 5.2], [4.4, 5.6], [2, 6.4], [0.7, 7.8]],
     girth: { 7: 0.62, 8: 0.36, 9: 0.18, 10: 1.25, 11: 0.95, 12: 1.6, 13: 1.1, 14: 0.92 }, root: { 10: 1.9, 12: 0.8, 7: 1.05, 9: 0.3 }, foot: 0.3,
-    parts: [{ tone: 'light', behind: false, shape: [[14, 8.9], [15, 7.7], [16.2, 7.7], [15.2, 8.4], [14.6, 9.4]] }, { tone: 'shade', shape: [[11.8, 13.2], [10, 13.4], [8.8, 11.4], [9.4, 8.9], [10.8, 8], [12, 9.6]] }], eye: [13.2, 11.6, 0.24],
+    parts: [{ tone: 'light', shape: [[14, 8.9], [15, 7.7], [16.2, 7.7], [15.2, 8.4], [14.6, 9.4]] }, { tone: 'shade', where: 'over', shape: [[11.9, 13.3], [10.3, 13.5], [9, 11.8], [9.5, 9.2], [10.8, 8.4], [12, 10]] }], eye: [13.2, 11.6, 0.24],
   },
   giraffe: {
     outline: [[0.3, 8.8], [1.3, 9.6], [3.6, 10], [6.2, 10.3], [7.8, 11], [8.9, 12.4], [9.9, 14.2], [10.6, 15.6], [11.6, 15.9], [12.8, 15.1], [13.9, 14.4], [13.9, 13.6], [13, 13.4], [11.7, 13.9], [11, 13.2], [10.3, 11], [9.8, 9], [9.2, 7], [7.6, 6.2], [5, 6.3], [3, 6.8], [1.2, 6.9], [0.3, 7.7]],
@@ -43,7 +44,7 @@ export const SKINS: Readonly<Record<string, Skin>> = {
   ostrich: {
     outline: [[0.1, 10], [1.1, 11.2], [3.2, 11.8], [6, 11.9], [8.2, 11.3], [9.1, 11.5], [9.45, 13.2], [9.5, 15.1], [10.2, 15.8], [11.1, 15.6], [11.3, 14.8], [10.5, 14.3], [10.35, 12.4], [10.8, 10.8], [10.4, 8.7], [9.1, 7.3], [6.8, 6.7], [4.2, 6.8], [2.2, 8], [0.7, 9]],
     girth: { 7: 0.95, 8: 0.42, 9: 0.36, 10: 0.26 }, root: { 7: 1.5 },
-    parts: [{ tone: 'dark', shape: [[11, 15.4], [12.6, 14.6], [12.5, 14.2], [11, 14.6]] }, { tone: 'dark', behind: true, shape: [[1.3, 11], [-0.7, 11.6], [-1.1, 10.4], [-0.7, 9.2], [0.9, 9.2]] }, { tone: 'shade', shape: [[7.7, 10.6], [4.3, 11], [1.5, 10], [2.7, 8.4], [5.9, 7.8], [8.1, 8.8]] }], eye: [10.4, 15.2, 0.2],
+    parts: [{ tone: 'dark', shape: [[11, 15.4], [12.6, 14.6], [12.5, 14.2], [11, 14.6]] }, { tone: 'dark', where: 'behind', shape: [[1.3, 11], [-0.7, 11.6], [-1.1, 10.4], [-0.7, 9.2], [0.9, 9.2]] }, { tone: 'shade', shape: [[7.7, 10.6], [4.3, 11], [1.5, 10], [2.7, 8.4], [5.9, 7.8], [8.1, 8.8]] }], eye: [10.4, 15.2, 0.2],
   },
   person: {
     outline: [[4.2, 8.4], [3.9, 9.8], [4.4, 11.4], [4, 13], [4.6, 13.9], [5.6, 14], [5.5, 14.8], [5.9, 15.9], [7, 16.4], [8.1, 15.8], [8.3, 14.7], [7.7, 13.9], [6.9, 13.8], [7.6, 12.9], [7.9, 11.4], [7.6, 9.8], [7, 8.5], [5.6, 7.9]],

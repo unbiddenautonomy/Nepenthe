@@ -1,5 +1,5 @@
 /**
- * Records the house creatures. The first swarm that ends with a good walker gives a creature's lesson and its champion,
+ * Records the house creatures. The first swarm from the room's own seed on that ends with a good walker gives a creature's lesson and its champion,
  * which is stored as the link that a visitor would share. Last it measures how each champion moves, which the room says before anything has run.
  *   npm run zoo -w @nepenthe/swarm-school -- --bodies dog
  *
@@ -30,6 +30,7 @@ import { crosser, examiner } from '../../packages/swarm-school/twin/examiner.ts'
 import { BARS } from '../../packages/swarm-school/board/bars.ts';
 import type { Champion } from '../../packages/swarm-school/zoo/champions.ts';
 import { EVERY_FLOOR, floorName, HURDLED, KINDS, laid, LAME, LESSON, lessonId, recordedOf, proofOf, setupOf, worldsOf, type Kind, type StoredLesson, type StoredLevel } from '../../packages/swarm-school/zoo/lesson.ts';
+import { SEED } from '../../packages/swarm-school/room/look.ts';
 import { candidates } from './candidates.ts';
 import { onEveryCore } from './pool.ts';
 import { spec } from './record.ts';
@@ -42,10 +43,11 @@ async function teach({ body, kind, recorded }: Job): Promise<Kept> {
   const { n } = LESSON, sees = kind === 'course', { generations, shows } = kind === 'lame' ? LAME : sees ? HURDLED : LESSON, frame = frameOf(body, [], sees), setup = (seed: number) => ({ ...setupOf(body, seed), sees, ...worlds[0]! }), kept = new Map<number, Float32Array>(), stored = worldsOf(body, kind), worlds = laid(stored, groundOf({ kind: 'flat' })), examine = examiner(frame, 'network', lanes), tries = sees ? { tries: crosser(frame, 'network', lanes).tries } : {};
   // The lame one is judged before its foot goes, so its lesson is the sound one's, and then goes on.
   const learn = (seed: number) => train(twin(), { ...setup(seed), n }, { generations, examine, ...tries, changes: worlds, keeps: (g) => shows.some((s) => s === g + 1), checkpoint: (g, middle) => kept.set(g, middle) });
-  let seed = 1, run = await learn(seed); const judged = (kind === 'lame' ? LESSON.generations : generations) - 1;
+  // It begins with the seed that Play has in the room, so that a visitor's own swarm can come to the same lesson.
+  let seed: number = SEED, run = await learn(seed); const judged = (kind === 'lame' ? LESSON.generations : generations) - 1;
   // Its link holds the brain in 8 bits, which has to be a good walker as well.
   const good = () => passes(run.generations[judged]!.exam!) && (kind !== 'home' || passes(examine(unpackBrain(packBrain(run.middle, frame)), laid(stored, groundOf({ kind: 'flat' })).at(-1)!)));
-  while (!good()) { if (seed === BARS.seeds) throw new Error(`No swarm of the ${body.name.toLowerCase()} passes its exam.`); run = await learn(++seed); }
+  while (!good()) { if (seed === SEED + BARS.seeds) throw new Error(`No swarm of the ${body.name.toLowerCase()} passes its exam.`); run = await learn(++seed); }
   const middles = shows.map((g) => kept.get(g - 1)!), engine = twin(), proofs: Record<string, string[]> = {};
   await engine.setup(setup(seed));
   const play = async (middle: Float32Array, g: number) => { engine.setMiddle(middle); engine.perturb(g); engine.reset(); engine.step(stepsIn({ sees })); return engine.tallies(); };

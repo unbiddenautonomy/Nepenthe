@@ -54,12 +54,13 @@ function lay(canvas: HTMLCanvasElement, floor: Ground | Track, view: View, ink: 
     const body = pen.createLinearGradient(0, high, 0, high + 0.8 * long), tones = { body, shade: css(hide.far), dark: css(hide.dark), light: css(hide.light) }; body.addColorStop(0, css(hide.top)); body.addColorStop(1, css(hide.body));
     const [far, tail, trunk, near] = [shapes.far, shapes.tail, shapes.trunk, shapes.near].map((d) => new Path2D(d)) as [Path2D, Path2D, Path2D, Path2D], parts = shapes.parts.map((p) => ({ ...p, path: new Path2D(p.d) })), fill = (path: Path2D, tone: Tone) => { pen.fillStyle = tones[tone]; pen.fill(path); };
     const paint = () => {
-      for (const { behind, tone, path } of parts) if (behind) fill(path, tone);
+      for (const { where, tone, path } of parts) if (where === 'behind') fill(path, tone);
       fill(far, 'shade'); fill(tail, 'body'); fill(trunk, 'body');
       if (skin.plump) { pen.strokeStyle = body; pen.lineWidth = 2 * skin.plump * one; pen.stroke(trunk); }
-      for (const { behind, tone, path } of parts) if (!behind) fill(path, tone);
+      for (const { where, tone, path } of parts) if (where === 'on') fill(path, tone);
       // A near leg has a thin edge, so that it can be told from the trunk behind it.
       pen.strokeStyle = css(hide.edge); pen.lineWidth = 0.012 * long; pen.stroke(near); fill(near, 'body');
+      for (const { where, tone, path } of parts) if (where === 'over') fill(path, tone);
     };
     // The floor shines. What it mirrors is upside down under the feet, and ice mirrors more. The shadow lies under the body, and it shrinks as the body leaves the floor.
     const left = Math.min(...xs), wide = Math.max(...xs) - left, middle = left + wide / 2, { ground, at, up } = under(floor, Math.floor(((middle - width / 2) / one + view.x - start) / cell)), low = y(ground.height[at]! + up) + ink.line / 2, { kind } = ground.floor;

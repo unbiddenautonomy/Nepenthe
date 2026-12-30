@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { frameOf } from '../core/body.ts';
-import { weightsIn } from '../core/brain.ts';
+import { brainSize, weightsIn } from '../core/brain.ts';
 import { floorHeight, FLOORS, groundOf, trackOf } from '../core/ground.ts';
 import { brainOf } from '../core/learners.ts';
 import { MARK, marksAt, PLACE, rest, runnerFor, stateSize, stride } from '../core/sim.ts';
@@ -9,6 +9,7 @@ import { SPEC } from '../core/spec.ts';
 import { HOME, worldOf, type Limits } from '../core/world.ts';
 import { RISE, Walker } from '../core/walker.ts';
 import { CpuEngine } from '../twin/engine.ts';
+import { house } from '../zoo/house.ts';
 import { champion, dog } from './walking-dog.ts';
 
 const { episode } = SPEC.world, frame = frameOf(dog), flat = groundOf({ kind: 'flat' }), still = new Float32Array(champion.length);
@@ -43,12 +44,14 @@ test('a new brain takes over in mid-stride, and a new floor begins under the fee
 test('one that fell lies there for a moment, and one that got lost is set on its feet, each where it is', () => {
   const fallen = walker(), over = marksAt(frame) + MARK.over; fallen.step(500); const { lengths } = fallen;
   fallen.live(worldOf(flat, { ...HOME, weight: 12 })); fallen.state[over] = 1; fallen.step(RISE.after); assert.equal(fallen.rose, 0); fallen.step(10); assert.equal(fallen.rose, 1); assert.equal(fallen.state[over], 0); assert.ok(Math.abs(fallen.lengths - lengths) < 1.5);
-  const lost = walker(flat, HOME, still); lost.step(2 * episode); assert.equal(lost.rose, 0, 'a brain that never moved is not lost');
+  // The tent stands without a brain. A dog folds up.
+  const tent = frameOf(house.find(({ id }) => id === 'tent')!), idle = (ground = flat) => { const w = new Walker(tent, 'network', 1); w.live(worldOf(ground, HOME)); w.learn(new Float32Array(brainSize('network', tent))); return w; };
+  const lost = idle(); lost.step(2 * episode); assert.equal(lost.rose, 0, 'a brain that never moved is not lost');
   lost.due = 8; lost.step(episode); assert.equal(lost.rose, 1);
   // One that has spent its first store is slower than in its test, and is let be.
   const tired = walker(flat, { ...HOME, energy: 1.5 }); tired.step(episode); tired.due = tired.lengths; tired.step(5 * episode); assert.ok(tired.lengths > tired.due && tired.rose <= 1, `${tired.lengths} body lengths, set on its feet ${tired.rose} times`);
   // Not into the pit again, and not onto the ice.
-  for (const kind of ['gap', 'ice'] as const) { const stuck = walker(groundOf({ kind }), HOME, still); stuck.due = 8; for (let p = 0; p < frame.points; p++) stuck.state[4 * p]! += 0.65; stuck.step(episode + 10); assert.equal(stuck.rose, 1); for (const p of frame.feet) assert.ok(floorHeight(stuck.track.ground, stuck.state[4 * p]!) === 0 && !(kind === 'ice' && stuck.state[4 * p]! < SPEC.floor.iceTo && stuck.state[4 * p]! > SPEC.floor.iceFrom)); }
+  for (const kind of ['gap', 'ice'] as const) { const stuck = idle(groundOf({ kind })); stuck.due = 8; for (let p = 0; p < tent.points; p++) stuck.state[4 * p]! += 0.65; stuck.step(episode + 10); assert.equal(stuck.rose, 1); for (const p of tent.feet) assert.ok(floorHeight(stuck.track.ground, stuck.state[4 * p]!) === 0 && !(kind === 'ice' && stuck.state[4 * p]! < SPEC.floor.iceTo && stuck.state[4 * p]! > SPEC.floor.iceFrom)); }
 });
 
 test('the walker goes on as any creature of a swarm, from the middle of its test', async () => {

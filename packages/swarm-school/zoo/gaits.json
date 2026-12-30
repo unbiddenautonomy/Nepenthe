@@ -1,8 +1,13 @@
 {
-  "dromedary": {"distance":10.641,"air":0,"dragged":0,"steps":4000,"ended":null},
-  "hound": {"distance":10.889,"air":0,"dragged":0,"steps":4000,"ended":null},
-  "kangaroo": {"distance":19.944,"air":0.406,"dragged":0,"steps":4000,"ended":null},
-  "stool": {"distance":18.978,"air":0.276,"dragged":0,"steps":4000,"ended":null},
-  "tent": {"distance":18.882,"air":0.007,"dragged":0,"steps":4000,"ended":null},
-  "worm": {"distance":9.692,"air":0,"dragged":0,"steps":4000,"ended":null}
+  "beetle": {"distance":9.491,"air":0,"dragged":0,"steps":4000,"ended":null},
+  "dromedary": {"distance":15.004,"air":0,"dragged":0,"steps":4000,"ended":null},
+  "elephant": {"distance":17.602,"air":0.147,"dragged":0,"steps":4000,"ended":null},
+  "giraffe": {"distance":13.339,"air":0,"dragged":0,"steps":4000,"ended":null},
+  "hound": {"distance":12.936,"air":0,"dragged":0,"steps":4000,"ended":null},
+  "kangaroo": {"distance":15.046,"air":0.403,"dragged":0,"steps":4000,"ended":null},
+  "ostrich": {"distance":13.514,"air":0.316,"dragged":0,"steps":4000,"ended":null},
+  "person": {"distance":10.785,"air":0,"dragged":0,"steps":4000,"ended":null},
+  "stool": {"distance":24.048,"air":0.006,"dragged":0,"steps":4000,"ended":null},
+  "tent": {"distance":18.931,"air":0.115,"dragged":0,"steps":4000,"ended":null},
+  "worm": {"distance":10.529,"air":0,"dragged":0,"steps":4000,"ended":null}
 }

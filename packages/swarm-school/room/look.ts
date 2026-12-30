@@ -68,7 +68,7 @@ export const FLOOR_NAMES: Record<FloorKind, string> = { flat: 'Flat', tilt: 'Til
 export const SWARMS = [128, 512, 2048, 8192] as const;
 /** Whether the visitor asked for less motion, on their device or through the site. */
 export interface Still { readonly matches: boolean }
-/** The seed of the opening run. A typical one: 512 dogs in an animal's world make a good walker in 21 generations, the middle of seeds 1 to 20, which take from 12 to 35. */
-export const SEED = 4;
+/** The seed of the opening run, and the first that a recorded lesson is tried with. Of six dogs taught with seeds 1 to 6 all but one pass their exam. With this one the dog never has all its feet off the ground, as a dog that walks. Seeds 3 and 6 do that, and the others end in a trot. */
+export const SEED = 6;
 /** How see-through a creature of the crowd is made as the swarm grows, so that a large one is still a cloud and a small one can be seen. */
 export const fade = (alpha: number, creatures: number): number => Math.max(0.01, alpha * Math.min(2.5, SWARMS[0] / creatures));

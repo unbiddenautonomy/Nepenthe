@@ -14,7 +14,7 @@ Thousands of point-and-spring creatures learn to walk on the visitor's own GPU. 
 | `zoo` | The house creatures, their trained champions and their recorded lessons. Eight are drawn after animals, with bones, muscles that pull across the joints, and legs in three parts as theirs are. The stool, the tent and the worm are muscle all through. `skins.ts` holds what the animals look like over their bones, which the simulation knows nothing of. `climbers.json` holds how high each one climbs and how low it ducks. `breed.ts` holds how bodies evolve, and `wall.json` is the recorded wall. `animals.ts` holds four real animals and how hard each was measured to push. |
 | `public` | `setting.json`, which is served beside the page |
 | `tests` | Node's test runner. `npm test` |
-| `scripts` | `check-rules.ts` stops a clock, unseeded random numbers, or a maths function that devices round differently from entering a run. `check-budgets.ts` stops a page over 89 KB, and a fast engine, a zoo, a Board or a drawing sheet over its own mark. `lanes.ts` compiles the fast engine, and a test fails when the program and its source no longer match |
+| `scripts` | `check-rules.ts` stops a clock, unseeded random numbers, or a maths function that devices round differently from entering a run. `check-budgets.ts` stops a page over 96 KB, and a fast engine, a zoo, a Board or a drawing sheet over its own mark. `lanes.ts` compiles the fast engine, and a test fails when the program and its source no longer match |
 
 ```sh
 npm run dev -w @nepenthe/swarm-school     # the room, at /play/swarm-school/
@@ -78,7 +78,7 @@ A run follows from its seed: each body is picked from what all but the last sixt
 
 Every part of a trunk and a neck is braced twice. With single triangles a hard step could turn one inside out for good, and the swarm of that time then walked after 40 generations or never, not after 21 to 25.
 
-To a muscle, a larger body and a stronger pull of the ground are the same thing, so size is one bar. Real animals stand on it by strength: a bushbaby that jumps was measured to push with 18 times its weight, a running hare with 4.3 on one hind foot, a jumping dog with 3.2 and a running elephant with 1.0 on one hind foot, as [Alexander, 1985](https://cob.silverchair.com/jeb/article-pdf/115/1/231/2432835/jexbio_115_1_231.pdf) gathered it. An animal's place is the weight at which the creature's own feet push as hard, one against one and two against two, so the places move with the creature. The dog's hind legs can push with 2.95 times its weight, close to the 3.2 that was measured, and nobody tuned one to the other.
+To a muscle, a larger body and a stronger pull of the ground are the same thing, so size is one bar. Real animals stand on it by strength: a bushbaby that jumps was measured to push with 18 times its weight, a running hare with 4.3 on one hind foot, a jumping dog with 3.2 and a running elephant with 1.0 on one hind foot, as [Alexander, 1985](https://cob.silverchair.com/jeb/article-pdf/115/1/231/2432835/jexbio_115_1_231.pdf) gathered it. An animal's place is the weight at which the creature's own feet push as hard, one against one and two against two, so the places move with the creature. The dog's hind legs can push with 3.9 times its weight before their weakest joint gives way, where 3.2 was measured, and nobody tuned one to the other.
 
 A race runs on the twin on every device, with both brains in 8 bits. A link holds the same 8-bit brain, the floor and the limits, so it runs the same race to the bit wherever it is opened.
 

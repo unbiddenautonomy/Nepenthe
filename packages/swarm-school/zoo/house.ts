@@ -24,11 +24,18 @@ function animal(id: string, name: string, trunk: Points, legs: Points, bones: st
  * kinematics of small therian mammals" (Fischer and others, 2002).
  */
 const TRUNK = '0-2 2-3 0-3 0-4 3-4 1-4 1-3 0-1 2-4';
+/**
+ * What each part of a dog weighs, in thousandths of the whole dog, for the points of the trunk and then for one leg of
+ * each pair. What is below the hip and below the shoulder is from "Inertial properties of the German Shepherd Dog"
+ * (PLoS ONE, 2018), for which six dogs were weighed part by part. The shoulder blade is a guess, and so is how the
+ * trunk and the head are spread over their points. The other animals have the same flesh all over.
+ */
+const DOG = [125, 150, 85, 110, 160, 50, 72, 12, 32, 13, 7, 36, 18, 12];
 /** The animals, and three simple bodies that are muscle all through. The room offers them in this order. */
 export const house: readonly Body[] = [
   // 5 and 6 are the head, and 7 is the tail.
   animal('hound', 'Dog', [[3, 8], [10, 8], [2, 10], [9, 11], [6, 7], [13, 13], [15, 12], [0, 6]], [[5, 5], [2, 3], [3, 0], [11, 8], [9, 4], [10, 0]],
-    `${TRUNK} 3-5 1-5 5-6 1-6 2-7 0-8 8-9 9-10 3-11 11-12 12-13`, '0-7 4-8 0-9 8-10 4-11 3-12 11-13'),
+    `${TRUNK} 3-5 1-5 5-6 1-6 2-7 0-8 8-9 9-10 3-11 11-12 12-13`, '0-7 1-8 2-9 8-10 4-11 4-12 11-13', DOG),
   // 5 is the hump, 6 and 7 are the head, and 8 is the tail.
   animal('dromedary', 'Camel', [[3, 10], [10, 9], [2, 11], [9, 12], [6, 8], [6, 14], [14, 14], [15, 13], [1, 8]], [[5, 7], [3, 3], [3, 0], [11, 8], [8, 5], [11, 0]],
     `${TRUNK} 2-5 3-5 3-6 1-6 6-7 3-7 1-7 2-8 0-9 9-10 10-11 3-12 12-13 13-14`, '0-8 1-9 2-10 9-11 4-12 4-13 12-14'),

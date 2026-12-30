@@ -4,7 +4,7 @@
  */
 import type { Frame } from '../core/body.ts';
 import { SPEC } from '../core/spec.ts';
-import { SKINS, type Tone } from '../zoo/skins.ts';
+import { SKINS, type Tone, type Where } from '../zoo/skins.ts';
 import { svg } from './make.ts';
 
 type XY = readonly [number, number];
@@ -17,7 +17,7 @@ export interface Skinned {
   outline: readonly Tied[]; triangles: readonly (readonly [number, number, number])[]; plump: number;
   far: readonly Piece[]; tail: readonly Piece[]; near: readonly Piece[];
   /** Ears, horns, beaks and such. */
-  parts: readonly { tone: Tone; behind: boolean; shape: readonly Tied[] }[]; eye: { at: Tied; size: number } | null;
+  parts: readonly { tone: Tone; where: Where; shape: readonly Tied[] }[]; eye: { at: Tied; size: number } | null;
   /** Each muscle: its two ends, the joint that it bends, and whether it belongs to the far side. */
   muscles: readonly { a: number; b: number; joint: number; far: boolean }[];
   /** Whether the body is muscle all through. */
@@ -39,9 +39,9 @@ export function skinOf(frame: Frame): Skinned {
   for (const p of every) for (const q of next[p]!) for (const r of next[p]!) if (p < q && q < r && next[q]!.includes(r)) triangles.push((X[q]! - X[p]!) * (Y[r]! - Y[p]!) > (X[r]! - X[p]!) * (Y[q]! - Y[p]!) ? [p, q, r] : [p, r, q]);
   const trunk = every.map((p) => triangles.some((t) => t.includes(p))), inside = (s: number) => triangles.some((t) => t.includes(A[s]!) && t.includes(B[s]!));
   /** A place on the drawing grid, tied to the bone of the trunk that is nearest to it. */
-  const tie = ([gx, gy]: XY, among = bones.filter(inside)): Tied => {
+  const tie = ([gx, gy]: XY): Tied => {
     const x = (gx - middle) * cell, y = (gy - low) * cell; let best: Tied = [0, 0, 0, 0], least = Infinity;
-    for (const s of among) {
+    for (const s of bones) if (inside(s)) {
       const a = A[s]!, b = B[s]!, dx = X[b]! - X[a]!, dy = Y[b]! - Y[a]!, long = dx * dx + dy * dy, along = ((x - X[a]!) * dx + (y - Y[a]!) * dy) / long, aside = ((y - Y[a]!) * dx - (x - X[a]!) * dy) / long, on = Math.max(0, Math.min(1, along)), away = Math.hypot(x - X[a]! - on * dx, y - Y[a]! - on * dy);
       if (away < least) { least = away; best = [a, b, along, aside]; }
     }
@@ -63,7 +63,7 @@ export function skinOf(frame: Frame): Skinned {
   const girths = Float32Array.from({ length: S }, (_, s) => { if (soft) return LIMB[2] * frame.length; if (muscle[s]! >= 0) return 0; if (inside(s)) return Math.max(0.06 * frame.length, ...triangles.filter((t) => t.includes(A[s]!) && t.includes(B[s]!)).map(flat)); const { thick: [r, t] } = [...far, ...near, ...tail].find(({ from: [p, q] }) => (p === A[s] && q === B[s]) || (p === B[s] && q === A[s]))!; return r + t; });
   const skinned: Skinned = {
     outline: skin ? skin.outline.map((p) => tie(p)) : [], triangles, plump: skin ? 0 : (soft ? 0.028 : 0.045) * frame.length, far, near, tail, muscles, soft, girths,
-    parts: (skin?.parts ?? []).map(({ tone, behind = false, shape, on }) => ({ tone, behind, shape: shape.map((p) => tie(p, on ? bones.filter((s) => (A[s] === on[0] && B[s] === on[1]) || (A[s] === on[1] && B[s] === on[0])) : undefined)) })),
+    parts: (skin?.parts ?? []).map(({ tone, where = 'on', shape }) => ({ tone, where, shape: shape.map((p) => tie(p)) })),
     eye: skin ? { at: tie([skin.eye[0], skin.eye[1]]), size: (skin.eye[2] ?? 0.28) * cell } : null,
   };
   known.set(frame, skinned); return skinned;
@@ -88,14 +88,14 @@ function piece([ax, ay]: XY, [bx, by]: XY, r: number, s: number): string {
 }
 
 /** A creature's shapes where it is now, as paths that a canvas and a picture can both draw. */
-export interface Shapes { far: string; tail: string; trunk: string; near: string; parts: readonly { tone: Tone; behind: boolean; d: string }[]; eye: { x: number; y: number; size: number } | null; muscles: readonly { d: string; far: boolean }[] }
+export interface Shapes { far: string; tail: string; trunk: string; near: string; parts: readonly { tone: Tone; where: Where; d: string }[]; eye: { x: number; y: number; size: number } | null; muscles: readonly { d: string; far: boolean }[] }
 export function shapesOf(skin: Skinned, pose: Pose): Shapes {
   const { one, x, y } = pose, limbs = (pieces: readonly Piece[]) => pieces.map(({ from, to, thick }) => piece(placed(pose, from), placed(pose, to), thick[0] * one, thick[1] * one)).join('');
   const eye = skin.eye && placed(pose, skin.eye.at);
   return {
     far: limbs(skin.far), tail: limbs(skin.tail), near: limbs(skin.near),
     trunk: skin.outline.length ? curve(skin.outline.map((t) => placed(pose, t))) : skin.triangles.map((t) => `M${t.map((p) => `${n(x(p))} ${n(y(p))}`).join('L')}Z`).join(''),
-    parts: skin.parts.map(({ tone, behind, shape }) => ({ tone, behind, d: curve(shape.map((t) => placed(pose, t))) })),
+    parts: skin.parts.map(({ tone, where, shape }) => ({ tone, where, d: curve(shape.map((t) => placed(pose, t))) })),
     eye: eye && { x: eye[0], y: eye[1], size: skin.eye!.size * one },
     // A muscle runs along the joint that it bends, and not through the air behind it.
     muscles: skin.muscles.map(({ a, b, joint, far }) => ({ far, d: joint < 0 ? `M${n(x(a))} ${n(y(a))}L${n(x(b))} ${n(y(b))}` : `M${n(x(a))} ${n(y(a))}Q${n(1.4 * x(joint) - 0.2 * (x(a) + x(b)))} ${n(1.4 * y(joint) - 0.2 * (y(a) + y(b)))} ${n(x(b))} ${n(y(b))}` })),
@@ -105,6 +105,6 @@ export function shapesOf(skin: Skinned, pose: Pose): Shapes {
 export function portrait(frame: Frame): Shapes { const { points } = frame.body, low = Math.min(...points.map((p) => p[1])); return shapesOf(skinOf(frame), { x: (p) => 10 * points[p]![0], y: (p) => 10 * (low - points[p]![1]), one: 10 / cell }); }
 /** Its shapes as elements of a picture. What they are filled with is up to the style sheet. */
 export function drawnAs({ far, tail, trunk, near, parts, eye }: Shapes): SVGElement[] {
-  const path = (d: string, name: string) => svg('path', { d, class: name }), some = (behind: boolean) => parts.filter((p) => p.behind === behind).map((p) => path(p.d, p.tone));
-  return [...some(true), path(far, 'far'), path(tail, 'body'), path(trunk, 'trunk'), ...some(false), path(near, 'near'), ...(eye ? [svg('circle', { cx: eye.x.toFixed(1), cy: eye.y.toFixed(1), r: 4 })] : [])];
+  const path = (d: string, name: string) => svg('path', { d, class: name }), some = (where: Where) => parts.filter((p) => p.where === where).map((p) => path(p.d, p.tone));
+  return [...some('behind'), path(far, 'far'), path(tail, 'body'), path(trunk, 'trunk'), ...some('on'), path(near, 'near'), ...some('over'), ...(eye ? [svg('circle', { cx: eye.x.toFixed(1), cy: eye.y.toFixed(1), r: 4 })] : [])];
 }

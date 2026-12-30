@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { frameOf, type Body } from '../core/body.ts';
-import { brainSize, sensesOf } from '../core/brain.ts';
+import type { Body } from '../core/body.ts';
 import type { Setup, Swarm, Work } from '../core/engine.ts';
-import { FOOD } from '../core/food.ts';
 import { groundOf } from '../core/ground.ts';
-import { train } from '../core/run.ts';
 import { SPEC } from '../core/spec.ts';
-import { FREE } from '../core/world.ts';
+import { HOME } from '../core/world.ts';
 import { BUDGET } from '../gpu/budget.ts';
 import { Lesson, Planner, type Pair } from '../gpu/scheduler.ts';
 import { compiled } from '../scripts/lanes.ts';
@@ -50,7 +47,7 @@ test('a frame never sends more than its budget, on devices of every speed', asyn
   for (const speed of [2e6, 2e7, 2e8]) {
     const cost = (1000 / speed) * (2048 / N), bench = new Bench(cost), lesson = new Lesson(async () => bench.pair(), setup());
     await lesson.start();
-    let whole = 0, most = 0, frames = 700;
+    let whole = 0, most = 0, frames = 1500;
     for (let f = 1; f <= frames; f++) {
       const sent = await bench.frame(lesson, f * (1000 / 60)), long = sent.some((s) => s.ms > BUDGET.slice + 1e-6 && (s.work !== 'step' || s.steps === SPEC.world.tick));
       whole += ms(sent); if (!long) most = Math.max(most, ms(sent));
@@ -69,7 +66,8 @@ test('a device that turns slow is believed at once, and one that is fast again b
   let now = 0;
   const run = async (frames: number) => { let most = 0; for (let f = 0; f < frames; f++) most = Math.max(most, ms(await bench.frame(lesson, (now += 1000 / 60)))); return most; };
   await run(60); bench.step = 3 * cost; bench.brain = 60 * cost;
-  await run(4);
+  // A generation takes some 30 frames now, and moving the brains is timed only once in each.
+  await run(40);
   assert.ok((await run(200)) <= BUDGET.frame + 1e-6);
   const slow = lesson.planner.stepsASecond; bench.step = cost; bench.brain = 20 * cost; await run(200);
   assert.ok(lesson.planner.stepsASecond > 2.7 * slow);
@@ -176,7 +174,7 @@ test('a past generation is rebuilt from its checkpoint, in the world it lived in
   lesson.show(9); await until(() => lesson.proven?.generation === 9);
   assert.deepEqual(lesson.proven, { generation: 9, same: true });
   // Then one from after limits came, a muscle went slack and shoves began. The floor stays as it was.
-  lesson.setWorld({ limits: { ...FREE, energy: 1, fragility: 1, weight: 12, shoves: true, joints: 0.1 } }); lesson.setWorld({ pull: Float32Array.of(1, 0, 0.5) });
+  lesson.setWorld({ limits: { ...HOME, energy: 1, fragility: 1, weight: 12, shoves: true, joints: 0.1 } }); lesson.setWorld({ pull: Float32Array.of(1, 0, 0.5) });
   const { from, ground } = lesson.worlds.at(-1)!; assert.equal(lesson.worlds.length, 3); assert.equal(ground.floor.kind, 'steps');
   const later = 8 * Math.ceil(from / 8) + 1; await until(() => lesson.generation > later);
   lesson.show(later); await until(() => lesson.proven?.generation === later);
@@ -187,7 +185,7 @@ test('a generation that is held walks again and again, and learning goes on besi
   const bench = new Bench(1e-4), lesson = new Lesson(async () => bench.pair(), setup());
   await lesson.start();
   let now = 0;
-  const walk = async () => { for (let f = 0; f < 1000 && lesson.showing?.at !== SPEC.world.episode; f++) await bench.frame(lesson, (now += 1000 / 60)); const scores = (await lesson.replay!.scores()).slice(); await bench.frame(lesson, (now += 1000 / 60)); return scores; };
+  const walk = async () => { for (let f = 0; f < 1000 && lesson.showing?.at !== SPEC.world.episode; f++) await bench.frame(lesson, (now += 1000 / 60)); const came = (await lesson.replay!.tallies()).slice(); await bench.frame(lesson, (now += 1000 / 60)); return came; };
   await bench.frame(lesson, (now += 1000 / 60)); lesson.held = true;
   const { generation } = lesson.showing!, first = await walk(), learned = lesson.generation, second = await walk();
   assert.deepEqual(second, first); assert.equal(lesson.showing!.generation, generation); assert.ok(lesson.generation > learned);
@@ -198,7 +196,7 @@ test('a generation that is held walks again and again, and learning goes on besi
 
 test('the newest champion takes the exam whenever the examiner is free, or every one that was picked does', async () => {
   for (const [thorough, at, after] of [[undefined, [1], [1, 5]], [() => true, [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]], [(g: number) => g % 2 === 0, [2, 4], [2, 4]]] as const) {
-    const bench = new Bench(1e-5), asked: number[] = [], waiting: (() => void)[] = [], lesson: Lesson = new Lesson(async () => bench.pair(), setup(), { ...(thorough ? { thorough } : {}), examine: (_, world, g) => { assert.equal(world, lesson.worldAt(g)); asked.push(g); return new Promise((done) => waiting.push(() => done({ upright: g, lengths: g }))); } });
+    const bench = new Bench(1e-5), asked: number[] = [], waiting: (() => void)[] = [], lesson: Lesson = new Lesson(async () => bench.pair(), setup(), { ...(thorough ? { thorough } : {}), examine: (_, world, g) => { assert.equal(world, lesson.worldAt(g)); asked.push(g); return new Promise((done) => waiting.push(() => done({ upright: g, lengths: g, pace: g }))); } });
     await lesson.start(); let now = 0;
     const until = async (g: number) => { while (lesson.curve.length < g) await bench.frame(lesson, (now += 16)); };
     // The first exam takes as long as five generations.
@@ -208,12 +206,4 @@ test('the newest champion takes the exam whenever the examiner is free, or every
     assert.deepEqual(asked, after); for (const done of waiting.splice(0)) done(); await settle(); await settle();
     assert.deepEqual(lesson.curve.flatMap((g) => (g.exam ? [g.generation] : [])), asked); assert.ok(lesson.curve.every((g) => !g.exam || g.exam.lengths === g.generation)); assert.equal(waiting.length, 0); lesson.dispose();
   }
-});
-
-test('runs with food grow longer when practice is over, and the replay goes along', async () => {
-  const bench = new Bench(1e-5), eats = setup({ eats: true, limits: { ...FREE, weight: 12 } }), { practice, lesson: life } = FOOD, frame = frameOf(body, [], true), middle = Float32Array.from({ length: brainSize('one-layer', frame) }, (_, i) => (i < brainSize('one-layer', frame) - sensesOf(frame) ? 0.1 : 1)), from = { generation: practice.generations - 1, middle };
-  const curve = Array.from({ length: from.generation }, (_, i) => ({ generation: i + 1, champion: 0, median: 0, best: 0, walking: 0 })), lesson = new Lesson(async () => bench.pair(), eats, { from: { curve, middle } }); await lesson.start(); const lengths = new Map<number, number>(), proven = new Set<number>();
-  for (let f = 1; f < 4000 && !proven.has(practice.generations + 1); f++) { await bench.frame(lesson, (f * 1000) / 60); const { showing } = lesson; if (showing) lengths.set(showing.generation, showing.long); if (lesson.proven) { assert.ok(lesson.proven.same); if (!proven.has(practice.generations)) lesson.show(practice.generations + 1); proven.add(lesson.proven.generation); } }
-  assert.equal(lengths.get(practice.generations), practice.steps); assert.equal(lengths.get(practice.generations + 1), life.steps); assert.ok(proven.has(practice.generations) && proven.has(practice.generations + 1));
-  const theirs = await train(new CpuEngine({ lanes }), eats, { generations: from.generation + 3, from }); assert.deepEqual(lesson.curve.slice(from.generation, from.generation + 3).map((g) => g.median), theirs.generations.map((g) => g.median)); lesson.dispose();
 });

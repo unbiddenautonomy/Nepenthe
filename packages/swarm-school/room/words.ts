@@ -22,7 +22,7 @@ const airWords = (air: number): string => (air === HOME.air ? 'No air' : `Air ${
 export const BAR_NAMES = { energy: 'Energy', weight: 'Size', fragility: 'Fragility', air: 'Air', joints: 'Joints', grip: 'Grip' } as const;
 /** Each stop of a bar: the word at its end, and what it does, in a sentence. */
 export const STOP_WORDS = {
-  energy: (energy: Limits['energy']) => (energy === null ? ['Endless', 'Energy costs it nothing.'] : [`${energy} a second`, `It comes back fast enough for ${energy} body lengths a second, at an energy per distance of 1. Whoever spends more grows weak until it has rested.`]),
+  energy: (energy: Limits['energy']) => (energy === null ? ['Endless', 'It never runs out. What it spends still counts as a cost.'] : [`${energy} a second`, `It comes back fast enough for ${energy} body lengths a second, at an energy per distance of 1. Whoever spends more grows weak until it has rested.`]),
   weight: (weight: number) => (weight === HOME.weight ? ['Its own', 'To a muscle, a larger body is a stronger pull of the ground.'] : [`${heavier(weight)}× as heavy`, `To a muscle, a larger body is a stronger pull of the ground: here ${weight}, and ${HOME.weight} at home.`]),
   fragility: (fragility: Limits['fragility']) => ([['Unbreakable', 'Falls cost it nothing.'], ['A fall ends its run', 'A fall is anything but a foot on the floor, or a bone that bends the wrong way.']] as const)[fragility],
   air: (air: number) => [AIRS[air]!, air === 1 ? 'It takes nothing from a speed.' : `It takes half of any speed in ${((SPEC.world.dt * Math.log(0.5)) / Math.log(air)).toFixed(1)} seconds.`],

@@ -43,6 +43,8 @@ export const SPEC = {
   body: { grid: 16, fewestPoints: 3, mostPoints: 16, mostSprings: 40, mostOnAPoint: 10, shortest: 4, /** How high its hip is, as a share of its height. */ hip: 2 / 3,
     /** How thick a limb is, for a body as long as 1, and into how many squares a body is cut to measure its flesh. */
     limb: 0.08, sampled: 200,
+    /** The least that a point weighs for each spring that ends in it, where 1 is an even share of the body. A lighter one would be shaken apart between two steps. */
+    lightest: 0.09,
   },
 
   brain: {
@@ -96,6 +98,8 @@ export const SPEC = {
   learner: {
     /** How many different starts the pairs of a swarm get in each generation. Each start is marked on its own, so that a hard one counts as much as an easy one. */
     starts: 4,
+    /** So many of them are a creature that stands still, as every walk in the room begins. The others are on the move already. */
+    standing: 1,
     /**
      * Every sense is brought to a middle of 0 and a spread of 1, as the champion of each generation feels it. This is how
      * much the newest walk counts for against all the walks before it, once there are enough of them, and the least

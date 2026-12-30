@@ -6,15 +6,16 @@ import { groundOf } from '../core/ground.ts';
 import { firstBrain, weightsIn } from '../core/brain.ts';
 import { noMemory, pairSum, rescale, UPDATE, weighPairs } from '../core/learners.ts';
 import { noise } from '../core/rng.ts';
-import { keepsCheckpoint, sumUp, train } from '../core/run.ts';
+import { assess, keepsCheckpoint, sumUp, train } from '../core/run.ts';
 import { feltSize, rest, runnerFor, stateSize } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
+import { HOME } from '../core/world.ts';
 import { CpuEngine } from '../twin/engine.ts';
 
 const near = (got: number, want: number, within: number, what: string) => assert.ok(Math.abs(got - want) <= within, `${what}: got ${got}, wanted ${want}`);
 const triangle: Body = { v: 1, id: 'triangle', name: 'Triangle', points: [[0, 0], [6, 0], [3, 4]], springs: [[0, 1, 1], [1, 2, 1], [0, 2, 1]] };
 /** Three weights rows of 16 inputs, and three biases. The scale of the senses comes after them, and no method touches that. */
-const WEIGHTS = 3 * 16 + 3;
+const WEIGHTS = 3 * 16 + 3, SENSES = 14;
 const setup = (more: Partial<Setup> = {}): Setup => ({ body: triangle, ground: groundOf({ kind: 'flat' }), brain: 'one-layer', method: 'es', n: 16, seed: 11, ...more });
 const dot = (a: Float32Array, b: Float32Array) => a.reduce((sum, n, i) => sum + n * b[i]!, 0);
 
@@ -46,10 +47,11 @@ test('ranks become weights, and equal scores go by creature number', () => {
 });
 
 test('simple random search matches a case worked by hand', () => {
-  // Eight creatures make four pairs. Pair 0 is left out although it did best. The other six scores 0, 1, 4, 8, 7, 4
-  // have mean 4 and variance (16 + 9 + 0 + 16 + 9 + 0) / 6.
-  const w = weighPairs('ars', Float32Array.of(20, 20, 0, 1, 4, 8, 7, 4), noMemory()), spread = Math.sqrt(50 / 6);
-  assert.equal(w[0], 0); [-1, -4, 3].forEach((apart, i) => near(w[i + 1]!, apart / (3 * spread), 1e-6, `pair ${i + 1}`));
+  // Sixteen creatures make eight pairs. Pair 0 is left out although it did best. The others share four starts, and each
+  // start is marked on its own. Pairs 1 and 5 scored 0, 1, 4, 3, whose variance is 10 / 4. Pairs 2 and 6 scored 4, 8, 6, 6, with 8 / 4.
+  // Pairs 3 and 7 scored 7, 4, 10, 3, with 30 / 4. Pair 4 is alone, and its 5 and 6 are so close that a quarter of the spread of all 14 counts.
+  const w = weighPairs('ars', Float32Array.of(20, 20, 0, 1, 4, 8, 7, 4, 5, 6, 4, 3, 6, 6, 10, 3), noMemory()), first = Math.sqrt(10 / 4), second = Math.sqrt(8 / 4), third = Math.sqrt(30 / 4), alone = Math.sqrt(413 / 14 - (67 / 14) * (67 / 14)) / 4;
+  assert.equal(w[0], 0); [-1 / first, -4 / second, 3 / third, -1 / alone, 1 / first, 0, 7 / third].forEach((apart, i) => near(w[i + 1]!, apart / 7, 1e-6, `pair ${i + 1}`));
   assert.ok(weighPairs('ars', new Float32Array(16), noMemory()).every((n) => n === 0), 'a swarm that never moved gives no step');
 });
 
@@ -58,7 +60,7 @@ test('simple random search moves the middle brain by its rate times the noise th
   await engine.setup(setup({ method: 'ars' })); engine.perturb(4);
   const weights = Float32Array.of(0, 0, 0.5, 0, 0, -2, 0, 0);
   engine.update(weights);
-  (await engine.middle()).forEach((got, j) => near(got, j < WEIGHTS ? SPEC.learner.ars.rate * (0.5 * noise(11, 4, 2, j) - 2 * noise(11, 4, 5, j)) : Number(j >= WEIGHTS + 12), 2e-6, `number ${j}`));
+  (await engine.middle()).forEach((got, j) => near(got, j < WEIGHTS ? SPEC.learner.ars.rate * (0.5 * noise(11, 4, 2, j) - 2 * noise(11, 4, 5, j)) : Number(j >= WEIGHTS + SENSES), 2e-6, `number ${j}`));
 });
 
 test('the first step of the evolution strategy is Adam\'s: its rate, in the direction of the gradient', async () => {
@@ -67,7 +69,7 @@ test('the first step of the evolution strategy is Adam\'s: its rate, in the dire
   const engine = new CpuEngine();
   await engine.setup(setup()); engine.perturb(1);
   engine.update(Float32Array.of(0, 1, 0, 0, 0, 0, 0, 0));
-  (await engine.middle()).forEach((got, j) => near(got, j < WEIGHTS ? UPDATE.esRate(16) * Math.sign(noise(11, 1, 1, j)) : Number(j >= WEIGHTS + 12), 1e-4, `number ${j}`));
+  (await engine.middle()).forEach((got, j) => near(got, j < WEIGHTS ? UPDATE.esRate(16) * Math.sign(noise(11, 1, 1, j)) : Number(j >= WEIGHTS + SENSES), 1e-4, `number ${j}`));
 });
 
 test('blind guessing keeps the best brain it has seen, and only a better one replaces it', async () => {
@@ -97,8 +99,8 @@ test('the scale of the senses follows what the champion felt, and every sense is
   const s = setup({ brain: 'network', method: 'ars' }), frame = frameOf(triangle), engine = new CpuEngine(); await engine.setup(s); engine.setMiddle(firstBrain('network', frame, 5, 1)); engine.perturb(1); engine.reset(); engine.step(SPEC.world.episode); engine.update(new Float32Array(8));
   const scaled = await engine.middle(), weights = weightsIn('network', frame), seen = new Float32Array(feltSize(frame)), state = new Float32Array(stateSize(frame, 1)); assert.ok(scaled.subarray(weights).some((n) => n !== 0 && n !== 1));
   // The same brain on the old scale walks the same walk, so what it feels, told from the new middle, has a mean of 0 and a spread of 1.
-  const same = firstBrain('network', frame, 5, 1), sums = new Float64Array(24); rest(frame, state, 0); runnerFor(frame, s.ground, 'network', { felt: seen })(same, state, 0, 0, SPEC.world.episode);
-  for (let k = 0; k < 12; k++) { const mean = seen[2 * k]! / 400, square = seen[2 * k + 1]! / 400, middle = scaled[weights + k]!, per = scaled[weights + 12 + k]!; sums[k] = (mean - middle) * per; sums[12 + k] = per * Math.sqrt(square - mean * mean); near(sums[k]!, 0, 1e-3, `sense ${k}`); assert.ok(sums[12 + k]! < 1.001, `sense ${k}`); }
+  const same = firstBrain('network', frame, 5, 1), sums = new Float64Array(2 * SENSES); rest(frame, state, 0); runnerFor(frame, s.ground, 'network', { felt: seen })(same, state, 0, 0, SPEC.world.episode);
+  for (let k = 0; k < SENSES; k++) { const mean = seen[2 * k]! / 400, square = seen[2 * k + 1]! / 400, middle = scaled[weights + k]!, per = scaled[weights + SENSES + k]!; sums[k] = (mean - middle) * per; sums[SENSES + k] = per * Math.sqrt(square - mean * mean); near(sums[k]!, 0, 1e-3, `sense ${k}`); assert.ok(sums[SENSES + k]! < 1.001, `sense ${k}`); }
 });
 
 test('a run repeats to the bit, and a past generation can be rebuilt from its checkpoint', async () => {
@@ -109,13 +111,13 @@ test('a run repeats to the bit, and a past generation can be rebuilt from its ch
     assert.deepEqual([...kept.keys()], [0, 1, 2, 4]);
     const engine = new CpuEngine();
     await engine.setup(s); engine.setMiddle(kept.get(4)!); engine.perturb(5); engine.reset(); engine.step(SPEC.world.episode);
-    const { median, best, walking } = sumUp(await engine.scores(), 5, 0), then = first.generations[4]!;
+    const { median, best, walking } = assess(s, frameOf(triangle), { limits: HOME }, 5, await engine.tallies(), noMemory()).now, then = first.generations[4]!;
     assert.deepEqual([median, best, walking], [then.median, then.best, then.walking]);
   }
   assert.deepEqual(Array.from({ length: 33 }, (_, g) => g).filter(keepsCheckpoint), [0, 1, 2, 4, 8, 16, 24, 32]);
 });
 
 test('a generation is summed up by its middle, its best and its walkers', () => {
-  assert.deepEqual(sumUp(Float32Array.of(1, 14, 10, 8), 3, 1), { generation: 3, champion: 1, median: 9, best: 14, walking: 0.5 });
+  assert.deepEqual(sumUp(Float32Array.of(0.25, 0.75, 0.5, 0.125), 3, 0.25, 2, 0.5), { generation: 3, champion: 0.25, median: 0.375, best: 0.75, walking: 0.5, cost: 2, price: 0.5 });
   assert.ok(frameOf(triangle).muscles === 3);
 });

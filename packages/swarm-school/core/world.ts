@@ -38,13 +38,13 @@ export const isHome = (limits: Limits): boolean => alike(limits, HOME);
 export const STRENGTH = { whole: 1, weak: f32(1 / 3), slack: 0 } as const;
 /** Where each bar stops. */
 export const STOPS = {
-  energy: [null, 3, 1.5, 1, 0.5], weight: [7, SPEC.world.gravity, 17, 24, 34, 48], fragility: [0, 1],
+  energy: [null, 1.5, 0.8, 0.4, 0.2], weight: [7, SPEC.world.gravity, 17, 24, 34, 48], fragility: [0, 1],
   /** None, then air that takes speed at a rate of 0.2, 1, 2 and 5 a second. */
   air: [1, 0.99960008, 0.998001998667, 0.996007989344, 0.990049833749],
   joints: [0.17, 0.08, 0], grip: [1, 0.3, 0.1, 0.03],
 } as const;
 /** A full store of energy, in body lengths at an energy per distance of 1, and the share of it below which the muscles grow weak. */
-export const STORE = { lasts: 2, weak: 0.25 } as const;
+export const STORE = { lasts: 1, weak: 0.25 } as const;
 
 export interface World {
   ground: Ground; limits: Limits;

@@ -44,7 +44,7 @@ export const stateSize = (frame: Frame, creatures: number): number => creatures 
 export function rest(frame: Frame, state: Float32Array, creature: number): void {
   const home = creature * stride(frame);
   state.fill(0, home, home + stride(frame));
-  let feet = 0; for (let p = 0; p < frame.points; p++) { state[home + p * PLACE] = frame.x[p]!; state[home + p * PLACE + 1] = frame.y[p]!; if (frame.y[p] === 0) feet += 2 ** p; }
+  let feet = 0; for (let p = 0; p < frame.points; p++) { state[home + p * PLACE] = frame.x[p]!; state[home + p * PLACE + 1] = frame.y[p]!; if (frame.y[p] === 0) feet += 1 << p; }
   const marks = home + marksAt(frame); state[marks + MARK.last] = frame.startX; state[marks + MARK.touch] = feet; state[marks + MARK.floor] = feet;
 }
 
@@ -196,7 +196,7 @@ export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: 
         if (ny < f32(height[c]! + f32(rise[c]! * f32(place - c)))) {
           // A fall is a point on the floor that is no foot.
           if (!FOOT[p] && !WAY?.loose[c]) broken = true;
-          down += 2 ** p;
+          down += 1 << p;
           const into = f32(f32(u * normalX[c]!) + f32(v * normalY[c]!));
           if (into < 0) {
             load[p] = f32(load[p]! - f32(MASS[p]! * into));

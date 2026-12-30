@@ -17,7 +17,7 @@ import { readRecords } from '../../../tools/swarm/board.ts';
 import { spec } from '../../../tools/swarm/record.ts';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dog } from './bounder.ts';
+import { dog } from './walking-dog.ts';
 
 /** The recorded runs of bodies that evolve, and those of as many random ones. */
 const runs = ['run', 'random'].flatMap((kind) => [1, 2, 3].map((seed) => Breeding.from(JSON.parse(readFileSync(new URL(`../board/breeds/${kind}-${seed}.json`, import.meta.url), 'utf8')) as BreedRecord)));

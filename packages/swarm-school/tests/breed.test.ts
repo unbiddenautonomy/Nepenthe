@@ -14,8 +14,10 @@ import { randomBody } from '../scripts/random-body.ts';
 import { CpuEngine } from '../twin/engine.ts';
 import { examiner } from '../twin/examiner.ts';
 import { raise } from '../twin/raise.ts';
-import { BREED, Breeding, breedText, goodAgain, KINDS, kindOf, lessonFor, seedAgain, seedOf, takesPart, worthOf, type BreedRecord, type Grade, type Shape, type StoredWall } from '../zoo/breed.ts';
-import { house, likeAnAnimal } from '../zoo/house.ts';
+import { BREED, Breeding, breedText, goodAgain, KINDS, kindOf, lessonFor, seedAgain, seedOf, takesPart, walks, worthOf, type BreedRecord, type Grade, type Shape, type StoredWall } from '../zoo/breed.ts';
+import { HOME } from '../core/world.ts';
+import { house } from '../zoo/house.ts';
+import { recorded } from './recorded.ts';
 import { added, middleRun } from '../../../tools/swarm/breed.ts';
 
 const { module: lanes } = compiled();
@@ -53,7 +55,7 @@ test('a kind is a shape and a number of feet', () => {
 });
 
 test('a place goes to a good walker first, then to speed for size, and a lucky one can be taken off', () => {
-  const run = runOn(4, 800, stream(2)), best = (kind: string, not = -1) => run.made.filter((c) => c.kind === kind && c.at !== not).sort((a, b) => { const [p, q] = [run.grades[a.at]!, run.grades[b.at]!]; return Number(passes(q)) - Number(passes(p)) || worthOf(b, q) - worthOf(a, p) || a.at - b.at; })[0]!.at;
+  const run = runOn(4, 800, stream(2)), best = (kind: string, not = -1) => run.made.filter((c) => c.kind === kind && c.at !== not).sort((a, b) => { const [p, q] = [run.grades[a.at]!, run.grades[b.at]!]; return Number(walks(b, q)) - Number(walks(a, p)) || worthOf(b, q) - worthOf(a, p) || a.at - b.at; })[0]!.at;
   for (const [kind, at] of run.places) assert.equal(at, best(kind));
   const [kind, lucky] = [...run.places][0]!; run.strike(lucky); assert.equal(run.places.get(kind), best(kind, lucky));
   // Twice the body goes as far in half as many lengths of its own, and is faster for its size.
@@ -69,16 +71,16 @@ test('a stored run goes on just as it would have', () => {
 test('a body is taught as every other creature is, and one that shakes itself apart scores nothing', async () => {
   const setup = { ...lessonFor(house[3]!, 11), n: 64 }, { exam, brain } = await raise(setup, 6, lanes), { middle } = await train(new CpuEngine({ lanes }), setup, { generations: 6 });
   assert.deepEqual(brain, middle); assert.deepEqual(exam, examiner(frameOf(house[3]!), 'network', lanes)(middle, worldIn(setup))); assert.deepEqual(await raise(setup, 6, null), { exam, brain }, 'and the plain twin agrees');
-  const wild = randomBody(165); assert.ok(!wobble(wild, setup.limits).ok); assert.deepEqual(await raise({ ...setup, body: wild }, 6, lanes), { exam: { upright: 0, lengths: 0 }, brain: null });
+  const wild = randomBody(36); assert.ok(!wobble(wild, setup.limits).ok); assert.deepEqual(await raise({ ...setup, body: wild }, 6, lanes), { exam: { upright: 0, lengths: 0, pace: 0 }, brain: null });
 });
 
 const at = (file: string) => new URL(`../${file}`, import.meta.url), read = <T>(file: string) => JSON.parse(readFileSync(at(file), 'utf8')) as T;
-test('three recorded runs stand behind the wall, and every body on it learned to walk again', async () => {
+test('three recorded runs stand behind the wall, and every body on it learned to walk again', recorded, async () => {
   const wall = read<StoredWall>('zoo/wall.json'), runs = [1, 2, 3].map((seed) => read<BreedRecord>(`board/breeds/run-${seed}.json`)), spec = fingerprint(breedText());
   for (const { seed, upright, lengths, struck, again, ...rest } of runs) {
     assert.equal(rest.spec, spec, 'the rules have changed. Run npm run breed'); assert.equal(upright.length, 2000); assert.equal(rest.hash, fingerprint(JSON.stringify([{ seed, upright, lengths, struck }, again])));
-    const run = Breeding.from({ seed, upright, lengths, struck }); for (const place of run.places.values()) if (passes(run.grades[place]!)) assert.ok(goodAgain(again.find((a) => a.at === place)!) >= BREED.again.good);
-    for (const lucky of struck) assert.ok(goodAgain(again.find((a) => a.at === lucky)!) < BREED.again.good); assert.ok(run.walking >= 14, `run ${seed} has ${run.walking} good walkers`);
+    const run = Breeding.from({ seed, upright, lengths, struck }); for (const place of run.places.values()) if (walks(run.made[place]!, run.grades[place]!)) assert.ok(goodAgain(run.made[place]!, again.find((a) => a.at === place)!) >= BREED.again.good);
+    for (const lucky of struck) assert.ok(goodAgain(run.made[lucky]!, again.find((a) => a.at === lucky)!) < BREED.again.good); assert.ok(run.walking >= 14, `run ${seed} has ${run.walking} good walkers`);
   }
   for (const { seed } of runs) {
     const { spec: by, again, hash, tangles, upright, lengths, struck } = read<BreedRecord>(`board/breeds/random-${seed}.json`); assert.equal(by, spec); assert.deepEqual([tangles, upright.length], [2000, 2000]); assert.equal(hash, fingerprint(JSON.stringify([{ seed, tangles, upright, lengths, struck }, again])));
@@ -86,7 +88,7 @@ test('three recorded runs stand behind the wall, and every body on it learned to
   }
   assert.deepEqual(wall.against, added()); assert.equal(wall.seed, middleRun(), 'the wall is the middle one of the three runs'); assert.equal(Breeding.from(wall).walking, wall.places.length, 'and each body on it walks well');
   const of = runs.find((r) => r.seed === wall.seed)!, run = Breeding.from(wall); assert.equal(wall.spec, spec); assert.deepEqual([wall.upright, wall.lengths, wall.struck], [of.upright, of.lengths, of.struck]); assert.deepEqual(wall.places.map((p) => p.at), [...run.places.values()].sort((a, b) => a - b));
-  const limits = likeAnAnimal('evolved');
+  const limits = HOME;
   for (const { at: place, link } of wall.places) {
     const shared = readLink(link); assert.ok(shared.ok); const { points, springs } = run.made[place]!; assert.deepEqual([shared.shared.points, shared.shared.springs, shared.shared.limits], [points, springs, limits]);
     const setup = lessonFor(run.made[place]!, 1), exam = examiner(frameOf(setup.body), 'network', lanes)(unpackBrain(shared.shared.brain!), worldIn(setup)); assert.ok(passes(exam), `body ${place} walks with a brain of 8 bits as well: ${JSON.stringify(exam)}`);

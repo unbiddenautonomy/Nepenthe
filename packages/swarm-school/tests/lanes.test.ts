@@ -8,11 +8,11 @@ import { fingerprint, noise, stream } from '../core/rng.ts';
 import { train } from '../core/run.ts';
 import { MARK, marksAt, stride } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
-import { FREE, isFree, STOPS, STRENGTH, type Limits } from '../core/world.ts';
+import { HOME, isHome, STOPS, STRENGTH, type Limits } from '../core/world.ts';
 import { compiled, laneSource } from '../scripts/lanes.ts';
 import { randomBody } from '../scripts/random-body.ts';
 import { CpuEngine } from '../twin/engine.ts';
-import { house, likeAnAnimal } from '../zoo/house.ts';
+import { house } from '../zoo/house.ts';
 
 const { module: lanes, from } = compiled(), flat = groundOf({ kind: 'flat' });
 const same = (a: Float32Array, b: Float32Array) => { const p = new Uint32Array(a.buffer, a.byteOffset, a.length), q = new Uint32Array(b.buffer, b.byteOffset, b.length); return p.length === q.length && p.every((n, i) => n === q[i]); };
@@ -34,25 +34,25 @@ test('the fast lanes walk every creature to the very bits of the twin', async ()
   const bodies = [...house, ...Array.from({ length: 18 }, (_, i) => randomBody(700 + i))]; let fell = 0, tired = 0;
   for (const [i, body] of bodies.entries()) {
     const kind = FLOORS[i % FLOORS.length]!, ground = groundOf({ kind, degrees: i % 2 ? 7 : -7 }), { muscles } = frameOf(body);
-    const limits: Limits = i % 4 === 0 ? FREE : { energy: pick(STOPS.energy), weight: pick(STOPS.weight), fragility: pick(STOPS.fragility), air: pick(STOPS.air), joints: pick(STOPS.joints), grip: pick(STOPS.grip), shoves: next() < 0.5 };
+    const limits: Limits = i % 4 === 0 ? HOME : { energy: pick(STOPS.energy), weight: pick(STOPS.weight), fragility: pick(STOPS.fragility), air: pick(STOPS.air), joints: pick(STOPS.joints), grip: pick(STOPS.grip), shoves: next() < 0.5 };
     // Twenty is a whole group of lanes and a part of one.
-    const [twin, fast] = await both({ body, ground, limits, pull: i % 3 || isFree(limits) ? null : Float32Array.from({ length: muscles }, () => pick([STRENGTH.whole, STRENGTH.weak, STRENGTH.slack])), brain: BRAINS[i % BRAINS.length]!, method: 'ars', n: 20, seed: i + 1 }, i % 2 ? [600] : [5, 395, 100, 100]);
+    const [twin, fast] = await both({ body, ground, limits, pull: i % 3 || isHome(limits) ? null : Float32Array.from({ length: muscles }, () => pick([STRENGTH.whole, STRENGTH.weak, STRENGTH.slack])), brain: BRAINS[i % BRAINS.length]!, method: 'ars', n: 20, seed: i + 1 }, i % 2 ? [600] : [10, 390, 100, 100]);
     for (const part of ['brains', 'state', 'felt'] as const) assert.ok(same(twin[part], fast[part]), `${part} of ${body.id} on ${kind}, under ${JSON.stringify(limits)}`);
-    assert.deepEqual(await fast.scores(), await twin.scores());
+    assert.deepEqual(await fast.tallies(), await twin.tallies());
     const frame = frameOf(body); for (let c = 0; c < 20; c++) { const at = c * stride(frame) + marksAt(frame); fell += fast.state[at + MARK.over]!; if (fast.state[at + MARK.gone]!) tired++; }
   }
   assert.ok(fell > 20 && tired > 100, `${fell} fell and ${tired} spent energy`);
 });
 
 test('a swarm that nobody watches may leave its fallen where they are, and scores the same', async () => {
-  const setup: Setup = { body: house[0]!, ground: flat, limits: likeAnAnimal('hound'), brain: 'network', method: 'ars', n: 32, seed: 4 }, [twin] = await both(setup, [SPEC.world.episode]), fast = new CpuEngine({ lanes, brief: true });
+  const setup: Setup = { body: house[0]!, ground: flat, limits: HOME, brain: 'network', method: 'ars', n: 32, seed: 4 }, [twin] = await both(setup, [SPEC.world.episode]), fast = new CpuEngine({ lanes, brief: true });
   await fast.setup(setup); fast.setMiddle(stirred(setup.body, 'network', 4)); fast.perturb(3); fast.reset(); fast.step(SPEC.world.episode);
-  assert.deepEqual(await fast.scores(), await twin.scores()); assert.ok(!same(fast.state, twin.state), 'some of them would have dropped');
+  assert.deepEqual(await fast.tallies(), await twin.tallies()); assert.ok(!same(fast.state, twin.state), 'some of them would have dropped');
 });
 
 test('whole runs come out the same on both, for each method', async () => {
   for (const [method, brain] of [['ars', 'network'], ['es', 'one-layer'], ['random', 'network']] as const) {
-    const setup: Setup = { body: house[3]!, ground: flat, limits: likeAnAnimal('stool'), brain, method, n: 32, seed: 9 }, run = (engine: CpuEngine) => train(engine, setup, { generations: 4 });
+    const setup: Setup = { body: house[3]!, ground: flat, limits: HOME, brain, method, n: 32, seed: 9 }, run = (engine: CpuEngine) => train(engine, setup, { generations: 4 });
     assert.deepEqual(await run(new CpuEngine({ lanes, brief: true })), await run(new CpuEngine()), method);
   }
 });

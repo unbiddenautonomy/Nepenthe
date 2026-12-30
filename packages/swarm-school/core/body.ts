@@ -1,5 +1,5 @@
 /** Bodies: points on a small grid, springs between them, and the springs that are muscles. */
-import { fleshOf, twinsOf } from './flesh.ts';
+import { fleshOf, twinsOf, weighed } from './flesh.ts';
 import { HURDLES } from './hurdles.ts';
 import { f32 } from './maths.ts';
 import { INPUTS_A_POINT, METRONOME, SPEC } from './spec.ts';
@@ -89,6 +89,12 @@ export interface Frame {
   muscle: Int8Array;
 }
 
+/** How long a body is, and how high its hip. This much follows from its points alone. */
+export function sizeOf(points: Body['points']): { length: number; hip: number } {
+  const { cell } = SPEC.floor, ys = points.map((p) => p[1]), tall = f32((Math.max(...ys) - Math.min(...ys)) * cell);
+  return { length: f32(spanOf(points) * cell), hip: f32(tall * SPEC.body.hip) };
+}
+
 /** `allowed` lets a body break a rule, for the exploit gallery and for nothing else. */
 export function frameOf(body: Body, allowed: readonly Problem[] = [], sees = false): Frame {
   const problems = problemsWith(body).filter((p) => !allowed.includes(p));
@@ -100,7 +106,7 @@ export function frameOf(body: Body, allowed: readonly Problem[] = [], sees = fal
   const muscle = Int8Array.from(body.springs, (s) => (s[2] ? muscles++ : -1)), strung = body.springs.flatMap(([a, b, is], s) => (is ? [{ a, b, s }] : []));
   const pair = strung.map(({ a, b }, m) => { const i = strung.findIndex((o) => (o.a === twin[a] && o.b === twin[b]) || (o.a === twin[b] && o.b === twin[a])); return i < 0 ? m : i; });
   const side = Uint8Array.from(pair, (other, m) => Number(other < m)), voice = new Uint8Array(muscles); pair.forEach((other, m) => { voice[m] = other < m ? voice[other]! : voices++; });
-  const share = body.mass ?? fleshOf(body), all = share.reduce((n, w) => n + w, 0), mass = Float32Array.from(share, (w) => (w * points) / all);
+  const mass = Float32Array.from(weighed(body.mass ?? fleshOf(body), body.springs));
   const feet = Uint8Array.from([...y.keys()].filter((p) => y[p] === 0).sort((a, b) => x[a]! - x[b]! || a - b)), touch = INPUTS_A_POINT * points, senses = touch + feet.length + own;
   const mirror = Uint8Array.from({ length: senses }, (_, k) => (k < touch ? INPUTS_A_POINT * twin[Math.floor(k / INPUTS_A_POINT)]! + (k % INPUTS_A_POINT) : k < touch + feet.length ? touch + feet.indexOf(twin[feet[k - touch]!]!) : k));
   const rest = Float32Array.from(body.springs, ([a, b]) => {
@@ -112,10 +118,10 @@ export function frameOf(body: Body, allowed: readonly Problem[] = [], sees = fal
     const [px, py] = body.points[p]!, [qx, qy] = body.points[q]!, [rx, ry] = body.points[r]!, turn = (qx - px) * (ry - py) - (qy - py) * (rx - px);
     if (turn && bones.has(p * 256 + q) && bones.has(q * 256 + r) && bones.has(p * 256 + r)) { triangles.push(p, q, r); round.push(turn > 0 ? 1 : -1); }
   }
-  const { bone, muscle: strong, stroke, most, gravity } = SPEC.world, length = f32(spanOf(body.points) * cell), centre = (of: Float32Array) => { let sum = 0; for (let p = 0; p < points; p++) sum = f32(sum + f32(mass[p]! * of[p]!)); return f32(sum / points); };
+  const { bone, muscle: strong, stroke, most, gravity } = SPEC.world, { length, hip } = sizeOf(body.points), centre = (of: Float32Array) => { let sum = 0; for (let p = 0; p < points; p++) sum = f32(sum + f32(mass[p]! * of[p]!)); return f32(sum / points); };
   return {
     body, points, springs, muscles, sees, own, inputs: METRONOME + senses, mass, light: mass.map((m) => 1 / m), twin, voices, voice, side, feet, mirror,
-    length, startX: centre(x), hip: f32(Math.max(...y) * SPEC.body.hip), x, y, muscle, triangles: Uint8Array.from(triangles), round: Int8Array.from(round),
+    length, startX: centre(x), hip, x, y, muscle, triangles: Uint8Array.from(triangles), round: Int8Array.from(round),
     a: Uint8Array.from(body.springs, (s) => s[0]), b: Uint8Array.from(body.springs, (s) => s[1]),
     rest, reach: rest.map((long, s) => (body.springs[s]![2] ? Math.min(most * long, stroke * length * Math.sqrt(length / long)) : 0)), stiff: rest.map((long, s) => (body.springs[s]![2] ? (strong * points * gravity * long) / (length * length) : bone)),
   };

@@ -372,7 +372,7 @@ async function startRace(): Promise<void> {
 }
 async function copyLink(): Promise<void> {
   const brain = race?.brain ?? (await best()), { limits, pull } = race?.world ?? taught(), lived = { limits, pull };
-  const link = location.href.split('#')[0] + writeLink({ floor: (race?.world.ground ?? ground).floor, points: body.points, springs: body.springs, brain: short.checked ? null : brain, ...lived, ...sensesFor(task) }), box = $<HTMLInputElement>('link');
+  const link = location.href.split('#')[0] + writeLink({ floor: (race?.world.ground ?? ground).floor, points: body.points, springs: body.springs, ...(body.mass && { mass: body.mass }), brain: short.checked ? null : brain, ...lived, ...sensesFor(task) }), box = $<HTMLInputElement>('link');
   $('shared').hidden = false; box.value = link;
   try { await navigator.clipboard.writeText(link); say('spoken', 'The link is copied.'); share.textContent = 'Copied'; setTimeout(() => { share.textContent = 'Copy link'; }, TIME.copied); } catch { box.focus(); box.select(); say('spoken', 'The link is in the box, ready to copy.'); }
 }
@@ -394,7 +394,7 @@ async function openBoard(): Promise<void> {
 /** Puts the creature that a link holds on the field, or says what is wrong with the link. */
 function bring(link: string, name: string, says: string): string {
   const read = readLink(link); if (!read.ok) return read.says;
-  const { points, springs, brain, floor, limits, pull, sees } = read.shared; task = sees ? 'course' : 'walk'; put({ v: 1, id: 'shared', name, points, springs }, brain, floor, { limits, pull });
+  const { points, springs, mass, brain, floor, limits, pull, sees } = read.shared; task = sees ? 'course' : 'walk'; put({ v: 1, id: 'shared', name, points, springs, ...(mass && { mass }) }, brain, floor, { limits, pull });
   counters.say(`${says}${brain ? ' Race it as it came, or press' : ' Press'} Play and a new swarm learns its body from nothing.`); return '';
 }
 /** The wall of bodies that evolve. While a run goes, the room's own lesson rests. */

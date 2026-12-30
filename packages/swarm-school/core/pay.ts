@@ -4,7 +4,7 @@
  * worked out in full precision, once for each generation.
  */
 import type { Frame } from './body.ts';
-import { f32 } from './maths.ts';
+import { f32, leftAfter } from './maths.ts';
 import { SPEC } from './spec.ts';
 
 const { pay: PAY, world: { dt, tick, episode, gravity } } = SPEC;
@@ -22,7 +22,7 @@ export interface Rates {
   energy: number; effort: number; landing: number; shake: number; haste: number; scuff: number; bears: number;
 }
 export function ratesOf(frame: Pick<Frame, 'hip' | 'points'>, weight: number = gravity): Rates {
-  const pace = paceOf(frame, weight), seconds = dt * tick, heavy = frame.points * weight, keeps = f32(Math.exp(-seconds / PAY.even)), used = 1 / (heavy * pace * seconds);
+  const pace = paceOf(frame, weight), seconds = dt * tick, heavy = frame.points * weight, keeps = f32(leftAfter(seconds / PAY.even)), used = 1 / (heavy * pace * seconds);
   return {
     pace: f32(1 / pace), keeps, adds: f32(1 - keeps), often: f32(1 / seconds), force: f32(1 / heavy), load: f32(1 / (heavy * seconds)), energy: f32(PAY.energy * used), effort: f32(PAY.effort / tick), landing: f32(PAY.landing), shake: f32(PAY.shake),
     haste: f32((PAY.haste * frame.hip) / (weight * seconds * seconds)), scuff: f32(PAY.scuff * used), bears: f32(PAY.bears),

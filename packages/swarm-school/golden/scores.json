@@ -1,89 +1,89 @@
 {
-  "spec": "879264b8",
+  "spec": "5c3349f4",
   "scores": [
     {
       "body": "random-100",
       "brain": "network",
       "floor": "flat",
-      "score": 2.973597288131714,
-      "ended": "65e658bf"
+      "score": -0.1452012062072754,
+      "ended": "9314264d"
     },
     {
       "body": "random-101",
       "brain": "one-layer",
       "floor": "tilt",
-      "score": -0.5167487263679504,
-      "ended": "770b11ac"
+      "score": -0.252444326877594,
+      "ended": "8ec03205"
     },
     {
       "body": "random-102",
       "brain": "no-metronome",
       "floor": "steps",
-      "score": 0.7794457674026489,
-      "ended": "b2ce75fb"
+      "score": 0.08266068994998932,
+      "ended": "bea4a057"
     },
     {
       "body": "random-103",
       "brain": "network",
       "floor": "gap",
-      "score": 0.22566187381744385,
-      "ended": "864e180d"
+      "score": 0.033628910779953,
+      "ended": "a74a7895"
     },
     {
       "body": "random-104",
       "brain": "one-layer",
       "floor": "ice",
-      "score": -0.3034721612930298,
-      "ended": "b66603f4"
+      "score": 0.014023154973983765,
+      "ended": "7feb4bad"
     },
     {
       "body": "random-105",
       "brain": "no-metronome",
       "floor": "flat",
-      "score": -0.029057800769805908,
-      "ended": "6cd039a0"
+      "score": -0.04539799690246582,
+      "ended": "bed0e9d1"
     },
     {
       "body": "random-106",
       "brain": "network",
       "floor": "tilt",
-      "score": 0.17848990857601166,
-      "ended": "33fe2c1d"
+      "score": -0.0006811507046222687,
+      "ended": "8935bc90"
     },
     {
       "body": "random-107",
       "brain": "one-layer",
       "floor": "steps",
-      "score": 0.22005200386047363,
-      "ended": "c892712f"
+      "score": 0.05348895490169525,
+      "ended": "daa705a4"
     },
     {
       "body": "random-108",
       "brain": "no-metronome",
       "floor": "gap",
-      "score": 0.37480396032333374,
-      "ended": "052f9944"
+      "score": 0.19065788388252258,
+      "ended": "14995e31"
     },
     {
       "body": "random-109",
       "brain": "network",
       "floor": "ice",
-      "score": 1.1549912691116333,
-      "ended": "e9a1ffca"
+      "score": -0.005399749614298344,
+      "ended": "f056c7c3"
     },
     {
       "body": "random-110",
       "brain": "one-layer",
       "floor": "flat",
-      "score": -0.3281249403953552,
-      "ended": "b8ed838d"
+      "score": -0.2539817988872528,
+      "ended": "076d122b"
     },
     {
       "body": "random-111",
       "brain": "no-metronome",
       "floor": "tilt",
-      "score": 1.8590147495269775,
-      "ended": "0f0c8b2c"
+      "score": 0.001137618557550013,
+      "ended": "7d1e703e"
     }
   ]
 }

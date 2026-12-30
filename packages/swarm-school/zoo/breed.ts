@@ -5,7 +5,7 @@
  *
  * The same seed gives the same bodies, on any number of threads and in whatever order their lessons end.
  */
-import { frameOf, problemsWith, type Body } from '../core/body.ts';
+import { problemsWith, sizeOf, type Body } from '../core/body.ts';
 import { MAIN, type Setup } from '../core/engine.ts';
 import { gradeOf, passes, type Exam } from '../core/exam.ts';
 import { groundOf } from '../core/ground.ts';
@@ -104,7 +104,7 @@ export interface Child extends Shape { at: number; parent: number | null; kind: 
 /** Speed for its size: body lengths, times the square root of its length. In body lengths alone the smallest bodies win, though they are no faster. */
 export const worthOf = ({ points }: Shape, { lengths }: Grade): number => lengths * Math.sqrt(Math.max(spanOf(points, 0), spanOf(points, 1)));
 /** Whether such a lesson ended with a good walker. */
-export const walks = (shape: Shape, grade: Grade): boolean => passes(gradeOf(frameOf(bodyOf(shape)), grade));
+export const walks = (shape: Shape, grade: Grade): boolean => passes(gradeOf(sizeOf(shape.points), grade));
 /** The body as the room knows it. */
 export const bodyOf = ({ points, springs }: Shape): Body => ({ v: 1, id: 'evolved', name: 'Evolved', points, springs });
 const flat = groundOf({ kind: 'flat' });

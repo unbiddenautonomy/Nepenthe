@@ -222,7 +222,7 @@ async function draws(): Promise<void> {
     await phone.touchscreen.tap(...at(4.5, 2)); const switched = await phone.textContent('#draft-says'); await phone.tap('#undo');
     if (shots) await phone.screenshot({ path: join(shots, 'draw-phone.png') });
     const answers = await phone.locator('#draft-facts dd').allTextContents(), clear = await phone.evaluate(() => document.querySelector('#grid')!.getBoundingClientRect().bottom <= document.querySelector('#draft-says')!.getBoundingClientRect().top);
-    say(answers[0] === '3' && /^\d+\.\d×$/.test(answers[1]!) && answers[2] !== '–' && clear, `the sheet answers while one draws: ${answers[0]} feet, a push of ${answers[1]} its weight, and the closest animal: ${answers[2]}`);
+    say(answers[0] === '3' && /^\d+\.\d×$/.test(answers[1]!) && answers[2] !== '–' && /^(Yes|Folds up in \d\.\d s)$/.test(answers[3]!) && clear, `the sheet answers while one draws: ${answers[0]} feet, a push of ${answers[1]} its weight, the closest animal: ${answers[2]}, and whether it stands by itself: ${answers[3]}`);
     say(/^6 points/.test(six!) && six!.includes('Ready') && /plain spring/.test(switched!) && (await phone.textContent('#draft-needs')) === six, `six taps on a phone give a body: "${six}" A tap on a spring says "${switched}", and Undo takes it back`);
     await phone.tap('#teach'); await phone.waitForFunction(() => (room.lesson?.curve.length ?? 0) >= 12, undefined, { timeout: PATIENCE });
     await phone.evaluate(() => { document.querySelector<HTMLDetailsElement>('#world')!.open = true; });

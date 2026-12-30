@@ -71,7 +71,7 @@ test('the dog that goes lame has one lesson with two worlds in it', () => {
 
 test('a lesson with a change in it is played back in both of its worlds, to the bit', async () => {
   const lesson = new Recording(new Quick(), stored('hound_lame'), house[0]!, groundOf({ kind: 'steps' })); await lesson.start();
-  for (const g of [150, 151, 185]) { lesson.show(g); assert.equal(lesson.showing!.generation, g); assert.equal(lesson.worldAt(g).pull === null, g < LAME.from); lesson.proven = null; await watch(lesson, () => lesson.proven !== null); assert.deepEqual(lesson.proven, { generation: g, same: true }); }
+  for (const g of [LESSON.generations, LAME.from, LAME.from + 34]) { lesson.show(g); assert.equal(lesson.showing!.generation, g); assert.equal(lesson.worldAt(g).pull === null, g < LAME.from); lesson.proven = null; await watch(lesson, () => lesson.proven !== null); assert.deepEqual(lesson.proven, { generation: g, same: true }); }
   lesson.dispose();
 });
 
@@ -92,9 +92,9 @@ test('a recorded lesson walks as it was recorded, to the bit, on every kind of f
 
 test('the player goes through a lesson, and then its last generation walks again and again', async () => {
   const body = house.find((b) => b.id === 'stool')!, lesson = new Recording(new Quick(), stored(body.id), body, flat), seen: Showing[] = [];
-  await lesson.start(); lesson.show(100); assert.equal(lesson.over, false);
+  await lesson.start(); lesson.show(125); assert.equal(lesson.over, false);
   await watch(lesson, () => { if (seen.at(-1) !== lesson.showing) seen.push(lesson.showing!); return seen.length === 4; });
-  assert.deepEqual(seen.map((s) => s.generation), [95, 120, 150, 150]); assert.ok(lesson.over && lesson.playing);
+  assert.deepEqual(seen.map((s) => s.generation), [130, 170, 220, 220]); assert.ok(lesson.over && lesson.playing);
   lesson.show(1); assert.deepEqual(lesson.showing, { generation: 1, at: 0, long: episode });
   // A hidden page and a paused lesson stand still, and another floor starts the generation again.
   await watch(lesson, () => lesson.showing!.at > 100); const { at } = lesson.showing!;

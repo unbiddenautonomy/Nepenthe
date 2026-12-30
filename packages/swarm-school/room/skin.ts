@@ -18,8 +18,8 @@ export interface Skinned {
   far: readonly Piece[]; tail: readonly Piece[]; near: readonly Piece[];
   /** Ears, horns, beaks and such. */
   parts: readonly { tone: Tone; where: Where; shape: readonly Tied[] }[]; eye: { at: Tied; size: number } | null;
-  /** Each muscle: its two ends, the joint that it bends, and whether it belongs to the far side. */
-  muscles: readonly { a: number; b: number; joint: number; far: boolean }[];
+  /** Its springs as the simulation has them, straight from point to point: the muscles, the bones of its limbs and those of its trunk, and whether they belong to the far side. */
+  frame: readonly { a: number; b: number; muscle: number; limb: boolean; far: boolean }[];
   /** Whether the body is muscle all through. */
   soft: boolean;
   /** How thick each spring is in the picture of a whole swarm, where nobody can see more than that. A muscle over a bone is left out, as 0. */
@@ -57,12 +57,12 @@ export function skinOf(frame: Frame): Skinned {
     if (foot && skin?.foot) { const at = (x: number): Tied => { const dx = X[q]! - X[p]!, dy = Y[q]! - Y[p]!, u = X[q]! + x - X[p]!, v = r - Y[p]!; return [p, q, (u * dx + v * dy) / (long * long), (v * dx - u * dy) / (long * long)]; }; pieces.push({ from: at(0), to: at(skin.foot * cell), thick: [r, r * 0.85] }); }
   } }
   if (!triangles.length) for (const s of bones) near.push({ from: [A[s]!, B[s]!, 0, 0], to: [A[s]!, B[s]!, 1, 0], thick: [LIMB[1] * frame.length, LIMB[1] * frame.length] });
-  const muscles = [...Array(S).keys()].filter((s) => muscle[s]! >= 0).map((s) => { const a = A[s]!, b = B[s]!; return { a, b, joint: soft ? -1 : next[a]!.find((p) => next[b]!.includes(p) && !trunk[p]) ?? -1, far: a > twin[a]! || b > twin[b]! }; });
+  const lines = [...Array(S).keys()].map((s) => { const a = A[s]!, b = B[s]!; return { a, b, muscle: muscle[s]!, limb: !inside(s), far: a > twin[a]! || b > twin[b]! }; });
   /** How high a triangle is over its longest side, so that thick lines along its sides fill it and a neck stays thin. */
   const flat = ([p, q, r]: readonly [number, number, number]) => { const side = (i: number, j: number) => Math.hypot(X[i]! - X[j]!, Y[i]! - Y[j]!); return (0.75 * Math.abs((X[q]! - X[p]!) * (Y[r]! - Y[p]!) - (X[r]! - X[p]!) * (Y[q]! - Y[p]!))) / Math.max(side(p, q), side(q, r), side(r, p)); };
   const girths = Float32Array.from({ length: S }, (_, s) => { if (soft) return LIMB[2] * frame.length; if (muscle[s]! >= 0) return 0; if (inside(s)) return Math.max(0.06 * frame.length, ...triangles.filter((t) => t.includes(A[s]!) && t.includes(B[s]!)).map(flat)); const { thick: [r, t] } = [...far, ...near, ...tail].find(({ from: [p, q] }) => (p === A[s] && q === B[s]) || (p === B[s] && q === A[s]))!; return r + t; });
   const skinned: Skinned = {
-    outline: skin ? skin.outline.map((p) => tie(p)) : [], triangles, plump: skin ? 0 : (soft ? 0.028 : 0.045) * frame.length, far, near, tail, muscles, soft, girths,
+    outline: skin ? skin.outline.map((p) => tie(p)) : [], triangles, plump: skin ? 0 : (soft ? 0.028 : 0.045) * frame.length, far, near, tail, frame: lines, soft, girths,
     parts: (skin?.parts ?? []).map(({ tone, where = 'on', shape }) => ({ tone, where, shape: shape.map((p) => tie(p)) })),
     eye: skin ? { at: tie([skin.eye[0], skin.eye[1]]), size: (skin.eye[2] ?? 0.28) * cell } : null,
   };
@@ -88,7 +88,7 @@ function piece([ax, ay]: XY, [bx, by]: XY, r: number, s: number): string {
 }
 
 /** A creature's shapes where it is now, as paths that a canvas and a picture can both draw. */
-export interface Shapes { far: string; tail: string; trunk: string; near: string; parts: readonly { tone: Tone; where: Where; d: string }[]; eye: { x: number; y: number; size: number } | null; muscles: readonly { d: string; far: boolean }[] }
+export interface Shapes { far: string; tail: string; trunk: string; near: string; parts: readonly { tone: Tone; where: Where; d: string }[]; eye: { x: number; y: number; size: number } | null }
 export function shapesOf(skin: Skinned, pose: Pose): Shapes {
   const { one, x, y } = pose, limbs = (pieces: readonly Piece[]) => pieces.map(({ from, to, thick }) => piece(placed(pose, from), placed(pose, to), thick[0] * one, thick[1] * one)).join('');
   const eye = skin.eye && placed(pose, skin.eye.at);
@@ -97,8 +97,6 @@ export function shapesOf(skin: Skinned, pose: Pose): Shapes {
     trunk: skin.outline.length ? curve(skin.outline.map((t) => placed(pose, t))) : skin.triangles.map((t) => `M${t.map((p) => `${n(x(p))} ${n(y(p))}`).join('L')}Z`).join(''),
     parts: skin.parts.map(({ tone, where, shape }) => ({ tone, where, d: curve(shape.map((t) => placed(pose, t))) })),
     eye: eye && { x: eye[0], y: eye[1], size: skin.eye!.size * one },
-    // A muscle runs along the joint that it bends, and not through the air behind it.
-    muscles: skin.muscles.map(({ a, b, joint, far }) => ({ far, d: joint < 0 ? `M${n(x(a))} ${n(y(a))}L${n(x(b))} ${n(y(b))}` : `M${n(x(a))} ${n(y(a))}Q${n(1.4 * x(joint) - 0.2 * (x(a) + x(b)))} ${n(1.4 * y(joint) - 0.2 * (y(a) + y(b)))} ${n(x(b))} ${n(y(b))}` })),
   };
 }
 /** A body at rest, for a button: a drawing in tenths of a square, with its lowest point at 0. */

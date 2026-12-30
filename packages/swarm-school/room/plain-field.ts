@@ -53,22 +53,29 @@ function lay(canvas: HTMLCanvasElement, floor: Ground | Track, view: View, ink: 
     const skin = skinOf(frame), P = frame.points, long = frame.length * one, xs = frame.x.map((_, p) => x(state[PLACE * p]!)), ys = frame.y.map((_, p) => y(state[PLACE * p + 1]!)), high = Math.min(...ys), shapes = shapesOf(skin, { x: (p) => xs[p]!, y: (p) => ys[p]!, one });
     const body = pen.createLinearGradient(0, high, 0, high + 0.8 * long), tones = { body, shade: css(hide.far), dark: css(hide.dark), light: css(hide.light) }; body.addColorStop(0, css(hide.top)); body.addColorStop(1, css(hide.body));
     const [far, tail, trunk, near] = [shapes.far, shapes.tail, shapes.trunk, shapes.near].map((d) => new Path2D(d)) as [Path2D, Path2D, Path2D, Path2D], parts = shapes.parts.map((p) => ({ ...p, path: new Path2D(p.d) })), fill = (path: Path2D, tone: Tone) => { pen.fillStyle = tones[tone]; pen.fill(path); if (tone === 'light') { pen.strokeStyle = tones.shade; pen.lineWidth = 0.008 * long; pen.stroke(path); } };
-    const paint = () => {
+    // What the simulation has, and nothing else: straight bones from joint to joint, and muscles that pull straight from where they hold to where they hold. A muscle lights up as it pulls or pushes, and swells as it shortens.
+    const bones = (far: boolean) => {
+      const line = (a: number, b: number, wide: number) => { pen.lineWidth = wide * long; pen.beginPath(); pen.moveTo(xs[a]!, ys[a]!); pen.lineTo(xs[b]!, ys[b]!); pen.stroke(); }, side = skin.frame.filter((s) => s.far === far), dim = over * (far ? 0.45 : 1);
+      pen.strokeStyle = tones.light; for (const { a, b, muscle, limb } of side) if (muscle < 0) { pen.globalAlpha = dim * (limb ? 0.85 : 0.3); line(a, b, limb ? 0.018 : 0.009); }
+      pen.strokeStyle = css(hide.muscle); for (const { a, b, muscle } of side) if (muscle >= 0) { const pull = state[PLACE * P + muscle]!; pen.globalAlpha = dim * (0.45 + 0.55 * Math.abs(pull)); line(a, b, 0.02 * (1 - 0.4 * pull)); }
+      // A joint that bends is a large dot, and a point that only holds the trunk together a small one.
+      const bends = new Set(skin.frame.flatMap(({ a, b, limb }) => (limb ? [a, b] : [])));
+      pen.globalAlpha = dim; for (let p = 0; p < P; p++) if (p > frame.twin[p]! === far) { pen.beginPath(); pen.arc(xs[p]!, ys[p]!, (bends.has(p) || skin.soft ? 0.021 : 0.011) * long, 0, 7); pen.fillStyle = tones.light; pen.fill(); pen.strokeStyle = tones.body; pen.lineWidth = 0.008 * long; pen.stroke(); }
+      pen.globalAlpha = 1;
+    };
+    const paint = (seen: boolean) => {
       for (const { where, tone, path } of parts) if (where === 'behind') fill(path, tone);
-      fill(far, 'shade'); fill(tail, 'body'); fill(trunk, 'body');
+      fill(far, 'shade'); if (seen) bones(true); fill(tail, 'body'); fill(trunk, 'body');
       if (skin.plump) { pen.strokeStyle = body; pen.lineWidth = 2 * skin.plump * one; pen.stroke(trunk); }
       for (const { where, tone, path } of parts) if (where === 'on') fill(path, tone);
-      // A near leg has a thin edge, so that it can be told from the trunk behind it.
-      pen.strokeStyle = css(hide.edge); pen.lineWidth = 0.012 * long; pen.stroke(near); fill(near, 'body');
-      for (const { where, tone, path } of parts) if (where === 'over') fill(path, tone);
+      fill(near, 'body'); for (const { where, tone, path } of parts) if (where === 'over') fill(path, tone);
+      if (seen) bones(false);
     };
     // The floor shines. What it mirrors is upside down under the feet, and ice mirrors more. The shadow lies under the body, and it shrinks as the body leaves the floor.
     const left = Math.min(...xs), wide = Math.max(...xs) - left, middle = left + wide / 2, { ground, at, up } = under(floor, Math.floor(((middle - width / 2) / one + view.x - start) / cell)), low = y(ground.height[at]! + up) + ink.line / 2, { kind } = ground.floor;
-    if (kind === 'flat' || kind === 'ice') { pen.save(); pen.translate(0, 2 * low); pen.scale(1, -1); pen.globalAlpha = kind === 'ice' ? 0.3 : 0.13; paint(); pen.restore(); const [r, g, b] = kind === 'ice' ? ink.ice : ink.floor, deep = pen.createLinearGradient(0, low, 0, low + 0.62 * (height - low)); deep.addColorStop(0, css([r, g, b, 0])); deep.addColorStop(1, css([r, g, b, 1])); pen.globalAlpha = 1; pen.fillStyle = deep; pen.fillRect(0, low, width, height - low); }
+    if (kind === 'flat' || kind === 'ice') { pen.save(); pen.translate(0, 2 * low); pen.scale(1, -1); pen.globalAlpha = kind === 'ice' ? 0.3 : 0.13; paint(false); pen.restore(); const [r, g, b] = kind === 'ice' ? ink.ice : ink.floor, deep = pen.createLinearGradient(0, low, 0, low + 0.62 * (height - low)); deep.addColorStop(0, css([r, g, b, 0])); deep.addColorStop(1, css([r, g, b, 1])); pen.globalAlpha = 1; pen.fillStyle = deep; pen.fillRect(0, low, width, height - low); }
     pen.globalAlpha = 1; pen.fillStyle = css(hide.shadow); pen.beginPath(); pen.ellipse(middle, low, (0.5 * wide + 0.03 * long) * Math.max(0.4, 1 - Math.max(0, low - Math.max(...ys)) / long), 0.022 * long, 0, 0, 7); pen.fill();
-    paint(); pen.save(); if (!skin.soft) pen.clip(new Path2D(shapes.trunk + shapes.near)); pen.strokeStyle = css(hide.muscle);
-    shapes.muscles.forEach(({ d, far }, m) => { if (far) return; const pull = state[PLACE * P + m]!; pen.globalAlpha = over * (0.35 + 0.65 * Math.abs(pull)); pen.lineWidth = 0.021 * long * (1 - 0.4 * pull); pen.stroke(new Path2D(d)); });
-    pen.restore(); if (shapes.eye) { pen.fillStyle = tones.light; pen.beginPath(); pen.arc(shapes.eye.x, shapes.eye.y, shapes.eye.size, 0, 7); pen.fill(); }
+    paint(true); if (shapes.eye) { pen.fillStyle = tones.light; pen.beginPath(); pen.arc(shapes.eye.x, shapes.eye.y, 1.25 * shapes.eye.size, 0, 7); pen.fill(); pen.fillStyle = tones.dark; pen.beginPath(); pen.arc(shapes.eye.x + 0.2 * shapes.eye.size, shapes.eye.y, 0.75 * shapes.eye.size, 0, 7); pen.fill(); }
   };
   return { pen, x, y, crowd, star };
 }

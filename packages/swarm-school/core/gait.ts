@@ -5,7 +5,8 @@
 import type { BrainKind } from './brain.ts';
 import type { Frame } from './body.ts';
 import { floorHeight } from './ground.ts';
-import { MARK, marksAt, PLACE, rest, runnerFor, stateSize, STEP } from './sim.ts';
+import { costsOf, type Rates } from './pay.ts';
+import { MARK, marksAt, PLACE, rest, runnerFor, stateSize, STEP, talliesOf } from './sim.ts';
 import { SPEC } from './spec.ts';
 import { shovesOf, type Limits, type Shoves, type World } from './world.ts';
 
@@ -94,6 +95,18 @@ export function fallsWhenShoved(frame: Frame, { ground, limits, pull }: World, k
   return walks.filter((walk) => { rest(frame, state, 0); runnerFor(frame, ground, kind, {}, { ...STEP, limits: safe, pull, shoves: shovesOf(SHOVED, walk) })(brain, state, 0, 0, episode); return state[over] === 1; }).length;
 }
 const SHOVED = 0x5b0e;
+
+/** What a walk costs a body, part by part, and what each part is made of. See `pay` in spec.ts. */
+export const COSTS = ['energy', 'effort', 'landing', 'scuff', 'shake', 'haste'] as const satisfies readonly (keyof Rates)[];
+export type Cost = (typeof COSTS)[number];
+/** Walks the same walk once for each part, and counts that one alone. Together they are what the lesson counted, but for the last bits. */
+export function costParts(frame: Frame, { ground, limits, pull }: World, kind: BrainKind, brain: Float32Array): Record<Cost, number> {
+  const none = Object.fromEntries(COSTS.map((c) => [c, 0]));
+  return Object.fromEntries(COSTS.map((only) => {
+    const { [only]: _, ...others } = none, state = new Float32Array(stateSize(frame, 1)); rest(frame, state, 0);
+    runnerFor(frame, ground, kind, {}, { ...STEP, limits, pull, counts: others })(brain, state, 0, 0, episode); return [only, costsOf(frame, talliesOf(frame, state), limits.weight)[0]!];
+  })) as Record<Cost, number>;
+}
 
 /** One creature with this brain, walked once on the twin. */
 export function gaitOf(frame: Frame, world: World, kind: BrainKind, brain: Float32Array, shoves: Shoves | null = null): Gait {

@@ -5,13 +5,13 @@
  *
  * The same seed gives the same bodies, on any number of threads and in whatever order their lessons end.
  */
-import { problemsWith, type Body } from '../core/body.ts';
+import { frameOf, problemsWith, type Body } from '../core/body.ts';
 import { MAIN, type Setup } from '../core/engine.ts';
-import { passes, type Exam } from '../core/exam.ts';
+import { gradeOf, passes, type Exam } from '../core/exam.ts';
 import { groundOf } from '../core/ground.ts';
 import { pairKey, stream } from '../core/rng.ts';
 import { SPEC, specText } from '../core/spec.ts';
-import { likeAnAnimal } from './house.ts';
+import { HOME } from '../core/world.ts';
 
 export const BREED = {
   /** The lesson of each body. */
@@ -103,11 +103,13 @@ export type Grade = Pick<Exam, 'upright' | 'lengths'>;
 export interface Child extends Shape { at: number; parent: number | null; kind: string }
 /** Speed for its size: body lengths, times the square root of its length. In body lengths alone the smallest bodies win, though they are no faster. */
 export const worthOf = ({ points }: Shape, { lengths }: Grade): number => lengths * Math.sqrt(Math.max(spanOf(points, 0), spanOf(points, 1)));
+/** Whether such a lesson ended with a good walker. */
+export const walks = (shape: Shape, grade: Grade): boolean => passes(gradeOf(frameOf(bodyOf(shape)), grade));
 /** The body as the room knows it. */
 export const bodyOf = ({ points, springs }: Shape): Body => ({ v: 1, id: 'evolved', name: 'Evolved', points, springs });
 const flat = groundOf({ kind: 'flat' });
-/** A lesson for a body, in an animal's world. */
-export const lessonFor = (shape: Shape, seed: number): Setup => ({ body: bodyOf(shape), ground: flat, limits: likeAnAnimal('evolved'), brain: 'network', method: MAIN, n: BREED.lesson.n, seed });
+/** A lesson for a body, in the world of every other creature. */
+export const lessonFor = (shape: Shape, seed: number): Setup => ({ body: bodyOf(shape), ground: flat, limits: HOME, brain: 'network', method: MAIN, n: BREED.lesson.n, seed });
 /** The seed of the lesson that body `at` of a run gets, and of those that a body gets when it is taught again. */
 export const seedOf = (run: number, at: number): number => pairKey(run, 1, at);
 export const seedAgain = (run: number, at: number, k: number): number => pairKey(run, 2 + k, at);
@@ -122,7 +124,7 @@ export interface StoredWall extends Told { v: 1; spec: string; recorded: string;
 export interface Again { at: number; upright: number[]; lengths: number[] }
 /** One recorded run: a line of `board/breeds/`. */
 export interface BreedRecord extends Told { v: 1; spec: string; again: Again[]; hash: string; node: string; on: string; seconds: number }
-export const goodAgain = ({ upright, lengths }: Pick<Again, 'upright' | 'lengths'>): number => upright.filter((up, i) => passes({ upright: up, lengths: lengths[i]! })).length;
+export const goodAgain = (shape: Shape, { upright, lengths }: Pick<Again, 'upright' | 'lengths'>): number => upright.filter((up, i) => walks(shape, { upright: up, lengths: lengths[i]! })).length;
 
 export class Breeding {
   readonly seed: number;
@@ -160,11 +162,11 @@ export class Breeding {
     places.set(kind, at); return true;
   }
   beats(a: number, b: number): boolean {
-    const [one, two] = [this.grades[a]!, this.grades[b]!], good = Number(passes(one)) - Number(passes(two)), more = worthOf(this.made[a]!, one) - worthOf(this.made[b]!, two);
+    const [one, two] = [this.grades[a]!, this.grades[b]!], good = Number(walks(this.made[a]!, one)) - Number(walks(this.made[b]!, two)), more = worthOf(this.made[a]!, one) - worthOf(this.made[b]!, two);
     return good ? good > 0 : more ? more > 0 : a < b;
   }
   /** The good walkers among the best. */
-  get walking(): number { return [...this.places.values()].filter((at) => passes(this.grades[at]!)).length; }
+  get walking(): number { return [...this.places.values()].filter((at) => walks(this.made[at]!, this.grades[at]!)).length; }
   /** The bodies that this one comes from, from a random tangle to itself. */
   lineOf(at: number): Child[] { const line: Child[] = []; for (let one: number | null = at; one !== null; one = this.made[one]!.parent) line.unshift(this.made[one]!); return line; }
 }

@@ -83,10 +83,11 @@ export const SPEC = {
 
   /**
    * The exam that a champion sits, which no swarm ever practises: how many starts it gets and how long each lasts, in
-   * steps. It passes if this share of them ends on its feet, and if the middle one gets this many body lengths away.
+   * steps. It passes if this share of them ends on its feet, and if the middle one keeps up this share of the pace of
+   * an unhurried walk. For the dog that is 25.6 body lengths.
    */
   exam: {
-    starts: 64, steps: 10000, upright: 0.9, lengths: 25,
+    starts: 64, steps: 10000, upright: 0.9, pace: 0.6,
   },
 
   /** How far a start is from rest, in a lesson and in the exam: the spread of the whole body's speed, and of each point's own. */

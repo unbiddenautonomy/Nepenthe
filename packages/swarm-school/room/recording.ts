@@ -3,13 +3,14 @@
  * generations, and the twin rebuilds the first creatures of each one and lets them walk, on any floor. What else the
  * world was like is part of the recording.
  */
-import type { Body } from '../core/body.ts';
+import { frameOf, type Body } from '../core/body.ts';
 import { floatsFromText } from '../core/bytes.ts';
 import { stepsIn, type Swarm } from '../core/engine.ts';
+import { gradeOf } from '../core/exam.ts';
 import type { Generation } from '../core/run.ts';
 import { SPEC } from '../core/spec.ts';
 import type { Ground } from '../core/ground.ts';
-import { FREE, worldAt, type Laid, type World } from '../core/world.ts';
+import { worldAt, type Laid, type World } from '../core/world.ts';
 import { Pace, type Showing } from '../gpu/scheduler.ts';
 import { floorName, laid, LESSON, proofOf, setupOf, type StoredLesson } from '../zoo/lesson.ts';
 import { TIME } from './look.ts';
@@ -27,11 +28,10 @@ export class Recording {
   #body: Body; #swarm: Swarm | null; #worlds: Laid[]; #shows: readonly number[]; #middles: Float32Array[]; #pace = new Pace(); #at = 0; #rested = 0; #busy = false;
 
   constructor(swarm: Swarm, stored: StoredLesson, body: Body, ground: Ground) {
-    this.#swarm = swarm; this.stored = stored; this.#body = body; this.#worlds = laid(stored.worlds ?? [{ from: 1, limits: FREE }], ground, stored.levels); this.#shows = stored.shows ?? LESSON.shows; this.#middles = stored.middles.map(floatsFromText); this.brains = new Map(this.#shows.map((g, i) => [g, this.#middles[i]!]));
-    this.curve = stored.champion.map((champion, i) => ({ generation: i + 1, champion, median: stored.median[i]!, best: stored.best[i]!, walking: stored.walking[i]!, exam: { upright: stored.upright[i]!, lengths: stored.lengths[i]!, ...(stored.ahead ? { ate: { ahead: stored.ahead[i]!, behind: stored.behind![i]! } } : {}), ...(stored.climbs ? { past: { climbs: stored.climbs[i]!, ducks: stored.ducks![i]! } } : {}) } }));
+    this.#swarm = swarm; this.stored = stored; this.#body = body; this.#worlds = laid(stored.worlds, ground, stored.levels); this.#shows = stored.shows; this.#middles = stored.middles.map(floatsFromText); this.brains = new Map(this.#shows.map((g, i) => [g, this.#middles[i]!]));
+    const frame = frameOf(body);
+    this.curve = stored.champion.map((champion, i) => ({ generation: i + 1, champion, median: stored.median[i]!, best: stored.best[i]!, walking: stored.walking[i]!, cost: stored.cost[i]!, price: stored.price[i]!, exam: { ...gradeOf(frame, { upright: stored.upright[i]!, lengths: stored.lengths[i]! }), ...(stored.climbs ? { past: { climbs: stored.climbs[i]!, ducks: stored.ducks![i]! } } : {}) } }));
   }
-  /** Whether its creatures have to eat. */
-  get eats(): boolean { return this.stored.ahead !== undefined; }
   /** Whether they learned on a course of hurdles and bars. */
   get sees(): boolean { return this.stored.climbs !== undefined; }
   /** The last generation of the run. */
@@ -45,7 +45,7 @@ export class Recording {
   /** The run's champion at its end, as nearly as the lesson holds it. */
   champion(): Promise<{ generation: number; brain: Float32Array }> { return Promise.resolve({ generation: this.#shows.at(-1)! - 1, brain: this.#middles.at(-1)! }); }
 
-  async start(): Promise<void> { await this.#swarm?.setup({ ...setupOf(this.#body, this.stored.seed), ...this.#worlds[0]!, eats: this.eats, sees: this.sees }); this.#begin(0); this.play(); }
+  async start(): Promise<void> { await this.#swarm?.setup({ ...setupOf(this.#body, this.stored.seed), ...this.#worlds[0]!, sees: this.sees }); this.#begin(0); this.play(); }
   play(): void { this.playing = true; this.#pace.rest(); }
   pause(): void { this.playing = false; }
   hide(hidden: boolean): void { this.hidden = hidden; this.#pace.rest(); }
@@ -73,12 +73,12 @@ export class Recording {
   #begin(at: number): void {
     const swarm = this.#swarm, generation = this.#shows[at]!;
     if (!swarm) return;
-    this.#at = at; this.#rested = 0; this.showing = { generation, at: 0, long: stepsIn(this, generation) }; this.#pace.again();
+    this.#at = at; this.#rested = 0; this.showing = { generation, at: 0, long: stepsIn(this) }; this.#pace.again();
     swarm.setWorld(this.worldAt(generation)); swarm.setMiddle(this.#middles[at]!); swarm.perturb(generation); swarm.reset();
   }
   /** The creatures scored what the recording says they did, to the bit, or they did not. */
   #prove(swarm: Swarm, generation: number): void {
     const { showing } = this, was = this.stored.proofs[floorName(this.worldAt(generation).ground.floor)]?.[this.#at];
-    void swarm.scores().then((scores) => { if (this.showing === showing) this.proven = { generation, same: proofOf(scores) === was }; }, () => {});
+    void swarm.tallies().then((tallies) => { if (this.showing === showing) this.proven = { generation, same: proofOf(tallies) === was }; }, () => {});
   }
 }

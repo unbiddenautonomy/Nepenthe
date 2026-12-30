@@ -1,17 +1,14 @@
 /** What the Board asks, says and shows, row by row. Every number and every verdict is worked out from the results, and nothing here touches the page. */
 import type { BrainKind } from '../core/brain.ts';
 import { MAIN, type Method } from '../core/engine.ts';
-import { COURSE_EXAM_IS, EXAM, EXAM_IS, FOOD_EXAM_IS, passes, type Exam } from '../core/exam.ts';
-import { FOOD } from '../core/food.ts';
-import type { Gait } from '../core/gait.ts';
+import { frameOf, type Frame } from '../core/body.ts';
+import { COURSE_EXAM_IS, EXAM, EXAM_IS, lengthsAt, passes, type Exam } from '../core/exam.ts';
 import { HURDLES } from '../core/hurdles.ts';
 import type { Floor } from '../core/ground.ts';
 import { SPEC } from '../core/spec.ts';
-import { timesOf, type Price } from '../core/way.ts';
+import { house } from '../zoo/house.ts';
 import { floorName } from '../zoo/lesson.ts';
 import { COURSE_EVERY, crosses, type Past } from './course.ts';
-import { finds, type Ate } from './food.ts';
-import { LIVES, type Life, type LifeMeasure } from './life.ts';
 import { BOARD } from './plan.ts';
 import type { Band, Middle, Results, Side, Two } from './results.ts';
 
@@ -21,7 +18,7 @@ export interface Strips { title: string; unit: string; places: number; log?: boo
 /** Bands over the generations. The first value belongs to generation `from`. The dashed line stands at the mark that a champion has to reach. */
 export interface Curve { title: string; /** The generation of the first point, and how many lie between two. */ from: number; every?: number; mark: { at: number; says: string }; lines: { name: string; series: number; band: Band }[] }
 /** A run that the visitor's device can make: one line of the plan, of which a seed is still to be picked. */
-export interface Choice { name: string; body: string; method: Method; brain: BrainKind; n: number; generations: number; untilPassed: boolean; floor?: Floor; /** It has to eat, or it learns on a course. */ eats?: boolean; sees?: boolean; /** As built, in place of like an animal. */ life?: Life }
+export interface Choice { name: string; body: string; method: Method; brain: BrainKind; n: number; generations: number; untilPassed: boolean; floor?: Floor; /** It learns on a course. */ sees?: boolean }
 /** What such a run came to. */
 export interface Ran {
   engine: 'gpu' | 'cpu'; seed: number;
@@ -31,20 +28,16 @@ export interface Ran {
   champion: number[]; median: number[]; lengths: number[]; reached: number | null;
   /** The last champion's exam, the same with 8 bits a number, and on the other floor how far it came: before, and after each generation there. */
   last: Exam; eight: Exam; after: number[];
-  /** For creatures that eat: the shares of the food ahead and behind that each champion took in its exam, and the last one with a blindfold on. */
-  food?: { ahead: number[]; behind: number[]; blind: Ate; price: Price };
   /** For those on a course: how high each champion climbed and how low it ducked in its exam, and the last one with its eyes shut. */
   course?: { climbs: number[]; ducks: number[]; shut: Past };
-  /** How the last champion moves in one test, where a row asks for it. */
-  gait?: Pick<Gait, 'air' | 'cost' | 'jolt'>;
 }
 /** The visitor's run in the row's own terms: curves over the bands, a dot on some of the strips, and what came of it. */
-export interface Mine { curves: { name: string; values: readonly number[] }[]; dots: { line: number; value: number | null }[]; /** On each of the row's other strip charts. */ more?: { line: number; value: number | null }[][]; says: string }
+export interface Mine { curves: { name: string; values: readonly number[] }[]; dots: { line: number; value: number | null }[]; says: string }
 export interface Row {
   id: string; question: string;
   /** The answer, and what a reader has to know to trust it. */
   says: string; note: string;
-  strips(creature: string): Strips; /** More measures of the same runs. */ more?(creature: string): Strips[]; curve?(creature: string, choice: Choice): Curve;
+  strips(creature: string): Strips; curve?(creature: string, choice: Choice): Curve;
   choices(creature: string): Choice[]; mine(ran: Ran, choice: Choice): Mine;
 }
 
@@ -71,17 +64,9 @@ export function owned({ rivals }: { rivals: Record<string, Pick<Side, 'all'>> })
   return best === mine || overlap(best, mine) ? '' : ` This room teaches by ${METHODS[MAIN]}, so its own method is not the best one here.`;
 }
 
-const LIFE_NAMES = { free: 'As built', animal: 'Like an animal' } as const satisfies Record<Life, string>;
-const LIFE_SAYS = { air: { title: 'Time with every foot off the ground', unit: '%', places: 0, says: 'time in the air', after: '%' }, cost: { title: 'Energy per distance', unit: '', places: 2, says: 'energy per distance', after: '' }, jolt: { title: 'Jolts to the head, in gravities', unit: 'gravities', places: 1, says: 'jolts to the head', after: ' gravities' } } as const satisfies Record<Exclude<LifeMeasure, 'lengths'>, object>, MOVES = ['air', 'cost', 'jolt'] as const;
-/** What changed between two ways of living, for each measure whose intervals stand apart, and which measures show no clear change. */
-export function livesApart({ free, animal }: Results['lives']['all']): string {
-  const clear = MOVES.filter((m) => !overlap(free[m], animal[m])), same = MOVES.filter((m) => !clear.includes(m)).map((m) => LIFE_SAYS[m].says), read = (of: Middle, m: (typeof MOVES)[number]) => `${num(at(of), LIFE_SAYS[m].places)}${LIFE_SAYS[m].after}`;
-  return `${clear.length ? `Like an animal, the champions come to ${list(clear.map((m) => `${read(animal[m], m)} for their ${LIFE_SAYS[m].says} against ${read(free[m], m)} as built`))}.` : ''}${same.length ? `${clear.length ? ' There is' : 'There is'} no clear change in their ${same.length > 1 ? `${same.slice(0, -1).join(', ')} or ${same.at(-1)}` : same[0]}.` : ''}`;
-}
-
 const FLOORS: Record<string, string> = Object.fromEntries(BOARD.floors.map((f) => [floorName(f), f.kind === 'tilt' ? `${Math.abs(f.degrees)} degrees ${f.degrees > 0 ? 'up' : 'down'}` : { steps: 'steps', gap: 'a gap', ice: 'an ice patch' }[f.kind]]));
 const usual = { method: MAIN, brain: 'network', n: BOARD.n, generations: BOARD.generations, untilPassed: false } as const, millions = (n: number, generations: number) => (n * generations * SPEC.world.episode) / 1e6;
-const GOOD = { at: EXAM.lengths, says: `in the exam, in body lengths. A good walker goes ${EXAM.lengths}` } as const;
+const FRAMES: Readonly<Record<string, Frame>> = Object.fromEntries(house.map((b) => [b.id, frameOf(b)])), good = (creature: string) => lengthsAt(FRAMES[creature]!), GOOD = (creature: string) => ({ at: good(creature), says: `in the exam, in body lengths. A good walker of its height goes ${num(good(creature), 0)}` });
 
 /** How much higher and lower something makes a creature climb and duck, in points of its height, for each that is sure. An interval that holds zero shows nothing. */
 export function adds([climbs, ducks]: readonly [Middle, Middle]): string {
@@ -105,7 +90,7 @@ export function rowsOf(results: Results): Row[] {
     return {
       id, question, note, says: `Of ${all} runs each, ${list(keys.map((k) => `${names[k]} ended with a good walker in ${of[k]!.good}`).map((words, i) => (i ? words.replace(' ended with a good walker', '') : words)))}. ${ranking(keys.map((k) => ({ name: names[k], middle: of[k]!.all })))}${more}`,
       strips: (creature) => ({ title: `${start(named(creature))}'s last champion in the exam`, unit: 'body lengths', places: 1, lines: keys.map((k, i) => { const { ends, middle, good } = of[k]!.each[creature]!; return { name: start(names[k]), values: ends, middle, good, series: i }; }) }),
-      curve: (creature) => ({ title: `${start(named(creature))}'s champion, generation by generation`, from: 1, mark: GOOD, lines: keys.map((k, i) => ({ name: start(names[k]), series: i, band: of[k]!.each[creature]!.band })) }),
+      curve: (creature) => ({ title: `${start(named(creature))}'s champion, generation by generation`, from: 1, mark: GOOD(creature), lines: keys.map((k, i) => ({ name: start(names[k]), series: i, band: of[k]!.each[creature]!.band })) }),
       choices: (body) => keys.map((k) => ({ ...usual, name: start(names[k]), body, ...setup(k) })),
       mine: (ran, choice) => { const line = keys.findIndex((k) => { const s = { ...usual, ...setup(k) }; return s.method === choice.method && s.brain === choice.brain; }); return { curves: [{ name: 'This device', values: ran.lengths }], dots: [{ line, value: ran.last.lengths }], says: `${on(ran)}, ${names[keys[line]!]} made a champion that went ${marked(ran.last)}, after ${count(millions(choice.n, choice.generations))} million creature-steps and ${seconds(ran.seconds)}.${beside(ran.last.lengths, seedsAt(ran, of[keys[line]!]!.each[choice.body]!.ends), ran, 'went %', 3)}` }; },
     };
@@ -114,14 +99,14 @@ export function rowsOf(results: Results): Row[] {
   const quick = creatures.map(({ id }) => ({ id, ...results.learning[id]! })).sort((a, b) => at(a.generations) - at(b.generations)), never = quick.reduce((n, c) => n + c.reached.filter((g) => g === null).length, 0), own = results.rivals[MAIN]!;
   const sized = (creature: string) => (results.sizes[creature] ? creature : Object.keys(results.sizes)[0]!), swarms = Object.keys(results.sizes[sized('')]!).map(Number).sort((a, b) => a - b);
   const cheapest = Object.entries(results.sizes).map(([id, of]) => { const by = (k: 'steps' | 'generations') => swarms.toSorted((a, b) => at(of[a]![k]) - at(of[b]![k]))[0]!, cheap = by('steps'), fast = by('generations'); return `For ${named(id)}, a swarm of ${count(cheap)} needs the fewest creature-steps to make a good walker, ${num(at(of[cheap]!.steps))} million, and a swarm of ${count(fast)} the fewest generations, ${num(at(of[fast]!.generations), 0)}.`; });
-  const { floors, champion, shrink, food, course, lives } = results, gained = adds(course.gain), seen = adds(course.eyes), percent = (n: number) => `${num(n, 0)}%`, both = ([ahead, behind]: Ate) => `${percent(100 * ahead)} of the food ahead and ${percent(100 * behind)} of the food behind`, short = creatures.filter(({ id }) => food.each[id]!.good < seeds.length).map(({ id }) => `${named(id)} in ${food.each[id]!.good}`), hardest = Object.entries(floors.each).sort(([, a], [, b]) => at(a.before) - at(b.before)), kept = at(champion.median) / at(champion.champion), sure = Number(num(shrink.change.low ?? 0, 2).replace('−', '-')) > 0 || Number(num(shrink.change.high ?? 0, 2).replace('−', '-')) < 0;
+  const { floors, champion, shrink, course } = results, gained = adds(course.gain), seen = adds(course.eyes), percent = (n: number) => `${num(n, 0)}%`, hardest = Object.entries(floors.each).sort(([, a], [, b]) => at(a.before) - at(b.before)), kept = at(champion.median) / at(champion.champion), sure = Number(num(shrink.change.low ?? 0, 2).replace('−', '-')) > 0 || Number(num(shrink.change.high ?? 0, 2).replace('−', '-')) < 0;
   return [
     {
       id: 'learning', question: 'How soon does it walk well?',
       says: `The champion of ${count(BOARD.n)} creatures is a good walker after ${num(at(quick[0]!.generations), 0)} generations for ${named(quick[0]!.id)}, the quickest, and after ${num(at(quick.at(-1)!.generations), 0)} for ${named(quick.at(-1)!.id)}, the slowest. ${never ? `In ${never} of ${all} runs it never was within ${BOARD.generations} generations.` : `It was in every one of ${all} runs.`} At the end of the run it is one in ${own.good} of them.`,
       note: EXAM_IS,
       strips: () => ({ title: 'Generations until the champion is a good walker', unit: 'generations', places: 0, lines: creatures.map(({ id, name }) => ({ name, values: results.learning[id]!.reached, middle: results.learning[id]!.generations, series: 0 })) }),
-      curve: (creature) => ({ title: `${start(named(creature))}'s champion, generation by generation`, from: 1, mark: GOOD, lines: [{ name: 'The champion', series: 0, band: own.each[creature]!.band }] }),
+      curve: (creature) => ({ title: `${start(named(creature))}'s champion, generation by generation`, from: 1, mark: GOOD(creature), lines: [{ name: 'The champion', series: 0, band: own.each[creature]!.band }] }),
       choices: (body) => [{ ...usual, name: start(named(body)), body, untilPassed: true }],
       mine: (ran, { body }) => ({ curves: [{ name: 'This device', values: ran.lengths }], dots: [{ line: creatures.findIndex((c) => c.id === body), value: ran.reached }], says: `${on(ran)}, ${ran.reached === null ? `the champion was never a good walker in ${BOARD.generations} generations` : `the champion was a good walker after ${ran.reached} generations and ${seconds(ran.untilPassed)}`}.${beside(ran.reached, seedsAt(ran, results.learning[body]!.reached), ran, 'took %', 0)}` }),
     },
@@ -138,19 +123,9 @@ export function rowsOf(results: Results): Row[] {
       says: `On the flat the champions go ${num(at(floors.flat))} body lengths in the exam. On other floors the same brains go ${list(hardest.map(([f, v]) => `${num(at(v.before))} on ${FLOORS[f]}`))}. After ${BOARD.relearn} more generations there, they go ${list(hardest.map(([f, v]) => `${num(at(v.after))} on ${FLOORS[f]}`))}.`,
       note: 'Every champion here learned on the flat alone.',
       strips: (creature) => ({ title: `${start(named(creature))}'s champions of the flat, at once and after ${BOARD.relearn} more generations there`, unit: 'body lengths', places: 1, lines: BOARD.floors.flatMap((floor) => { const f = floorName(floor), { values, middles } = floors.each[f]!.each[creature]!; return [{ name: `${start(FLOORS[f]!)}, at once`, values: values[0], middle: middles[0], series: 1 }, { name: `${start(FLOORS[f]!)}, later`, values: values[1], middle: middles[1], series: 0 }]; }) }),
-      curve: (creature, { floor }) => ({ title: `${start(named(creature))}'s champion on ${FLOORS[floorName(floor!)]}, as it learns on there`, from: BOARD.generations, mark: GOOD, lines: [{ name: 'The champion', series: 0, band: floors.each[floorName(floor!)]!.each[creature]!.band }] }),
+      curve: (creature, { floor }) => ({ title: `${start(named(creature))}'s champion on ${FLOORS[floorName(floor!)]}, as it learns on there`, from: BOARD.generations, mark: GOOD(creature), lines: [{ name: 'The champion', series: 0, band: floors.each[floorName(floor!)]!.each[creature]!.band }] }),
       choices: (body) => BOARD.floors.map((floor) => ({ ...usual, name: start(FLOORS[floorName(floor)]!), body, floor })),
       mine: (ran, { body, floor }) => { const f = floorName(floor!), line = 2 * BOARD.floors.findIndex((one) => floorName(one) === f), end = ran.after.at(-1)!; return { curves: [{ name: 'This device', values: ran.after }], dots: [{ line, value: ran.after[0]! }, { line: line + 1, value: end }], says: `${on(ran)}, a champion of the flat went ${num(ran.after[0]!)} body lengths on ${FLOORS[f]}, and ${num(end)} after ${BOARD.relearn} more generations.${beside(end, seedsAt(ran, floors.each[f]!.each[body]!.values[1]), ran, 'ended at %', 3)}` }; },
-    },
-    {
-      id: 'food', question: 'Does it find its food?',
-      says: `After ${food.generations} generations with food, the champion finds it in ${food.good} of ${all} runs: it takes at least ${percent(100 * FOOD.exam.share)} of what falls ahead of it, and of what falls behind.${short.length ? ` Of ${seeds.length} runs each, ${list(short)}, and every other creature in all of them.` : ''} With a blindfold on, ${food.blind ? `${food.blind} of the same champions still do` : 'none of the same champions does'}. For each body length back to food, ${list(creatures.filter(({ id }) => food.each[id]!.times !== null).map(({ id }) => `${named(id)} spends ${num(food.each[id]!.times!, 2)}`))} times what one ahead costs it, in the middle of its swarms that go both ways.`,
-      note: `${FOOD_EXAM_IS} The blindfold hides where the food lies, and nothing else. A creature seen from the side cannot turn around, so for food behind it, it has to run backwards.`,
-      strips: (creature) => ({ title: `What ${named(creature)}'s last champion took in the exam`, unit: '%', places: 0, lines: ['Food ahead', 'Food behind', 'Ahead, blindfolded', 'Behind, blindfolded'].map((name, i) => { const { values, middle, good } = food.each[creature]!.lines[i]!; return { name, values, middle, good, series: i % 2 }; }) }),
-      more: (creature) => [{ title: 'What a body length toward food costs, in energy per distance', unit: '', places: 2, lines: ['Ahead', 'Back'].map((name, i) => ({ name, ...food.each[creature]!.prices[i]!, series: i })) }],
-      curve: (creature) => ({ title: `${start(named(creature))}'s champion, generation by generation`, from: 1, mark: { at: 100 * FOOD.exam.share, says: `in the exam, in % of the food that it took. It practises until generation ${food.practice}, and ${percent(100 * FOOD.exam.share)} of both is enough` }, lines: ['Food ahead', 'Food behind'].map((name, i) => ({ name, series: i, band: food.each[creature]!.bands[i]! })) }),
-      choices: (body) => [{ ...usual, name: start(named(body)), body, generations: food.generations, eats: true }],
-      mine: (ran, { body }) => { const { ahead, behind, blind, price } = ran.food!, times = timesOf(price), end: Ate = [ahead.at(-1)!, behind.at(-1)!], here = (n: number) => Number((100 * n).toFixed(1)); return { curves: [{ name: 'Ahead, here', values: ahead.map(here) }, { name: 'Behind, here', values: behind.map(here) }], dots: [...end, ...blind].map((n, line) => ({ line, value: here(n) })), more: [price.map((value, line) => ({ line, value }))], says: `${on(ran)}, the champion took ${both(end)}${finds(end) ? ', so it finds its food' : ''}. With a blindfold on, it took ${both(blind)}.${times === null ? '' : ` A body length back cost it ${num(times, 2)} times one ahead.`}${beside(here(end[1]), seedsAt(ran, food.each[body]!.lines[1].values), ran, 'took %% of the food behind', 1)}` }; },
     },
     {
       id: 'course', question: 'What can it climb over and duck under?',
@@ -162,21 +137,12 @@ export function rowsOf(results: Results): Row[] {
       mine: (ran, { body }) => { const { climbs, ducks, shut } = ran.course!, end: Past = [climbs.at(-1)!, ducks.at(-1)!], here = (n: number) => Number((100 * n).toFixed(1)), so = ([up, down]: Past) => `${percent(100 * up)} of its height and ducks to ${percent(100 * down)}`; return { curves: [{ name: 'Climbs, here', values: climbs.map(here) }, { name: 'Ducks, here', values: ducks.map(here) }], dots: end.map((n, line) => ({ line, value: here(n) })), says: `${on(ran)}, the champion climbs ${so(end)}${crosses(end) ? ', which is good' : ''}. With its eyes shut, it climbs ${so(shut)}.${beside(here(end[0]), seedsAt(ran, course.each[body]!.lines[0].values), ran, 'climbs %%', 1)}` }; },
     },
     {
-      id: 'life', question: 'What does living like an animal change?',
-      says: `As built, ${lives.good.free} of ${all} swarms end with a good walker, and ${lives.good.animal} of ${all} that live like an animal. ${livesApart(lives.all)}`,
-      note: 'Like an animal, energy runs out and comes back slowly, a fall ends the run, a creature has the weight that suits its strength, the air is thin and joints rub. As built, energy is free, falls cost nothing and every creature is very strong for its weight. Three measures come from the last champion in one test, and the distance from its exam in its own world.',
-      strips: (creature) => ({ title: `${start(named(creature))}'s last champion in the exam`, unit: 'body lengths', places: 1, lines: LIVES.map((life, i) => { const { good, of } = lives.each[creature]![life]; return { name: LIFE_NAMES[life], ...of.lengths, good, series: i }; }) }),
-      more: (creature) => MOVES.map((m) => ({ title: LIFE_SAYS[m].title, unit: LIFE_SAYS[m].unit, places: LIFE_SAYS[m].places, lines: LIVES.map((life, i) => { const { good, of } = lives.each[creature]![life]; return { name: LIFE_NAMES[life], ...of[m], good, series: i }; }) })),
-      choices: (body) => LIVES.map((life) => ({ ...usual, name: LIFE_NAMES[life], body, life })),
-      mine: (ran, { body, life }) => { const line = LIVES.indexOf(life!), { air, cost, jolt } = ran.gait!; return { curves: [], dots: [{ line, value: ran.last.lengths }], more: [100 * air, cost, jolt].map((value) => (value === null ? [] : [{ line, value }])), says: `${on(ran)}, ${LIFE_NAMES[life!].toLowerCase()}, the champion went ${marked(ran.last)}. It spent ${percent(100 * air)} of its time in the air${cost === null ? '' : ` and ${num(cost, 2)} energy per distance`}.${beside(ran.last.lengths, seedsAt(ran, lives.each[body]![life!].of.lengths.values), ran, 'went %', 3)}` }; },
-    },
-    {
-      id: 'champion', question: 'Is the champion only a lucky one?', says: `In the test of the last generation the champion goes ${said(champion.champion)} body lengths and the middle of its swarm ${said(champion.median)}. ${kept >= 0.5 ? `So a brain with noise on every number keeps ${Math.round(100 * kept)}% of the distance.` : `So noise on every number costs a brain ${Math.round(100 * (1 - kept))}% of the distance.`}`,
+      id: 'champion', question: 'Is the champion only a lucky one?', says: `In the test of the last generation the champion keeps up ${said(champion.champion, 0)}% of the pace of an unhurried walk and the middle of its swarm ${said(champion.median, 0)}%. ${kept >= 0.5 ? `So a brain with noise on every number keeps ${Math.round(100 * kept)}% of its pace.` : `So noise on every number costs a brain ${Math.round(100 * (1 - kept))}% of its pace.`}`,
       note: `A test is the ${SPEC.world.episode * SPEC.world.dt} seconds from the start line that the whole swarm walks in every generation. The rest of the swarm is the champion with noise added to every number of its brain. ${start(METHODS[MAIN])} raises the average of the swarm and not its best, so it should end at a brain that survives being nudged.`,
-      strips: (creature) => two(`${start(named(creature))} in the test of generation ${BOARD.generations}`, 'body lengths', ['The champion', 'The middle of its swarm'], champion.each[creature]!, [0, 1]),
-      curve: (creature) => ({ title: `${start(named(creature))}: the champion and the middle of its swarm`, from: 1, mark: { at: SPEC.walk, says: `in the test, in body lengths. ${SPEC.walk} counts as walking` }, lines: ['The champion', 'The middle of its swarm'].map((name, i) => ({ name, series: i, band: champion.each[creature]!.bands[i]! })) }),
+      strips: (creature) => two(`${start(named(creature))} in the test of generation ${BOARD.generations}`, '%', ['The champion', 'The middle of its swarm'], champion.each[creature]!, [0, 1]),
+      curve: (creature) => ({ title: `${start(named(creature))}: the champion and the middle of its swarm`, from: 1, mark: { at: 100 * SPEC.walk, says: `in the test, in % of the pace of an unhurried walk. ${100 * SPEC.walk}% counts as walking` }, lines: ['The champion', 'The middle of its swarm'].map((name, i) => ({ name, series: i, band: champion.each[creature]!.bands[i]! })) }),
       choices: (body) => [{ ...usual, name: start(named(body)), body }],
-      mine: (ran, { body }) => ({ curves: [{ name: 'Champion here', values: ran.champion }, { name: 'Middle here', values: ran.median }], dots: [{ line: 0, value: ran.champion.at(-1)! }, { line: 1, value: ran.median.at(-1)! }], says: `${on(ran)}, the champion went ${num(ran.champion.at(-1)!)} body lengths in the last test and the middle of its swarm ${num(ran.median.at(-1)!)}.${beside(ran.champion.at(-1)!, seedsAt(ran, champion.each[body]!.values[0]), ran, 'has a champion at %', 3)}` }),
+      mine: (ran, { body }) => { const here = (n: number) => Number((100 * n).toFixed(1)), [first, middle] = [here(ran.champion.at(-1)!), here(ran.median.at(-1)!)]; return { curves: [{ name: 'Champion here', values: ran.champion.map(here) }, { name: 'Middle here', values: ran.median.map(here) }], dots: [{ line: 0, value: first }, { line: 1, value: middle }], says: `${on(ran)}, the champion kept up ${percent(first)} of the pace in the last test and the middle of its swarm ${percent(middle)}.${beside(first, seedsAt(ran, champion.each[body]!.values[0]), ran, 'has a champion at %%', 1)}` }; },
     },
     {
       id: 'shrink', question: 'What does a smaller brain cost?', says: `With 8 bits for each weight in place of 32, the champions go ${said(shrink.eight)} body lengths in the exam against ${said(shrink.full)}. ${sure ? `The change is ${num(at(shrink.change), 2)} body lengths, with an interval of ${range(shrink.change, 2)}.` : `The interval of the change, ${range(shrink.change, 2)}, holds zero, so ${all} runs show no cost.`}`,

@@ -4,7 +4,7 @@
  *
  * --bodies all | ids     --seeds how many, from 1     --n swarm size         --generations the most a run may take
  * --method ars|es|random --brain network|one-layer|no-metronome              --floor flat|tilt|steps|gap|ice
- * --limits food=8,weight=24,fragility=1,shoves     what ends a creature's run. A leading number and a colon, as in 40:weight=24, make it
+ * --limits energy=1,weight=24,shoves     what ends a creature's run. A leading number and a colon, as in 40:weight=24, make it
  *   hold from that generation on, and a space goes before the next one. What a later one leaves out stays as it was
  * --full keeps going after the champion passes         --keep a folder for the records. A run already in it is skipped
  * --save a file for the table
@@ -19,14 +19,14 @@ import { MAIN, type Method } from '../../packages/swarm-school/core/engine.ts';
 import { passes } from '../../packages/swarm-school/core/exam.ts';
 import type { FloorKind } from '../../packages/swarm-school/core/ground.ts';
 import { SPEC } from '../../packages/swarm-school/core/spec.ts';
-import { FREE, type Limits } from '../../packages/swarm-school/core/world.ts';
+import { HOME, type Limits } from '../../packages/swarm-school/core/world.ts';
 import { LESSON } from '../../packages/swarm-school/zoo/lesson.ts';
 import { candidates } from './candidates.ts';
 import { onEveryCore } from './pool.ts';
 import { jobName, record, spec, type Job, type RunRecord } from './record.ts';
 
 /** The zoo's rule: at least 16 of 20 swarms make a good walker. */
-export const QUALIFIES = { seeds: BARS.seeds, atLeast: BARS.enough } as const;
+export const QUALIFIES = { seeds: BARS.seeds, atLeast: 16 } as const;
 
 if (!isMainThread) parentPort!.on('message', async ({ at, job }: { at: number; job: Job }) => parentPort!.postMessage({ at, result: await record(job) }));
 else {
@@ -35,10 +35,10 @@ else {
     method: { type: 'string', default: MAIN }, brain: { type: 'string', default: 'network' }, floor: { type: 'string', default: 'flat' }, limits: { type: 'string' }, full: { type: 'boolean', default: false }, keep: { type: 'string' }, save: { type: 'string' },
   } });
   const bodies = o.bodies === 'all' ? candidates : o.bodies.split(',').map((id) => { const body = candidates.find((b) => b.id === id); if (!body) throw new Error(`There is no body called ${id}.`); return body; });
-  let now: Limits = FREE;
+  let now: Limits = HOME;
   const limits = o.limits?.split(' ').map((one) => {
     const [, from = '1', list] = /^(?:(\d+):)?(.*)$/.exec(one)!, set = Object.fromEntries(list!.split(',').map((part) => part.split('='))) as Record<string, string | undefined>;
-    for (const name of Object.keys(set)) if (!(name in FREE)) throw new Error(`There is no limit called ${name}.`);
+    for (const name of Object.keys(set)) if (!(name in HOME)) throw new Error(`There is no limit called ${name}.`);
     const number = (name: Exclude<keyof Limits, 'shoves' | 'energy'>) => Number(set[name] ?? now[name]);
     now = { energy: set['energy'] ? (set['energy'] === 'endless' ? null : Number(set['energy'])) : now.energy, weight: number('weight'), fragility: number('fragility') as Limits['fragility'], air: number('air'), joints: number('joints'), grip: number('grip'), shoves: 'shoves' in set ? set['shoves'] !== 'off' : now.shoves };
     return { from: Number(from), ...now };

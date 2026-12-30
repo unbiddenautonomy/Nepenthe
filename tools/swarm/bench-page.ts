@@ -9,7 +9,7 @@ import { groundOf } from '../../packages/swarm-school/core/ground.ts';
 import { train } from '../../packages/swarm-school/core/run.ts';
 import { rest, runnerFor, stateSize } from '../../packages/swarm-school/core/sim.ts';
 import { SPEC } from '../../packages/swarm-school/core/spec.ts';
-import { FREE } from '../../packages/swarm-school/core/world.ts';
+import { HOME } from '../../packages/swarm-school/core/world.ts';
 import { sliceFor, speedOf, type Speed } from '../../packages/swarm-school/gpu/bench.ts';
 import { BUDGET } from '../../packages/swarm-school/gpu/budget.ts';
 import { compile, GpuEngine, openDevice, roomFor } from '../../packages/swarm-school/gpu/engine.ts';
@@ -92,7 +92,7 @@ async function bench() {
     const speeds: number[] = [];
     // Turn and turn about, because a phone slows down as it warms.
     for (const on of [false, true, false, true]) {
-      await engine.setup({ ...setup(benchBody, best.creatures), ...(on ? { limits: { ...FREE, energy: 1e6, shoves: true } } : {}) }); engine.perturb(1); engine.reset();
+      await engine.setup({ ...setup(benchBody, best.creatures), ...(on ? { limits: { ...HOME, energy: 1e6, shoves: true } } : {}) }); engine.perturb(1); engine.reset();
       speeds.push((await speedOf(engine, best.creatures, sliceFor(best.stepsASecond, best.creatures) ?? tick, 800)).own);
     }
     limited = { stepsASecond: (speeds[1]! + speeds[3]!) / 2, more: (speeds[0]! + speeds[2]!) / (speeds[1]! + speeds[3]!) - 1 };

@@ -63,8 +63,8 @@ export async function twinSpeed(body: Body): Promise<number> {
 }
 
 /** The swarms this device can carry, no larger than the setting file allows, those of them that learn at least as fast as they walk, which the room offers, and the one it opens with: the largest that finishes two generations a second in its share of every frame. */
-export function swarmsFor(stage: Stage, body: Body, rate: number, most: number, senses: Pick<Setup, 'eats' | 'sees'>): { carried: readonly number[]; offered: readonly number[]; opening: number } {
-  const gpu = stage.kind === 'gpu', room = gpu ? roomFor(stage.device, brainSize('network', frameOf(body, [], senses.eats, senses.sees))) / 2 : Infinity, share = ((gpu ? BUDGET : TWIN_BUDGET).frame * 60) / 1000, { episode } = SPEC.world;
+export function swarmsFor(stage: Stage, body: Body, rate: number, most: number, senses: Pick<Setup, 'sees'>): { carried: readonly number[]; offered: readonly number[]; opening: number } {
+  const gpu = stage.kind === 'gpu', room = gpu ? roomFor(stage.device, brainSize('network', frameOf(body, [], senses.sees))) / 2 : Infinity, share = ((gpu ? BUDGET : TWIN_BUDGET).frame * 60) / 1000, { episode } = SPEC.world;
   const carried = SWARMS.filter((n) => n === SWARMS[0] || (n <= Math.min(room, most) && sliceFor(rate, n) !== null)), offered = carried.filter((n) => n === SWARMS[0] || rate >= n / SPEC.world.dt);
   return { carried, offered, opening: offered.filter((n) => n <= 2048 && (share * rate) / (n * episode) >= 2).at(-1) ?? SWARMS[0] };
 }

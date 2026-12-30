@@ -5,17 +5,16 @@
  */
 import { frameOf, type Body } from '../core/body.ts';
 import { packBrain, unpackBrain } from '../core/brain.ts';
-import { EXAM, passes } from '../core/exam.ts';
+import { EXAM } from '../core/exam.ts';
 import { groundOf } from '../core/ground.ts';
 import { readLink, writeLink } from '../core/link.ts';
 import { SPEC } from '../core/spec.ts';
 import { Walker } from '../core/walker.ts';
-import { worldOf } from '../core/world.ts';
+import { HOME as limits, worldOf } from '../core/world.ts';
 import { Pace } from '../gpu/scheduler.ts';
 import type { Raised } from '../twin/raise.ts';
 import type { Lesson } from '../twin/raiser.ts';
-import { BREED, Breeding, bodyOf, KINDS, lessonFor, seedOf, SHAPES, type Child, type StoredWall } from '../zoo/breed.ts';
-import { likeAnAnimal } from '../zoo/house.ts';
+import { BREED, Breeding, bodyOf, KINDS, lessonFor, seedOf, SHAPES, walks, type Child, type StoredWall } from '../zoo/breed.ts';
 import { html, svg } from './make.ts';
 import { SIZE, TIME, type RoomInk, type Still } from './look.ts';
 import { drawPlainly } from './plain-field.ts';
@@ -31,7 +30,7 @@ export interface Host {
 }
 export interface OpenWall { stop(): void; readonly running: boolean; readonly run: Breeding }
 
-const { episode, dt } = SPEC.world, limits = likeAnAnimal('evolved'), world = worldOf(groundOf({ kind: 'flat' }), limits), count = (n: number) => n.toLocaleString('en-GB'), { most } = BREED.feet;
+const { episode, dt } = SPEC.world, world = worldOf(groundOf({ kind: 'flat' }), limits), count = (n: number) => n.toLocaleString('en-GB'), { most } = BREED.feet;
 const SHAPE_NAMES: Record<(typeof SHAPES)[number], string> = { low: 'Low and long', long: 'Longer than tall', square: 'As tall as long', tall: 'Taller than long' }, feetIn = (n: number) => `${n}${n === most ? '+' : ''} feet`;
 const plural = (n: number, one: string) => `${count(n)} ${one}${n === 1 ? '' : 's'}`;
 /** One place on the wall. */
@@ -61,7 +60,7 @@ export async function openWall(into: HTMLElement, host: Host): Promise<OpenWall>
     if (at === place.at && place.says.textContent) return;
     place.at = at; place.walker = null; place.button.disabled = at === null;
     if (at === null) { place.says.replaceChildren(html('b', {}, feetIn(feet)), ' none yet'); clear(place.canvas); return; }
-    const child = run.made[at]!, grade = run.grades[at]!, frame = frameOf(bodyOf(child)), walker = new Walker(frame, 'network', stored.seed), brain = brains.get(at)!, good = passes(grade);
+    const child = run.made[at]!, grade = run.grades[at]!, frame = frameOf(bodyOf(child)), walker = new Walker(frame, 'network', stored.seed), brain = brains.get(at)!, good = walks(child, grade);
     walker.live(world); walker.learn(brain); walker.due = (grade.lengths * episode) / EXAM.steps; if (host.still.matches) walker.step(EXAM.steps / 5);
     Object.assign(place, { walker, brain, camera: walker.gone + walker.x }); place.says.replaceChildren(html('b', {}, feetIn(feet)), good ? ` ${count(Math.round(grade.lengths))} lengths` : ' falls over'); place.button.classList.toggle('falls', !good);
     if (!recorded && running()) { place.button.classList.remove('new'); void place.button.offsetWidth; place.button.classList.add('new'); }
@@ -73,7 +72,7 @@ export async function openWall(into: HTMLElement, host: Host): Promise<OpenWall>
     const sharp = Math.min(2, devicePixelRatio), width = Math.round(canvas.clientWidth * sharp), height = Math.round(canvas.clientHeight * sharp); if (!width) return; if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     // All of them on one scale, so that a small one looks small.
     const wide = SIZE.evolved.cells * SPEC.floor.cell, ink = host.ink();
-    drawPlainly(canvas, walker.frame, host.still.matches ? walker.state : walker.between(pace.part), { x: camera - walker.gone, y: -walker.climbed + (0.5 - SIZE.evolved.floorAt) * wide * (height / width), wide }, { ...ink, thickStar: SIZE.evolved.thick * sharp, line: ink.line * sharp }, walker.track, null, null);
+    drawPlainly(canvas, walker.frame, host.still.matches ? walker.state : walker.between(pace.part), { x: camera - walker.gone, y: -walker.climbed + (0.5 - SIZE.evolved.floorAt) * wide * (height / width), wide }, { ...ink, thickStar: SIZE.evolved.thick * sharp, line: ink.line * sharp }, walker.track, null);
     // Marks on the floor show how it goes on.
     const pen = canvas.getContext('2d')!, one = width / wide, apart = SIZE.evolved.marks * SPEC.floor.cell, floor = height * (1 - SIZE.evolved.floorAt); pen.fillStyle = getComputedStyle(canvas).color;
     for (let at = Math.ceil((camera - wide / 2) / apart) * apart; at < camera + wide / 2; at += apart) pen.fillRect(width / 2 + (at - camera) * one, floor + 3 * sharp, sharp, 5 * sharp);

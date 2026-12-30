@@ -4,7 +4,6 @@ import { unpackBrain } from '../core/brain.ts';
 import { readLink } from '../core/link.ts';
 import type { Exam } from '../core/exam.ts';
 import type { Racer } from '../core/race.ts';
-import { lessonId, type Kind } from './lesson.ts';
 import stored from './champions.json' with { type: 'json' };
 
 export interface Champion {
@@ -14,9 +13,9 @@ export interface Champion {
 }
 export const champions: Readonly<Record<string, Champion>> = stored;
 
-/** Those that lived like an animal are kept beside those of the room as built. */
-export function houseRacer(body: Body, kind: Kind = 'free'): Racer {
-  const read = readLink(champions[lessonId(body.id, kind)]!.link);
+/** A house creature with the brain of its recorded lesson. */
+export function houseRacer(body: Body): Racer {
+  const read = readLink(champions[body.id]!.link);
   if (!read.ok || !read.shared.brain) throw new Error(`The stored ${body.name} cannot be read.`);
   return { body, kind: read.shared.brain.kind, brain: unpackBrain(read.shared.brain) };
 }

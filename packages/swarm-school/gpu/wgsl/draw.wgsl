@@ -35,8 +35,8 @@ struct Out { @builtin(position) at: vec4f, @location(0) @interpolate(flat) colou
   let side = select(-1f, 1f, corner == 1u || corner == 2u || corner == 4u);
   let end = select(a - along * view.thick * 0.5, b + along * view.thick * 0.5, corner == 2u || corner >= 4u);
   let place = end + vec2f(-along.y, along.x) * side * view.thick;
-  // A creature whose run is over is drawn paler. The mark is in the last four numbers of its state.
-  return Out(vec4f(place / view.size, 0f, 1f), view.crowd * select(1f, view.pale, state[home + shape.stride - 1u].z > 0f));
+  // A creature whose run is over is drawn paler. The mark is the third of the last twelve numbers of its state.
+  return Out(vec4f(place / view.size, 0f, 1f), view.crowd * select(1f, view.pale, state[home + shape.stride - 3u].z > 0f));
 }
 @fragment fn paint(in: Out) -> @location(0) vec4f { return in.colour; }
 

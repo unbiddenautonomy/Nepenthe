@@ -19,7 +19,7 @@ import { writeLink } from '../../packages/swarm-school/core/link.ts';
 import { fingerprint } from '../../packages/swarm-school/core/rng.ts';
 import { compiled } from '../../packages/swarm-school/scripts/lanes.ts';
 import { raise, type Raised } from '../../packages/swarm-school/twin/raise.ts';
-import { BREED, Breeding, breedText, goodAgain, KINDS, lessonFor, seedAgain, seedOf, worthOf, type Again, type Against, type BreedRecord, type Grade, type StoredWall } from '../../packages/swarm-school/zoo/breed.ts';
+import { BREED, Breeding, breedText, goodAgain, KINDS, lessonFor, seedAgain, seedOf, walks, worthOf, type Again, type Against, type BreedRecord, type Grade, type StoredWall } from '../../packages/swarm-school/zoo/breed.ts';
 
 /** What stands behind the wall. */
 export const RUNS = { seeds: [1, 2, 3], bodies: 2000 } as const;
@@ -38,7 +38,7 @@ export function middleRun(): number {
 /** What evolution adds: each recorded run against as many random bodies with the same seed, place by place. */
 export function added(): Against {
   const each = RUNS.seeds.flatMap((seed) => { const grown = sizesOf(readRun(seed)!), found = sizesOf(readRun(seed, true)!); return KINDS.map((kind) => ({ grown: grown.get(kind) ?? 0, found: found.get(kind) ?? 0 })); });
-  const good = (random: boolean) => RUNS.seeds.map((seed) => Breeding.from(readRun(seed, random)!)).map((run) => run.grades.filter((g) => passes(g!)).length / run.made.length);
+  const good = (random: boolean) => RUNS.seeds.map((seed) => Breeding.from(readRun(seed, random)!)).map((run) => run.grades.filter((g, i) => walks(run.made[i]!, g!)).length / run.made.length);
   return { places: each.length, further: each.filter((e) => e.grown > e.found).length, times: Math.round(100 * middleOf(each.map((e) => (e.found ? e.grown / e.found : Infinity)))) / 100, good: Math.round(100 * middleOf(good(false))) / 100, goodRandom: Math.round(100 * middleOf(good(true))) / 100 };
 }
 
@@ -76,7 +76,7 @@ async function record(seed: number, bodies: number, threads: Threads, cores: num
   for (let left = [...run.places.values()]; left.length; ) {
     // Of each kind the best is taught again, and where it only had luck the next best has its turn. A kind that has no good walker at all keeps its best, and the wall says that it falls over.
     await Promise.all(left.filter((at) => !again.some((a) => a.at === at)).map(async (at) => { const all = await Promise.all(Array.from({ length: BREED.again.lessons }, (_, k) => threads.teach(lessonFor(run.made[at]!, seedAgain(seed, at, k))))); again.push({ at, upright: all.map(({ exam }) => exam.upright), lengths: all.map(({ exam }) => Math.round(1000 * exam.lengths) / 1000) }); }));
-    const poor = left.filter((at) => goodAgain(again.find((a) => a.at === at)!) < BREED.again.good && passes(run.grades[at]!)); for (const at of poor) { struck.push(at); run.strike(at); }
+    const poor = left.filter((at) => goodAgain(run.made[at]!, again.find((a) => a.at === at)!) < BREED.again.good && walks(run.made[at]!, run.grades[at]!)); for (const at of poor) { struck.push(at); run.strike(at); }
     left = poor.map((at) => run.places.get(run.made[at]!.kind)).filter((at) => at !== undefined); again.sort((a, b) => a.at - b.at); save(now());
   }
   say(run, from); console.log(`${random ? 'Random run' : 'Run'} ${seed}: ${again.length} bodies were taught again. ${struck.length} of them only had luck.`);

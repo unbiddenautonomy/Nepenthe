@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { BarRecord } from '../../packages/swarm-school/board/bars.ts';
 import type { CourseRecord } from '../../packages/swarm-school/board/course.ts';
-import type { FoodRecord } from '../../packages/swarm-school/board/food.ts';
 import { PLANS, readRecords } from './board.ts';
 import { spec } from './record.ts';
 
@@ -30,7 +29,7 @@ function minutes(workflow: string): number {
 const tally = (kept: readonly { spec: string; seconds: number }[], of: Parameters<typeof spec>[0] = {}) => { const now = kept.filter((r) => r.spec === spec(of)); return { runs: now.length, core_hours: Math.round(now.reduce((sum, r) => sum + r.seconds, 0) / 360) / 10 }; };
 const days = new Set(run('git', 'log', '--format=%ad', '--date=short', '--', 'packages/swarm-school', 'tools/swarm').trim().split('\n'));
 const ledger = {
-  counted: new Date().toISOString().slice(0, 10), ...tally(readRecords()), bars: tally(readRecords<BarRecord>(PLANS['bars']!.home)), food: tally(readRecords<FoodRecord>(PLANS['food']!.home), { eats: true }), course: tally(readRecords<CourseRecord>(PLANS['course']!.home), { sees: true }), life: tally(readRecords<BarRecord>(PLANS['life']!.home)),
+  counted: new Date().toISOString().slice(0, 10), ...tally(readRecords()), bars: tally(readRecords<BarRecord>(PLANS['bars']!.home)), course: tally(readRecords<CourseRecord>(PLANS['course']!.home), { sees: true }),
   recording_minutes: minutes('swarm-board.yml'), github_minutes: minutes('swarm-school.yml'),
   // Every record is made by the twin, on a processor. A public repository's machines are free, and nothing else was bought.
   gpu_hours: 0, dollars: 0, days: days.size,

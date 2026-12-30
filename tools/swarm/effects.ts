@@ -10,8 +10,8 @@ import { MEASURES, type Bar, type Effects, type Measure, type Stop } from '../..
 import { estimate, TIMES } from '../../packages/swarm-school/board/stats.ts';
 import { passes } from '../../packages/swarm-school/core/exam.ts';
 import { fingerprint } from '../../packages/swarm-school/core/rng.ts';
-import { STOPS } from '../../packages/swarm-school/core/world.ts';
-import { house, likeAnAnimal } from '../../packages/swarm-school/zoo/house.ts';
+import { HOME, STOPS } from '../../packages/swarm-school/core/world.ts';
+import { house } from '../../packages/swarm-school/zoo/house.ts';
 import { PLANS, readRecords } from './board.ts';
 import { spec } from './record.ts';
 
@@ -19,7 +19,7 @@ const { values: { check } } = parseArgs({ options: { check: { type: 'boolean', d
 const records = new Map(readRecords<BarRecord>(PLANS['bars']!.home).filter((r) => r.spec === spec()).map((r) => [`${r.group} ${r.seed}`, r])), round = (n: number, places: number) => Number(n.toFixed(places));
 const OF: Record<Measure, (r: BarRecord) => number | null> = { lengths: (r) => round(r.exam.lengths, 1), cost: (r) => (r.gait.cost === null ? null : round(r.gait.cost, 2)), air: (r) => round(100 * r.gait.air, 0) };
 function stopOf(id: string, bar: Bar, stop: unknown): Stop {
-  const group = barGroup(id, { ...likeAnAnimal(id), [bar]: stop }), runs = BAR_SEEDS.map((seed) => { const run = records.get(`${group} ${seed}`); if (!run) throw new Error(`${group} ${seed} has no record yet. A bar with holes in it is not shown.`); return run; });
+  const group = barGroup(id, { ...HOME, [bar]: stop }), runs = BAR_SEEDS.map((seed) => { const run = records.get(`${group} ${seed}`); if (!run) throw new Error(`${group} ${seed} has no record yet. A bar with holes in it is not shown.`); return run; });
   const of = (measure: Measure) => { const values = runs.map(OF[measure]), { mean, low, high } = estimate([values.map((n) => n ?? Infinity)], TIMES.band), end = (n: number) => (Number.isFinite(n) ? round(n, 2) : null); return { values, middle: { mean: end(mean), low: end(low), high: end(high) } }; };
   return { good: runs.filter((r) => passes(r.exam)).length, lengths: of('lengths'), cost: of('cost'), air: of('air') };
 }

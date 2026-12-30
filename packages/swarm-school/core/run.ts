@@ -1,9 +1,9 @@
 /** One training run, against either engine. The recorder, the tests, the tools and the page all call this. */
-import { frameOf } from './body.ts';
+import { frameOf, type Frame } from './body.ts';
 import { stepsIn, worldIn, type Engine, type Setup } from './engine.ts';
 import { passes, type Exam } from './exam.ts';
 import { eyesShut, HURDLES, isDue, nextLevel, type Level, type Tries } from './hurdles.ts';
-import { noMemory, weighPairs } from './learners.ts';
+import { noMemory, weighPairs, type Memory } from './learners.ts';
 import { costsOf, earned, priceOf, worthOf } from './pay.ts';
 import { SPEC } from './spec.ts';
 import { worldAt, type Laid, type World } from './world.ts';
@@ -30,6 +30,15 @@ export function sumUp(paces: Float32Array, generation: number, champion: number,
   let walked = 0;
   for (const s of paces) if (s >= SPEC.walk) walked++;
   return { generation, champion, median: (sorted[half - 1]! + sorted[half]!) / 2, best: sorted[sorted.length - 1]!, walking: walked / paces.length, cost, price };
+}
+
+/** What a generation came to, and one weight for each pair to move the middle brain by. */
+export function assess(setup: Setup, frame: Frame, { limits: { weight }, level }: Pick<World, 'limits' | 'level'>, generation: number, tallies: Float32Array, memory: Memory): { now: Generation; weights: Float32Array } {
+  // Blind guessing keeps its best guess from one generation to the next. So for that one the price never changes: it is told nothing of costs.
+  const { method } = setup, blind = method === 'random', steps = stepsIn(setup), costs = costsOf(frame, tallies, weight), price = blind ? 0 : priceOf(costs, generation), weights = weighPairs(method, worthOf(tallies, costs, price, steps), memory);
+  const paces = Float32Array.from(costs, (_, i) => earned(tallies, i, steps) || 0), now = sumUp(paces, generation, blind ? memory.best : paces[0]!, costs[0]!, price);
+  if (level) now.level = level;
+  return { now, weights };
 }
 
 /** A checkpoint g is the middle brain after g generations. With the seed it is enough to rebuild generation g + 1. */
@@ -73,10 +82,8 @@ export async function train(engine: Engine, setup: Setup, { generations, examine
     if ((laid && (laid.from === g || first)) || (setup.sees && (first || isDue(g - 1)))) engine.setWorld(world);
     engine.perturb(g); engine.reset();
     for (let left = stepsIn(setup); left > 0; left -= slice) engine.step(Math.min(slice, left));
-    // Blind guessing keeps its best guess from one generation to the next, so for that one the price never changes: it is told nothing of costs.
-    const steps = stepsIn(setup), tallies = await engine.tallies(), costs = costsOf(frame, tallies, world.limits.weight), blind = setup.method === 'random', price = blind ? 0 : priceOf(costs, g), paces = Float32Array.from(costs, (_, i) => earned(tallies, i, steps) || 0);
-    engine.update(weighPairs(setup.method, worthOf(tallies, costs, price, steps), memory));
-    const now = sumUp(paces, g, blind ? memory.best : paces[0]!, costs[0]!, price); if (level) now.level = level;
+    const { now, weights } = assess(setup, frame, world, g, await engine.tallies(), memory);
+    engine.update(weights);
     if (setup.sees && isDue(g)) {
       const brain = await engine.middle();
       if (g === HURDLES.lesson.walks) { engine.setMiddle(eyesShut(brain, setup.brain, frame)); level = HURDLES.begins; } else if (level) level = nextLevel(level, tries!(brain, world, setup.seed, g));

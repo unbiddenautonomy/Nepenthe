@@ -4,8 +4,7 @@ import { besides, MEASURES, type Bar, type Effects, type Measure, type Stop } fr
 import type { Middle } from '../board/results.ts';
 import { num, type Strips } from '../board/rows.ts';
 import type { Body } from '../core/body.ts';
-import { STOPS, type World } from '../core/world.ts';
-import { likeAnAnimal } from '../zoo/house.ts';
+import { HOME, STOPS, type World } from '../core/world.ts';
 import { LESSON } from '../zoo/lesson.ts';
 import { stripChart } from './board-charts.ts';
 import { html } from './make.ts';
@@ -36,7 +35,7 @@ export class EffectsPanel {
   constructor(into: HTMLElement) {
     this.#pick = html('fieldset', { id: 'effects-bar' }, html('legend', {}, 'Bar'), ...BARS.map((bar) => html('label', {}, html('input', { type: 'radio', name: 'effects-bar', value: bar }), BAR_NAMES[bar])));
     this.#pick.addEventListener('change', (e) => { this.#bar = (e.target as HTMLInputElement).value as Bar; this.#draw(); });
-    this.#note = html('div', { class: 'soft' }, this.#beside, html('p', {}, `${known.runs.toLocaleString('en-GB')} runs: ${seeds} swarms of ${LESSON.n} at every stop, each taught for ${LESSON.generations} generations. All the other bars stand as they do for an animal. A dot is one run, and the upright mark is the mean of the middle half, with its 95% interval.`)); into.append(this.#pick, this.#says, this.#charts);
+    this.#note = html('div', { class: 'soft' }, this.#beside, html('p', {}, `${known.runs.toLocaleString('en-GB')} runs: ${seeds} swarms of ${LESSON.n} at every stop, each taught for ${LESSON.generations} generations. All the other bars stand as they do when a creature is met. A dot is one run, and the upright mark is the mean of the middle half, with its 95% interval.`)); into.append(this.#pick, this.#says, this.#charts);
   }
   /** Another creature, another champion, or a bar that was moved and that this shows from now on. */
   show(now: Shown): void { if (now.bar !== this.#shown?.bar) this.#bar = now.bar; this.#shown = now; this.#draw(); }
@@ -44,7 +43,7 @@ export class EffectsPanel {
     const { body, own, why } = this.#shown!, bar = this.#bar!, key = JSON.stringify([body.id, bar, own?.generation, own?.values, own?.limits, why]); if (key === this.#key) return;
     this.#key = key; const stops = known.each[body.id]?.[bar]; for (const input of this.#pick.querySelectorAll('input')) input.checked = input.value === bar;
     this.#pick.hidden = this.#charts.hidden = !stops; if (!stops) { this.#says.textContent = 'Nobody has taught a creature like yours at every stop. The runs behind the bars are of the house creatures.'; return; }
-    const line = own && besides(body.id, bar, own) ? (STOPS[bar] as readonly unknown[]).indexOf(own.limits[bar]) : -1, home = likeAnAnimal(body.id)[bar], names = STOPS[bar].map((stop) => `${wordOf(bar, stop)}${stop === home ? ', its own' : ''}`);
+    const line = own && besides(bar, own) ? (STOPS[bar] as readonly unknown[]).indexOf(own.limits[bar]) : -1, home = HOME[bar], names = STOPS[bar].map((stop) => `${wordOf(bar, stop)}${stop === home ? ', its own' : ''}`);
     this.#says.textContent = effectOf(bar, stops);
     const strips = (m: Measure): Strips => ({ title: `${TITLES[m].title}`, unit: TITLES[m].unit, places: TITLES[m].places, lines: stops.map((stop, i) => ({ name: names[i]!, ...stop[m], series: 0, good: stop.good })) });
     // A champion that has only just begun to move spends many times what the runs did, and its ring would squeeze all of them into a corner.

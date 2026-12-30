@@ -2,19 +2,19 @@
  * Two clocks on one GPU. The learner runs as fast as the device allows, and the replay shows one real generation at
  * watching speed. Each frame the replay goes first, and the learner gets what is left of the frame's budget.
  */
-import { frameOf } from '../core/body.ts';
+import { frameOf, type Frame } from '../core/body.ts';
 import type { Generation } from '../core/run.ts';
-import { keepsCheckpoint, sumUp } from '../core/run.ts';
+import { assess, keepsCheckpoint } from '../core/run.ts';
 import { stepsIn, worldIn, type Setup, type Swarm, type Work } from '../core/engine.ts';
 import type { Exam } from '../core/exam.ts';
 import { eyesShut, HURDLES, isDue, nextLevel, type Tries } from '../core/hurdles.ts';
-import { noMemory, weighPairs } from '../core/learners.ts';
+import { noMemory } from '../core/learners.ts';
 import { SPEC } from '../core/spec.ts';
 import { worldAt, type Laid, type World } from '../core/world.ts';
 import { BUDGET, type Budget } from './budget.ts';
 
 const { dt, tick } = SPEC.world;
-/** The replay runs a little faster than life: 5 steps at 60 frames a second. It never hurries to catch up. */
+/** The replay runs a little faster than life: 10 steps at 60 frames a second. It never hurries to catch up. */
 export const WATCH = { speed: 1.2, atOnce: 2 * tick } as const;
 /** Turns the frames that pass into steps at watching speed, in whole brain ticks. A replay, a recording and a race each have one. */
 export class Pace {
@@ -102,7 +102,7 @@ export interface Pair {
 }
 /** The generation on screen, where it is in its test, and how long that is, both in steps. */
 export interface Showing { generation: number; at: number; long: number }
-/** One generation's scores from both swarms. They should be the same bits. */
+/** What one generation came to in both swarms. They should be the same bits. */
 interface Proof { generation: number; learner: Float32Array | null; replay: Float32Array | null; }
 type Phase = 'make' | 'run' | 'read' | 'move' | 'try';
 export interface LessonOptions {
@@ -124,31 +124,29 @@ export class Lesson {
   /** Creature-steps that the learner has been sent. */
   work = 0;
   curve: Generation[] = []; showing: Showing | null = null;
-  /** The last replay that was compared with the learner, and whether the two had the same scores to the bit. */
+  /** The last replay that was compared with the learner, and whether the two came to the same, to the bit. */
   proven: { generation: number; same: boolean } | null = null;
   playing = false; hidden = false;
   /** Somebody follows one creature, so the generation on screen walks again and again until they let go. */
   held = false;
   /** How often a device was lost, and what went wrong if the lesson can no longer run. */
   losses = 0; trouble: Error | null = null;
-  #open: (losses: number) => Promise<Pair>; #setup: Setup; #pair: Pair | null = null; #life = 0;
-  #generation = 1; #phase: Phase = 'make'; #at = 0; #scores: Float32Array | null = null; #memory = noMemory();
+  #open: (losses: number) => Promise<Pair>; #setup: Setup; #frame: Frame; #pair: Pair | null = null; #life = 0;
+  #generation = 1; #phase: Phase = 'make'; #at = 0; #tallies: Float32Array | null = null; #memory = noMemory();
   #checkpoints = new Map<number, Float32Array>(); #worlds: Laid[]; #under: World | null = null;
   /** The champion's brain in some of the generations: those on screen, and those that can be rebuilt. */
   readonly brains = new Map<number, Float32Array>();
-  /** The learner's scores for each generation that can be rebuilt, so that a rebuilt one is proven too. */
+  /** The learner's tallies for each generation that can be rebuilt, so that a rebuilt one is proven too. */
   #scored = new Map<number, Float32Array>(); #proof: Proof | null = null; #shown = 0;
   #pace = new Pace(); #asked: number | null = null; #unwatched: boolean; #examine: LessonOptions['examine']; #tries: LessonOptions['tries']; #thorough: LessonOptions['thorough']; #examining = 0;
 
   /** `open` makes both swarms on a new device. It is told how many were lost, and may answer with the twin. */
   constructor(open: (losses: number) => Promise<Pair>, setup: Setup, { unwatched = false, from, examine, tries, thorough }: LessonOptions = {}) {
-    this.#open = open; this.#setup = setup; this.#worlds = [{ from: 1, ...worldIn(setup) }]; this.#unwatched = unwatched; this.#examine = examine; this.#tries = tries; this.#thorough = thorough;
+    this.#open = open; this.#setup = setup; this.#frame = frameOf(setup.body, [], setup.sees); this.#worlds = [{ from: 1, ...worldIn(setup) }]; this.#unwatched = unwatched; this.#examine = examine; this.#tries = tries; this.#thorough = thorough;
     if (from) { this.curve = [...from.curve]; this.#hold(from.curve.length, from.middle); }
   }
 
   get generation(): number { return this.#generation; }
-  /** Whether its creatures have to eat. */
-  get eats(): boolean { return this.#setup.eats ?? false; }
   /** Whether they learn on a course of hurdles and bars. */
   get sees(): boolean { return this.#setup.sees ?? false; }
   get checkpoints(): ReadonlyMap<number, Float32Array> { return this.#checkpoints; }
@@ -198,12 +196,12 @@ export class Lesson {
     if (!showing || !steps) return;
     showing.at += steps; this.#send('show', replay, this.#shown, steps, () => replay.step(steps));
     const proof = this.#proof;
-    if (showing.at === showing.long && proof) replay.scores().then((scores) => { proof.replay = scores; this.#compare(proof); }, () => {});
+    if (showing.at === showing.long && proof) replay.tallies().then((tallies) => { proof.replay = tallies; this.#compare(proof); }, () => {});
   }
 
   /** One piece of the learner's work. False when the frame has no more room, or an answer is awaited. */
   #learn({ learner, replay }: Pair): boolean {
-    const { n, method } = this.#setup, { planner } = this, long = stepsIn(this.#setup, this.#generation);
+    const { n } = this.#setup, { planner } = this, long = stepsIn(this.#setup);
     if (this.#phase === 'make') {
       if (!planner.fits('perturb', n)) return false;
       // Asked for each generation and not once at the change, so that a run taken up again from a checkpoint finds its changes.
@@ -220,16 +218,15 @@ export class Lesson {
       this.#send('step', learner, n, steps, () => learner.step(steps)); this.#at += steps; this.work += n * steps;
       if (this.#at < long) return true;
       const life = this.#life; this.#phase = 'read';
-      learner.scores().then((scores) => { if (life !== this.#life) return; this.#scores = scores; this.#phase = 'move'; }, () => {});
+      learner.tallies().then((tallies) => { if (life !== this.#life) return; this.#tallies = tallies; this.#phase = 'move'; }, () => {});
       return false;
     }
-    if (this.#phase === 'try' || this.#phase === 'read' || !this.#scores || !planner.fits('update', n)) return false;
-    const g = this.#generation, scores = this.#scores, weights = weighPairs(method, scores, this.#memory); this.#scores = null;
+    if (this.#phase === 'try' || this.#phase === 'read' || !this.#tallies || !planner.fits('update', n)) return false;
+    const g = this.#generation, tallies = this.#tallies, { now, weights } = assess(this.#setup, this.#frame, this.worldAt(g), g, tallies, this.#memory); this.#tallies = null;
     this.#send('update', learner, n, 1, () => learner.update(weights));
-    const now = sumUp(scores, g, method === 'random' ? this.#memory.best : scores[0]!), { level } = this.worldAt(g); if (level) now.level = level;
     this.curve.push(now); this.#test();
-    if (this.#proof?.generation === g) { this.#proof.learner = scores; this.#compare(this.#proof); }
-    if (g === 1 || keepsCheckpoint(g - 1)) this.#scored.set(g, scores);
+    if (this.#proof?.generation === g) { this.#proof.learner = tallies; this.#compare(this.#proof); }
+    if (g === 1 || keepsCheckpoint(g - 1)) this.#scored.set(g, tallies);
     if (this.sees && isDue(g)) { this.#phase = 'try'; void this.#try(learner, g); return false; }
     if (keepsCheckpoint(g)) this.#keep(g);
     this.#generation++; this.#phase = 'make';
@@ -237,10 +234,10 @@ export class Lesson {
   }
   /** The course begins, with the swarm's eyes shut until it learns to use them, or the champion tries it and it changes. The next generation waits for that. */
   async #try(learner: Swarm, g: number): Promise<void> {
-    const life = this.#life, world = this.worldAt(g), { body, brain, seed, eats } = this.#setup;
+    const life = this.#life, world = this.worldAt(g), { brain, seed } = this.#setup;
     try {
       const middle = await learner.middle(), begins = !world.level, level = begins ? HURDLES.begins : nextLevel(world.level!, await this.#tries!(middle, world, seed, g)); if (life !== this.#life) return;
-      if (begins) learner.setMiddle(eyesShut(middle, brain, frameOf(body, [], eats, true)));
+      if (begins) learner.setMiddle(eyesShut(middle, brain, this.#frame));
       const next = this.worldAt(g + 1).level; if (next?.up !== level.up || next.under !== level.under) this.setWorld({ level });
     } catch (e) { if (life === this.#life) { this.trouble = e as Error; this.playing = false; } return; }
     if (keepsCheckpoint(g)) this.#keep(g);
@@ -266,7 +263,7 @@ export class Lesson {
   /** Reads the middle brain after g generations, which leads generation g + 1. */
   #keep(g: number, checkpoint = true): void { const life = this.#life; void this.#pair!.learner.middle().then((brain) => { if (life !== this.#life) return; if (checkpoint) this.#hold(g, brain); else this.brains.set(g + 1, brain); }, () => {}); }
   #hold(g: number, brain: Float32Array): void { this.#checkpoints.set(g, brain); this.brains.set(g + 1, brain); }
-  #show(generation: number): void { this.showing = { generation, at: 0, long: stepsIn(this.#setup, generation) }; this.#proof = { generation, learner: this.#scored.get(generation) ?? (this.#proof?.generation === generation ? this.#proof.learner : null), replay: null }; this.#pace.again(); }
+  #show(generation: number): void { this.showing = { generation, at: 0, long: stepsIn(this.#setup) }; this.#proof = { generation, learner: this.#scored.get(generation) ?? (this.#proof?.generation === generation ? this.#proof.learner : null), replay: null }; this.#pace.again(); }
   #compare({ generation, learner, replay }: Proof): void {
     if (!learner || !replay) return;
     const a = new Uint32Array(replay.buffer, replay.byteOffset, replay.length), b = new Uint32Array(learner.buffer, learner.byteOffset, replay.length);
@@ -283,7 +280,7 @@ export class Lesson {
     await pair.learner.setup({ ...this.#setup, ...world }); await pair.replay.setup({ ...this.#setup, ...world, n: this.#shown });
     if (life !== this.#life) { pair.learner.dispose(); pair.replay.dispose(); return; }
     if (from) pair.learner.setMiddle(this.#checkpoints.get(from)!); else this.#hold(0, await pair.learner.middle());
-    this.#generation = from + 1; this.#phase = 'make'; this.#at = 0; this.#scores = null; this.#proof = null; this.showing = null;
+    this.#generation = from + 1; this.#phase = 'make'; this.#at = 0; this.#tallies = null; this.#proof = null; this.showing = null;
     this.#under = world; this.curve.length = from; this.#memory = noMemory();
     // What was learned after the checkpoint is learned again.
     for (const g of this.brains.keys()) if (g > from + 1) this.brains.delete(g);

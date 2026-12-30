@@ -7,7 +7,7 @@ import type { Frame } from './body.ts';
 import { HURDLES } from './hurdles.ts';
 import { slideOf, type Ground } from './ground.ts';
 import { f32, tanh } from './maths.ts';
-import { ratesOf, TALLY } from './pay.ts';
+import { ratesOf, TALLY, type Rates } from './pay.ts';
 import { INPUTS_A_POINT, METRONOME, SPEC } from './spec.ts';
 import { endsOf, HOME, rubOf, STORE, type Limits, type Shoves } from './world.ts';
 
@@ -21,6 +21,8 @@ const { dt: DT, bone: BONE, longest: LONG, shortest: SHORT, softening: SOFT, top
 /** What a creature lives under beside its floor. The first is what the exploit gallery switches off, to replay creatures that lived by its absence. */
 export interface Rules {
   answer: number; limits?: Limits; pull?: Float32Array | null; shoves?: Shoves | null;
+  /** What a tick adds up with, where that is not what it is for everybody. A reader can count one cost alone with it, and no walk changes. */
+  counts?: Partial<Rates>;
 }
 
 /**
@@ -75,10 +77,10 @@ export interface Watch { /** Called after every step, for tests and traces. */ a
 /** What a walk is added up in: two numbers for each sense, then how often it was felt and a spare. */
 export const feltSize = (frame: Frame): number => 2 * sensesOf(frame) + 2;
 
-export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: Watch = {}, { answer: ANSWER, limits = HOME, pull: strength = null, shoves = null }: Rules = STEP): Runner {
+export function runnerFor(frame: Frame, ground: Ground, kind: BrainKind, watch: Watch = {}, { answer: ANSWER, limits = HOME, pull: strength = null, shoves = null, counts = {} }: Rules = STEP): Runner {
   const { points: P, springs: S, muscles: M, inputs: I, voices: V, voice: VOICE, side: SIDE, feet: FEET, mirror: MIRROR, a: A, b: B, rest: REST, stiff: STIFF, muscle: MUSCLE, mass: MASS, light: LIGHT, length: LENGTH, startX: START_X, triangles: T, round: ROUND } = frame;
   const D = brainSize(kind, frame), SENSES = sensesOf(frame), MIDDLES = weightsIn(kind, frame), SPREADS = MIDDLES + SENSES, BEAT = beatOf(frame, limits.weight), beat = metronome(kind, BEAT), PAIRED = SIDE.some((far) => far === 1);
-  const { height, rise, normalX, normalY } = ground, { after, drive, felt } = watch, deep = kind !== 'one-layer', { pace: PACE, keeps: KEEP, adds: ADD, often: OFTEN, force: FORCE, load: LOAD, energy: ENERGY, effort: EFFORT, landing: LANDING, shake: SHAKE, haste: HASTE, scuff: SCUFF, bears: BEARS } = ratesOf(frame, limits.weight);
+  const { height, rise, normalX, normalY } = ground, { after, drive, felt } = watch, deep = kind !== 'one-layer', { pace: PACE, keeps: KEEP, adds: ADD, often: OFTEN, force: FORCE, load: LOAD, energy: ENERGY, effort: EFFORT, landing: LANDING, shake: SHAKE, haste: HASTE, scuff: SCUFF, bears: BEARS } = { ...ratesOf(frame, limits.weight), ...counts };
   const x = new Float32Array(P), y = new Float32Array(P), vx = new Float32Array(P), vy = new Float32Array(P), dx = new Float32Array(P), dy = new Float32Array(P), load = new Float32Array(P);
   const raw = new Float32Array(SENSES), input = new Float32Array(I), middle = new Float32Array(HIDDEN), said = new Float32Array(V), signals = new Float32Array(M), pull = new Float32Array(M), before = new Float32Array(M), target = Float32Array.from(REST), was = Float32Array.from(REST);
   const strung = Uint8Array.from(MUSCLE.keys()).filter((s) => MUSCLE[s]! >= 0), STRIDE = stride(frame), MARKS = marksAt(frame), MOST = REST.map((long) => long * LONG), LEAST = REST.map((long) => long * SHORT);

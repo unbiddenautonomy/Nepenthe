@@ -21,10 +21,15 @@ LOG.forEach((n, i) => { reals[`LOG_${2 * i + 1}`] = n; });
 for (let i = 1; i < TANH.top.length; i++) { reals[`TANH_TOP_${i}`] = TANH.top[i]!; reals[`TANH_UNDER_${i}`] = TANH.under[i]!; }
 
 const { mostPoints, mostSprings, mostOnAPoint } = SPEC.body, { cells } = SPEC.floor;
+export const ROOM = {
+  /** The rows of four that hold a number for each sense. */
+  mirrors: Math.ceil(((INPUTS_A_POINT + 1) * mostPoints + HURDLES.senses) / 4),
+  /** Each bone is in at most as many triangles as its ends have other springs, and each triangle has three bones. */
+  triangles: (mostSprings * (mostOnAPoint - 1)) / 3,
+} as const;
 const wholes: Record<string, number> = {
   MOST_POINTS: mostPoints, MOST_SPRINGS: mostSprings, MOST_INPUTS: METRONOME + (INPUTS_A_POINT + 1) * mostPoints + HURDLES.senses, METRONOME, HIDDEN: SPEC.brain.hidden, EYES: HURDLES.senses,
-  // Each bone is in at most as many triangles as its ends have other springs, and each triangle has three bones.
-  MOST_TRIANGLES: Math.ceil((mostSprings * (mostOnAPoint - 1)) / 3 / 4) * 4,
+  MIRRORS: ROOM.mirrors, MOST_TRIANGLES: ROOM.triangles,
   MOST_BEATS: SPEC.brain.longest, TICK: SPEC.world.tick, FLOOR_CELLS: cells, SHOVES: SHOVE.count, MARKS: MARK.all,
   PCG_MULTIPLY: PCG.multiply, PCG_ADD: PCG.add, PCG_MIX: PCG.mix, WEYL, SECOND, NO_MUSCLE, NO_BEST, METHOD_ARS: METHOD.ars, METHOD_RANDOM: METHOD.random, STARTS: SPEC.learner.starts,
   // Where the bars and what a creature sees begin among the rows of the floor.

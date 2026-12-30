@@ -3,32 +3,31 @@ import { frameOf, type Body } from '../core/body.ts';
 import { packBrain, unpackBrain, weightsIn } from '../core/brain.ts';
 import { MAIN as METHOD, type Setup, type Swarm } from '../core/engine.ts';
 import { floorHeight, FLOORS, groundOf, type Floor } from '../core/ground.ts';
-import { EXAM, passes } from '../core/exam.ts';
-import { FOOD } from '../core/food.ts';
+import { EXAM, lengthsAt, passes } from '../core/exam.ts';
 import { courseKey, layOut } from '../core/hurdles.ts';
 import { brainOf } from '../core/learners.ts';
 import { readLink, writeLink, type LinkBrain } from '../core/link.ts';
 import { GAIT } from '../core/gait.ts';
 import type { Racer } from '../core/race.ts';
+import { TALLY } from '../core/pay.ts';
 import { PLACE, STEP, stride } from '../core/sim.ts';
 import { SPEC } from '../core/spec.ts';
 import { Walker } from '../core/walker.ts';
-import { FREE, isFree, SHOVE, shovesOf, worldOf, type World } from '../core/world.ts';
+import { HOME, SHOVE, shovesOf, worldOf, type World } from '../core/world.ts';
 import type { View } from '../gpu/field.ts';
 import { GpuEngine } from '../gpu/engine.ts';
 import { BUDGET, TWIN_BUDGET } from '../gpu/budget.ts';
 import { Lesson, Pace, WATCH, type Pair, type Showing, type LessonOptions } from '../gpu/scheduler.ts';
 import type { RemoteSwarm } from '../twin/remote.ts';
 import type { Generation } from '../core/run.ts';
-import { house, likeAnAnimal } from '../zoo/house.ts';
-import { homeOf, lessonId, recordedOf, type Kind } from '../zoo/lesson.ts';
-import { DistanceChart, drawCurves, percent } from './charts.ts';
+import { house } from '../zoo/house.ts';
+import { lessonId, recordedOf, type Kind } from '../zoo/lesson.ts';
+import { DistanceChart, drawCurves, percent, strolled } from './charts.ts';
 import { courseOf, CoursePanel, lineUp } from './course.ts';
 import { dress } from './dress.ts';
 import type { OpenWall } from './evolve.ts';
 import type { Editor } from './editor.ts';
 import type { EffectsPanel } from './effects.ts';
-import { FoodPanel, isPractice, worthWords } from './food.ts';
 import { GaitPanel, GRAPH_NAMES } from './gait.ts';
 import { Instruments } from './instruments.ts';
 import { LESSONS } from './lessons.ts';
@@ -44,9 +43,9 @@ import { fetchSetting, readSetting } from './setting.ts';
 import { joined } from './site.ts';
 import { nearest, placeOf, Traces } from './solo.ts';
 import { cpuPair, examinerFor, gpuPair, measure, note, openGpu, player, swarmsFor, twinSpeed, type Stage, type Swarms } from './stage.ts';
-import { canDo, sensesFor, WORDS, type Task } from './task.ts';
+import { sensesFor, WORDS, type Task } from './task.ts';
 import { Wall } from './wall.ts';
-import { changes, floorWords, settingOf } from './words.ts';
+import { changes, floorWords } from './words.ts';
 import { WorldPanel, type Lives } from './world.ts';
 
 export interface Room { readonly lesson: Lesson | Recording | null; readonly stage: Stage; readonly race: RaceView | null; readonly board: OpenBoard | null; /** The wall of bodies that evolve. */ readonly evolved: OpenWall | null; /** The creature that is followed alone. */ readonly solo: number | null; /** The one that walks on. */ readonly walker: Walker; /** Teaches from the middle of another lesson, so that a check need not wait for its beginning. */ goOn(from: NonNullable<LessonOptions['from']>): Promise<void>; readonly gait: GaitPanel }
@@ -60,14 +59,16 @@ const say = (id: string, text: string) => { const at = $(id); if (at.textContent
 let calm = false, resting = false;
 const less = matchMedia('(prefers-reduced-motion: reduce)'), still = { get matches() { return calm || less.matches; } }, narrow = matchMedia(`(max-width: ${SIZE.wideFrom - 1}px)`);
 
+/** The world that every creature is met in. */
+const AT_HOME: Lives = { limits: HOME, pull: null };
 /** The creature on the field, and the world that the visitor chose for it. The replay may still be in the world before it. */
-let body: Body = house[0]!, frame = frameOf(body), ground = groundOf({ kind: 'flat' }), lives: Lives = { limits: likeAnAnimal(house[0]!.id), pull: null };
+let body: Body = house[0]!, frame = frameOf(body), ground = groundOf({ kind: 'flat' }), lives: Lives = AT_HOME;
 /** The same world as the rest of the code takes it. */
 const chosen = (): World => worldOf(ground, lives.limits, lives.pull);
 /** What its creatures learn to do. */
 let task: Task = 'walk';
-/** The recorded lesson to show, if it is not that of a setting: the one with a change in it, with food, or with a course. The curve of the lesson before this one, which stays as a pale line. */
-let special: 'lame' | 'food' | 'course' | null = null, before: readonly Generation[] = [];
+/** Which of its recorded lessons to show. The curve of the lesson before this one, which stays as a pale line. */
+let kind: Kind = 'home', before: readonly Generation[] = [];
 /** The brain that a link brought, until a swarm here has learned something. */
 let guest: LinkBrain | null = null;
 /** The house creature that was picked last, which is the one to race. */
@@ -91,9 +92,9 @@ stand();
 /** The generation whose end has been looked at. With reduced motion only that moment is drawn, once and from the right place. */
 let ended = 0;
 let ink = readInk(narrow.matches), looked = 0, looking = false, drawing = false, wrote = 0, curveDrawn = '', told = 0, passed = { at: 0, work: 0 };
-const curves = { exam: $<SVGSVGElement>('exam'), examNow: $('exam-now'), test: $<SVGSVGElement>('curve'), says: $('curve-text') };
+const curves = { exam: $<SVGSVGElement>('exam'), examNow: $('exam-now'), test: $<SVGSVGElement>('curve'), costs: $<SVGSVGElement>('costs'), costNow: $('costs-now'), says: $('curve-text') };
 const chart = new DistanceChart($('bar'), $('bar-text')), wall = new Wall($('wall'), $('tape')), counters = new Instruments($('counters')), traces = new Traces($<HTMLCanvasElement>('traces'));
-const gait = new GaitPanel({ title: $('gait-title'), says: $('gait-says'), facts: $('gait-facts'), falls: $<SVGSVGElement>('falls'), graphs: $('graphs') });
+const gait = new GaitPanel({ title: $('gait-title'), says: $('gait-says'), facts: $('gait-facts'), costs: $('gait-costs'), falls: $<SVGSVGElement>('falls'), graphs: $('graphs') });
 /** The creature that is followed alone, the generation it belongs to, and how the last look at the scores placed it. */
 let solo: { creature: number; generation: number; next: number } | null = null;
 
@@ -104,14 +105,14 @@ const view = (): View => { const wide = across(); return { x: camera - walker.go
 const PIT = SPEC.floor.gapCells * SPEC.floor.cell, floorAhead = () => { const { ground } = walker.track, x = camera - walker.gone; return walker.climbed + Math.max(floorHeight(ground, x - PIT), floorHeight(ground, x + PIT)); };
 /** What the swarm's strip shows: its test from the start line on, on the same scale as the chart. A floor that climbs or falls is shown smaller, so that all of it is in sight. */
 function stripView(): View {
-  const { wide, floorAt, room } = SIZE.strip, from = task === 'food' ? SIZE.grazes : SIZE.strip.from, { length, startX } = frame, tall = room * Math.max(length, ...frame.y), { ground } = walker.track, shape = strip.clientWidth / strip.clientHeight;
+  const { wide, floorAt, room } = SIZE.strip, { from } = SIZE.strip, { length, startX } = frame, tall = room * Math.max(length, ...frame.y), { ground } = walker.track, shape = strip.clientWidth / strip.clientHeight;
   const floors = Array.from({ length: wide + 1 }, (_, i) => startX + (from + i) * length).map((x) => Math.max(floorHeight(ground, x - PIT), floorHeight(ground, x + PIT))), low = Math.min(...floors), high = Math.max(...floors) - low;
   const across = Math.max(wide * length, ((high + tall) / (1 - floorAt)) * shape);
   return { x: startX + from * length + across / 2, y: low + (0.5 - floorAt) * (across / shape), wide: across };
 }
 /** Marks the start, and every distance at which a lamp stands on the wall. */
-function mark({ x, wide }: View): void { marks.forEach((m, i) => { m.style.left = `${(100 * ((frame.startX + i * SPEC.walk * frame.length - x) / wide + 0.5)).toFixed(2)}%`; }); }
-const marks = ['Start', ...[1, 2].map((n) => String(n * SPEC.walk))].map((name) => html('i', {}, name)); $('marks').append(...marks);
+function mark({ x, wide }: View): void { marks.forEach((m, i) => { m.style.left = `${(100 * ((frame.startX + i * SIZE.bay * frame.length - x) / wide + 0.5)).toFixed(2)}%`; }); }
+const marks = ['Start', ...[1, 2, 3, 4].map((n) => String(n * SIZE.bay))].map((name) => html('i', {}, name)); $('marks').append(...marks);
 const inkFor = (creatures: number) => { const { crowd: [r, g, b, a], thick, thickStar, line } = ink; return { ...ink, crowd: [r, g, b, fade(a, creatures)] as const, thick: thick * sharp(), thickStar: thickStar * sharp(), line: line * sharp() }; };
 /** Slides the wall and the tape under the camera. */
 function slide({ wide }: View): void { const one = (field.clientWidth * frame.length) / wide; wall.place(field.clientWidth / 2 + ((frame.startX - camera) * field.clientWidth) / wide, one, field.clientWidth); }
@@ -124,8 +125,8 @@ function fit(): void {
 /** The lamps stand at body lengths, and two racers have two of those, so the wall is bare during a race. */
 const drawRace = (one: RaceView) => one.draw(plain, ink, across(), SIZE.floorAt, sharp());
 function drawOne(): void {
-  const seen = view(), { food, track: { ground } } = walker, fare = task === 'food' && walker.brain ? { full: walker.full, food: food === null ? null : { x: food, y: floorHeight(ground, food) } } : null;
-  slide(seen); drawPlainly(plain, frame, still.matches ? walker.state : walker.between(pace.part), seen, inkFor(1), walker.track, fare, courseOf(frame, walker.things, walker.world?.level));
+  const seen = view();
+  slide(seen); drawPlainly(plain, frame, still.matches ? walker.state : walker.between(pace.part), seen, inkFor(1), walker.track, courseOf(frame, walker.things, walker.world?.level));
 }
 /** Whether any of the field or the strip is on the screen. While neither is, nobody pays for their pictures. */
 let seen = true;
@@ -160,14 +161,14 @@ async function placeIn(replay: Swarm, creature: number): Promise<Float32Array> {
 function walkOn(now: number): void {
   const showing = lesson?.showing;
   if (!lesson || !showing) return;
-  const { generation } = showing, brain = lesson.brains.get(generation), world = lesson.worldAt(generation), practice = isPractice(task === 'food', generation);
-  if (walker.world !== world || walker.practice !== practice) walker.live(world, practice);
+  const { generation } = showing, brain = lesson.brains.get(generation), world = lesson.worldAt(generation);
+  if (walker.world !== world) walker.live(world);
   if (test.of !== showing) {
     // On the flat the swarm starts where the walker is. Any other floor has a start pad in each of its stretches.
     const { gone, climbed, x, track } = walker, turn = Math.round((x - frame.startX) / track.long), flat = world.ground.floor.kind === 'flat';
     layStrip(); test = still.matches ? { of: showing, gone: 0, climbed: 0 } : { of: showing, gone: gone + (flat ? x - frame.startX : turn * track.long), climbed: climbed + turn * track.climb };
   }
-  if (!solo || solo.creature < 2) { if (brain && brain !== walker.brain) walker.learn(brain); walker.due = task === 'food' ? 0 : (lesson.curve[generation - 1]?.champion ?? 0); }
+  if (!solo || solo.creature < 2) { if (brain && brain !== walker.brain) walker.learn(brain); walker.due = (lesson.curve[generation - 1]?.champion ?? 0) * strolled(frame, world.limits.weight); }
   if (still.matches) return;
   walker.step(pace.due(now, WATCH.atOnce)); wall.reached(walker.lengths);
   if (!solo || solo.creature < 2) gait.live(walker.falls, walker.at);
@@ -183,31 +184,30 @@ function look(): void {
   if (looking || (looked++ % TIME.look && !over)) return;
   looking = true;
   void (async () => {
-    const now = await replay.scores(), star = solo?.creature ?? 0, picture = still.matches && over && ended !== showing.generation ? await placeIn(replay, star) : null;
+    const now = lengthsOf(await replay.tallies()), star = solo?.creature ?? 0, picture = still.matches && over && ended !== showing.generation ? await placeIn(replay, star) : null;
     if (lesson?.replay !== replay || lesson.showing?.generation !== showing.generation) return;
-    if (solo) { const { place, of, next } = placeOf(now, star); solo.next = next; if (star > 1) walker.due = over && task !== 'food' ? now[star]! : 0; say('solo-says', `${star < 2 ? 'The champion' : `Creature ${count(star + 1)}`} of generation ${count(showing.generation)} has come ${lengths(walker.lengths)} body lengths. In the test, which starts again and again around it, it is number ${count(place)} of ${count(of)}.`); }
+    if (solo) { const { place, of, next } = placeOf(now, star); solo.next = next; if (star > 1) walker.due = over ? now[star]! : 0; say('solo-says', `${star < 2 ? 'The champion' : `Creature ${count(star + 1)}`} of generation ${count(showing.generation)} has come ${lengths(walker.lengths)} body lengths. In the test, which starts again and again around it, it is number ${count(place)} of ${count(of)}.`); }
     if (picture) { walker.become(picture, showing.at, 0, 0, courseKey(seed(), showing.generation)); wall.reached(walker.lengths); camera = walker.x; level = floorAhead(); draw(); }
     if (over) ended = showing.generation;
-    if (!still.matches || over) chart.draw(now);
+    if (!still.matches || over) { chart.full = strolled(frame, lesson.worldAt(showing.generation).limits.weight); chart.draw(now); }
   })().catch(() => {}).finally(() => { looking = false; });
 }
 
 function write(now: number): void {
   if (!lesson || now - wrote < TIME.counters) return;
-  const { curve, generation, showing, work, recorded } = lesson, last = recorded ? curve[(showing?.generation ?? 1) - 1] : curve.at(-1), walking = last?.walking ?? 0, judged = curve.slice(0, recorded ? (showing?.generation ?? 1) - 1 : undefined).findLast((g) => g.exam), exam = judged?.exam, ate = exam?.ate, past = exam?.past, up = ate ? ate.behind : past ? past.climbs : (exam?.upright ?? 0) / EXAM.starts, drawn = `${curve.length} ${showing?.generation} ${curve.findLast((g) => g.exam)?.generation}`;
+  const { curve, generation, showing, work, recorded } = lesson, last = recorded ? curve[(showing?.generation ?? 1) - 1] : curve.at(-1), walking = last?.walking ?? 0, judged = curve.slice(0, recorded ? (showing?.generation ?? 1) - 1 : undefined).findLast((g) => g.exam), exam = judged?.exam, past = exam?.past, up = past ? past.climbs : (exam?.upright ?? 0) / EXAM.starts, drawn = `${curve.length} ${showing?.generation} ${curve.findLast((g) => g.exam)?.generation}`;
   if (!recorded && passed.at && now > passed.at) rate = 0.7 * rate + 0.3 * ((1000 * (work - passed.work)) / (now - passed.at));
   wrote = now; passed = { at: now, work };
   signals.tell({ generation: recorded ? (showing?.generation ?? 1) : generation, walking, champion: last?.champion ?? 0 }, now);
-  if (task === 'food' && showing) { larder.write(walker, showing.generation); say('bar-is', worthWords(showing.generation)); say('long', showing.long === FOOD.lesson.steps ? 'twelve' : 'eight'); }
   if (task === 'course') { track.write(lesson.worldAt(showing?.generation ?? 1).level); track.mark(past, (Math.max(...frame.y) * field.clientWidth) / across(), SIZE.floorAt * field.clientHeight); }
-  const marks = task === 'course' ? [{ value: past ? percent(past.climbs) : '–', name: 'of its height is what it climbs, in the exam' }, { value: past ? percent(past.ducks) : '–', name: exam && passes(exam) ? 'of its height is what it ducks to: good at both' : 'of its height is what it ducks to' }] : task === 'food' ? [{ value: ate ? percent(ate.behind) : '–', name: 'of the food behind it, in the exam' }, { value: ate ? percent(ate.ahead) : '–', name: exam && passes(exam) ? 'of the food ahead: it finds its food' : `of the food ahead, and ${percent(FOOD.exam.share)} of both is enough` }] : [{ value: exam ? `${exam.upright} of ${EXAM.starts}` : '–', name: 'stay up in the exam' }, { value: exam ? lengths(exam.lengths) : '–', name: exam && passes(exam) ? 'body lengths there: a good walker' : `body lengths there, and ${EXAM.lengths} is good` }];
+  const marks = task === 'course' ? [{ value: past ? percent(past.climbs) : '–', name: 'of its height is what it climbs, in the exam' }, { value: past ? percent(past.ducks) : '–', name: exam && passes(exam) ? 'of its height is what it ducks to: good at both' : 'of its height is what it ducks to' }] : [{ value: exam ? `${exam.upright} of ${EXAM.starts}` : '–', name: 'stay up in the exam' }, { value: exam ? lengths(exam.lengths) : '–', name: exam && passes(exam) ? 'body lengths there: a good walker' : `body lengths there, and ${Math.round(lengthsAt(frame, lesson.worlds.at(-1)!.limits.weight))} is good` }];
   if (recorded) counters.show([{ first: true, name: 'A recorded lesson, generation', value: String(showing?.generation ?? 1) }, ...marks], up);
   else counters.show([{ first: true, name: 'Generation', value: count(generation) }, { first: true, name: 'on screen', value: showing ? count(showing.generation) : 'none' }, ...marks], up);
   const far = Math.max(0, Math.round(walker.lengths)), come = still.matches ? '' : ` · the ${solo ? 'one in front' : 'champion'} has walked ${count(far)} body length${far === 1 ? '' : 's'}${walker.rose ? ` and was set on its feet ${walker.rose < 3 ? ['once', 'twice'][walker.rose - 1] : `${count(walker.rose)} times`}` : ''}`;
   if (showing && recorded) say('showing', `Showing generation ${showing.generation} of ${generation}${come} · recorded on ${new Date(`${lesson.stored.recorded}T12:00`).toLocaleDateString('en-GB', { dateStyle: 'long' })}, and ${lesson.shown} of its ${count(lesson.stored.n)} creatures are worked out again on this device`);
   else if (showing) say('showing', `Showing generation ${count(showing.generation)} · the learner is at ${count(generation)}${come}${lesson.shown < swarm ? ` · ${count(lesson.shown)} of ${count(swarm)} are drawn` : ''}`);
   if (gait.measure(lesson) || drawn !== curveDrawn) {
-    curveDrawn = drawn; drawCurves(curves, curve, lesson.worlds, showing?.generation ?? 0, before, task); gait.draw(lesson, Math.max(curve.length, before.length)); weigh();
+    curveDrawn = drawn; drawCurves(curves, frame, curve, lesson.worlds, showing?.generation ?? 0, before, task); gait.draw(lesson, Math.max(curve.length, before.length)); weigh();
     $('past').hidden = racing.disabled = share.disabled = !curve.length; follow.disabled = !showing; restart.hidden = !recorded || !lesson.over;
     time.max = String(Math.max(1, curve.length)); if (document.activeElement !== time && showing) time.value = String(showing.generation); say('past-now', time.value);
   }
@@ -221,7 +221,7 @@ function write(now: number): void {
 let effects: Promise<EffectsPanel> | null = null;
 function weigh(): void {
   if (!$<HTMLDetailsElement>('effects').open) return;
-  const at = lesson && gait.at, own = at && { generation: at.generation, values: { lengths: lesson!.curve[at.generation - 1]?.exam?.lengths ?? null, cost: at.gait.cost, air: 100 * at.gait.air }, ...lesson!.worldAt(at.generation) }, why = task !== 'walk' ? 'Nobody in these runs eats or meets a course, so your swarm has no ring here.' : ground.floor.kind !== 'flat' ? 'These runs are on the flat, so your swarm has no ring here.' : '';
+  const at = lesson && gait.at, own = at && { generation: at.generation, values: { lengths: lesson!.curve[at.generation - 1]?.exam?.lengths ?? null, cost: at.gait.cost, air: 100 * at.gait.air }, ...lesson!.worldAt(at.generation) }, why = task !== 'walk' ? 'Nobody in these runs meets a course, so your swarm has no ring here.' : ground.floor.kind !== 'flat' ? 'These runs are on the flat, so your swarm has no ring here.' : '';
   void (effects ??= import('./effects.ts').then(({ EffectsPanel }) => new EffectsPanel($('effects')))).then((panel) => { panel.show({ body, bar: its.bar, own: why ? null : own, why }); });
 }
 
@@ -256,7 +256,8 @@ function show(): void {
   back.hidden = !race && !solo; back.replaceChildren('Back', html('span', { class: 'more' }, race || !solo ? '\u00a0to the swarm' : '\u00a0to all of them')); $('key').hidden = $('wall').hidden = $('tape').hidden = race !== null; $('solo').hidden = !solo || race !== null; follow.hidden = race !== null || solo !== null; say('star', solo && solo.creature > 1 ? 'The one you follow' : 'The champion: what the swarm has learned so far'); follow.disabled = !lesson?.showing; share.disabled = !race && !lesson?.curve.length && !guest;
   watch.hidden = !live || !isHouse(body) || race !== null; watch.textContent = asked ? 'Let it learn live' : 'Watch its recorded lesson';
   $('anew').hidden = !live || race !== null || !lesson || lesson.recorded || !lesson.curve.length; shoving.disabled = !lesson?.showing;
-  floors.disabled = tilt.disabled = task === 'course'; its.show({ body, frame, task, ...(lesson?.recorded ? lesson.worlds[0]! : lives), recorded: !live || asked, kinds: live && !asked ? ['free', 'animal'] : recordedOf(body.id), kind: special ?? settingOf(body.id, lives) }); weigh();
+  floors.disabled = tilt.disabled = task === 'course'; its.show({ body, frame, task, ...(lesson?.recorded ? lesson.worlds[0]! : lives), hurdles: setting.hurdles, recorded: !live || asked, kinds: offered(), kind }); weigh();
+  button('board-open').hidden = button('evolved-open').hidden = $('effects').hidden = !setting.records;
   button('draw').hidden = !live; if (!live || lesson?.recorded) dial.hidden = true;
   note.write(((onGpu && lesson!.playing) || (stage.kind === 'gpu' && !!board?.running)) && !document.hidden);
 }
@@ -292,9 +293,8 @@ async function teach(n: number, was: readonly Generation[] = [], from?: LessonOp
 }
 /** This creature's recorded lesson, from its first generation. */
 async function recall(): Promise<void> {
-  const now = settingOf(body.id, lives), kind = special ?? (now && recordedOf(body.id).includes(now) ? now : homeOf(body.id));
-  if (now && now !== kind && !special) lives = setTo(kind, body.id);
-  board?.stop(); forget(); const mine = turn, stored = await LESSONS[lessonId(body.id, kind)]!();
+  if (!offered().includes(kind)) kind = 'home';
+  lives = AT_HOME; board?.stop(); forget(); const mine = turn, stored = await LESSONS[lessonId(body.id, kind)]!();
   if (mine !== turn) return;
   lesson = new Recording(player(), stored, body, ground);
   await lesson.start(); say('spoken', `A recorded lesson: ${the(body)} learns to ${WORDS[task].learns}.`); rest();
@@ -321,36 +321,37 @@ async function begin(was: readonly Generation[] = []): Promise<void> {
   for (const size of offered) { const label = document.createElement('label'), input = document.createElement('input'); Object.assign(input, { type: 'radio', name: 'swarm', value: String(size), checked: size === n }); label.append(input, count(size)); dial.append(label); }
   await teach(n, was);
 }
-const isHouse = (of: Body): boolean => house.includes(of), setTo = (kind: Kind | null, id: string): Lives => ({ limits: kind === 'free' ? FREE : likeAnAnimal(id), pull: null });
-function settledFor(next: Body): Lives {
-  const now = settingOf(body.id, lives);
-  if (next !== body && task !== 'walk') return setTo('animal', next.id);
-  return next === body || !now ? { limits: lives.limits, pull: next === body ? lives.pull : null } : setTo(isHouse(next) ? homeOf(next.id) : now, next.id);
-}
-/** Another creature on the field, at rest and untaught. A house creature starts in its own setting, unless the visitor has made a world. A drawn one lives as the one before it did. */
+const isHouse = (of: Body): boolean => house.includes(of);
+/** The recorded lessons of this creature that the room offers. */
+const offered = (): Kind[] => recordedOf(body.id).filter((one) => setting.hurdles || one !== 'course');
+/** How far each creature got. */
+const lengthsOf = (tallies: Float32Array): Float32Array => Float32Array.from({ length: tallies.length / TALLY.size }, (_, i) => tallies[i * TALLY.size + TALLY.lengths]!);
+/** Another creature comes into the world that the one before it lived in, with all of its muscles whole. */
+const settledFor = (next: Body): Lives => ({ limits: lives.limits, pull: next === body ? lives.pull : null });
+/** Another creature on the field, at rest and untaught. */
 function put(next: Body, brain: LinkBrain | null, on: Floor = ground.floor, how?: Lives): void {
-  forget(); race = null; asked = false; special = null; if (!canDo(task, next.id)) task = 'walk'; lives = how ?? settledFor(next);
+  forget(); race = null; asked = false; kind = task === 'course' ? 'course' : 'home'; lives = how ?? settledFor(next);
   body = next; if (isHouse(body)) picked = body;
   zoo.querySelectorAll('input').forEach((i) => { i.checked = i.value === body.id; });
-  { const { eats, sees } = sensesFor(task); frame = frameOf(body, [], eats, sees); } greet(); guest = brain;
+  frame = frameOf(body, [], sensesFor(task).sees); greet(); guest = brain;
   if (floorWords(on) !== floorWords(ground.floor)) { ground = groundOf(on); floors.querySelector<HTMLInputElement>(`input[value=${on.kind}]`)!.checked = true; tilt.value = String(on.degrees ?? tilt.value); $('slope').hidden = on.kind !== 'tilt'; if (on.kind === 'tilt') readTilt(); }
-  stand(); $('shared').hidden = true; dine(); for (const graph of [curves.exam, curves.test]) graph.replaceChildren(); $('past').hidden = true;
+  stand(); $('shared').hidden = true; dine(); for (const graph of [curves.exam, curves.test, curves.costs]) graph.replaceChildren(); $('past').hidden = true;
   show(); fit();
 }
 
 /** Every word and every graph that is another one for another task. */
 function dine(): void {
-  const eats = task === 'food', { test: title, exam, curve, is, long } = WORDS[task];
-  chart.eats = eats; larder.begin(eats); if (eats) larder.write(walker, 1); track.begin(task === 'course'); if (task === 'course') track.write(null);
-  say('exam-is', is); say('long', long); say('bar-is', ''); say('bar-title', title); $('exam-name').firstChild!.textContent = exam; say('curve-name', curve);
+  const { exam, is, long } = WORDS[task];
+  track.begin(task === 'course'); if (task === 'course') track.write(null);
+  say('exam-is', is); say('long', long); $('exam-name').firstChild!.textContent = exam;
 }
 /** Something else to learn, which starts a new lesson, because the brain gets other senses for it. A course stands on the flat. */
 function aim(at: Task): void {
-  const going = lesson?.playing; task = at; put(body, null, at === 'course' ? { kind: 'flat' } : ground.floor, at === 'walk' ? lives : setTo('animal', body.id));
+  const going = lesson?.playing; task = at; put(body, null, at === 'course' ? { kind: 'flat' } : ground.floor, at === 'walk' ? lives : AT_HOME);
   if (going) void begin(); else introduce();
 }
 /** What the panel says before anything has run. */
-function greet(): void { gait.begin(frame, chosen(), { id: body.id, kind: task === 'walk' ? settingOf(body.id, lives) : task }); }
+function greet(): void { gait.begin(frame, chosen(), { id: body.id, kind }); }
 /** The world that the brain to race and to share was last taught in. */
 const taught = (): World => (lesson?.curve.length ? lesson.worldAt(lesson.curve.length) : chosen());
 /** The brain to race and to share: this swarm's champion, or the one that came with the link. It has 8 bits a number, so that a link carries exactly what raced. */
@@ -363,10 +364,10 @@ const rival = (): Body => (lesson?.recorded ? house[(house.indexOf(picked) + 1) 
 async function startRace(): Promise<void> {
   const [brain, { houseRacer }] = await Promise.all([race?.brain ?? best(), import('../zoo/champions.ts')]), against = rival(), names = [lesson?.recorded ? called(body) : 'Yours', called(against)] as const;
   if (!brain) return;
-  // Both run under the limits that this swarm lives under now, and the house creature is one that knows limits, if there are any.
+  // Both run under the limits that this swarm lives under now.
   const world = { ...(race?.world ?? (lesson?.recorded ? taught() : chosen())), ground }, { limits, pull } = world, under = { ...STEP, limits, shoves: limits.shoves ? shovesOf(SEED, 1) : null };
   const mine: Racer = { body, kind: brain.kind, brain: unpackBrain(brain), rules: { ...under, pull }, ...sensesFor(task) };
-  race = { view: new RaceView(mine, { ...houseRacer(against, isFree(limits) ? 'free' : 'animal'), rules: under }, ground, names), brain, world };
+  race = { view: new RaceView(mine, { ...houseRacer(against), rules: under }, ground, names), brain, world };
   say('showing', `${names[0]} against ${the(against)}, for 8 seconds of their own time.`); rest(); fit();
 }
 async function copyLink(): Promise<void> {
@@ -393,7 +394,7 @@ async function openBoard(): Promise<void> {
 /** Puts the creature that a link holds on the field, or says what is wrong with the link. */
 function bring(link: string, name: string, says: string): string {
   const read = readLink(link); if (!read.ok) return read.says;
-  const { points, springs, brain, floor, limits, pull, eats, sees } = read.shared; task = eats ? 'food' : sees ? 'course' : 'walk'; put({ v: 1, id: 'shared', name, points, springs }, brain, floor, { limits, pull });
+  const { points, springs, brain, floor, limits, pull, sees } = read.shared; task = sees ? 'course' : 'walk'; put({ v: 1, id: 'shared', name, points, springs }, brain, floor, { limits, pull });
   counters.say(`${says}${brain ? ' Race it as it came, or press' : ' Press'} Play and a new swarm learns its body from nothing.`); return '';
 }
 /** The wall of bodies that evolve. While a run goes, the room's own lesson rests. */
@@ -468,12 +469,11 @@ back.addEventListener('click', () => { if (race) { race = null; say('showing', l
 share.addEventListener('click', () => void copyLink()); short.addEventListener('change', () => void copyLink());
 /** A fresh swarm in the world that is there now. */
 button('anew').addEventListener('click', () => void teach(swarm, lesson!.curve));
-/** One of the two settings, which starts a new lesson, or another recorded lesson. */
-function settle(kind: Kind): void {
-  const watching = asked, going = watching || lesson?.playing, curve = lesson && !lesson.recorded ? lesson.curve : [];
-  if (watching || setting.level === 'recorded') task = kind === 'food' || kind === 'course' ? kind : 'walk';
-  put(body, null, task === 'course' ? { kind: 'flat' } : ground.floor, setTo(kind, body.id)); asked = watching; special = kind === 'free' || kind === 'animal' ? null : kind; show();
-  if (going) void begin(curve); else introduce();
+/** Another recorded lesson. */
+function settle(next: Kind): void {
+  const watching = asked, going = watching || lesson?.playing;
+  task = next === 'course' ? 'course' : 'walk'; put(body, null, next === 'course' ? { kind: 'flat' } : ground.floor); asked = watching; kind = next; show(); greet();
+  if (going) void begin(); else introduce();
 }
 /** Something in its world changed. The learner takes it up at its next generation. */
 function change(next: Lives): void {
@@ -481,7 +481,7 @@ function change(next: Lives): void {
   if (lesson) say('spoken', `${changes(was, chosen()).join(', ')}, from generation ${lesson.worlds.at(-1)!.from}.`); else greet();
   redraw(); show();
 }
-const its = new WorldPanel({ change, start: settle, teach: aim }), larder = new FoodPanel((blind) => { walker.blind = blind; }), track = new CoursePanel();
+const its = new WorldPanel({ change, start: settle, teach: aim }), track = new CoursePanel();
 /** One shove for the creature that is followed, from behind and from ahead in turn. */
 let ahead = false;
 shoving.addEventListener('click', () => { if (solo) walker.shove((ahead = !ahead) ? SHOVE.most : -SHOVE.most); });
@@ -508,7 +508,7 @@ for (const creature of house) {
 /** Another creature. It starts to learn at once only if the one before it was learning. */
 function choose(id: string): void { const next = house.find((b) => b.id === id), going = lesson?.playing; if (!next || next === body) return; put(next, null); introduce(); if (going) void begin(); }
 zoo.addEventListener('change', (e) => choose((e.target as HTMLInputElement).value));
-watch.addEventListener('click', () => { const on = !asked; if (on && task !== 'walk' && !recordedOf(body.id).includes(task)) task = 'walk'; put(body, null); asked = on; if (on && task !== 'walk') special = task; if (on) void begin(); else { show(); introduce(); } });
+watch.addEventListener('click', () => { const on = !asked; if (on && task === 'course' && !recordedOf(body.id).includes(task)) task = 'walk'; put(body, null); asked = on; if (on) void begin(); else { show(); introduce(); } });
 tilt.min = String(-SPEC.floor.steepest); tilt.max = String(SPEC.floor.steepest);
 function readTilt(): Floor {
   const floor = { kind: 'tilt', degrees: Number(tilt.value) } as const, words = floorWords(floor).replace('Tilt ', '');

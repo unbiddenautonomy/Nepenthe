@@ -1,8 +1,0 @@
-{
-  "hound": {"weight":12,"good":19,"of":20,"suits":true},
-  "dromedary": {"weight":17,"good":20,"of":20,"suits":true},
-  "kangaroo": {"weight":12,"good":20,"of":20,"suits":true},
-  "stool": {"weight":48,"good":20,"of":20,"suits":true},
-  "tent": {"weight":48,"good":20,"of":20,"suits":true},
-  "worm": {"weight":17,"good":19,"of":20,"suits":true}
-}

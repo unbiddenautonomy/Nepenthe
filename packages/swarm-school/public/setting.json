@@ -2,5 +2,7 @@
   "v": 1,
   "level": "live",
   "board_runs": "live",
+  "hurdles": "off",
+  "records": "off",
   "largest_swarm": { "phone": 2048, "laptop": 8192 }
 }

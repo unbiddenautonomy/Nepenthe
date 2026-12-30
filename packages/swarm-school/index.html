@@ -54,13 +54,6 @@
 <button id="follow" type="button" class="btn" disabled>Follow<span class="more">&nbsp;one</span></button>
 <button id="back" type="button" class="btn" hidden>Back to the swarm</button>
 </div>
-<section id="larder" class="plate" aria-labelledby="store-now" hidden>
-<div class="row"><h2 id="store-now"></h2><label id="cover"><input id="blind" type="checkbox"> Blindfold it</label></div>
-<div id="store" aria-hidden="true"></div>
-<dl id="took"></dl>
-<p id="larder-says"></p>
-<p class="soft">It goes backwards to food behind it, because a creature seen from the side cannot turn round. It takes whatever it can reach, full or hungry. In a trial, swarms could also learn a mark of their own, and leave food behind them for as long as they were fuller than that. Every one of them set it so high that it took every piece.</p>
-</section>
 <section id="course" class="plate" aria-labelledby="course-title" hidden>
 <h2 id="course-title">Its course</h2>
 <dl id="stands"></dl>
@@ -75,10 +68,9 @@
 </section>
 <details id="world" class="plate">
 <summary><h2>Its world</h2><span id="world-now" class="soft"></span></summary>
-<fieldset id="settings"><legend id="settings-legend"></legend></fieldset>
-<div id="tasks">
-<label class="tick"><input id="food-on" type="checkbox"> <span><b>Food.</b> It has to eat. It senses how full it is and where food lies. The way to its food counts, and hunger counts against it. This starts a new lesson, first in practice and then in life. <span id="food-tried"></span></span></label>
-<label class="tick"><input id="course-on" type="checkbox"> <span><b>Hurdles and bars.</b> It walks first. Then hurdles stand in its way and low bars hang over it, and each kind grows harder only while it gets past. This starts a new lesson too. <span id="course-tried"></span></span></label>
+<fieldset id="settings" hidden><legend>Each of these is a recorded lesson</legend></fieldset>
+<div id="tasks" hidden>
+<label class="tick"><input id="course-on" type="checkbox"> <span><b>Hurdles and bars.</b> It walks first. Then hurdles stand in its way and low bars hang over it, and each kind grows harder only while it gets past. This starts a new lesson. <span id="course-tried"></span></span></label>
 </div>
 <p id="measured" class="soft"></p>
 <div id="alive">
@@ -86,9 +78,9 @@
 <div id="strengths"><svg id="muscles" role="group" aria-label="The creature's muscles"></svg><p id="muscles-say" class="soft"></p><button id="whole" type="button" class="btn" hidden>Make all of them whole</button></div>
 <label id="shoving" class="tick"><input id="shoves" type="checkbox"> <span><b>Shoves.</b> Eight in every test, at moments that no creature can know</span></label>
 <p class="soft">All of it can be changed while the swarm learns. The next generation lives in the new world. This is free play, and one run proves nothing.</p>
-<button id="anew" type="button" class="btn" hidden>Start again from nothing</button>
+<div class="row"><button id="home" type="button" class="btn" hidden>Put it back as it was</button><button id="anew" type="button" class="btn" hidden>Start again from nothing</button></div>
 </div>
-<details id="effects"><summary><h3>What each bar does</h3><span class="soft">Measured on 20 swarms at every stop</span></summary></details>
+<details id="effects" hidden><summary><h3>What each bar does</h3><span class="soft">Measured on 20 swarms at every stop</span></summary></details>
 </details>
 <div id="tools">
 <div><fieldset id="zoo"><legend>House creatures</legend></fieldset>
@@ -104,7 +96,6 @@
 <h2 id="bar-title">How far they got in this test, in body lengths</h2>
 <svg id="bar" role="img" aria-labelledby="bar-title bar-text" preserveAspectRatio="none"></svg>
 <p id="bar-text"></p>
-<p id="bar-is"></p>
 </section>
 <section id="gait" class="plate" aria-labelledby="gait-title">
 <p class="kicker">The champion</p>
@@ -113,18 +104,21 @@
 <svg id="falls" role="img" preserveAspectRatio="none"></svg>
 <p class="soft ends"><span>Hind feet at the top, fore feet below</span><span>The last 4 seconds</span></p>
 <dl id="gait-facts"></dl>
+<h3>What its walk costs it</h3>
+<p class="soft">It earns the pace of an animal that walks without hurry, and nothing for going faster. These are taken off.</p>
+<dl id="gait-costs"></dl>
 </section>
 <section id="so-far" class="plate" aria-labelledby="curve-title">
 <p class="kicker">So far</p>
 <h2 id="curve-title">What each generation learned</h2>
 <fieldset id="which"><legend class="unseen">Graph</legend></fieldset>
-<div id="graphs"><figure data-graph="exam"><figcaption id="exam-name">The exam, in body lengths <b id="exam-now"></b></figcaption><svg id="exam" role="img" aria-labelledby="exam-name curve-text" preserveAspectRatio="none"></svg></figure><figure data-graph="distance"><figcaption id="curve-name">The test, in body lengths</figcaption><svg id="curve" role="img" aria-labelledby="curve-name curve-text" preserveAspectRatio="none"></svg></figure></div>
+<div id="graphs"><figure data-graph="exam"><figcaption id="exam-name">The exam, in body lengths <b id="exam-now"></b></figcaption><svg id="exam" role="img" aria-labelledby="exam-name curve-text" preserveAspectRatio="none"></svg></figure><figure data-graph="distance"><figcaption id="curve-name">The pace it keeps up in the test, against an unhurried walk</figcaption><svg id="curve" role="img" aria-labelledby="curve-name curve-text" preserveAspectRatio="none"></svg></figure><figure data-graph="costs"><figcaption id="costs-name">What the walk costs its body <b id="costs-now"></b></figcaption><svg id="costs" role="img" aria-labelledby="costs-name curve-text" preserveAspectRatio="none"></svg></figure></div>
 <p id="curve-text"></p>
 <p id="exam-is"></p>
 <p id="past" hidden><label for="time">Replay generation</label> <span id="past-now"></span><input id="time" type="range" min="1" value="1"></p>
 </section>
 </div>
-<nav id="panels" aria-label="Behind the room"><button id="board-open" type="button" class="btn" aria-expanded="false" aria-controls="board">The Board</button><button id="evolved-open" type="button" class="btn" aria-expanded="false" aria-controls="evolved">The Wall</button></nav>
+<nav id="panels" aria-label="Behind the room"><button id="board-open" type="button" class="btn" aria-expanded="false" aria-controls="board" hidden>The Board</button><button id="evolved-open" type="button" class="btn" aria-expanded="false" aria-controls="evolved" hidden>The Wall</button></nav>
 <section id="board" class="plate" aria-labelledby="board-title" hidden>
 <h2 id="board-title" tabindex="-1">The Board</h2>
 <div id="board-rows"></div>

@@ -6,6 +6,7 @@
 import type { Frame } from './body.ts';
 import { HURDLES, type Kind, type Thing, type Tries } from './hurdles.ts';
 import { pairKey } from './rng.ts';
+import { paceOf } from './pay.ts';
 import { MARK, marksAt, score, stride } from './sim.ts';
 import { SPEC } from './spec.ts';
 import { setOut } from './start.ts';
@@ -21,19 +22,23 @@ export const begin = (frame: Frame, state: Float32Array, creature: number, start
 export const examWorld = (world: World): World => ({ ...world, limits: { ...world.limits, shoves: false } });
 
 export interface Exam {
-  /** How many of the starts ended with the creature still on its feet, and the body lengths that the middle one came to. */
-  upright: number; lengths: number;
+  /** How many of the starts ended with the creature still on its feet, the body lengths that the middle one came to, and what share of the pace of an unhurried walk that is. */
+  upright: number; lengths: number; pace: number;
   /** For one on a course, how high a hurdle it gets over and how low a bar it gets under on average, in its own heights. */
   past?: { climbs: number; ducks: number };
 }
 /** The same in words. The room says it under its graph, on the Card and on the Board. */
-export const EXAM_IS = `In the exam a champion walks for ${EXAM.steps * SPEC.world.dt} seconds from each of ${EXAM.starts} starts that no swarm has had: already moving, and at any moment of its beat. A good walker is still up at the end in ${Math.ceil(EXAM.upright * EXAM.starts)} of them, and goes ${EXAM.lengths} body lengths or more in the middle one.`;
-export const passes = ({ upright, lengths, past }: Exam): boolean => (past ? past.climbs >= HURDLES.good.up && past.ducks <= HURDLES.good.under : upright >= EXAM.upright * EXAM.starts && lengths >= EXAM.lengths);
+export const EXAM_IS = `In the exam a champion walks for ${EXAM.steps * SPEC.world.dt} seconds from each of ${EXAM.starts} starts that no swarm has had: already moving, and at any moment of its beat. A good walker is still up at the end in ${Math.ceil(EXAM.upright * EXAM.starts)} of them, and in the middle one it keeps up ${100 * EXAM.pace}% or more of the pace of an animal of its height that walks without hurry.`;
+/** The body lengths that such a pace comes to in an exam, and those that a good walker goes. */
+export const lengthsAt = (frame: Pick<Frame, 'hip' | 'length'>, weight?: number, pace: number = EXAM.pace): number => (pace * paceOf(frame, weight) * EXAM.steps * SPEC.world.dt) / frame.length;
+/** An exam whose lengths are known, with the pace that they stand for. */
+export const gradeOf = (frame: Pick<Frame, 'hip' | 'length'>, { upright, lengths }: Pick<Exam, 'upright' | 'lengths'>, weight?: number): Exam => ({ upright, lengths, pace: lengths / lengthsAt(frame, weight, 1) });
+export const passes = ({ upright, pace, past }: Pick<Exam, 'upright' | 'pace' | 'past'>): boolean => (past ? past.climbs >= HURDLES.good.up && past.ducks <= HURDLES.good.under : upright >= EXAM.upright * EXAM.starts && pace >= EXAM.pace);
 /** What the starts came to, once all of them have been walked. */
-export function mark(frame: Frame, state: Float32Array): Exam {
+export function mark(frame: Frame, state: Float32Array, weight?: number): Exam {
   const over = marksAt(frame) + MARK.over, went = Float32Array.from({ length: EXAM.starts }, (_, i) => score(frame, state, i)).sort(), half = EXAM.starts / 2; let upright = 0;
   for (let i = 0; i < EXAM.starts; i++) if (!state[i * stride(frame) + over]) upright++;
-  return { upright, lengths: (went[half - 1]! + went[half]!) / 2 };
+  return gradeOf(frame, { upright, lengths: (went[half - 1]! + went[half]!) / 2 }, weight);
 }
 
 /**

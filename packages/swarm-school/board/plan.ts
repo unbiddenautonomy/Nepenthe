@@ -4,8 +4,8 @@ import type { BrainKind } from '../core/brain.ts';
 import { MAIN, type Method } from '../core/engine.ts';
 import type { Exam } from '../core/exam.ts';
 import type { Floor } from '../core/ground.ts';
-import type { Limits } from '../core/world.ts';
-import { house, likeAnAnimal } from '../zoo/house.ts';
+import { HOME, type Limits } from '../core/world.ts';
+import { house } from '../zoo/house.ts';
 import { LESSON } from '../zoo/lesson.ts';
 
 export const BOARD = {
@@ -27,13 +27,12 @@ export interface Group {
   untilPassed: boolean;
   /** Also scores the champion on every other floor and with an 8-bit brain, and lets it learn on. */
   floors: boolean;
-  /** What the creatures live under, whether they have to eat, and whether they learn on a course. */
-  limits: Limits; eats?: boolean; sees?: boolean;
+  /** What the creatures live under, and whether they learn on a course. */
+  limits: Limits; sees?: boolean;
 }
-/** Every creature lives like an animal, at its own weight. The weight is a part of the name, so that a run at another one is not taken for it. */
-export const groupId = (body: string, method: Method = MAIN, brain: BrainKind = 'network', n: number = BOARD.n): string => [body, likeAnAnimal(body).weight, method, brain, n].join('_');
+export const groupId = (body: string, method: Method = MAIN, brain: BrainKind = 'network', n: number = BOARD.n): string => [body, method, brain, n].join('_');
 const group = (body: Body, method: Method, brain: BrainKind, over: Partial<Group> = {}): Group => {
-  const g = { body, method, brain, n: BOARD.n as number, generations: BOARD.generations as number, untilPassed: false, floors: false, limits: likeAnAnimal(body.id), ...over };
+  const g = { body, method, brain, n: BOARD.n as number, generations: BOARD.generations as number, untilPassed: false, floors: false, limits: HOME, ...over };
   return { id: groupId(body.id, method, brain, g.n), ...g };
 };
 export const GROUPS: readonly Group[] = [

@@ -1,6 +1,5 @@
 /** What a recorded lesson is. `tools/swarm/zoo.ts` writes one for each house creature, and the room plays it back. */
 import { frameOf } from '../core/body.ts';
-import { FOOD } from '../core/food.ts';
 import { HURDLES, type Level } from '../core/hurdles.ts';
 import { groundOf, type Floor, type Ground } from '../core/ground.ts';
 import { fingerprint } from '../core/rng.ts';
@@ -16,17 +15,15 @@ export const LESSON = {
   /** The generations that can be played back: close together while the swarm finds its feet, then further apart. */
   shows: [1, 2, 3, 5, 7, 10, 14, 19, 26, 35, 46, 60],
 } as const;
-/** What a lesson was recorded in: the room as built, the limits of an animal, those of an animal that goes lame halfway, those of one that has to eat, or a course of hurdles and bars. */
-export type Kind = 'free' | 'animal' | 'lame' | 'food' | 'course';
-export const KINDS: readonly Kind[] = ['free', 'animal', 'lame', 'food', 'course'];
+/** What a lesson was recorded in: the room as built, the limits of an animal, those of an animal that goes lame halfway, or a course of hurdles and bars. */
+export type Kind = 'free' | 'animal' | 'lame' | 'course';
+export const KINDS: readonly Kind[] = ['free', 'animal', 'lame', 'course'];
 /** The one creature that goes lame, in a longer lesson: from this generation on one hind foot pushes no more. */
 export const LAME = { id: 'hound', from: LESSON.generations + 1, generations: 100, shows: [...LESSON.shows, 61, 62, 63, 65, 68, 72, 78, 88, 100] } as const;
-/** The one creature with a recorded lesson in finding food, and the generations of it that can be played back: in practice, and then in life. */
-export const HUNGRY = { id: 'hound', generations: FOOD.lesson.generations, shows: [1, 3, 6, 10, 16, 26, 40, 60, 80, 81, 84, 90, 100, 120, 150, 200, 260, 320] } as const;
 /** The one with a recorded lesson on a course: it walks first, and then things stand in its way. */
 export const HURDLED = { id: 'hound', generations: HURDLES.lesson.generations, shows: [1, 3, 6, 12, 25, 45, 60, 61, 64, 70, 80, 95, 115, 140, 170, 210, 260, 340] } as const;
 /** The creatures with a lesson that not every creature has. */
-const ONLY: Partial<Record<Kind, string>> = { lame: LAME.id, food: HUNGRY.id, course: HURDLED.id };
+const ONLY: Partial<Record<Kind, string>> = { lame: LAME.id, course: HURDLED.id };
 /** The setting that a creature is met in. */
 export const homeOf = (id: string): Kind => (hasBones(id) ? 'animal' : 'free');
 /** The lessons that are recorded for a house creature. One with bones has none of the room as built. */
@@ -65,8 +62,6 @@ export interface StoredLesson {
   champion: number[]; median: number[]; best: number[]; walking: number[];
   /** How far the champion came in the exam after each generation, and on how many starts it stayed up. */
   lengths: number[]; upright: number[];
-  /** Only for a creature that eats: the shares of the food ahead of it and behind it that the champion took in that exam. */
-  ahead?: number[]; behind?: number[];
   /** Only for one on a course: how high it climbed and how low it ducked in that exam, in its own heights, and how hard the course was. */
   climbs?: number[]; ducks?: number[]; levels?: StoredLevel[];
   /** The first generation that left a good walker. */

@@ -15,7 +15,7 @@ let swarms: readonly [CpuEngine, CpuEngine], lanes: WebAssembly.Module | null, j
 /** The one judge for these brains, made anew only for others. */
 function judgeOf(of: Judged) {
   const key = JSON.stringify(of); if (judge?.key === key) return judge;
-  const frame = frameOf(of.body, [], of.eats ?? false, of.sees ?? false), course = of.sees ? crosser(frame, of.kind, lanes) : null;
+  const frame = frameOf(of.body, [], of.sees ?? false), course = of.sees ? crosser(frame, of.kind, lanes) : null;
   return (judge = { key, exam: course?.exam ?? examiner(frame, of.kind, lanes), tries: course?.tries ?? null });
 }
 function answer(data: Asked): void {
@@ -32,7 +32,7 @@ function answer(data: Asked): void {
     case 'update': swarm.update(data.weights); break;
     case 'take': swarm.take(swarms[data.swarm === 0 ? 1 : 0]); break;
     case 'put': swarm.setMiddle(data.brain); break;
-    case 'scores': void swarm.scores().then((numbers) => tell({ id, numbers })); break;
+    case 'tallies': void swarm.tallies().then((numbers) => tell({ id, numbers })); break;
     case 'middle': void swarm.middle().then((numbers) => tell({ id, numbers })); break;
     case 'state': tell({ id, numbers: swarm.state.slice() }); break;
   }

@@ -15,7 +15,7 @@ export const HURDLES = {
   /** How near the next thing is, then how high a hurdle it is, then how low a bar. */
   senses: 3,
   /** The generations that only walk, all generations of a lesson, and the steps to a run in each of them. */
-  lesson: { walks: 60, generations: 340, steps: 1500 },
+  lesson: { walks: 60, generations: 340, steps: 3000 },
   /** How far the first thing stands from the start, and each next one from the last, with any distance alike in between, in body lengths. */
   nearest: 2.5, within: 1.5,
   /** The cells of a hurdle's top, which has a ramp of one cell on each side. How wide a bar is, in body lengths, and the least cells of that. */
@@ -29,7 +29,7 @@ export const HURDLES = {
   /** How far a creature sees, and how far behind its middle a thing's back edge is when it looks at the next one, in body lengths. Then how loud the three senses are, and the height under which a bar counts as low, in the creature's own heights. */
   eyes: { far: 3, back: 0.5, loud: 3, high: 1.5 },
   /** A thing is reached when the creature's middle is this close to its front edge, and passed when it is this far beyond its back edge, in body lengths. One that was reached in the last steps of a run does not count, unless it was passed or the creature fell there. */
-  tried: { near: 0.8, past: 0.4, late: 400 },
+  tried: { near: 0.8, past: 0.4, late: 800 },
   /** What a champion walks to be judged: this many courses at each height, from this many starts each. The heights are so far apart, up to the last one. */
   exam: { courses: 2, starts: 16, apart: 0.1, highest: 1.5, lowest: 0.3 },
   /** It is good at this if it gets over hurdles as high as this on average, and under bars as low as that, in its own heights. */
@@ -96,8 +96,8 @@ export function nextLevel({ up, under }: Level, { hurdle, bar }: Tries): Level {
   return { up: Math.max(begins.up, rounded(up + by(hurdle))), under: Math.min(begins.under, rounded(under - by(bar))) };
 }
 /** The brain with its eyes shut: the weights of the three senses at zero. That is how a course begins, so that a walk learned without it does not change until the swarm learns to use them. */
-export function eyesShut(brain: Float32Array, kind: BrainKind, frame: Pick<Frame, 'inputs' | 'muscles'>): Float32Array {
-  const rows = kind === 'one-layer' ? frame.muscles : SPEC.brain.hidden, shut = brain.slice(); if (weightsIn(kind, frame) > brain.length) throw new Error('That brain is too short.');
+export function eyesShut(brain: Float32Array, kind: BrainKind, frame: Pick<Frame, 'inputs' | 'voices'>): Float32Array {
+  const rows = kind === 'one-layer' ? frame.voices : SPEC.brain.hidden, shut = brain.slice(); if (weightsIn(kind, frame) > brain.length) throw new Error('That brain is too short.');
   for (let r = 1; r <= rows; r++) shut.fill(0, r * frame.inputs - HURDLES.senses, r * frame.inputs);
   return shut;
 }

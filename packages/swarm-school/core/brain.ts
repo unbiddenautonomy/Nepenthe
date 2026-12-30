@@ -1,7 +1,8 @@
 /**
  * The three brains, and how their numbers are laid out. Every engine, file and link uses this layout:
- * a network holds 16 rows of input weights, 16 biases, one row of 16 weights for each muscle, then the muscles'
- * biases. A one-layer brain holds one row of input weights for each muscle, then the biases.
+ * a network holds 16 rows of input weights, 16 biases, one row of 16 weights for each voice, then the voices'
+ * biases. A one-layer brain holds one row of input weights for each voice, then the biases. A voice drives one muscle,
+ * and the same muscle on the far side of the body half a beat later. See `Frame` in body.ts.
  * Behind these weights, which are what a swarm varies, every brain keeps the scale of its senses: the middle of each
  * one, then 1 over the spread of each. A sense is brought to that scale before a weight touches it.
  */
@@ -12,12 +13,12 @@ import { METRONOME, SPEC } from './spec.ts';
 
 export type BrainKind = 'network' | 'one-layer' | 'no-metronome';
 export const BRAINS: readonly BrainKind[] = ['network', 'one-layer', 'no-metronome'];
-type Sizes = Pick<Frame, 'inputs' | 'muscles'>;
-const { hidden, beats } = SPEC.brain;
+type Sizes = Pick<Frame, 'inputs' | 'voices'>;
+const { hidden, stride, longest, loud } = SPEC.brain;
 
 /** The numbers that a swarm varies. */
-export const weightsIn = (kind: BrainKind, { inputs, muscles }: Sizes): number =>
-  kind === 'one-layer' ? muscles * inputs + muscles : hidden * inputs + hidden + muscles * hidden + muscles;
+export const weightsIn = (kind: BrainKind, { inputs, voices }: Sizes): number =>
+  kind === 'one-layer' ? voices * inputs + voices : hidden * inputs + hidden + voices * hidden + voices;
 /** Every input but the metronome is a sense. */
 export const sensesOf = ({ inputs }: Pick<Frame, 'inputs'>): number => inputs - METRONOME;
 export const brainSize = (kind: BrainKind, frame: Sizes): number => weightsIn(kind, frame) + 2 * sensesOf(frame);
@@ -31,16 +32,14 @@ export const unscaled = (weights: Float32Array, frame: Pick<Frame, 'inputs'>): F
 export const firstBrain = (kind: BrainKind, frame: Sizes, seed: number, spread: number = SPEC.brain.start): Float32Array =>
   unscaled(Float32Array.from({ length: weightsIn(kind, frame) }, (_, j) => (kind === 'one-layer' ? 0 : f32(spread * noise(seed, 0, 0, j)))), frame);
 
-/** Ticks before the metronome repeats itself. */
-export const BEAT = Math.round(1 / (SPEC.world.dt * SPEC.world.tick));
-const sine = (tick: number, rate: number) => { const t = (tick * rate + BEAT * 0.75) % BEAT; return cosineOfTurn(t / BEAT); };
-const cosine = (tick: number, rate: number) => cosineOfTurn(((tick * rate) % BEAT) / BEAT);
-/** The metronome's four inputs at each tick of one second. A table, because no two devices need agree about a sine. */
-export const metronome = (kind: BrainKind): Float32Array =>
-  Float32Array.from({ length: BEAT * METRONOME }, (_, i) => {
-    const tick = Math.floor(i / METRONOME), k = i % METRONOME, rate = beats[k >> 1]!;
-    return kind === 'no-metronome' ? 0 : k % 2 ? cosine(tick, rate) : sine(tick, rate);
-  });
+/** Ticks to a beat of the metronome, which is an even number: the far side of a body lives half a beat behind the near one. */
+export function beatOf({ hip }: Pick<Frame, 'hip'>, weight: number = SPEC.world.gravity): number {
+  const half = Math.round(Math.sqrt(hip / weight) / (stride * SPEC.world.dt * SPEC.world.tick) / 2);
+  return 2 * Math.max(3, Math.min(longest / 2, half));
+}
+/** The metronome's two inputs at each tick of a beat. A table, because no two devices need agree about a sine. */
+export const metronome = (kind: BrainKind, beat: number): Float32Array =>
+  Float32Array.from({ length: beat * METRONOME }, (_, i) => (kind === 'no-metronome' ? 0 : loud * cosineOfTurn(((i >> 1) + (i % 2 ? 0 : 0.75 * beat)) % beat / beat)));
 
 /** A brain with its weights in one signed byte each, times one scale. The scale of its senses is kept whole. */
 export interface SmallBrain { scale: number; bytes: Int8Array; senses: Float32Array }

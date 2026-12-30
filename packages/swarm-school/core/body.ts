@@ -1,16 +1,20 @@
 /** Bodies: points on a small grid, springs between them, and the springs that are muscles. */
-import { FOOD } from './food.ts';
+import { fleshOf, twinsOf } from './flesh.ts';
 import { HURDLES } from './hurdles.ts';
 import { f32 } from './maths.ts';
 import { INPUTS_A_POINT, METRONOME, SPEC } from './spec.ts';
 
 /** A spring joins two points, and the 1 makes it a muscle. Points are whole cells, x then y. */
-export interface Body { v: 1; id: string; name: string; points: readonly (readonly [number, number])[]; springs: readonly (readonly [number, number, 0 | 1])[] }
+export interface Body {
+  v: 1; id: string; name: string; points: readonly (readonly [number, number])[]; springs: readonly (readonly [number, number, 0 | 1])[];
+  /** What each point weighs, in whole numbers from 1 to 255 whose size against each other is all that counts. Without it the body has the same flesh all over. */
+  mass?: readonly number[];
+}
 
 export const PROBLEMS = {
   points: `A body needs ${SPEC.body.fewestPoints} to ${SPEC.body.mostPoints} points.`,
   'off-grid': 'Every point sits on a cell of the grid.',
-  'shared-cell': 'Two points share a cell.',
+  'shared-cell': 'Two points share a cell. Only a near leg and its far twin may.',
   springs: `A body has at most ${SPEC.body.mostSprings} springs.`,
   'loose-spring': 'A spring needs two different points.',
   'twin-spring': 'Two springs join the same two points.',
@@ -28,7 +32,6 @@ export function problemsWith({ points, springs }: Pick<Body, 'points' | 'springs
   const { grid, fewestPoints, mostPoints, mostSprings, mostOnAPoint, shortest } = SPEC.body, found = new Set<Problem>();
   if (points.length < fewestPoints || points.length > mostPoints) found.add('points');
   if (points.some(([x, y]) => !whole(x, grid) || !whole(y, grid))) found.add('off-grid');
-  if (new Set(points.map(([x, y]) => y * grid + x)).size < points.length) found.add('shared-cell');
   if (springs.length > mostSprings) found.add('springs');
   const pairs = new Set<number>(), load = points.map(() => 0), joined = points.map((_, i) => i);
   const home = (i: number): number => (joined[i] === i ? i : home(joined[i]!));
@@ -42,6 +45,8 @@ export function problemsWith({ points, springs }: Pick<Body, 'points' | 'springs
   if (load.some((n) => n > mostOnAPoint)) found.add('crowded');
   if (points.length && new Set(points.map((_, i) => home(i))).size > 1) found.add('in-pieces');
   if (points.length && spanOf(points) < shortest) found.add('small');
+  // The near leg and the far one of a pair may stand in the same place.
+  if (new Set(points.map(([x, y]) => y * grid + x)).size < points.length) { const twin = found.size ? points.map((_, i) => i) : twinsOf({ points, springs }); if (points.some(([x, y], p) => points.some(([u, v], q) => q !== p && u === x && v === y && twin[p] !== q))) found.add('shared-cell'); }
   return [...found];
 }
 
@@ -55,40 +60,63 @@ function spanOf(points: Body['points']): number {
 export interface Frame {
   body: Body;
   points: number; springs: number; muscles: number; inputs: number;
-  /** Whether it has to eat, which takes two more senses. See food.ts. */
-  eats: boolean;
-  /** Whether it can see what stands in its way, which takes three more. See hurdles.ts. */
+  /** What each point weighs. The points weigh 1 on average. Then one over that. */
+  mass: Float32Array; light: Float32Array;
+  /** The other point of each one's pair, or the point itself. */
+  twin: Uint8Array;
+  /**
+   * The left and the right half of a brain are the same. Each half drives the muscles of its own side, so a brain has
+   * one output for a pair of muscles: `voice` says which one drives a muscle, and `side` is 1 for the far one of a pair.
+   */
+  voices: number; voice: Uint8Array; side: Uint8Array;
+  /** The points that touch the floor at rest, from hind to fore. Each one feels whether it stands on something. */
+  feet: Uint8Array;
+  /** Where each sense is felt on the other side: the same sense of the twin. */
+  mirror: Uint8Array;
+  /** Whether it can see what stands in its way, which takes three more senses. See hurdles.ts. */
   sees: boolean;
-  /** How many of the last senses have a scale of their own: those two kinds. They are of the right size as they come, and some of them never move for a whole part of a lesson. On the scale of what a champion has felt so far, the first time that such a sense moved it would be blown up a hundred times. */
+  /** How many of the last senses have a scale of their own: its eyes. They are of the right size as they come, and they never move for a whole part of a lesson. On the scale of what a champion has felt so far, the first time that such a sense moved it would be blown up a hundred times. */
   own: number;
-  /** Body length, and the centre's x at rest. A creature that never moved scores exactly zero. */
-  length: number; startX: number;
+  /** Body length, and the centre's x at rest. A creature that never moved is exactly 0 body lengths away. Then how high its hip is, which its pace and its beat follow from. */
+  length: number; startX: number; hip: number;
   x: Float32Array; y: Float32Array;
   a: Uint8Array; b: Uint8Array;
-  /** Each spring's length at rest, and how much longer a muscle gets when it is pulled all the way. */
-  rest: Float32Array; reach: Float32Array;
+  /** Each spring's length at rest, how much longer a muscle gets when it is pulled all the way, and how stiff the spring is. */
+  rest: Float32Array; reach: Float32Array; stiff: Float32Array;
+  /** Every triangle of bones: its three points, and which way round they lie. One that has turned inside out is a broken body. */
+  triangles: Uint8Array; round: Int8Array;
   /** Which muscle each spring is, or -1. Muscles are numbered in spring order. */
   muscle: Int8Array;
 }
 
 /** `allowed` lets a body break a rule, for the exploit gallery and for nothing else. */
-export function frameOf(body: Body, allowed: readonly Problem[] = [], eats = false, sees = false): Frame {
+export function frameOf(body: Body, allowed: readonly Problem[] = [], sees = false): Frame {
   const problems = problemsWith(body).filter((p) => !allowed.includes(p));
   if (problems.length) throw new Error(`${body.name}: ${problems.map((p) => PROBLEMS[p]).join(' ')}`);
   const cell = SPEC.floor.cell, points = body.points.length, springs = body.springs.length;
   const middle = body.points.reduce((n, p) => n + p[0], 0) / points, lowest = Math.min(...body.points.map((p) => p[1]));
   const x = Float32Array.from(body.points, (p) => (p[0] - middle) * cell), y = Float32Array.from(body.points, (p) => (p[1] - lowest) * cell);
-  let muscles = 0, sum = 0; const own = (eats ? FOOD.senses : 0) + (sees ? HURDLES.senses : 0);
-  const muscle = Int8Array.from(body.springs, (s) => (s[2] ? muscles++ : -1));
-  for (const px of x) sum = f32(sum + px);
+  const own = sees ? HURDLES.senses : 0, twin = Uint8Array.from(twinsOf(body)); let muscles = 0, voices = 0;
+  const muscle = Int8Array.from(body.springs, (s) => (s[2] ? muscles++ : -1)), strung = body.springs.flatMap(([a, b, is], s) => (is ? [{ a, b, s }] : []));
+  const pair = strung.map(({ a, b }, m) => { const i = strung.findIndex((o) => (o.a === twin[a] && o.b === twin[b]) || (o.a === twin[b] && o.b === twin[a])); return i < 0 ? m : i; });
+  const side = Uint8Array.from(pair, (other, m) => Number(other < m)), voice = new Uint8Array(muscles); pair.forEach((other, m) => { voice[m] = other < m ? voice[other]! : voices++; });
+  const share = body.mass ?? fleshOf(body), all = share.reduce((n, w) => n + w, 0), mass = Float32Array.from(share, (w) => (w * points) / all);
+  const feet = Uint8Array.from([...y.keys()].filter((p) => y[p] === 0).sort((a, b) => x[a]! - x[b]! || a - b)), touch = INPUTS_A_POINT * points, senses = touch + feet.length + own;
+  const mirror = Uint8Array.from({ length: senses }, (_, k) => (k < touch ? INPUTS_A_POINT * twin[Math.floor(k / INPUTS_A_POINT)]! + (k % INPUTS_A_POINT) : k < touch + feet.length ? touch + feet.indexOf(twin[feet[k - touch]!]!) : k));
   const rest = Float32Array.from(body.springs, ([a, b]) => {
     const dx = (body.points[a]![0] - body.points[b]![0]) * cell, dy = (body.points[a]![1] - body.points[b]![1]) * cell;
     return Math.sqrt(dx * dx + dy * dy);
   });
+  const bones = new Set(body.springs.flatMap(([a, b, is]) => (is ? [] : [a * 256 + b, b * 256 + a]))), triangles: number[] = [], round: number[] = [];
+  for (let p = 0; p < points; p++) for (let q = p + 1; q < points; q++) for (let r = q + 1; r < points; r++) {
+    const [px, py] = body.points[p]!, [qx, qy] = body.points[q]!, [rx, ry] = body.points[r]!, turn = (qx - px) * (ry - py) - (qy - py) * (rx - px);
+    if (turn && bones.has(p * 256 + q) && bones.has(q * 256 + r) && bones.has(p * 256 + r)) { triangles.push(p, q, r); round.push(turn > 0 ? 1 : -1); }
+  }
+  const { bone, muscle: strong, stroke, most, gravity } = SPEC.world, length = f32(spanOf(body.points) * cell), centre = (of: Float32Array) => { let sum = 0; for (let p = 0; p < points; p++) sum = f32(sum + f32(mass[p]! * of[p]!)); return f32(sum / points); };
   return {
-    body, points, springs, muscles, eats, sees, own, inputs: METRONOME + INPUTS_A_POINT * points + own,
-    length: f32(spanOf(body.points) * cell), startX: f32(sum / points), x, y, muscle,
+    body, points, springs, muscles, sees, own, inputs: METRONOME + senses, mass, light: mass.map((m) => 1 / m), twin, voices, voice, side, feet, mirror,
+    length, startX: centre(x), hip: f32(Math.max(...y) * SPEC.body.hip), x, y, muscle, triangles: Uint8Array.from(triangles), round: Int8Array.from(round),
     a: Uint8Array.from(body.springs, (s) => s[0]), b: Uint8Array.from(body.springs, (s) => s[1]),
-    rest, reach: Float32Array.from(rest, (long) => long * f32(SPEC.world.stroke)),
+    rest, reach: rest.map((long, s) => (body.springs[s]![2] ? Math.min(most * long, stroke * length * Math.sqrt(length / long)) : 0)), stiff: rest.map((long, s) => (body.springs[s]![2] ? (strong * points * gravity * long) / (length * length) : bone)),
   };
 }

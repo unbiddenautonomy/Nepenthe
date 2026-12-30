@@ -7,10 +7,10 @@ import { groundOf } from './ground.ts';
 import { stream } from './rng.ts';
 import { PLACE, rest, runnerFor, stateSize, STEP } from './sim.ts';
 import { SPEC } from './spec.ts';
-import { FREE, type Limits } from './world.ts';
+import { HOME, type Limits } from './world.ts';
 
 /** `clamped` is the share of point-steps that may be at the speed limit, and `grown` how many times its length a body may reach. */
-export const WOBBLE = { copies: 16, steps: 500, seed: 1, clamped: 0.01, grown: 3 } as const;
+export const WOBBLE = { copies: 16, steps: 1000, seed: 1, clamped: 0.01, grown: 3 } as const;
 export interface Wobble {
   ok: boolean;
   /** The share of point-steps at the speed limit, and the body's largest size against its length at rest. */
@@ -19,7 +19,7 @@ export interface Wobble {
   busiest: number;
 }
 
-export function wobble(body: Body, limits: Limits = FREE): Wobble {
+export function wobble(body: Body, limits: Limits = { ...HOME, fragility: 0 }): Wobble {
   const frame = frameOf(body), { points } = frame, next = stream(WOBBLE.seed), hits = new Uint32Array(points), state = new Float32Array(stateSize(frame, 1));
   let hold = 1, grown = 0, far = 0, finite = true;
   // Every muscle pulls or pushes with all it has. The first copy changes its mind at every tick, and the last at every sixteenth.

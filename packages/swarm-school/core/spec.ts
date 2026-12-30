@@ -4,21 +4,29 @@
  */
 export const SPEC = {
   /** Raised when the arithmetic changes in a way that no number below shows. */
-  edition: 2,
+  edition: 3,
 
   world: {
-    /** Seconds in a step, steps between two brain ticks, and steps in an episode, which is one walking test. */
-    dt: 0.004, tick: 5, episode: 2000,
-    gravity: 4.8,
-    /** What is left of a point's velocity after a step: exp(-5 x 0.004). */
-    drag: 0.9801986733067553,
-    /** One stiffness for every spring, and how far a muscle's target length moves either way. */
-    stiffness: 30000, stroke: 0.15,
+    /** Seconds in a step, steps between two brain ticks, and steps in an episode, which is one walking test. A paw is so light that a longer step would shake it apart. */
+    dt: 0.002, tick: 10, episode: 4000,
+    gravity: 12,
+    /** How stiff a bone is. */
+    bone: 30000,
     /**
-     * The share of the way to its signal that a muscle covers in a step, so it takes about 0.04 seconds to answer.
+     * A muscle is as stiff as its length asks for: for each body length that it is set longer, it pulls this many times
+     * the body's weight, times its own length in body lengths. How far it can be set is such that every muscle does the
+     * same work in one pull, but never more than this share of its length.
+     */
+    muscle: 28.6, stroke: 0.0657, most: 0.4,
+    /** How much of its length at rest a joint lets a muscle stretch or shrink before it stops like a bone. */
+    range: 0.55,
+    /** How much a muscle rubs along its length: the share of the speed between its ends that is lost in 0.004 seconds, shared out as in `rubOf`. */
+    flesh: 0.02,
+    /**
+     * The share of the way to its signal that a muscle covers in a step, so it takes 0.038 seconds to answer.
      * With muscles that answer at once, evolution finds a buzz of 25 beats a second and not a gait. See exploits/.
      */
-    answer: 0.1,
+    answer: 0.05126966,
     /** Added to every spring's length so that nothing is divided by zero. */
     softening: 1e-4,
     topSpeed: 8,
@@ -32,40 +40,69 @@ export const SPEC = {
   },
 
   /** What counts as a body. Points sit on the cells of a square grid, and a grid cell is as wide as a floor cell. */
-  body: { grid: 16, fewestPoints: 3, mostPoints: 16, mostSprings: 40, mostOnAPoint: 8, shortest: 4 },
+  body: { grid: 16, fewestPoints: 3, mostPoints: 16, mostSprings: 40, mostOnAPoint: 10, shortest: 4, /** How high its hip is, as a share of its height. */ hip: 2 / 3,
+    /** How thick a limb is, for a body as long as 1, and into how many squares a body is cut to measure its flesh. */
+    limb: 0.08, sampled: 200,
+  },
 
   brain: {
     hidden: 16,
-    /** The metronome: a sine and a cosine at each of these many beats a second. */
-    beats: [1, 2],
+    /**
+     * The metronome: a sine and a cosine, once a stride. A long leg swings more slowly than a short one, so its beat
+     * follows the body: this many strides in the time in which its hip would fall by half its height. Walking dogs come
+     * to 0.3. The longest beat a metronome has, in ticks, and how loud it is.
+     */
+    stride: 0.3, longest: 64, loud: 3,
     /** Speeds are scaled by this before the brain reads them. */
     feel: 0.5,
     /** The spread of a new network's numbers. A one-layer brain starts at zero. */
     start: 0.1,
   },
 
-  /** Walking means moving this many body lengths in one episode. */
-  walk: 10,
+  /**
+   * What a run is paid for. It earns the pace of an unhurried walk, a Froude number of 0.2, and no more for going faster.
+   * What that cost its body is taken off as a share: the energy its muscles spend, how hard they hold, landings harder
+   * than its own weight, a shaken body, hasty changes of mind, and feet that hit the floor at speed. How a walk looks is
+   * never paid. See pay.ts.
+   */
+  pay: {
+    pace: 0.2, /** Seconds over which its speed is evened out. */ even: 0.3,
+    energy: 3.4, effort: 0.05, landing: 20, shake: 2, haste: 0.035, scuff: 20,
+    /** How many times the body's weight one foot may carry before that wears it out. */
+    bears: 0.9,
+    /** A slow walk pays its costs over less way. Below this share of the pace they grow no further. */
+    least: 0.25,
+    /** The costs count from this generation on, and in full from the second. Before it can walk, all they teach is to lie still. */
+    from: 20, full: 80,
+    /** The most that they may come to for the middle one of a swarm. A body that cannot do better would stop moving. */
+    most: 6,
+  },
+
+  /** A run that earns this share of all it could earn is a walk. */
+  walk: 0.3,
 
   /**
    * The exam that a champion sits, which no swarm ever practises: how many starts it gets and how long each lasts, in
    * steps. It passes if this share of them ends on its feet, and if the middle one gets this many body lengths away.
    */
   exam: {
-    starts: 64, steps: 5000, upright: 0.9, lengths: 25,
-    /** How far a start is from rest: the spread of the whole body's speed, and of each point's own. */
-    push: 0.3, stir: 0.2,
+    starts: 64, steps: 10000, upright: 0.9, lengths: 25,
   },
 
+  /** How far a start is from rest, in a lesson and in the exam: the spread of the whole body's speed, and of each point's own. */
+  start: { push: 0.3, stir: 0.2 },
+
   learner: {
+    /** How many different starts the pairs of a swarm get in each generation. Each start is marked on its own, so that a hard one counts as much as an easy one. */
+    starts: 4,
     /**
      * Every sense is brought to a middle of 0 and a spread of 1, as the champion of each generation feels it. This is how
      * much the newest walk counts for against all the walks before it, once there are enough of them, and the least
      * spread, squared, that a sense is taken to have.
      */
     senses: { newest: 0.1, least: 1e-4 },
-    /** Simple random search: the spread of its noise, and its step. */
-    ars: { spread: 0.07, rate: 0.2 },
+    /** Simple random search: the spread of its noise, its step, and the least spread that the scores from one start are taken to have, as a share of the spread of all of them. */
+    ars: { spread: 0.068, rate: 0.2, least: 0.25 },
     /**
      * The evolution strategy: the spread of its noise, then the step that Adam takes. A swarm smaller than fullStep
      * knows its way less well, so its step shrinks with the square root of its size.
@@ -81,4 +118,4 @@ export const specText = (): string => JSON.stringify(SPEC);
 
 /** The numbers that sizes follow from. */
 export const INPUTS_A_POINT = 4;
-export const METRONOME = SPEC.brain.beats.length * 2;
+export const METRONOME = 2;

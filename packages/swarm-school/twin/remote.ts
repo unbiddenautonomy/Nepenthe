@@ -7,12 +7,12 @@ import type { Tries } from '../core/hurdles.ts';
 import type { World } from '../core/world.ts';
 
 /** Whose brains they are: a body, a kind of brain, and which senses it has besides those of its own. */
-export interface Judged { body: Body; kind: BrainKind; eats?: boolean | undefined; sees?: boolean | undefined }
+export interface Judged { body: Body; kind: BrainKind; sees?: boolean | undefined }
 type Go =
   | { go: 'setup'; setup: Setup } | { go: 'world'; world: World } | { go: 'perturb'; generation: number } | { go: 'step'; steps: number }
   | { go: 'examine'; of: Judged; brain: Float32Array; world: World; blind: boolean }
   | { go: 'try'; of: Judged; brain: Float32Array; world: World; seed: number; generation: number }
-  | { go: 'update'; weights: Float32Array } | { go: 'put'; brain: Float32Array } | { go: 'reset' | 'take' | 'scores' | 'middle' | 'state' };
+  | { go: 'update'; weights: Float32Array } | { go: 'put'; brain: Float32Array } | { go: 'reset' | 'take' | 'tallies' | 'middle' | 'state' };
 export type Asked = Go & { swarm: 0 | 1; id: number; timed: boolean };
 export interface Told { id: number; numbers?: Float32Array; ms?: number; exam?: Exam; tries?: Tries }
 
@@ -34,13 +34,13 @@ class RemoteSwarm implements Swarm {
   /** The thread holds two swarms, so the other one is the only one there is. */
   take(): void { this.#ask({ go: 'take' }); }
   setMiddle(brain: Float32Array): void { this.#ask({ go: 'put', brain }); }
-  scores(): Promise<Float32Array> { return this.#read('scores'); }
+  tallies(): Promise<Float32Array> { return this.#read('tallies'); }
   middle(): Promise<Float32Array> { return this.#read('middle'); }
   /** Where every creature is, for drawing. */
   state(): Promise<Float32Array> { return this.#read('state'); }
   dispose(): void {}
 
-  #read(go: 'scores' | 'middle' | 'state'): Promise<Float32Array> { return new Promise((done) => this.#ask({ go }, ({ numbers }) => done(numbers!))); }
+  #read(go: 'tallies' | 'middle' | 'state'): Promise<Float32Array> { return new Promise((done) => this.#ask({ go }, ({ numbers }) => done(numbers!))); }
   #work(go: Go): void { const { spent } = this; this.#ask(go, spent ? ({ ms }) => spent(ms!) : undefined, spent !== null); }
 }
 export type { RemoteSwarm };
@@ -54,7 +54,7 @@ function asker(thread: Thread): (swarm: 0 | 1) => (go: Go, answer?: (told: Told)
 }
 /** The learner and the replay in one thread. */
 export function twinPair(thread: Thread): { learner: RemoteSwarm; replay: RemoteSwarm } { const ask = asker(thread); return { learner: new RemoteSwarm(ask(0)), replay: new RemoteSwarm(ask(1)) }; }
-/** Holds the exam for one brain. `blind` hides from a creature that eats where its food lies. */
+/** Holds the exam for one brain. `blind` shuts the eyes of a creature on a course. */
 export type Examine = (brain: Float32Array, world: World, blind?: boolean) => Promise<Exam>;
 /** Walks a champion over a few courses that nobody practised. */
 export type Try = (brain: Float32Array, world: World, seed: number, generation: number) => Promise<Tries>;

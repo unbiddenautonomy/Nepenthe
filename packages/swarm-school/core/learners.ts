@@ -9,7 +9,7 @@ import { f32 } from './maths.ts';
 import { noiseAt, pairKey } from './rng.ts';
 import { SPEC } from './spec.ts';
 
-const { es, ars, random, senses: SENSES } = SPEC.learner;
+const { es, ars, random, senses: SENSES, starts: STARTS } = SPEC.learner;
 export const spreadOf = (method: Method): number => ({ es: es.spread, ars: ars.spread, random: random.spread })[method];
 
 /**
@@ -52,13 +52,15 @@ export function weighPairs(method: Method, scores: Float32Array, memory: Memory)
     inOrder(scores).forEach((creature, place) => { rank[creature] = place / (n - 1) - 0.5; });
     for (let p = 0; p < pairs; p++) weights[p] = rank[2 * p]! - rank[2 * p + 1]!;
   } else if (method === 'ars') {
-    // Each pair by how far its two halves differ, against the spread of all the scores. Pair 0 has no direction to give, so it is left out.
-    let sum = 0, square = 0;
-    for (let i = 2; i < n; i++) sum += scores[i]!;
-    const mean = sum / (n - 2);
-    for (let i = 2; i < n; i++) square += (scores[i]! - mean) * (scores[i]! - mean);
-    const spread = Math.sqrt(square / (n - 2));
-    if (spread > 0) for (let p = 1; p < pairs; p++) weights[p] = (scores[2 * p]! - scores[2 * p + 1]!) / ((pairs - 1) * spread);
+    // Each pair by how far its two halves differ, against the spread of all the scores from the same start. Pair 0 has no direction to give, so it is left out.
+    const spreadFrom = (first: number, step: number) => {
+      let sum = 0, square = 0, count = 0;
+      for (let p = first; p < pairs; p += step) { const a = scores[2 * p]!, b = scores[2 * p + 1]!; sum += a + b; square += a * a + b * b; count += 2; }
+      return count ? Math.sqrt(Math.max(0, square / count - (sum / count) * (sum / count))) : 0;
+    };
+    // Where nearly all fall from a start, or none do, the little that is left between them says little. It is not blown up beyond this.
+    const all = spreadFrom(1, 1), each = Array.from({ length: STARTS }, (_, k) => Math.max(ars.least * all, spreadFrom(k || STARTS, STARTS)));
+    if (all > 0) for (let p = 1; p < pairs; p++) weights[p] = (scores[2 * p]! - scores[2 * p + 1]!) / ((pairs - 1) * each[p % STARTS]!);
   } else {
     // Blind guessing keeps the best brain so far: 1 names a pair's plus creature and -1 its minus creature.
     let top = 0;

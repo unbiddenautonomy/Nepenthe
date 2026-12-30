@@ -1,0 +1,54 @@
+/**
+ * What a run is worth. While a creature walks it earns its pace, up to that of an unhurried walk, and its engine adds up
+ * what that costs its body. Here the two become the one number that a swarm learns from. No engine needs it, so it is
+ * worked out in full precision, once for each generation.
+ */
+import type { Frame } from './body.ts';
+import { f32 } from './maths.ts';
+import { SPEC } from './spec.ts';
+
+const { pay: PAY, world: { dt, tick, episode, gravity } } = SPEC;
+/** What an engine tells about each creature: body lengths moved, the pace it earned and what that cost it, both added up over its ticks, and the ticks until its run ended. */
+export const TALLY = { lengths: 0, paid: 1, cost: 2, alive: 3, size: 4 } as const;
+/** The speed of an unhurried walk, whose square is a fifth of gravity times the height of the hip. */
+export const paceOf = ({ hip }: Pick<Frame, 'hip'>, weight: number = gravity): number => Math.sqrt(PAY.pace * weight * hip);
+
+/** What a tick adds up with, in 32 bits. The shaders and the fast lanes get the same numbers. */
+export interface Rates {
+  /** One over the pace. The share of the evened-out speed that a tick keeps, and the share that is new. One over the seconds in a tick. */
+  pace: number; keeps: number; adds: number; often: number;
+  /** One over the body's weight, for the force of a muscle, and over its weight times the seconds in a tick, for a foot. */
+  force: number; load: number;
+  energy: number; effort: number; landing: number; shake: number; haste: number; scuff: number; bears: number;
+}
+export function ratesOf(frame: Pick<Frame, 'hip' | 'points'>, weight: number = gravity): Rates {
+  const pace = paceOf(frame, weight), seconds = dt * tick, heavy = frame.points * weight, keeps = f32(Math.exp(-seconds / PAY.even)), used = 1 / (heavy * pace * seconds);
+  return {
+    pace: f32(1 / pace), keeps, adds: f32(1 - keeps), often: f32(1 / seconds), force: f32(1 / heavy), load: f32(1 / (heavy * seconds)), energy: f32(PAY.energy * used), effort: f32(PAY.effort / tick), landing: f32(PAY.landing), shake: f32(PAY.shake),
+    haste: f32((PAY.haste * frame.hip) / (weight * seconds * seconds)), scuff: f32(PAY.scuff * used), bears: f32(PAY.bears),
+  };
+}
+
+/** What each run cost, for a walk as far as it should have been: a creature that is slow pays the same costs over less way. */
+export function costsOf(frame: Pick<Frame, 'hip' | 'length'>, tallies: Float32Array, weight: number = gravity): Float32Array {
+  const pace = paceOf(frame, weight), costs = new Float32Array(tallies.length / TALLY.size);
+  for (let i = 0; i < costs.length; i++) {
+    const at = i * TALLY.size, ticks = Math.max(1, tallies[at + TALLY.alive]!), speed = (tallies[at + TALLY.lengths]! * frame.length) / (ticks * dt * tick), cost = tallies[at + TALLY.cost]! / ticks / Math.max(PAY.least, Math.min(1, speed / pace));
+    costs[i] = cost >= 0 ? cost : 0;
+  }
+  return costs;
+}
+const middleOf = (numbers: Float32Array): number => { const sorted = numbers.slice().sort(), half = sorted.length >> 1; return (sorted[half - 1]! + sorted[half]!) / 2; };
+/** How much of the costs counts in a generation: none at first, then more and more, and never so much that the middle one of the swarm would better lie still. */
+export function priceOf(costs: Float32Array, generation: number): number {
+  const ripe = Math.max(0, Math.min(1, (generation - PAY.from) / (PAY.full - PAY.from))), middle = middleOf(costs);
+  return middle > 0 ? Math.min(ripe, PAY.most / middle) : ripe;
+}
+/** What is left of a run's pay: close to e to the power of minus its costs. */
+const left = (cost: number): number => { let share = 1 / (1 + cost / 8); share *= share; share *= share; return share * share; };
+/** The share of all it could have earned that a creature earned, costs left out. */
+export const earned = (tallies: Float32Array, creature: number, steps: number = episode): number => (tallies[creature * TALLY.size + TALLY.paid]! * tick) / steps;
+/** What every run is worth. The number is what a swarm learns from, and nobody else needs it. */
+export function worthOf(tallies: Float32Array, costs: Float32Array, price: number, steps: number = episode): Float32Array {
+  return Float32Array.from(costs, (cost, i) => { const pay = earned(tallies, i, steps); return Number.isFinite(pay) ? pay * left(price * cost) : 0; });
+}

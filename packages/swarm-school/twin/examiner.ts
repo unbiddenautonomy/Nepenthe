@@ -1,25 +1,25 @@
 /** Holds the exam on the twin: 64 creatures with one brain. */
 import type { BrainKind } from '../core/brain.ts';
 import type { Frame } from '../core/body.ts';
-import { begin, courseIn, COURSES, EXAM, examCourse, examSteps, examWorld, Followed, heightsOf, mark, trialCourse, type Exam } from '../core/exam.ts';
+import { begin, COURSES, EXAM, examCourse, examWorld, Followed, heightsOf, mark, trialCourse, type Exam } from '../core/exam.ts';
 import { eyesShut, HURDLES, layOut, type Kind, type Level, type Tries } from '../core/hurdles.ts';
 import { MARK, marksAt, PLACE, runnerFor, stateSize, STEP, stride } from '../core/sim.ts';
-import { SPEC } from '../core/spec.ts';
 import type { World } from '../core/world.ts';
 import { Lanes } from './lanes.ts';
 
-/** `blind` hides from a creature that eats where its food lies. `lanes` are the compiled fast ones. The mark is the same without them, and takes twenty times as long. */
-export function examiner(frame: Frame, kind: BrainKind, lanes: WebAssembly.Module | null = null): (brain: Float32Array, world: World, blind?: boolean) => Exam {
+/** `lanes` are the compiled fast ones. The mark is the same without them, and takes twenty times as long. */
+export function examiner(frame: Frame, kind: BrainKind, lanes: WebAssembly.Module | null = null): (brain: Float32Array, world: World) => Exam {
   if (frame.sees) return crosser(frame, kind, lanes).exam;
-  const fast = lanes && new Lanes(lanes, frame, kind, EXAM.starts), state = fast?.state ?? new Float32Array(stateSize(frame, EXAM.starts)), steps = examSteps(frame);
-  return (brain, world, blind = false) => {
-    const { ground, limits, pull } = examWorld(world), rules = { ...STEP, limits, pull, course: frame.eats ? courseIn(0) : null, blind }, ahead = Array.from({ length: EXAM.starts }, (_, i) => begin(frame, state, i));
+  const fast = lanes && new Lanes(lanes, frame, kind, EXAM.starts), state = fast?.state ?? new Float32Array(stateSize(frame, EXAM.starts)), { steps } = EXAM;
+  return (brain, world) => {
+    const { ground, limits, pull } = examWorld(world), rules = { ...STEP, limits, pull };
+    for (let i = 0; i < EXAM.starts; i++) begin(frame, state, i, i, limits.weight);
     if (fast) {
       for (let i = 0; i < EXAM.starts; i++) fast.brains.set(brain, i * brain.length);
-      fast.phase.set(ahead); fast.live(ground, rules); if (frame.eats) fast.keys.set(ahead.map((_, i) => courseIn(i).key)); fast.walk(0, steps, true);
+      fast.live(ground, rules); fast.walk(0, steps, true);
     } else {
-      const run = (i: number) => runnerFor(frame, ground, kind, {}, frame.eats ? { ...rules, course: courseIn(i) } : rules);
-      ahead.forEach((ticks, i) => run(i)(brain, state.subarray(i * (state.length / EXAM.starts)), 0, ticks * SPEC.world.tick, steps));
+      const run = runnerFor(frame, ground, kind, {}, rules);
+      for (let i = 0; i < EXAM.starts; i++) run(brain, state.subarray(i * stride(frame)), 0, 0, steps);
     }
     return mark(frame, state);
   };
@@ -33,11 +33,11 @@ export function crosser(frame: Frame, kind: BrainKind, lanes: WebAssembly.Module
   /** Sixteen starts on one course. Each stands a little further from the first thing than the one before, so that no two come to it in the same stride. */
   const walk = (brain: Float32Array, world: World, key: number, level: Level, only: Kind | null, from: number): Tries => {
     const { limits, pull } = examWorld(world), ground = layOut(frame, key, level, only), rules = { ...STEP, limits, pull }, followed = new Followed(ground.hurdles!.things, frame.length);
-    const ahead = Array.from({ length: starts }, (_, i) => { const beat = begin(frame, state, i, from + i), away = ((i / starts) * HURDLES.within * frame.length); for (let p = 0; p < frame.points; p++) state[i * wide + p * PLACE] = state[i * wide + p * PLACE]! - away; return beat; });
-    const run = fast ? null : runnerFor(frame, ground, kind, {}, rules); if (fast) { for (let i = 0; i < starts; i++) fast.brains.set(brain, i * brain.length); fast.phase.set(ahead); fast.live(ground, rules); }
-    const middle = (i: number) => { const marks = i * wide + marksAt(frame); if (state[marks + MARK.over]) return state[marks + MARK.score]! * frame.length + frame.startX; let sum = 0; for (let p = 0; p < frame.points; p++) sum += state[i * wide + p * PLACE]!; return sum / frame.points; };
+    for (let i = 0; i < starts; i++) { const away = (i / starts) * HURDLES.within * frame.length; begin(frame, state, i, from + i, limits.weight); for (let p = 0; p < frame.points; p++) state[i * wide + p * PLACE] = state[i * wide + p * PLACE]! - away; state[i * wide + marksAt(frame) + MARK.last]! -= away; }
+    const run = fast ? null : runnerFor(frame, ground, kind, {}, rules); if (fast) { for (let i = 0; i < starts; i++) fast.brains.set(brain, i * brain.length); fast.live(ground, rules); }
+    const middle = (i: number) => { const marks = i * wide + marksAt(frame); if (state[marks + MARK.over]) return state[marks + MARK.score]! * frame.length + frame.startX; let sum = 0; for (let p = 0; p < frame.points; p++) sum += frame.mass[p]! * state[i * wide + p * PLACE]!; return sum / frame.points; };
     for (let at = 0; at < steps; at += LOOK) {
-      if (fast) fast.walk(at, LOOK, true); else ahead.forEach((ticks, i) => run!(brain, state.subarray(i * wide, (i + 1) * wide), 0, ticks * SPEC.world.tick + at, LOOK));
+      if (fast) fast.walk(at, LOOK, true); else for (let i = 0; i < starts; i++) run!(brain, state.subarray(i * wide, (i + 1) * wide), 0, at, LOOK);
       for (let i = 0; i < starts; i++) followed.at(i, middle(i), at + LOOK);
     }
     return followed.count(steps, (i) => state[i * wide + over]! > 0);

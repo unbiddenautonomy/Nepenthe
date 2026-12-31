@@ -28,7 +28,7 @@ npm run rows -w @nepenthe/robot-school -- --out /tmp/rows.bin   # demonstrations
 npm run score -w @nepenthe/robot-school -- --weights /tmp/flow.rsw   # plays the checking layouts, never the test
 npm run board -w @nepenthe/robot-school                 # trains and scores whatever the Board still lacks, and picks up where it stopped
 npm run board -w @nepenthe/robot-school -- --check      # plays three recorded answers again and compares them
-npm run big-rows -w @nepenthe/robot-school -- --tables 3000 --out /tmp/g0.bin   # lessons on big tables, as training rows
+npm run big-rows -w @nepenthe/robot-school -- --tables 2500 --out /tmp/k0.bin   # lessons on big tables, as training rows
 npm run board-big -w @nepenthe/robot-school             # scores all four methods on the big tables and the puzzles. --check plays some again
 npm run board-page -w @nepenthe/robot-school            # the records to public/board.json
 npm run floor -w @nepenthe/robot-school                 # records the episodes that play when the room is resting
@@ -56,16 +56,19 @@ It needs no GPU. `spec.json` carries every number that Python needs, and a test 
 `core/feast` holds one table for all of them: a square of any size, a list of things, a list of outlines, and a list of walls. The small table is one of these too, and a test plays both and compares them to the bit. Three problems are tables laid for two, four and eight people. The other six are puzzles: a gate, two sides to swap, a glass in the doorway, a narrow shelf, a long way round, and a drawer to sort. Every one is laid afresh from its layout number.
 
 - **One network for all nine.** It looks at the five things nearest to the fingertip, the two nearest that can go to their outlines now, and the three nearest walls. So a table for eight looks no bigger to it than a table for two.
-- **What it is told, and what it learns.** Ordinary code (`match.ts` and `order.ts`) settles which thali belongs in which outline and what has to wait for another, and gives the next corner on a way round walls, as a map in a car would. The network learns the rest: what to take next, how to get behind it, and how to push it there without knocking anything over. The planner is told the same.
+- **What it is told, and what it learns.** Ordinary code (`match.ts` and `order.ts`) settles which thali belongs in which outline, what is still to do and what has to wait for another, and gives the next corner on a way round walls, as a map in a car would. The network learns the rest: what to take next, how to get behind it, and how to push it there without knocking anything over. The planner is told the same.
 - **Rare lessons are drawn often.** A policy that is beside something nearly always has to push it, and seldom has to walk off, because the thing is done or because it stands on the wrong side. Few rows show that, and a network that had seen them as seldom as they come stood by a finished spoon or pushed it the wrong way. So walking off is a kind of its own, and training draws every kind equally often.
 - **An episode ends** after 200 moves for each outline, or 300 between walls. That is about twice what the planner takes.
 - **The teacher goes gently near glass.** At first it walked up to a tumbler nearly as fast as a tumbler can bear, and a network that copied it with small mistakes tipped one on every third table for one. Now the teacher's target is never more than a hair past the place where the two would touch.
 
 ```sh
-npm run big-rows -w @nepenthe/robot-school -- --tables 3000 --out /tmp/g0.bin                                             # the planner alone
-npm run big-rows -w @nepenthe/robot-school -- --tables 6000 --from 20000 --learner /tmp/r.rsw --out /tmp/g1.bin           # the policy so far begins, and the planner takes its hand
-ROBOT_SPEC=feast.json python train/train.py --rows /tmp/g0.bin,/tmp/g1.bin --method flow --batch 512 --near 16 --steps 120000 --threads 2 --out public/weights/feast-flow.rsw
+npm run big-rows -w @nepenthe/robot-school -- --tables 2500 --walled 0.3 --out /tmp/k0.bin                                   # the planner alone
+npm run big-rows -w @nepenthe/robot-school -- --tables 8000 --from 40000 --walled 0.3 --learner /tmp/r.rsw --out /tmp/k1.bin   # the policy so far begins, and the planner takes its hand
+npm run big-rows -w @nepenthe/robot-school -- --tables 8000 --from 50000 --learner /tmp/r.rsw --out /tmp/k2.bin                # and once more, with the network that learned from those
+ROBOT_SPEC=feast.json python train/train.py --rows /tmp/k0.bin,/tmp/k1.bin,/tmp/k2.bin --method flow --batch 512 --near 16 --steps 200000 --threads 4 --out public/weights/feast-flow.rsw
 ```
+
+All three networks are taught by that last line, with the same rows and as many steps. The networks that had a go first are not kept, so these rows cannot be made again to the byte. The commands make others like them.
 
 ## The Board
 

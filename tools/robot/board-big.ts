@@ -2,7 +2,7 @@
  * Scores the room's own networks and the planner on the big tables and the puzzles, on the same locked layouts for
  * each, through the room's own code. It writes how every layout ended to `board/big.json`.
  *
- *   npm run board-big -w @nepenthe/robot-school             # all of it, some ten minutes on four cores
+ *   npm run board-big -w @nepenthe/robot-school             # all of it, some forty minutes on four cores
  *   npm run board-big -w @nepenthe/robot-school -- --check  # plays a few of them again, and compares
  */
 import { execFileSync } from 'node:child_process';

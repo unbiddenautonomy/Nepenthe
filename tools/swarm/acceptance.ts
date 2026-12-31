@@ -68,7 +68,7 @@ const look = async (page: Page, name: string, flat = true): Promise<{ field: num
       const copy = document.createElement('canvas'), pen = copy.getContext('2d')!; copy.width = shown[0]?.width ?? 1; copy.height = shown[0]?.height ?? 1;
       for (const c of shown) pen.drawImage(c, 0, 0);
       const { data } = pen.getImageData(0, 0, copy.width, Math.max(1, Math.floor(copy.height * above))); let some = 0; for (let i = 3; i < data.length; i += 4) if (data[i]! > 8) some++;
-      const low = pen.getImageData(0, Math.floor(copy.height * 0.95), copy.width, 1).data; all.drawImage(copy, 0, down);
+      const low = pen.getImageData(0, copy.height - 2, copy.width, 1).data; all.drawImage(copy, 0, down);
       return { inked: some / (data.length / 4), solid: low.every((v, i) => Math.abs(v - low[i % 4]!) <= 3) && low[3]! > 200 };
     };
     if (seen(gpu) && stage.kind === 'gpu' && lesson?.replay) stage.field.again();
@@ -126,8 +126,9 @@ async function visit(kind: 'gpu' | 'cpu'): Promise<void> {
     const on = await page.evaluate(async () => {
       let last = room.walker.lengths, leap = 0, tests = 0, far = 0, { showing } = room.lesson!; const from = last, start = room.walker.at;
       while (tests < 1 || room.walker.at < start + 3000 || (far <= 4 && room.walker.at < start + 9000)) { await new Promise(requestAnimationFrame); const { lengths } = room.walker; leap = Math.max(leap, Math.abs(lengths - last)); last = lengths; far = Math.max(far, Math.abs(last - from)); if (room.lesson!.showing !== showing) { tests++; ({ showing } = room.lesson!); } }
-      // A lamp is lit once it has passed the first 5 body lengths, and goes out if it comes back.
-      return { far, leap, tests, lamps: Math.abs(last - 5) < 0.1 || (last > 5) === document.querySelectorAll('.bay.on').length > 0 };
+      // Of the lamps in sight, those it has passed are lit, and one goes out if it comes back.
+      const lamps = [...document.querySelectorAll('.bay')].map((bay) => ({ on: bay.classList.contains('on'), at: Number.parseInt(bay.textContent!.replace('−', '-'), 10) || 0 }));
+      return { far, leap, tests, lamps: lamps.length > 1 && lamps.every(({ on, at }) => Math.abs(last - at) < 0.1 || on === (at > 0 && last > at)) };
     });
     say(on.far > 4 && on.leap < 0.6 && on.tests >= 1 && on.lamps, `the one in front walks on while the test starts again ${on.tests === 1 ? 'once' : `${on.tests} times`} around it: ${on.far.toFixed(1)} body lengths from where it was, and never more than ${on.leap.toFixed(2)} in one picture`);
 

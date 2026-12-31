@@ -47,21 +47,15 @@ export const house: readonly Body[] = [
   // The hip, the rump, the back, the belly, the shoulder, the head and the tail. Then a knee, a heel and a toe for each leg.
   boned('kangaroo', 'Kangaroo', [[4, 6], [2, 8], [5, 10], [7, 7], [8, 11], [11, 12], [0, 5], [8, 4], [4, 0], [9, 0], [8, 4], [4, 0], [9, 0]],
     '0-1 1-2 0-2 0-3 2-3 2-4 3-4 4-5 3-5 1-6 0-6 1-3 2-5 2-6 0-7 7-8 8-9 0-10 10-11 11-12', '2-7 0-8 7-9 2-10 0-11 10-12'),
-  // 5 and 6 are the head, 7 and 8 the trunk that hangs from it, and 9 is the tail. It walks on straight legs, with its heel near the floor.
-  animal('elephant', 'Elephant', [[3, 8], [9, 8], [1, 10], [9, 13], [6, 6], [12, 14], [13, 9], [14, 6], [14, 3], [0, 6]], [[4, 4], [3, 0], [11, 7], [9, 4], [10, 0]],
-    `${TRUNK} 3-5 1-5 5-6 1-6 3-6 6-7 7-8 2-9 0-10 10-11 3-12 12-13 13-14`, '0-9 5-7 6-8 4-10 2-11 4-12 3-13 12-14'),
+  // 5 and 6 are the head, 7 and 8 the trunk that hangs from it, and 9 is the tail. It walks on straight legs of two parts. With a shoulder blade it bounded in four lessons of six.
+  animal('elephant', 'Elephant', [[3, 8], [9, 8], [1, 10], [9, 13], [6, 6], [12, 14], [13, 9], [14, 6], [14, 3], [0, 6]], [[4, 4], [3, 0], [9, 4], [10, 0]],
+    `${TRUNK} 3-5 1-5 5-6 1-6 3-6 6-7 7-8 2-9 0-10 10-11 1-12 12-13`, '0-9 5-7 6-8 4-10 0-11 4-12 1-13'),
   // 5 and 6 are the head on its long neck, and 7 is the tail.
   animal('giraffe', 'Giraffe', [[3, 8], [8, 8], [1, 9], [8, 10], [5, 7], [11, 15], [13, 14], [0, 7]], [[5, 5], [2, 3], [3, 0], [10, 7], [8, 4], [9, 0]],
     `${TRUNK} 3-5 1-5 5-6 3-6 1-6 2-7 0-8 8-9 9-10 3-11 11-12 12-13`, '0-7 1-8 0-9 8-10 4-11 4-12 11-13'),
-  // The hip, the breast, the tail, the back, the neck and two for the head. Then a knee, a heel, the ball of the foot and a toe.
-  animal('ostrich', 'Ostrich', [[4, 8], [9, 8], [1, 10], [5, 11], [10, 11], [10, 15], [12, 15]], [[8, 7], [4, 4], [5, 0], [10, 0]],
-    '0-1 0-2 0-3 1-3 2-3 1-4 3-4 4-5 3-5 5-6 4-6 1-5 0-7 7-8 8-9 9-10', '4-7 2-7 0-8 7-9 7-10'),
   // The tail, the back, the shield, the head and two under the belly. Then a knee and a foot for the hind, the fore and the middle leg.
   animal('beetle', 'Beetle', [[1, 5], [5, 7], [10, 7], [14, 5], [5, 3], [10, 3]], [[3, 5], [1, 0], [12, 4], [14, 0], [8, 5], [8, 0]],
     '0-1 1-2 2-3 0-4 4-5 5-3 1-4 2-5 1-5 2-4 4-6 6-7 5-8 8-9 4-10 10-11', '1-6 4-7 2-8 5-9 1-10 5-11'),
-  // The hip, the belly, the back, the chest and two for the head. Then a knee, a heel, a toe, an elbow and a hand.
-  animal('person', 'Person', [[5, 9], [7, 10], [5, 13], [7, 13], [6, 15], [8, 14]], [[7, 5], [4, 0], [8, 0], [4, 10], [6, 9]],
-    '0-1 0-2 1-2 1-3 2-3 0-3 3-4 2-4 3-5 4-5 0-6 6-7 7-8 2-9 9-10', '3-6 2-6 1-7 6-8 3-9 2-10'),
   draw('stool', 'Stool', [[0, 0], [7, 0], [1, 5], [6, 5], [3, 8]], '0-2 1-3 2-3 0-3 1-2 2-4 3-4 0-1'),
   draw('tent', 'Tent', [[0, 0], [5, 0], [10, 0], [3, 4], [7, 4], [5, 8]], '0-1 1-2 0-3 1-3 1-4 2-4 3-4 3-5 4-5'),
   draw('worm', 'Worm', [[0, 0], [3, 0], [6, 0], [9, 0], [12, 0], [1, 2], [4, 3], [8, 3], [11, 2]],

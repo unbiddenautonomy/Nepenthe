@@ -45,8 +45,8 @@ test('the numbers match a walk of four ticks that was worked out by hand', () =>
 });
 
 test('a body that stands has every foot down all the time, no speed and no jolt', () => {
-  // The giraffe and the person fold up without a brain, as `drawing.test.ts` shows, and the ostrich sways from heel to toe.
-  const steady = house.filter(({ id }) => !['giraffe', 'person', 'ostrich'].includes(id)); assert.equal(steady.length, 8);
+  // The elephant and the giraffe fold up without a brain, as `drawing.test.ts` shows.
+  const steady = house.filter(({ id }) => !['elephant', 'giraffe'].includes(id)); assert.equal(steady.length, 7);
   for (const body of steady) {
     const frame = frameOf(body), { distance, froude, cost, jolt, air, dragged, tilt, falls } = gaitOf(frame, flat, 'network', new Float32Array(brainSize('network', frame)));
     assert.equal(falls.length, body.points.filter(([, y]) => y === 0).length); assert.ok(falls.every((f) => f.length === SPEC.world.episode && f.reduce((a, on) => a + on, 0) > 0.99 * f.length), body.id);

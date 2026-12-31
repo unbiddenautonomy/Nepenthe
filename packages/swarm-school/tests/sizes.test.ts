@@ -33,7 +33,7 @@ test('each real animal stands on the size bar where the creature pushes as hard 
 });
 
 test('a creature is called after the animal that it is closest to, and after none far from all of them', () => {
-  assert.deepEqual(house.map((body) => name(body)), ['Dog', 'Dog', 'Dog', 'Hare', 'Dog', 'Elephant', 'weaker', 'Elephant', 'Hare', 'Dog', 'Elephant'], 'in the one world that all of them live in');
+  assert.deepEqual(house.map((body) => name(body)), ['Dog', 'Dog', 'Dog', 'Dog', 'Dog', 'weaker', 'Hare', 'Dog', 'Elephant'], 'in the one world that all of them live in');
   const stool = house.find((b) => b.id === 'stool')!; assert.equal(name(stool, 1.5), 'stronger'); assert.equal(pushesLike(frameOf(stool), at(1.5)), 'harder than a bushbaby'); assert.equal(pushesLike(frameOf(dog), at(48)), 'less hard than an elephant'); assert.equal(pushesLike(frameOf(dog), at(18)), 'about as hard as an elephant');
 });
 

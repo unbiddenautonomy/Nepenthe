@@ -32,9 +32,9 @@ async function watch(lesson: Recording, done: () => boolean): Promise<void> {
 }
 let now = 0;
 
-test('there are eleven house creatures, each with a sound body, a champion that walks well and a lesson from this world', () => {
+test('there are nine house creatures, each with a sound body, a champion that walks well and a lesson from this world', () => {
   const spec = fingerprint(specText());
-  assert.equal(house.length, 11); assert.equal(new Set(house.map((b) => b.id)).size, 11);
+  assert.equal(house.length, 9); assert.equal(new Set(house.map((b) => b.id)).size, 9);
   assert.deepEqual(Object.keys(champions).sort(), house.map(({ id }) => id).sort()); assert.deepEqual(Object.keys(LESSONS).sort(), house.flatMap(({ id }) => recordedOf(id).map((kind) => lessonId(id, kind))).sort());
   for (const body of house) {
     const { id } = body, champion = champions[id]!, lesson = stored(id), end = LESSON.generations - 1;
@@ -49,10 +49,10 @@ test('there are eleven house creatures, each with a sound body, a champion that 
   }
 });
 
-test('the dog, the camel and the giraffe walk, and the kangaroo hops, as such animals do', () => {
+test('the dog, the camel, the elephant and the giraffe walk, and the kangaroo hops, as such animals do', () => {
   const gait = (id: string) => { const body = house.find((b) => b.id === id)!, { kind, brain } = houseRacer(body); return gaitOf(frameOf(body), worldOf(flat), kind, brain); };
-  // A walking dog has each foot down for 60 to 63% of a stride. The elephant bounds on its hind pair and its fore pair in turn, and the ostrich hops on both feet, which no real one does.
-  for (const id of ['hound', 'dromedary', 'giraffe']) { const { air, duty, ended } = gait(id); assert.equal(ended, null); assert.ok(air < 0.02 && duty > 0.5 && duty < 0.75, `${id}: every foot off the ground ${air} of the time, and each foot down ${duty}`); }
+  // A walking dog has each foot down for 60 to 63% of a stride.
+  for (const id of ['hound', 'dromedary', 'elephant', 'giraffe']) { const { air, duty, ended } = gait(id); assert.equal(ended, null); assert.ok(air < 0.02 && duty > 0.5 && duty < 0.75, `${id}: every foot off the ground ${air} of the time, and each foot down ${duty}`); }
   const { air, ended } = gait('kangaroo'); assert.equal(ended, null); assert.ok(air > 0.25, `${air}`);
 });
 

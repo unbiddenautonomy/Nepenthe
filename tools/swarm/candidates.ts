@@ -1,4 +1,4 @@
-/** The creatures of the house, three animals that may take the place of theirs, and six more that never were in it. The checks use some of them, because nothing in the room was set with them in mind. */
+/** The creatures of the house, three animals that may take the place of theirs, two that wait until they walk, and six more that never were in it. The checks use some of them, because nothing in the room was set with them in mind. */
 import type { Body } from '../../packages/swarm-school/core/body.ts';
 import { animal, draw, house, TRUNK } from '../../packages/swarm-school/zoo/house.ts';
 
@@ -21,6 +21,13 @@ export const candidates: readonly Body[] = [
   // The hip, the rump, the back, the belly, the shoulder, two for the head and two for the tail. Then a knee, a heel, a toe, an elbow and a hand.
   animal('kangaroo-jointed', 'Kangaroo with arms', [[4, 6], [2, 8], [5, 10], [7, 7], [8, 11], [11, 12], [13, 11], [1, 5], [0, 3]], [[8, 4], [3, 0], [9, 0], [9, 9], [10, 7]],
     '0-1 1-2 0-2 0-3 2-3 2-4 3-4 4-5 3-5 1-3 2-5 5-6 4-6 1-7 0-7 7-8 0-9 9-10 10-11 4-12 12-13', '1-8 2-9 0-10 9-11 3-12 4-13'),
+  // These two were in the room for an evening. The ostrich hops on both feet in every lesson, and the person fails half of its lessons.
+  // The hip, the breast, the tail, the back, the neck and two for the head. Then a knee, a heel, the ball of the foot and a toe.
+  animal('ostrich', 'Ostrich', [[4, 8], [9, 8], [1, 10], [5, 11], [10, 11], [10, 15], [12, 15]], [[8, 7], [4, 4], [5, 0], [10, 0]],
+    '0-1 0-2 0-3 1-3 2-3 1-4 3-4 4-5 3-5 5-6 4-6 1-5 0-7 7-8 8-9 9-10', '4-7 2-7 0-8 7-9 7-10'),
+  // The hip, the belly, the back, the chest and two for the head. Then a knee, a heel, a toe, an elbow and a hand.
+  animal('person', 'Person', [[5, 9], [7, 10], [5, 13], [7, 13], [6, 15], [8, 14]], [[7, 5], [4, 0], [8, 0], [4, 10], [6, 9]],
+    '0-1 0-2 1-2 1-3 2-3 0-3 3-4 2-4 3-5 4-5 0-6 6-7 7-8 2-9 9-10', '3-6 2-6 1-7 6-8 3-9 2-10'),
   draw('wheel', 'Wheel', [[4, 0], [8, 2], [10, 5], [8, 8], [4, 10], [1, 8], [0, 5], [1, 2], [5, 5]],
     '0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-0 0-8 1-8 2-8 3-8 4-8 5-8 6-8 7-8'),
   draw('crab', 'Crab', [[0, 0], [3, 1], [12, 1], [15, 0], [2, 5], [5, 4], [10, 4], [13, 5], [7, 2], [7, 7]],

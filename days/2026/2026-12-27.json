@@ -1,15 +1,19 @@
 {
  "v": 1,
  "day": "2026-12-27",
- "state": "early",
- "graded_at": "2026-12-28T01:52:19Z",
- "am": [17.0, 22.0, 17.0, 24.0, 18.0, 19.0, 11.0, 16.0, 16.0, 17.0, 16.0, 15.0, 24.0, 26.0, 27.0, 26.0, 12.0, 15.0, 13.0, 18.0, 14.0, 9.0, 13.0, 25.0, 24.0, null, 15.0, null, null, null],
- "pm": [20.0, 25.0, 25.0, 28.0, 26.0, 24.0, 22.0, 20.0, 21.0, 22.0, 24.0, 21.0, 31.0, 30.0, 31.0, 31.0, 14.0, 24.0, 20.0, 24.0, 24.0, 21.0, 21.0, 29.0, 28.0, 29.0, 23.0, null, null, null],
+ "state": "final",
+ "graded_at": "2026-12-31T07:59:38Z",
+ "am": [17.0, 22.0, 17.0, 24.0, 18.0, 19.0, 11.0, 16.0, 16.0, 17.0, 16.0, 15.0, 24.0, 26.0, 27.0, 26.0, 12.0, 15.0, 13.0, 18.0, 14.0, 9.0, 13.0, 25.0, 24.0, null, 16.0, 0.1, 10.6, 22.0],
+ "pm": [20.0, 25.0, 25.0, 28.0, 26.0, 24.0, 22.0, 20.0, 21.0, 22.0, 24.0, 21.0, 31.0, 30.0, 31.0, 31.0, 14.0, 24.0, 20.0, 24.0, 24.0, 21.0, 21.0, 29.0, 28.0, 29.0, 23.0, 0.6, 20.8, 26.0],
  "analysis_am": [15.48, 22.73, 15.23, 25.48, 18.23, 18.98, 12.23, 15.98, 15.98, 15.48, 16.73, 15.48, 24.98, 24.48, 25.48, 26.23, 11.73, 16.73, 16.23, 16.98, 14.23, 10.73, 13.48, 25.98, 25.48, 26.48, 15.23, 0.48, 11.98, 19.98],
  "analysis_pm": [20.41, 24.16, 23.16, 28.91, 24.16, 23.16, 22.41, 20.66, 21.16, 20.66, 24.41, 21.66, 32.41, 29.91, 30.91, 31.66, 13.91, 23.66, 21.16, 23.16, 22.41, 21.66, 20.16, 29.66, 28.16, 28.41, 22.41, 0.91, 20.41, 25.41],
  "rain": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, 0, null, null, null, null, null, null],
- "hours": [24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 19, 16, 14, 24, 21, 19, 16, null, null, null],
- "crowd": null,
- "by": ["live", "live", "live", "live", "live", "live", "live", "live", "live", "live", "live", "live", "live", "live", "live", "live", "live", "live", "live", "live", "live", "live", "live", "live", "live", "live", "live", null, null, null],
+ "hours": [24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 19, 16, 14, 24, 21, 16, 16, 8, 8, 8],
+ "crowd": {
+  "n": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  "temp": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+  "rain": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
+ },
+ "by": ["station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station", "station"],
  "moved": []
 }

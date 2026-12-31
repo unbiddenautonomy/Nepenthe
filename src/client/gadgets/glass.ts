@@ -43,7 +43,8 @@ export function glass(el: HTMLElement): Frame {
   let strokes: Stroke[] = [], open: Stroke | null = null, letters: Letter[] = [], picked = -1, idle = performance.now(), last = 0, left = 0, stale = false, over = 0;
   /** Letters the visitor set by hand. They hold for as long as nothing new is written on them. */
   let pins: { c: string; x0: number; x1: number; at: number }[] = [];
-  let past: Stroke[][] = [], old: Stroke[] = [], fade = 0, turn = 0, asked = 0, busy = false, wants = false;
+  /** `sheetNo` changes whenever ink is taken away. A reading of an older sheet is dropped. */
+  let past: Stroke[][] = [], old: Stroke[] = [], fade = 0, turn = 0, sheetNo = 0, busy = false, wants = false;
   let demo: { all: Point[][]; done: Stroke[]; i: number; j: number; ahead: number; until: number } | null = null, reader: Worker | null = null;
   const load = () => {
     if (reader) return;
@@ -51,17 +52,17 @@ export function glass(el: HTMLElement): Frame {
     reader.onmessage = ({ data }: MessageEvent<{ id: number; demo: boolean; letters: Letter[]; other: string }>) => {
       busy = false;
       if (wants) ask();
-      if (data.id === asked && data.demo === !!demo) take(data.letters, data.other);
+      if (data.id === sheetNo) take(data.letters, data.other);
     };
   };
   new IntersectionObserver((list, o) => { if (list[0]!.isIntersecting) { load(); o.disconnect(); } }, { rootMargin: '700px' }).observe(el);
   /** Everything on the glass is read again after every stroke, so a late dot, cross or fix changes the letter it belongs to. */
   function ask() {
     load();
-    if (busy) { wants = true; asked++; return; }
+    if (busy) { wants = true; return; }
     const list = demo?.done ?? strokes;
     wants = false; busy = true;
-    reader!.postMessage({ id: ++asked, demo: !!demo, strokes: list.map((k) => k.p) });
+    reader!.postMessage({ id: sheetNo, demo: !!demo, strokes: list.map((k) => k.p) });
   }
 
   const plain = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -129,11 +130,11 @@ export function glass(el: HTMLElement): Frame {
     else alt.append(mine ? 'Write over a letter to fix it, or scribble it out.' : 'Your turn. Write over it.');
   }
 
-  const clear = () => { old = strokes.concat(demo?.done ?? []); fade = 1; strokes = []; letters = []; pins = []; past = []; picked = -1; demo = null; asked++; marks.textContent = ''; tools.classList.remove('on'); };
+  const clear = () => { old = strokes.concat(demo?.done ?? []); fade = 1; strokes = []; letters = []; pins = []; past = []; picked = -1; demo = null; sheetNo++; marks.textContent = ''; tools.classList.remove('on'); };
   const rest = () => { ans.textContent = IDLE; ans.classList.add('wait'); ans.classList.remove('long'); alt.textContent = HINT; tip.classList.remove('off'); };
   const again = () => { if (strokes.length) ask(); else { clear(); rest(); } };
   q('.wipe').addEventListener('click', () => { clear(); rest(); idle = performance.now(); draw(0, idle); });
-  q('.undo').addEventListener('click', () => { const was = past.pop(); if (!was) return; strokes = was; idle = performance.now(); again(); draw(0, idle); });
+  q('.undo').addEventListener('click', () => { const was = past.pop(); if (!was) return; strokes = was; sheetNo++; idle = performance.now(); again(); draw(0, idle); });
   pad.append(tip, marks);
   // On a phone a tap comes first, so that a finger can still scroll the page past the glass.
   q('.tapw').addEventListener('click', () => { pad.classList.add('on'); clear(); rest(); tip.textContent = 'Now write with your finger'; });
@@ -148,7 +149,7 @@ export function glass(el: HTMLElement): Frame {
     if (demo || (strokes.length && (stale || (e.pointerType === 'touch' && t - last > 9000)))) clear();
     stale = false;
     C.setPointerCapture(e.pointerId);
-    past.push(strokes); strokes = strokes.concat(open = { p: [local(e, C)], at: t }); asked++; idle = t;
+    past.push(strokes); strokes = strokes.concat(open = { p: [local(e, C)], at: t }); idle = t;
     if (strokes.length === 1) { ans.textContent = '…'; ans.classList.add('wait'); alt.textContent = 'I read along as you write.'; }
     tip.classList.add('off'); tools.classList.add('on');
     draw(0, t); e.preventDefault();
@@ -183,7 +184,10 @@ export function glass(el: HTMLElement): Frame {
     if (!open) return;
     const k = open;
     open = null; last = idle = k.at = performance.now();
-    mend(k); again();
+    const was = strokes;
+    mend(k);
+    if (strokes !== was) sheetNo++; // ink was taken away, so what is being read now no longer counts
+    again();
     if (still) draw(0, idle);
   };
   C.addEventListener('pointerup', up); C.addEventListener('pointercancel', up);

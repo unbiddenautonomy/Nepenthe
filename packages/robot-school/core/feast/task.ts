@@ -2,7 +2,7 @@
 import { SPOON } from '../shapes.ts';
 import { FEAST, KINDS } from './spec.ts';
 import { match } from './match.ts';
-import { HEAD, outlineAt, PART, thingAt, type Table } from './world.ts';
+import { HEAD, kindOf, outlineAt, PART, thingAt, type Table } from './world.ts';
 
 const DONE = KINDS.map((k) => FEAST[k].done), A_SPOON = KINDS.indexOf('spoon') + 1;
 const length = (x: number, y: number) => Math.sqrt(x * x + y * y);
@@ -12,6 +12,11 @@ export function farFrom(w: Table, i: number, j: number): number {
   if (w[t] !== A_SPOON) return length(dx, dy);
   const h = SPOON.end, dc = h * (w[t + PART.cos]! - w[o + 3]!), ds = h * (w[t + PART.sin]! - w[o + 4]!);
   return Math.max(length(dx + dc, dy + ds), length(dx - dc, dy - ds));
+}
+/** Whether a thing still has to be pushed to its outline: 0 when it can be left alone, 2 when it cannot, and 1 when it is fairly close and the fingertip, this far from it, is still beside it. */
+export function leftToDo(w: Table, i: number, j: number, beside: number): 0 | 1 | 2 {
+  const [close, fair] = FEAST.enough[kindOf(w, i)], off = farFrom(w, i, j);
+  return off > fair ? 2 : off > close && beside <= FEAST.enough.beside ? 1 : 0;
 }
 /** Whether each outline has what belongs in it, by outline. */
 export function filled(w: Table, belongs = match(w)): Uint8Array {

@@ -57,6 +57,8 @@ It needs no GPU. `spec.json` carries every number that Python needs, and a test 
 
 - **One network for all nine.** It looks at the five things nearest to the fingertip, the two nearest that can go to their outlines now, and the three nearest walls. So a table for eight looks no bigger to it than a table for two.
 - **What it is told, and what it learns.** Ordinary code (`match.ts` and `order.ts`) settles which thali belongs in which outline and what has to wait for another, and gives the next corner on a way round walls, as a map in a car would. The network learns the rest: what to take next, how to get behind it, and how to push it there without knocking anything over. The planner is told the same.
+- **Rare lessons are drawn often.** A policy that is beside something nearly always has to push it, and seldom has to walk off, because the thing is done or because it stands on the wrong side. Few rows show that, and a network that had seen them as seldom as they come stood by a finished spoon or pushed it the wrong way. So walking off is a kind of its own, and training draws every kind equally often.
+- **An episode ends** after 200 moves for each outline, or 300 between walls. That is about twice what the planner takes.
 - **The teacher goes gently near glass.** At first it walked up to a tumbler nearly as fast as a tumbler can bear, and a network that copied it with small mistakes tipped one on every third table for one. Now the teacher's target is never more than a hair past the place where the two would touch.
 
 ```sh

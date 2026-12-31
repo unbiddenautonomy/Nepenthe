@@ -16,6 +16,8 @@ export const FEAST = {
   katori: { radius: 0.05, mass: 0.4, done: 0.02 },
   spoon: { ...SPEC.spoon, done: SPEC.success.spoon },
   tumbler: { radius: SPEC.tumbler.radius, mass: SPEC.tumbler.mass, tip: SPEC.tumbler.tip, done: 0.02 },
+  /** Close enough to leave a thing alone: while the fingertip is still beside it, and once it has gone. The planner goes by this, and the policy is told. It is a little stricter than what counts as in place. */
+  enough: { thali: [0.009, 0.017], katori: [0.009, 0.017], tumbler: [0.01, 0.017], spoon: [0.018, 0.021], beside: 0.015 },
   /** How many moves in a row everything has to stay in place. */
   hold: SPEC.success.hold,
   /** A place at the table, as the person sitting there sees it: the thali's middle is this far in from the edge, and the others are to its side and further in. */

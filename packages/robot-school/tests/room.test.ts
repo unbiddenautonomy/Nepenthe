@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { episodeOf as smallEpisode, play as playSmall, Run as SmallRun } from '../core/episode.ts';
-import { PROBLEMS, smallOf, spareOf, startOf, tableOf, takeAway, type Outcome, type Problem } from '../core/feast/game.ts';
+import { limitOf, PROBLEMS, smallOf, spareOf, startOf, tableOf, takeAway, type Outcome, type Problem } from '../core/feast/game.ts';
 import { deeds, MOST_CHANGES, readLink, writeLink } from '../core/feast/link.ts';
 import { drive } from '../core/feast/planner.ts';
 import { episodeOf, LOOKS, onSmall, play, type Cast, type Episode, type Plan } from '../core/feast/run.ts';
@@ -92,7 +92,7 @@ test('a link is refused when it asks for what the table does not have', () => {
   const whole = (some: Partial<Episode>) => writeLink(episodeOf({ problem: 'E', layout: 100000, method: 'flow', ...some })), spare = spareOf(startOf('E', 100000)), place = { move: 3, present: true, x: 0.4, y: 0.4, cos: 1, sin: 0 } as const;
   const why = (link: string) => { const read = readLink(link); return read.ok ? 'fine' : read.why; };
   assert.equal(why(whole({ changes: [{ ...place, thing: spare }] })), 'fine'); assert.equal(why(whole({ changes: [{ ...place, thing: spare + 1 }] })), 'body'); assert.equal(why(whole({ changes: [{ ...place, present: false, thing: 0 }] })), 'away');
-  assert.equal(why(whole({ problem: 'A', changes: [{ ...place, thing: 1 }] })), 'body'); assert.equal(why(whole({ changes: [{ ...place, move: 1040, thing: 0 }] })), 'move'); assert.equal(why(whole({ changes: [{ ...place, cos: 0.2, thing: 0 }] })), 'direction');
+  assert.equal(why(whole({ problem: 'A', changes: [{ ...place, thing: 1 }] })), 'body'); assert.equal(why(whole({ changes: [{ ...place, move: limitOf(startOf('E', 100000)), thing: 0 }] })), 'move'); assert.equal(why(whole({ changes: [{ ...place, cos: 0.2, thing: 0 }] })), 'direction');
   assert.equal(why(whole({ steps: 3 })), 'steps'); assert.equal(why(whole({ carries: 17 })), 'carries'); assert.equal(why(whole({}) + 'AAAA'), 'long'); assert.equal(why(whole({ changes: [{ ...place, thing: spare }] }).slice(0, -4)), 'short');
   const next = stream(3); for (let i = 0; i < 3000; i++) { const link = whole({ problem: PROBLEMS[i % PROBLEMS.length]! as Problem }), k = 3 + Math.floor(next() * (link.length - 3)); readLink(link.slice(0, k) + 'ABCDEFGHab_-'[Math.floor(12 * next())]! + link.slice(k + 1)); }
 });

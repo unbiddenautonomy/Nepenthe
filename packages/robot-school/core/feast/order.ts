@@ -11,6 +11,8 @@ import { HEAD, here, kindOf, outlineAt, PART, thingAt, wallAt, type Table } from
 
 /** The room that a thing leaves to each kind of the others as it is pushed by, and to a wall. */
 export const PUSH_BY: Record<Kind, number> = { thali: 0.012, katori: 0.012, spoon: 0.016, tumbler: 0.04 }, BY_WALL = 0.01;
+/** How near another thing may come to an outline before that is not free. */
+export const FREE = 0.004;
 const EVEN = () => 0.5;
 /** The fixed walls as blocks for something of this radius. */
 export function wallBlocks(w: Table, radius: number, coin: (k: number) => number = EVEN, by = BY_WALL): Block[] {

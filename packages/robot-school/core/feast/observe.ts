@@ -9,7 +9,7 @@ import { SPEC } from '../spec.ts';
 import { corner, girth, order as whatFirst } from './order.ts';
 import { edgeGap, fingertip, gap, shape, thing, TIP, wallGap, type Placed } from './shapes.ts';
 import { KINDS } from './spec.ts';
-import { filled } from './task.ts';
+import { leftToDo } from './task.ts';
 import { HEAD, here, kindOf, outlineAt, PART, thingAt, wallAt, type Table } from './world.ts';
 
 const { reach, step: quick, first, more } = SPEC.policy.scale;
@@ -23,12 +23,12 @@ export const PAIRS: readonly number[] = [...ABOUT_PAIRS, ...SLOTS.flatMap((at) =
 /** What there is to know about a table before anything is written down: which things the policy looks at, and the way it faces. */
 export interface Look { slots: number[]; way: readonly [number, number]; belongs: Int8Array; shapes: (Placed | null)[]; gaps: Float64Array; ready: Uint8Array; done: Uint8Array }
 export function look(now: Table): Look {
-  const n = now[HEAD.things]!, { belongs, waits } = whatFirst(now), full = filled(now, belongs), finger = fingertip(now), shapes = Array.from({ length: n }, (_, i) => (here(now, i) ? thing(now, i) : null)), gaps = new Float64Array(n).fill(Infinity), ready = new Uint8Array(n), done = new Uint8Array(n), order: number[] = [];
+  const n = now[HEAD.things]!, { belongs, waits } = whatFirst(now), finger = fingertip(now), shapes = Array.from({ length: n }, (_, i) => (here(now, i) ? thing(now, i) : null)), gaps = new Float64Array(n).fill(Infinity), ready = new Uint8Array(n), done = new Uint8Array(n), order: number[] = [];
   shapes.forEach((p, i) => { if (p) { gaps[i] = gap(finger, p); order.push(i); } });
   order.sort((a, b) => gaps[a]! - gaps[b]! || a - b);
   belongs.forEach((j, i) => {
     if (j < 0) return;
-    if (full[j]) { done[i] = 1; return; }
+    if (!leftToDo(now, i, j, gaps[i]!)) { done[i] = 1; return; }
     const o = outlineAt(now, j), goal = shape(kindOf(now, i), now[o + 1]!, now[o + 2]!, now[o + 3]!, now[o + 4]!);
     ready[i] = !waits[i] && shapes.every((p, k) => !p || k === i || gap(p, goal) >= 0) ? 1 : 0;
   });

@@ -12,11 +12,11 @@ import { HABITS as SMALL } from '../planner.ts';
 import { coin, pcg } from '../rng.ts';
 import { awayFrom, awayFromStep, routeAmong, type Block, type Way } from '../route.ts';
 import { SPEC } from '../spec.ts';
-import { blocksOn, order, PUSH_BY } from './order.ts';
+import { blocksOn, FREE, order, PUSH_BY } from './order.ts';
 import { disc, edgeGap, fingertip, gap, reachOf, shape, SPOON, spoonAt, thing, TIP, wallGap, type Placed } from './shapes.ts';
 import { FEAST, KINDS, type Kind } from './spec.ts';
 import { move } from './step.ts';
-import { farFrom } from './task.ts';
+import { leftToDo } from './task.ts';
 import { HEAD, here, kindOf, outlineAt, PART, snapshot, thingAt, type Table } from './world.ts';
 
 export const HABITS = {
@@ -27,8 +27,6 @@ export const HABITS = {
   glass: 0.008,
   /** The room that the fingertip leaves to each kind of thing as it walks by, and that a thing leaves to the others as it is pushed by. */
   walkBy: { thali: 0.016, katori: 0.016, spoon: 0.016, tumbler: 0.05 }, pushBy: PUSH_BY,
-  /** Close enough to leave a thing alone: while still beside it, and once the fingertip has gone. */
-  enough: { thali: [0.009, 0.017], katori: [0.009, 0.017], tumbler: [0.01, 0.017], spoon: [0.018, 0.021] },
   /** How near the fingertip goes straight to its place, and the room it leaves to everything then. */
   near: 0.12, touch: { thali: 0.004, katori: 0.004, spoon: 0.004, tumbler: 0.016 },
   /** For how many steps the coins hold. */
@@ -37,8 +35,6 @@ export const HABITS = {
   arc: 0.45,
   /** The room by an edge or a wall that a spoon needs, for the fingertip to get behind it. */
   behind: 0.055,
-  /** How near another thing may come to an outline before that is not free. */
-  free: 0.004,
 } as const;
 
 /** Where a thing has to go. */
@@ -217,16 +213,16 @@ export function choose(w: Table, episode: number): { i: number; aim: Aim; to: [n
   const { belongs, waits } = order(w), n = w[HEAD.things]!, finger = fingertip(w), shapes = Array.from({ length: n }, (_, i) => (here(w, i) ? thing(w, i) : null)), left: number[] = [];
   belongs.forEach((j, i) => {
     if (j < 0) return;
-    const [close, fair] = HABITS.enough[kindOf(w, i)], off = farFrom(w, i, j);
     // Fairly close is close enough too, unless the fingertip is still pushing it.
-    if (off > fair || (off > close && gap(finger, shapes[i]!) <= 0.015 && (kindOf(w, i) === 'spoon' ? pushSpoon : pushDisc)(w, seed, i, aimAt(w, j)).far === 0)) left.push(i);
+    const still = leftToDo(w, i, j, gap(finger, shapes[i]!));
+    if (still === 2 || (still === 1 && (kindOf(w, i) === 'spoon' ? pushSpoon : pushDisc)(w, seed, i, aimAt(w, j)).far === 0)) left.push(i);
   });
   /** What could be next, with the least that the walk to it can be. */
   const could: { i: number; aim: Aim; least: number }[] = [], block: number[] = [], offer = (i: number, aim: Aim) => could.push({ i, aim, least: Math.max(0, gap(finger, shapes[i]!)) * leaning(i) });
   const leaning = (i: number) => 0.85 + 0.3 * coin(seed, ASK.thing + i);
   for (const i of left) {
     const j = belongs[i]!, aim = aimAt(w, j), goal = shape(kindOf(w, i), aim.x, aim.y, aim.cos, aim.sin); let free = true;
-    shapes.forEach((p, k) => { if (p && k !== i && gap(p, goal) < HABITS.free) { free = false; block.push(k); } });
+    shapes.forEach((p, k) => { if (p && k !== i && gap(p, goal) < FREE) { free = false; block.push(k); } });
     if (free && !waits[i]) offer(i, aim);
   }
   // Something that belongs nowhere, or that nothing else can be done about, is pushed off the outline that it lies on.
@@ -253,14 +249,14 @@ function asideFrom(w: Table, k: number, belongs: Int8Array): Aim | null {
   return null;
 }
 
-/** How much of a way the fingertip may set out on, so that it never knocks into a tumbler that stands there. One that it is already pushing, it goes on pushing. */
+/** How much of a way the fingertip may set out on, so that it never knocks into a tumbler that stands there. One that it touches already, it can only push slowly. */
 function easy(w: Table, dx: number, dy: number): number {
   const d = length(dx, dy), touch = TIP + FEAST.tumbler.radius; let share = 1;
   if (d > 0) for (let i = 0; i < w[HEAD.things]!; i++) if (here(w, i) && kindOf(w, i) === 'tumbler') {
     const t = thingAt(i), x = w[t + PART.x]! - w[HEAD.finger]!, y = w[t + PART.y]! - w[HEAD.finger + 1]!, along = (x * dx + y * dy) / d, off = x * x + y * y - along * along;
     if (along <= 0 || off >= touch * touch) continue;
-    const meets = along - Math.sqrt(touch * touch - off);
-    if (meets > 0.004 && d > meets + HABITS.glass) share = Math.min(share, (meets + HABITS.glass) / d);
+    const meets = Math.max(0, along - Math.sqrt(touch * touch - off)), most = meets > 0.004 ? meets + HABITS.glass : HABITS.push.tumbler + 0.004;
+    if (d > most) share = Math.min(share, most / d);
   }
   return share;
 }

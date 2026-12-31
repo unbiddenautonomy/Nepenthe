@@ -26,8 +26,8 @@ export const FEAST_NAMES = Object.keys(FEASTS) as Feast[], RIDDLE_NAMES = Object
 export const isFeast = (p: Problem): p is Feast => p in FEASTS, isRiddle = (p: Problem): p is Riddle => p in RIDDLES;
 /** Everything but the four small lessons. */
 export const isBig = (p: Problem): p is Feast | Riddle => isFeast(p) || isRiddle(p);
-/** The most moves for each outline of a big table, and of a puzzle, where the ways are longer. */
-const MOVES = 130, TWISTS = 260;
+/** The most moves for each outline of a big table, and of a puzzle, where the ways are longer: about twice what the planner takes. */
+const MOVES = 200, TWISTS = 300;
 
 /** The table that a problem's layout number stands for. Behind everything that belongs there is a tumbler that does not, off the table until somebody puts it in the way. */
 export function startOf(problem: Problem, layout: number): Table {

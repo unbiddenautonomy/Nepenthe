@@ -12,7 +12,7 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isMainThread } from 'node:worker_threads';
 import { drawAnywhere, drawFeast } from '../../packages/robot-school/core/feast/layout.ts';
-import { look, observe, SEEN, toNet } from '../../packages/robot-school/core/feast/observe.ts';
+import { look, observe, SEEN, toNet, type Look } from '../../packages/robot-school/core/feast/observe.ts';
 import { nextMove } from '../../packages/robot-school/core/feast/planner.ts';
 import { FEAST_HASH, FeastPolicy, readFeast } from '../../packages/robot-school/core/feast/policy.ts';
 import { fingertip, gap, thing } from '../../packages/robot-school/core/feast/shapes.ts';
@@ -38,12 +38,14 @@ export function lesson(seed: number): Table {
     if (table) return table;
   }
 }
-/** Each row ends with its kind, and training draws every kind equally often: pushing each thing, the last stretch of a spoon, walking by a tumbler, walking, and pushing something else with a tumbler beside the fingertip. */
-function kindFor(w: Table, belongs: Int8Array): number {
+/** Each row ends with its kind, and training draws every kind equally often: pushing each thing, the last stretch of a spoon, walking by a tumbler, walking, pushing something else with a tumbler beside the fingertip, and walking off from something that it stands beside. That last one is where a policy hangs on to what is done, or pushes from the wrong side. */
+const LEAVING = 8, OFF = 0.09;
+function kindFor(w: Table, { belongs, done }: Look, to: readonly [number, number]): number {
   const finger = fingertip(w); let nearest = -1, least = Infinity, glass = Infinity;
   for (let i = 0; i < w[HEAD.things]!; i++) if (here(w, i)) { const g = gap(finger, thing(w, i)); if (g < least) { least = g; nearest = i; } if (kindOf(w, i) === 'tumbler') glass = Math.min(glass, g); }
   if (nearest >= 0) {
     const kind = kindOf(w, nearest), j = belongs[nearest]!;
+    if (least <= 0.015 && (j < 0 || done[nearest] || Math.hypot(to[0] - finger.x, to[1] - finger.y) > OFF)) return LEAVING;
     if (least <= 0.015 && kind !== 'tumbler' && glass < 0.08) return 7;
     if (kind === 'spoon' && j >= 0 && least < 0.08) { const t = thingAt(nearest), o = outlineAt(w, j); if (Math.hypot(w[t + PART.x]! - w[o + 1]!, w[t + PART.y]! - w[o + 2]!) < 0.07) return 4; }
     if (least <= 0.015) return KINDS.indexOf(kind);
@@ -79,13 +81,14 @@ function show(seed: number): Shown {
   }
   const last = moves.length - 5, rows = new Float32Array(moves.length * WIDE); let many = 0;
   for (let m = 0; m < last - (succeeded(world) ? 0 : plans); m++) {
-    if (next() > KEEP) continue;
+    const now = was[m]!, seen = look(now), sort = kindFor(now, seen, moves[m]!);
+    if (next() > KEEP && sort !== LEAVING) continue;
     let ok = true; for (let k = m; k < Math.min(m + plans, moves.length) && ok; k++) ok = meant[k]!;
     if (!ok) continue;
-    const now = was[m]!, seen = look(now), at = many++ * WIDE;
+    const at = many++ * WIDE;
     observe(was[Math.max(0, m - 1)]!, now, rows, at, seen);
     toNet(now, Array.from({ length: plans }, (_, k) => moves[Math.min(m + k, moves.length - 1)]!).flat(), rows, at + SEEN, seen.way);
-    rows[at + WIDE - 1] = kindFor(now, seen.belongs);
+    rows[at + WIDE - 1] = sort;
   }
   return { rows: rows.slice(0, many * WIDE), done: inPlace(world), all: outlines, moves: moves.length };
 }
@@ -97,7 +100,7 @@ if (import.meta.main || !isMainThread) {
     const head = Buffer.from(JSON.stringify({ v: 1, spec: FEAST_HASH, name: `${tables} from ${from}`, seen: SEEN, writes: outputs, demos: { planner: tables, human: 0 } })), size = Buffer.alloc(4); size.writeUInt32LE(head.length);
     writeFileSync(out, Buffer.concat([size, head, Buffer.alloc((4 - (head.length % 4)) % 4)]));
   }
-  let rows = 0, done = 0, all = 0, whole = 0, moves = 0; const kinds = new Array<number>(8).fill(0);
+  let rows = 0, done = 0, all = 0, whole = 0, moves = 0; const kinds = new Array<number>(9).fill(0);
   await shared(fileURLToPath(import.meta.url), Array.from({ length: tables }, (_, i) => from + i), show, 4, (a) => {
     appendFileSync(out, Buffer.from(a.rows.buffer, a.rows.byteOffset, a.rows.byteLength)); rows += a.rows.length / WIDE; done += a.done; all += a.all; whole += a.done === a.all ? 1 : 0; moves += a.moves;
     for (let i = WIDE - 1; i < a.rows.length; i += WIDE) kinds[a.rows[i]!]!++;

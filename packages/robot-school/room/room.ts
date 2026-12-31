@@ -65,8 +65,12 @@ export function roomMode(root: HTMLElement, setting: Setting, floor: Recording |
   for (const d of Object.values(dials)) d.box.querySelector('legend')!.textContent = 'Steps';
   // How long it commits belongs to the whole episode, so another choice plays the layout again.
   const commits = choices('Moves before it plans again', COMMITS.map(String), (k) => k, (k) => { carries = Number(k); void begin(); });
-  const problems = choices<Problem>('On the table', floor ? LESSONS : [...LESSONS, ...FEAST_NAMES], (p: Problem) => PROBLEM_NAMES[p], (p) => { problem = p; void begin(); });
-  const riddles = choices<Problem>('Or a puzzle', RIDDLE_NAMES, (p: Problem) => PROBLEM_NAMES[p], (p) => { problem = p; void begin(); });
+  /** Brings the table into view. On a phone the choices are a long way below it. */
+  const look = () => canvas.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+  /** A tap on a problem shows it. Somebody who goes through them with the arrow keys stays where they are. */
+  const pick = (p: Problem) => { problem = p; if (!document.activeElement?.matches(':focus-visible')) look(); void begin(); };
+  const problems = choices<Problem>('On the table', floor ? LESSONS : [...LESSONS, ...FEAST_NAMES], (p: Problem) => PROBLEM_NAMES[p], pick);
+  const riddles = choices<Problem>('Or a puzzle', RIDDLE_NAMES, (p: Problem) => PROBLEM_NAMES[p], pick);
   const paces = choices('Thinking pace', PACES, (p) => PACE_NAMES[p], (p) => { paced = true; pace = p; if (player) { player.pace = p; player.hold = calm ? 0 : LOOK.hold; } refresh(); wake(); });
   const scrub = el('input', { type: 'range', min: '0', max: '1', step: '0.01', value: '1' }), scrubSays = el('output'), go = button('Carry it out', () => { player?.go(); refresh(); wake(); });
   scrub.id = 'scrub'; scrub.addEventListener('input', () => { tellScrub(); draw(); });
@@ -145,8 +149,8 @@ export function roomMode(root: HTMLElement, setting: Setting, floor: Recording |
   const settled = (o: Outcome | null) => { const tell = waiting; waiting = null; tell?.(o); };
   const panels = openPanels({
     live: setting.runs === 'live', plays: !floor,
-    play: (e) => new Promise((resolve) => { settled(null); canvas.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' }); void begin(e).then(() => { waiting = resolve; }); }),
-    open(link) { const read = readLink(link); if (read.ok) { canvas.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' }); void begin(read.episode, 0, 'An episode from the gallery.'); } },
+    play: (e) => new Promise((resolve) => { settled(null); look(); void begin(e).then(() => { waiting = resolve; }); }),
+    open(link) { const read = readLink(link); if (read.ok) { look(); void begin(read.episode, 0, 'An episode from the gallery.'); } },
     actor: actorFor,
   });
   const dressed = dress(() => draw()); main.append(panels.box, dressed.box);

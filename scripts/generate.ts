@@ -24,5 +24,6 @@ await Promise.all(d.projects.flatMap((p) => {
 }));
 mkdirSync('public/fonts', { recursive: true });
 for (const name of ['inter', 'jetbrains-mono']) cpSync(`node_modules/@fontsource-variable/${name}/files/${name}-latin-wght-normal.woff2`, `public/fonts/${name}.woff2`);
+cpSync('fonts/mark.woff2', 'public/fonts/mark.woff2');
 await drawCards(d, (p) => find('posters', p.poster));
 console.log(`${d.projects.length} project files checked. ${d.projects.filter((p) => p.status === 'live').length} live, ${d.slider.length} in the slider.`);

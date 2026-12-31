@@ -17,6 +17,7 @@ poster: colonizers.webp
 blank: true
 paint: [baize, ivory]
 face: [100, 700]
+also: [island, sheep, wood, brick, wheat, hex, settle, friends, build]
 try: Trade with a computer player that wants what you have.
 why: The rules run on the server, not on a player's phone.
 back:

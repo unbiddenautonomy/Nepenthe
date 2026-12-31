@@ -16,6 +16,7 @@ entry: /play/board-games/
 poster: board-games.webp
 paint: [slate, marble-cream]
 face: [100, 600]
+also: [chess, checkers, draughts, backgammon, board, king, queen, pawn, knight, bot]
 try: Make a move, then look inside the bot that answers.
 why: Every bot shows its reasoning, and no AI service sits behind it.
 client_line: The software shows how it reached an answer, so you can check it before you trust it.

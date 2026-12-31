@@ -28,49 +28,49 @@ hero:
 
 about:
   kicker: About
-  title: What this place is
+  title: Half arcade, half workshop
   text:
     - >-
-      {name} is a collection of apps that work: games, everyday tools, a DJ desk, a small drone. Some have AI inside,
-      and some are just fun.
+      {name} is where things get built and then left out for you to play with: board games, a restaurant till, a DJ desk,
+      a drone the size of your palm. Some have AI inside. The rest manage without.
     - >-
-      Anything marked live opens right here, with nothing to install. The others show a recording or a cover until
-      they are ready.
+      If it says live, it opens right here, with nothing to install. If it doesn't, it is still on the bench, and its
+      page says how far along it is.
   facts:
     - { label: Inside, text: "Games, tools, AI and machines" }
     - { label: Play now, list: live }
     - { label: On the bench, list: building }
-    - { label: You need, text: A browser }
+    - { label: You need, text: A browser and five minutes }
 
 offer:
   kicker: What we offer
-  title: "Things to play, try and take apart"
+  title: "Play it, press it, take it apart"
   link: ""
   proof: Try
   cards:
-    - title: Games to sit down with
-      line: Board games, dice and racing. Open one and you are in.
+    - title: Games worth a rematch
+      line: "Draft a die, trade a sheep, shave a second off your lap."
       points: ["Dice, trading and racing", "Alone, or with friends in a live room"]
       proof: rangrez
-    - title: Tools to press every button in
-      line: Working tools for everyday jobs, filled with invented data.
-      points: ["A restaurant till, a shared wallet, a DJ desk", "Invented data, so nothing real can break"]
+    - title: Tools you can't break
+      line: "Ring up a table, split a dinner, blend two tracks. None of it is real, so press everything."
+      points: ["A restaurant till, a shared wallet, a DJ desk", Filled with invented data]
       proof: mausam
-    - title: Machines to look inside
-      line: Turn any page over to see how the thing is built.
+    - title: Machines with the lid off
+      line: "See the thing run, then see what makes it run."
       points: [Fast 3D and a palm-sized drone, "Turn a page over to see how it is built"]
       proof: slipstream
 
 grid:                       # each section, and what is in it. The order and the ids come from themes.yaml
   by: section
   kicker: Sections
-  title: Pick where to start
+  title: Start anywhere
   names: { business: Everyday tools, money: Money, games: Games, music: Music, machines: Machines, ai: AI lab }
   soon: { ai: Being built }
 
 things:
   kicker: "{Things}"
-  title: Open one and play
+  title: Open one. The page will wait
   index_title: "Everything in {name}"
   index_line: The live ones open right here. The rest say how far along they are.
   ask: Tell us what you think      # opens the note form on a project page
@@ -79,7 +79,7 @@ things:
 contact:
   kicker: Say hello
   title: "Found a bug, or want a new {thing}?"
-  line: Tell us. We read every note.
+  line: "Tell us. We read every note, even the rude ones."
   placeholder: What should we fix, change or build?
   button: Send
   sent: "Thank you, {visitor}. Your note is sent."

@@ -48,6 +48,14 @@ document.addEventListener('pointermove', (e) => {
   plate.style.setProperty('--hy', `${e.clientY - r.top}px`);
 }, { passive: true });
 
+// The eye in the name looks toward the pointer.
+const eye = one('.hero .eye');
+if (eye) addEventListener('pointermove', (e) => {
+  const r = eye.getBoundingClientRect(), x = e.clientX - r.x - r.width / 2, y = e.clientY - r.y - r.height / 2, d = Math.hypot(x, y) || 1, k = Math.min(1, d / 160);
+  eye.style.setProperty('--ex', ((x / d) * k).toFixed(2));
+  eye.style.setProperty('--ey', ((y / d) * k).toFixed(2));
+}, { passive: true });
+
 // The first screen's typed line.
 const typed = one('.ty');
 if (typed && !still) {
@@ -55,6 +63,7 @@ if (typed && !still) {
   let w = 0, n = words[0]!.length, erase = true;
   const step = () => {
     const word = words[w]!;
+    root.dataset.word = String(w); // the light beside the title acts it out
     n += erase ? -1 : 1;
     typed.textContent = word.slice(0, n);
     let wait = erase ? 45 : 85;

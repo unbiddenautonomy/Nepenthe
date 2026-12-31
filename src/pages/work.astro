@@ -1,11 +1,14 @@
 ---
 import Page from '../components/Page.astro';
 import Index from '../components/Index.astro';
+import Gap from '../components/Gap.astro';
 import Contact from '../components/Contact.astro';
 import { data } from '../lib/data.ts';
 const { nav, things, contact } = data.words;
 ---
 <Page title={nav.all} description={`${things.index_title}. ${things.index_line}`} here="/work">
   <Index kicker={things.kicker} h1={things.index_title} line={things.index_line} />
+  <Gap gadget="arm" />
   <Contact title={contact.index_title} line={contact.index_line} />
+  <script>import '../client/gadgets/index.ts';</script>
 </Page>

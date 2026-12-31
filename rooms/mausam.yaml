@@ -16,6 +16,7 @@ poster: mausam.webp
 loop: mausam.mp4
 paint: [terracotta, mint]
 face: [100, 650]
+also: [food, restaurant, kitchen, bill, till, cafe, chef, menu, eat, dinner, lunch]
 try: Ring up a table and watch the total.
 why: Billing keeps working when the internet does not.
 client_line: The till, the shopping, the staff and the month-end live in one place instead of four notebooks.

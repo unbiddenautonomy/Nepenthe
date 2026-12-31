@@ -25,7 +25,7 @@ const state = { live: 'Live', building: 'Being built', retired: 'Retired, still 
     <div class="group" id={g.id} data-group>
       <h2>{g.name}</h2>
       <ul>{g.projects.map((p) => (
-        <li class="plate hud" data-item data-from={p.id} data-text={`${p.title} ${p.plain ?? ''} ${p.about ?? ''} ${p.try} ${p.sectionName} ${p.skills?.join(' ') ?? ''}`.toLowerCase()}>
+        <li class="plate hud" data-item data-from={p.id} data-text={`${p.title} ${p.plain ?? ''} ${p.about ?? ''} ${p.try} ${p.sectionName} ${p.skills?.join(' ') ?? ''} ${p.also?.join(' ') ?? ''}`.toLowerCase()}>
           <div class="win"><Picture project={p} sizes="(max-width: 560px) 90vw, 300px" loop={false} badge={false} /></div>
           <div>
             <span class="st" data-live={p.status === 'live' || undefined}>{state[p.status]}</span>

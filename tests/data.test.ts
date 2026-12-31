@@ -38,7 +38,7 @@ test('a colour pair that cannot be read stops the build', () => {
 });
 test('a link in the words to a project that does not exist stops the build', () => {
   breaks('words/plaiground.yaml', 'proof: mausam', 'proof: mausan', /plaiground\.yaml: "mausan" is not a project/);
-  breaks('words/plaiground.yaml', 'text: A browser', 'text: "A [drone](topgum)"', /"topgum" is not a project/);
+  breaks('words/plaiground.yaml', 'text: A browser and five minutes', 'text: "A [drone](topgum)"', /"topgum" is not a project/);
 });
 test('small text passes on the panels in day and night, in all seven accents', () => {
   const css = readFileSync('src/styles/tokens.css', 'utf8');

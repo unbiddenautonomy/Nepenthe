@@ -291,7 +291,7 @@ try {
     }),
     check('with scripting off, pages read, link and send a note', { javaScriptEnabled: false }, async (p) => {
       await p.goto('/');
-      for (const id of ['rangrez', 'slipstream', 'mausam']) assert.ok(await p.locator(`.slide a.btn[href="/p/${id}"]`).isVisible());
+      for (const id of ['rangrez', 'slipstream', 'mausam']) { assert.ok(await p.locator(`.slide a.btn[href="/p/${id}"]`).isVisible()); assert.ok(await p.locator(`.belt a[href="/p/${id}"]`).isVisible()); }
       await p.goto('/p/rangrez');
       assert.equal(await p.locator('[data-power]').getAttribute('href'), `${GAME}/`);
       await p.locator('label[for=back]').click();
@@ -348,6 +348,42 @@ try {
       assert.equal(JSON.parse(home.match(/<script type="application\/ld\+json">([^<]+)/)![1]!).name, words.name);
       for (const u of ['/sent', '/not-a-page']) assert.match(await (await get(u)).text(), /<meta name="robots" content="noindex"/);
       for (const u of ['/play/slipstream/', '/play/swarm-school/', '/play/graded-forecast/', '/test/messages']) assert.equal((await get(u)).headers()['x-robots-tag'], 'noindex', u);
+    }),
+    check('the gadgets run: the glass reads what is written on it, the belt opens an app and the page comes back to it, and the tape counts', {}, async (p) => {
+      await p.goto('/');
+      await p.locator('[data-gadget=dash]').scrollIntoViewIfNeeded();
+      await p.mouse.move(700, 400);
+      await p.mouse.wheel(0, 120); // only a visitor's own scrolling counts
+      await p.waitForFunction(() => /^0\.0[1-9]|^0\.[1-9]/.test(document.querySelector('.odo b')!.textContent!));
+      const glass = p.locator('[data-gadget=ink]');
+      await glass.scrollIntoViewIfNeeded();
+      await p.waitForFunction(() => document.querySelector('.ans')!.textContent === 'hello', undefined, { timeout: 30_000 });
+      const belt = p.locator('[data-gadget=belt]');
+      await belt.evaluate((e) => e.scrollIntoView({ block: 'end', behavior: 'instant' }));
+      const box = (await belt.boundingBox())!, y = await p.evaluate(() => scrollY);
+      await p.mouse.move(box.x + box.width / 2, box.y + 50);
+      await p.waitForTimeout(1200);
+      const at = (await p.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('a')?.getAttribute('href') ?? null, [box.x + box.width / 2, box.y + 50])) ?? (await p.mouse.move(box.x + box.width / 2 + 62, box.y + 50), await p.evaluate(([x, y]) => document.elementFromPoint(x!, y!)!.closest('a')!.getAttribute('href'), [box.x + box.width / 2 + 62, box.y + 50]));
+      await p.mouse.down(); await p.mouse.up();
+      await p.waitForURL(`**${at}`);
+      await p.waitForFunction(() => !document.querySelector('.detail')!.getAnimations().length);
+      await p.goBack();
+      await p.waitForFunction(() => !document.querySelector('.detail h1') && !document.documentElement.classList.contains('closing'));
+      assert.ok(Math.abs((await p.evaluate(() => scrollY)) - y) < 4, 'the page kept its place');
+    }),
+    check('the title block never shares a spot with a light, at any width', {}, async (p) => {
+      await p.goto('/');
+      for (const [width, height] of [[360, 640], [620, 900], [820, 1100], [870, 700], [1000, 800], [1280, 720], [1440, 900], [1920, 1080]] as const) {
+        await p.setViewportSize({ width, height });
+        await p.waitForFunction(() => document.querySelector('#wall')!.getAttribute('width') === String(document.documentElement.clientWidth));
+        await p.waitForTimeout(300);
+        const clash = await p.evaluate(() => {
+          const lights = [...document.querySelectorAll('#lights canvas.act, #lights .lw')].map((e) => e.getBoundingClientRect());
+          const words = [...document.querySelectorAll('.hero .kicker, .hero .name, .hero .build, .hero .btn')].map((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); });
+          return { lights: document.querySelectorAll('#lights canvas.act').length, met: words.filter((w) => lights.some((l) => l.left < w.right && l.right > w.left && l.top < w.bottom && l.bottom > w.top)).length };
+        });
+        assert.ok(clash.lights > 0 && clash.met === 0, `${width}: ${JSON.stringify(clash)}`);
+      }
     }),
     check('no page shows the House switch while its flag is off', {}, async (p) => {
       for (const u of pages) { await p.goto(u); assert.equal(await p.locator('a[href^="/house"]').count(), 0); }

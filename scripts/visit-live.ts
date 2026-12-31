@@ -36,6 +36,11 @@ async function visit(what: string, size: keyof typeof sizes, path: string, see?:
 const open = async (p: Page) => { await p.locator('[data-power]').click(); return p.frameLocator('iframe'); };
 
 const jobs = (['laptop', 'phone'] as const).flatMap((size) => [
+  // The glass on Home writes a word by itself, and the network has to read it back.
+  () => visit('The glass that reads handwriting', size, '/', async (page) => {
+    await page.locator('[data-gadget=ink]').scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => document.querySelector('.ans')?.textContent === 'hello', undefined, { timeout: 40_000 });
+  }),
   ...listed(data).map((path) => () => visit(path, size, path)),
   ...data.projects.filter((p) => p.status === 'live').map((p) => () => visit(`${p.title}, running,`, size, `/p/${p.id}`, async (page) => {
     const app = await open(page);

@@ -1,0 +1,6 @@
+---
+import { drawing } from '../lib/icons.ts';
+interface Props { id: string; title: string }
+const { id, title } = Astro.props;
+---
+<svg class="ico" viewBox="0 0 64 64" aria-hidden="true" set:html={drawing(id, title)} />

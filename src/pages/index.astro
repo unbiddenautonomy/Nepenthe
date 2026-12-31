@@ -4,6 +4,7 @@ import Linked from '../components/Linked.astro';
 import Slider from '../components/Slider.astro';
 import Contact from '../components/Contact.astro';
 import Name from '../components/Name.astro';
+import Gap from '../components/Gap.astro';
 import { data } from '../lib/data.ts';
 const { words, projects, slider, grid } = data;
 const { hero, about, offer, nav, things, settings } = words;
@@ -13,12 +14,13 @@ const jumps = Object.entries(hero.jumps);
 <Page title={words.title} here="/">
   <section class="hero" id="hero">
     <p class="kicker">{hero.kicker}</p>
-    {/* The name. A neural network behind each letter is planned here. Keep the block's height, so nothing else moves when it comes. */}
+    {/* The name. Its eye follows the pointer. A neural network behind each letter is planned here. Keep the block's height, so nothing else moves when it comes. */}
     <div class="title" id="title"><h1 class:list={['name', { two: words.accent_letters }]}><Name /></h1></div>
     <p class="build"><span class="sr">{hero.sentence}</span><span aria-hidden="true">{hero.lead} <span class="ty" data-words={hero.types.join('|')}>{hero.types[0]}</span><span class="cur"></span></span></p>
     <nav class="jump" id="jump" aria-label="On this page">{jumps.map(([id, label]) => <a class="btn" href={`#${id}`}>{label}</a>)}</nav>
   </section>
 
+  <Gap gadget="tube" />
   <section id="about"><div class="wrap">
     <header class="sh in"><p class="kicker">{about.kicker}</p><h2>{about.title}</h2></header>
     <div class="about">
@@ -31,6 +33,7 @@ const jumps = Object.entries(hero.jumps);
     </div>
   </div></section>
 
+  <Gap gadget="dash" />
   <section id="offer"><div class="wrap">
     <header class="sh in"><p class="kicker">{offer.kicker}</p><h2>{offer.title}</h2></header>
     <div class="cards">{offer.cards.map((o, i) => {
@@ -44,16 +47,20 @@ const jumps = Object.entries(hero.jumps);
     {settings.pages.with_me && offer.link && <p class="after in"><a class="btn" href="/with-me">{offer.link}</a></p>}
   </div></section>
 
+  <Gap gadget="ink" />
   <section id="grid"><div class="wrap">
     <header class="sh in"><p class="kicker">{words.grid.kicker}</p><h2>{words.grid.title}</h2></header>
     <div class="grid hud in">{grid.map((s) => <div class="cell"><h3>{s.name}</h3><p>{s.projects.map((p, i) => <>{i > 0 && ', '}<a class="lnk" href={`#on-${p.id}`}>{p.title}</a></>)}{s.projects.length === 0 && s.note}</p></div>)}</div>
   </div></section>
 
+  <Gap gadget="belt" />
   <section id="things">
     <div class="wrap"><header class="sh in"><p class="kicker">{things.kicker}</p><h2>{things.title}</h2></header></div>
     <Slider projects={slider} />
     <p class="after"><a class="btn" href="/work">{nav.all}</a></p>
   </section>
 
+  <Gap gadget="arm" />
   <Contact />
+  <script>import '../client/gadgets/index.ts';</script>
 </Page>

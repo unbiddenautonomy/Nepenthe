@@ -1,7 +1,7 @@
 id: robot-school
 title: Robot school
 plain: A robot policy weighs thirty plans and picks one
-about: One fingertip has to set a tray. It draws thirty plans out of noise, follows one, and thinks again before every move.
+about: One fingertip has to set the table, for one or for eight. It draws thirty plans out of noise, follows one, and thinks again every move.
 room: Workshop
 floor: lab
 theme: ai
@@ -16,15 +16,15 @@ poster: robot-school.webp
 loop: robot-school.mp4
 paint: [racing-blue, ivory]
 face: [100, 400]
-try: Put a tumbler in its way, then hand the same moment to another method.
+try: Put a tumbler in its way, or solve a puzzle by hand and let a method try it.
 why: Four methods to pick from on one table, with their scores and their failures on the same page.
 client_line: The method behind current robot learning, trained without a graphics card and running on your phone.
 signals: [method, outcome, plan_ms]
 controls: [method, steps, lesson]
 back:
-  runs_on: Your device. About 0.6 MB of weights, and nothing leaves the device
+  runs_on: Your device. About 0.6 MB of weights for each network, and nothing leaves the device
   monthly_cost_usd: 0
-  tests: 47
+  tests: 59
   notes: >-
     The table, the teacher and the network are written from scratch, and the same episode ends the same to the last bit in every browser that was tried.
     A planner that knows the whole table still beats the policy, and the Board says by how much.

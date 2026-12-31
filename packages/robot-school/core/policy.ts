@@ -28,24 +28,34 @@ export interface WeightsHead {
 export interface Weights { head: WeightsHead; layers: Layer[]; times: Float32Array; sampler: Float32Array }
 
 const f32 = Math.fround;
+/** How a policy looks at a table and writes its plan on it. The small table has one, and the big tables have another. */
+export interface View<W> {
+  readonly spec: string; readonly inputs: number; readonly seen: number; readonly blocks: number;
+  /** What the policy sees, and then how to read a plan that it wrote as places on that table. */
+  see(before: W, now: W, into: Float32Array): (written: Float32Array, into: Float32Array, at: number) => void;
+}
+export const SMALL: View<World> = {
+  spec: SPEC_HASH, inputs: SPEC.policy.inputs, seen: SEEN, blocks: SPEC.policy.blocks,
+  see(before, now, into) { observe(before, now, into); return (written, to, at) => fromNet(now, written, to, at); },
+};
 /** Reads a `.rsw` file: "RSW1", the length of its heading, the heading as JSON, then the numbers. */
-export function readWeights(file: Uint8Array): Weights {
-  const view = new DataView(file.buffer, file.byteOffset, file.byteLength), no = (why: string) => new Error(`This is not a weights file for this room: ${why}.`);
+export function readWeights(file: Uint8Array, view: Pick<View<never>, 'spec' | 'inputs' | 'blocks'> = SMALL): Weights {
+  const data = new DataView(file.buffer, file.byteOffset, file.byteLength), no = (why: string) => new Error(`This is not a weights file for this room: ${why}.`);
   if (file.length < 8 || String.fromCharCode(...file.subarray(0, 4)) !== 'RSW1') throw no('it does not begin like one');
-  const size = view.getUint32(4, true);
+  const size = data.getUint32(4, true);
   if (8 + size > file.length) throw no('it was cut short');
   let text = ''; for (const b of file.subarray(8, 8 + size)) text += String.fromCharCode(b);
-  const head = JSON.parse(text) as WeightsHead, { inputs, blocks, outputs } = SPEC.policy, { hidden } = head;
-  if (head.v !== 2 || head.spec !== SPEC_HASH) throw no('it was made for a table or a frame with other rules');
+  const head = JSON.parse(text) as WeightsHead, { outputs } = SPEC.policy, { inputs, blocks } = view, { hidden } = head;
+  if (head.v !== 2 || head.spec !== view.spec) throw no('it was made for a table or a frame with other rules');
   if (head.inputs !== inputs || head.outputs !== outputs || head.blocks !== blocks || hidden % 16 || hidden < 16 || hidden > 1024) throw no('its network has another shape');
-  const wanted = 1 + 2 * blocks + 1, floats = (n: number) => { const a = new Float32Array(n); for (let i = 0; i < n; i++, at += 4) a[i] = view.getFloat32(at, true); return a; };
+  const wanted = 1 + 2 * blocks + 1, floats = (n: number) => { const a = new Float32Array(n); for (let i = 0; i < n; i++, at += 4) a[i] = data.getFloat32(at, true); return a; };
   if (head.layers.length !== wanted) throw no('it has the wrong number of layers');
   let at = 8 + size;
   if (at + head.layers.reduce((sum, l) => sum + (l.bits === 8 ? l.in + 4 : 4 * l.in) * l.out + 4 * l.out, 0) + 4 * (head.times * SPEC.policy.times + head.sampler) !== file.length) throw no('it is not as long as it says');
   const layers = head.layers.map((l, n): Layer => {
     if (l.in !== (n ? hidden : inputs) || l.out !== (n === wanted - 1 ? outputs : hidden)) throw no('one of its layers has another shape');
     const scales = l.bits === 8 ? floats(l.out) : null, weights = scales ? new Float32Array(l.in * l.out) : floats(l.in * l.out);
-    if (scales) for (let i = 0; i < weights.length; i++) weights[i] = f32(view.getInt8(at++) * scales[Math.floor(i / l.in)]!);
+    if (scales) for (let i = 0; i < weights.length; i++) weights[i] = f32(data.getInt8(at++) * scales[Math.floor(i / l.in)]!);
     return { in: l.in, out: l.out, weights, bias: floats(l.out) };
   });
   return { head, layers, times: floats(head.times * SPEC.policy.times), sampler: floats(head.sampler) };
@@ -54,16 +64,17 @@ export function readWeights(file: Uint8Array): Weights {
 /** The levels that diffusion visits in this many steps, from the noisiest down, evenly spaced. */
 export const levelsFor = (steps: number): number[] => Array.from({ length: steps }, (_, j) => Math.round(((steps - j) * SPEC.policy.levels) / steps) - 1);
 
-export class Policy implements Actor {
+export class Net<W> {
   readonly method: Exclude<Method, 'planner'>;
   readonly weights: Weights;
   private readonly at: Bench;
   private readonly most: number;
-  private readonly seen = new Float32Array(SEEN);
+  private readonly view: View<W>;
+  private readonly seen: Float32Array;
 
-  constructor(weights: Weights, most: number = SPEC.policy.candidates, plain = false) {
-    const { hidden, method } = weights.head, { inputs, outputs } = SPEC.policy;
-    this.weights = weights; this.most = most; this.method = method === 'direction' ? 'flow' : method === 'diffusion-plan' ? 'diffusion' : (METHODS.find((m) => m === method) as Exclude<Method, 'planner'>);
+  constructor(view: View<W>, weights: Weights, most: number, plain = false) {
+    const { hidden, method } = weights.head, { outputs } = SPEC.policy, { inputs } = view;
+    this.view = view; this.seen = new Float32Array(view.seen); this.weights = weights; this.most = most; this.method = method === 'direction' ? 'flow' : method === 'diffusion-plan' ? 'diffusion' : (METHODS.find((m) => m === method) as Exclude<Method, 'planner'>);
     this.at = bench(weights.layers, [inputs, hidden, hidden, hidden, outputs], most, plain);
   }
   get fast(): boolean { return this.at.fast; }
@@ -76,7 +87,7 @@ export class Policy implements Actor {
     const { at } = this, { hidden } = this.weights.head, n = batch * hidden;
     at.dense(0, 0, 1, batch, true);
     let here = 1, next = 3, layer = 1;
-    for (let b = 0; b < SPEC.policy.blocks; b++) {
+    for (let b = 0; b < this.view.blocks; b++) {
       at.dense(layer++, here, 2, batch, true); at.dense(layer++, 2, next, batch, false);
       const h = at.rows[here]!, y = at.rows[next]!;
       for (let i = 0; i < n; i++) { const s = f32(y[i]! + h[i]!); y[i] = s < 0 ? 0 : s; }
@@ -87,15 +98,14 @@ export class Policy implements Actor {
 
   /** Writes one row of time inputs into every candidate's row. */
   private setTime(row: number, batch: number): void {
-    const { inputs, outputs, times } = SPEC.policy, from = this.weights.times.subarray(row * times, (row + 1) * times);
+    const { outputs, times } = SPEC.policy, { inputs } = this.view, from = this.weights.times.subarray(row * times, (row + 1) * times);
     for (let c = 0; c < batch; c++) this.input.set(from, c * inputs + outputs);
   }
 
-  plan(before: World, now: World, key: PlanKey): Plan {
-    const { inputs, outputs } = SPEC.policy, batch = Math.min(key.candidates, this.most), x = this.input, y = this.output, { method } = this.weights.head;
+  plan(before: W, now: W, key: PlanKey): Plan {
+    const { outputs } = SPEC.policy, { inputs } = this.view, batch = Math.min(key.candidates, this.most), x = this.input, y = this.output, { method } = this.weights.head;
     /** What the network wrote, as places on the table. */
-    const placed = (from: Float32Array, to: Float32Array, at = 0) => { fromNet(now, from, to, at); return to; };
-    observe(before, now, this.seen);
+    const read = this.view.see(before, now, this.seen), placed = (from: Float32Array, to: Float32Array, at = 0) => { read(from, to, at); return to; };
     x.fill(0, 0, batch * inputs);
     for (let c = 0; c < batch; c++) x.set(this.seen, c * inputs + FIRST);
     if (method === 'regression') { this.pass(1); return { moves: placed(y, new Float32Array(outputs)) }; }
@@ -119,7 +129,7 @@ export class Policy implements Actor {
   /** DDIM with nothing random added: name the noise, take it off, and put less of it back. A network that names the
    *  finished plan skips the taking off. */
   private walkBack(K: number, batch: number, keep: (step: number) => void): void {
-    const { inputs, outputs, most } = SPEC.policy, x = this.input, y = this.output, kept = this.weights.sampler, levels = levelsFor(K), named = this.weights.head.method === 'diffusion-plan';
+    const { outputs, most } = SPEC.policy, { inputs } = this.view, x = this.input, y = this.output, kept = this.weights.sampler, levels = levelsFor(K), named = this.weights.head.method === 'diffusion-plan';
     levels.forEach((level, step) => {
       this.setTime(level, batch); this.pass(batch);
       const signal = f32(Math.sqrt(kept[level]!)), noise = f32(Math.sqrt(f32(1 - kept[level]!))), to = step + 1 < K ? kept[levels[step + 1]!]! : 1, nextSignal = f32(Math.sqrt(to)), nextNoise = f32(Math.sqrt(f32(1 - to)));
@@ -132,4 +142,9 @@ export class Policy implements Actor {
       keep(step + 1);
     });
   }
+}
+
+/** A policy for the small table. */
+export class Policy extends Net<World> implements Actor {
+  constructor(weights: Weights, most: number = SPEC.policy.candidates, plain = false) { super(SMALL, weights, most, plain); }
 }

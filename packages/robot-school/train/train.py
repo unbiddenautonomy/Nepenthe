@@ -5,14 +5,15 @@ the room's own code writes, so no number is typed twice. This never runs the tab
 
   python train/train.py --rows rows.bin --method flow --seed 0 --out flow.rsw
 """
-import argparse, json, math, platform, struct, time
+import argparse, json, math, os, platform, struct, time
 from pathlib import Path
 
 import numpy as np
 import torch
 from torch import nn
 
-SPEC = json.loads((Path(__file__).parent / 'spec.json').read_text())
+# The big tables have a file of their own: ROBOT_SPEC=feast.json.
+SPEC = json.loads((Path(__file__).parent / os.environ.get('ROBOT_SPEC', 'spec.json')).read_text())
 SEEN, SEEN_FROM, OUTPUTS, INPUTS, TIMES, LEVELS = (SPEC[k] for k in ('seen', 'seen_from', 'outputs', 'inputs', 'times', 'levels'))
 # Two of these are for one question alone, what a network should be asked to name: `direction` is flow matching that
 # names the way to the finished plan, and `diffusion-plan` is diffusion that names the finished plan.
@@ -51,14 +52,21 @@ def kept_signal():
     return torch.tensor(out, dtype=torch.float32)
 
 
-def read_rows(file):
-    raw = Path(file).read_bytes()
-    size = struct.unpack('<I', raw[:4])[0]
-    head = json.loads(raw[4:4 + size])
+def read_rows(files):
+    """One file of rows, or several with commas between them."""
+    heads, parts = zip(*(read_file(file) for file in files.split(',')))
+    demos = {k: sum(h['demos'][k] for h in heads) for k in heads[0]['demos']}
+    return {**heads[0], 'name': '+'.join(h['name'] for h in heads), 'demos': demos}, *(torch.cat(p) if len(p) > 1 else p[0] for p in zip(*parts))
+
+
+def read_file(file):
+    raw = np.memmap(file, 'u1', 'c') if Path(file).stat().st_size > 1 << 28 else Path(file).read_bytes()
+    size = struct.unpack('<I', bytes(raw[:4]))[0]
+    head = json.loads(bytes(raw[4:4 + size]))
     if head['spec'] != SPEC['spec']:
         raise SystemExit('These rows were made under other rules. Write spec.json and the rows again.')
     rows = np.frombuffer(raw, '<f4', offset=4 + size + -size % 4).reshape(-1, head['seen'] + head['writes'] + 1)
-    return head, torch.tensor(rows[:, :SEEN]), torch.tensor(rows[:, SEEN:-1]), torch.tensor(rows[:, -1])
+    return head, (torch.tensor(rows[:, :SEEN]), torch.tensor(rows[:, SEEN:-1]), torch.tensor(rows[:, -1]))
 
 
 def input_rows(plan, level, seen):
@@ -100,10 +108,12 @@ def example(method, plan, seen, kept, draw, early=1.0):
     return input_rows(mixed, 100 * t, seen), plan if method == 'flow' else plan - noise
 
 
-def train(seen, plans, method, seed, steps, kinds=None, hidden=SPEC['hidden'], batch=256, rate=1e-3, decay=0.999, turn=True, early=1.0, muon=0.0, near=1.0, say=print):
+def train(seen, plans, method, seed, steps, kinds=None, hidden=SPEC['hidden'], batch=256, rate=1e-3, decay=0.999, turn=True, early=1.0, muon=0.0, near=1.0, begin=None, say=print):
     torch.manual_seed(seed)
     draw, kept = torch.Generator().manual_seed(seed), kept_signal()
     net, best = Net(hidden), Net(hidden)
+    if begin:
+        net.load_state_dict(torch.load(begin))
     best.load_state_dict(net.state_dict())
     mine, kept_average = list(net.parameters()), list(best.parameters())
     square = [l.weight for l in net.layers[1:-1]] if muon else []
@@ -174,13 +184,17 @@ def main():
     ask.add_argument('--near', type=float, default=1.0, help='how much more the first four moves of a plan count than the last')
     ask.add_argument('--threads', type=int, default=1)
     ask.add_argument('--out', required=True)
+    ask.add_argument('--begin', help='a network to carry on from, as --state wrote it')
+    ask.add_argument('--state', help='where to put the network for that')
     ask.add_argument('--full', help='where to put the same network at full precision')
     ask.add_argument('--machine', default=platform.machine())
     a = ask.parse_args()
     torch.set_num_threads(a.threads)
     head, seen, plans, kinds = read_rows(a.rows)
     began = time.process_time()
-    net = train(seen, plans, a.method, a.seed, a.steps, None if a.plain_draw else kinds, a.hidden, early=a.early, batch=a.batch, rate=a.rate, muon=a.muon, near=a.near)
+    net = train(seen, plans, a.method, a.seed, a.steps, None if a.plain_draw else kinds, a.hidden, early=a.early, batch=a.batch, rate=a.rate, muon=a.muon, near=a.near, begin=a.begin)
+    if a.state:
+        torch.save(net.state_dict(), a.state)
     trained = {'rows': head['name'], 'demos': head['demos'], 'seed': a.seed, 'steps': a.steps, 'minutes': round((time.process_time() - began) / 60, 2), 'machine': a.machine}
     save(a.out, net, a.method, trained)
     if a.full:

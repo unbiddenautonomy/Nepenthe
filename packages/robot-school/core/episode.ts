@@ -46,6 +46,8 @@ export class Run {
   /** How many of the episode's changes and switches have been made. More may be added while it runs. */
   private changed = 0;
   private switched = 0;
+  /** The last change that was made. */
+  private made: Change | null = null;
 
   constructor(episode: Episode, cast: Cast, candidates = 1) {
     this.episode = episode; this.cast = cast; this.candidates = candidates;
@@ -58,7 +60,7 @@ export class Run {
 
   /** Puts a change on the table. The table a move ago is told too, so that the policy sees a thing at rest and not one that flew. */
   private take(change: Change): void {
-    apply(this.world, change);
+    apply(this.world, change); this.made = change;
     const at = AT[change.body];
     this.before.set(this.world.subarray(at, at + 8), at);
     this.plan = null;
@@ -68,6 +70,8 @@ export class Run {
   think(): Plan {
     const now = this.move;
     const { changes, switches } = this.episode;
+    // A hand that put its thing somewhere else at this same move has written over what it did before.
+    if (this.changed > 0 && this.changed === changes.length && changes[this.changed - 1] !== this.made) this.changed--;
     for (; this.changed < changes.length && changes[this.changed]!.move <= now; this.changed++) this.take(changes[this.changed]!);
     for (; this.switched < switches.length && switches[this.switched]!.move <= now; this.switched++) { this.method = switches[this.switched]!.method; this.steps = switches[this.switched]!.steps; this.plan = null; }
     if (!this.plan || this.used >= this.episode.carries) {

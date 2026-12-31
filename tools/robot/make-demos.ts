@@ -16,7 +16,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isMainThread } from 'node:worker_threads';
 import { OPENING } from '../../packages/robot-school/core/episode.ts';
-import { inTheWay, putDown } from '../../packages/robot-school/room/hand.ts';
+import { inTheWay, putDown } from './small-hand.ts';
 import { shapeOf, wallGap } from '../../packages/robot-school/core/shapes.ts';
 import { asWritten, type Demo } from '../../packages/robot-school/core/demo.ts';
 import { start } from '../../packages/robot-school/core/layout.ts';

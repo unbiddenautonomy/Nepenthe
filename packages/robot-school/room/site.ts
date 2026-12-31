@@ -4,7 +4,8 @@
  * own, in `src/lib/messages.ts`. In a tab of its own the room has nobody to talk to, and is whole without it.
  */
 import { joinSite, type ToProject } from '../../../src/lib/messages.ts';
-import { LESSONS, METHODS, type Lesson, type Method } from '../core/spec.ts';
+import { PROBLEMS, type Problem } from '../core/feast/game.ts';
+import { METHODS, type Method } from '../core/spec.ts';
 
 export const ID = 'robot-school', SIGNALS = ['method', 'outcome', 'plan_ms'] as const, CONTROLS = ['method', 'steps', 'lesson'] as const;
 /** What the site may ask the dial for. */
@@ -18,15 +19,15 @@ export class Signals {
   #send: Send; #method = ''; #at = -Infinity;
   constructor(send: Send) { this.#send = send; }
   method(now: Method): void { if (now !== this.#method) { this.#method = now; this.#send('method', now); } }
-  outcome({ success, tipped }: { success: boolean; tipped: boolean }): void { this.#send('outcome', success ? 'success' : tipped ? 'tipped' : 'timeout'); }
+  outcome({ success, tipped }: { success: boolean; tipped: number }): void { this.#send('outcome', success ? 'success' : tipped ? 'tipped' : 'timeout'); }
   plan(ms: number, now: number): void { if (now - this.#at >= EVERY) { this.#at = now; this.#send('plan_ms', Math.round(ms * 10) / 10); } }
 }
 
-export type Asked = { method: Method } | { steps: number } | { lesson: Lesson };
+export type Asked = { method: Method } | { steps: number } | { lesson: Problem };
 /** What a control asks for, or null when the room has no such thing. */
 export function readControl({ name, value }: { name: string; value?: number | string }): Asked | null {
   if (name === 'method') { const method = METHODS.find((m) => m === value); return method ? { method } : null; }
-  if (name === 'lesson') { const lesson = LESSONS.find((l) => l === value); return lesson ? { lesson } : null; }
+  if (name === 'lesson') { const lesson = PROBLEMS.find((l) => l === value); return lesson ? { lesson } : null; }
   if (name === 'steps') { const steps = STEPS_ASKED.find((k) => k === Number(value)); return steps ? { steps } : null; }
   return null;
 }

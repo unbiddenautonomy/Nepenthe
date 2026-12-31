@@ -21,7 +21,7 @@ page = page.replace(/\s*<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>/
   .replace(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/g, (_, href: string) => `<style>${styled(href)}</style>`)
   .replace(/<title>[^<]*<\/title>/, () => `<title>${plain(flag('title') ?? 'Robot school')}</title>${flag('about') ? `\n    <meta name="claude:search" content="${plain(flag('about')!)}" />` : ''}`)
   .replace('<html ', () => `<html data-mode="${plain(mode)}" `)
-  .replace('</body>', () => `${mode === 'record' ? '' : ['flow', 'diffusion', 'regression'].map((m) => `<script type="application/octet-stream" id="weights-${m}">${textFrom(readFileSync(join(BUILT, `weights/${m}.rsw`)))}</script>`).join('')}${json}<script type="module">${script.replaceAll('</script', '<\\/script')}</script></body>`);
+  .replace('</body>', () => `${mode === 'record' ? '' : ['', 'feast-'].flatMap((big) => ['flow', 'diffusion', 'regression'].map((m) => big + m)).map((m) => `<script type="application/octet-stream" id="weights-${m}">${textFrom(readFileSync(join(BUILT, `weights/${m}.rsw`)))}</script>`).join('')}${json}<script type="module">${script.replaceAll('</script', '<\\/script')}</script></body>`);
 if (/(?:src|href)="\/play|url\(\/play/.test(page)) throw new Error('The page still asks for another file.');
 writeFileSync(out, page);
 console.log(`${out}: ${(page.length / 1024).toFixed(0)} KB`);

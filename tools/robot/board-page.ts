@@ -13,6 +13,9 @@ import { readWeights } from '../../packages/robot-school/core/policy.ts';
 import { sideOf } from '../../packages/robot-school/core/sides.ts';
 import { LESSONS, METHODS, SPEC, SPEC_HASH, STEPS, type Lesson, type Method } from '../../packages/robot-school/core/spec.ts';
 import { interval } from '../../packages/robot-school/core/stats.ts';
+import { bigWeights, BIG, readBig } from './board-big.ts';
+import { FEAST_HASH, readFeast } from '../../packages/robot-school/core/feast/policy.ts';
+import { SEEN } from '../../packages/robot-school/core/feast/observe.ts';
 import { NAMES } from '../../packages/robot-school/room/names.ts';
 import type { Bar, BoardFile, CardFile, Kept, LedgerFile, Row } from '../../packages/robot-school/room/panels/types.ts';
 import { headOn, headOnEpisode } from '../../packages/robot-school/scripts/head-on.ts';
@@ -60,6 +63,16 @@ function forks(): BoardFile['forks'] {
   return { layouts, split, tipped, carries, kept: kept.slice(0, MISSES) };
 }
 
+/** The big tables and the puzzles, from their one record. */
+function bigBoard(): BoardFile['big'] {
+  const record = readBig(); if (!record) return null; if (record.spec !== FEAST_HASH) throw new Error('board/big.json was made for other rules.');
+  const problems = BIG.flatMap((problem) => {
+    const a = record.answers[problem]; if (!a) return []; const of = record.of[problem]!, bytes = (text: string) => bytesFrom(text)!, one = (v: ArrayLike<number>): Bar => { const i = interval([v]); return { mean: short(i.mean), low: short(i.low), high: short(i.high), dots: [short(i.mean)] }; };
+    return [{ problem, of, layouts: bytes(a.flow.ends).length, rows: METHODS.map((method) => ({ method, whole: one(bytes(a[method].ends)), things: one(Array.from(bytes(a[method].done), (d) => d / of)), tipped: one(bytes(a[method].tipped)).mean })) }];
+  });
+  return { recorded: record.recorded, problems, replay: Object.fromEntries(problems.map(({ problem }) => [problem, Object.fromEntries(METHODS.map((m) => { const { ends, moves, prints, done } = record.answers[problem]![m]; return [m, { ends, moves, prints, done }]; }))])) as NonNullable<BoardFile['big']>['replay'] };
+}
+
 /** Push-T's lines, one for each network at each number of steps, written by train/pusht.py. */
 function pusht(): BoardFile['pusht'] {
   const file = room('board/pusht.jsonl'); if (!existsSync(file)) return null;
@@ -85,14 +98,16 @@ const board: BoardFile = {
     { method: 'diffusion', names: 'the plan', steps: 4, bar: success(answers(seedsOf('diffusion', 1), ask())) }, { method: 'diffusion', names: 'the noise', steps: 4, bar: success(answers(seedsOf('noise', 1), ask())) }, { method: 'diffusion', names: 'the noise', steps: 100, bar: success(answers(seedsOf('noise', 1), ask({ steps: 100 }))) },
   ],
   shrink: LEARNED.map((method) => { const small = checking(`${method}-0`), full = checking(`${method}-0-full`); return { method, small: small.share, full: full.share, layouts: small.layouts }; }),
-  pusht: pusht(),
+  pusht: pusht(), big: bigBoard(),
   replay: Object.fromEntries(METHODS.map((m) => [m, Object.fromEntries(LESSONS.map((lesson) => { const s = answers([`${m}-0`], ask({ lesson }))[0]!; return [lesson, { ends: s.ends, moves: s.moves, prints: s.prints! }]; }))])),
   misses: METHODS.map((method) => ({ method, kept: misses(method) })), forks: forks(),
 };
 const heads = SHIPPED.map((name) => ({ name, file: weightsFile(name) })).map(({ name, file }) => ({ name, bytes: statSync(file).size, head: readWeights(readFileSync(file)).head })), first = heads[0]!.head;
-const card: CardFile = { v: 1, hidden: first.hidden, blocks: first.blocks, weights: first.layers.reduce((sum, l) => sum + l.in * l.out + l.out, 0), bytes: Object.fromEntries(heads.map((h) => [h.name.split('-')[0]!, h.bytes])), demos: first.trained.demos, steps: first.trained.steps, batch: TRAINING.batch };
+const bigHeads = readBig() ? LEARNED.map((m) => ({ bytes: statSync(bigWeights(m)).size, head: readFeast(readFileSync(bigWeights(m))).head })) : [], large = bigHeads[0] ?? null;
+const card: CardFile = { v: 1, hidden: first.hidden, blocks: first.blocks, weights: first.layers.reduce((sum, l) => sum + l.in * l.out + l.out, 0), bytes: Object.fromEntries(heads.map((h) => [h.name.split('-')[0]!, h.bytes])), demos: first.trained.demos, steps: first.trained.steps, batch: TRAINING.batch,
+  big: large && { inputs: large.head.inputs, seen: SEEN, weights: large.head.layers.reduce((sum, l) => sum + l.in * l.out + l.out, 0), bytes: large.bytes, tables: large.head.trained.demos.planner, steps: large.head.trained.steps } };
 const trained = [...records.values()].flatMap((r) => (r?.trained && !r.name.endsWith('-full') ? [r.trained] : [])), human = room('demos/human.json');
-const ledger: LedgerFile = { v: 1, gpu: 0, training: Math.round(trained.reduce((s, t) => s + t.minutes, 0) + (board.pusht?.minutes ?? 0)), recording: Math.round(Object.values(JSON.parse(readFileSync(room('board/minutes.json'), 'utf8')) as Record<string, number>).reduce((a, b) => a + b, 0)),
+const ledger: LedgerFile = { v: 1, gpu: 0, training: Math.round(trained.reduce((s, t) => s + t.minutes, 0) + (board.pusht?.minutes ?? 0) + bigHeads.reduce((s, h) => s + h.head.trained.minutes, 0)), recording: Math.round((readBig()?.minutes ?? 0) + Object.values(JSON.parse(readFileSync(room('board/minutes.json'), 'utf8')) as Record<string, number>).reduce((a, b) => a + b, 0)),
   person: existsSync(human) ? Math.round((JSON.parse(readFileSync(human, 'utf8')) as { moves: unknown[] }[]).reduce((s, d) => s + d.moves.length / 600, 0)) : 0, dollars: 0, machines: [...new Set(trained.map((t) => t.machine))] };
 writeFileSync(room('public/board.json'), JSON.stringify({ board, card, ledger }));
 console.log(`public/board.json: ${(statSync(room('public/board.json')).size / 1024).toFixed(0)} KB, recorded ${board.recorded}.`);

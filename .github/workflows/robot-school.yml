@@ -13,7 +13,7 @@ jobs:
     # The room at a real address: an episode ends, the hands work, the Board opens and plays a layout to the same end.
     if: inputs.at != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env: { ROOM_AT: "${{ inputs.at }}" }
     steps:
       - uses: actions/checkout@v4
@@ -25,7 +25,7 @@ jobs:
   check:
     if: "!inputs.at"
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

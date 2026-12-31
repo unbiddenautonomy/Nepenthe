@@ -66,9 +66,10 @@ npm run big-rows -w @nepenthe/robot-school -- --tables 2500 --walled 0.3 --out /
 npm run big-rows -w @nepenthe/robot-school -- --tables 8000 --from 40000 --walled 0.3 --learner /tmp/r.rsw --out /tmp/k1.bin   # the policy so far begins, and the planner takes its hand
 npm run big-rows -w @nepenthe/robot-school -- --tables 8000 --from 50000 --learner /tmp/r.rsw --out /tmp/k2.bin                # and once more, with the network that learned from those
 ROBOT_SPEC=feast.json python train/train.py --rows /tmp/k0.bin,/tmp/k1.bin,/tmp/k2.bin --method flow --batch 512 --near 16 --steps 200000 --threads 4 --out public/weights/feast-flow.rsw
+ROBOT_SPEC=feast.json python train/check_export.py public/weights/feast-flow.rsw                                               # Node and PyTorch give the same numbers
 ```
 
-All three networks are taught by that last line, with the same rows and as many steps. The networks that had a go first are not kept, so these rows cannot be made again to the byte. The commands make others like them.
+All three networks are taught by that last line, with the same rows and as many steps, and with `diffusion-plan` or `regression` for the method. The networks that had a go first are not kept, so these rows cannot be made again to the byte. The commands make others like them.
 
 ## The Board
 

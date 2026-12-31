@@ -1,8 +1,10 @@
 /**
  * Scores the room's own networks and the planner on the big tables and the puzzles, on the same locked layouts for
- * each, through the room's own code. It writes how every layout ended to `board/big.json`.
+ * each, through the room's own code. It writes how every layout ended to `board/big.json`. A network whose answers
+ * are there already is not asked again.
  *
- *   npm run board-big -w @nepenthe/robot-school             # all of it, some forty minutes on four cores
+ *   npm run board-big -w @nepenthe/robot-school             # all of it, more than an hour on four cores
+ *   npm run board-big -w @nepenthe/robot-school -- --again  # the same, with every network and the planner asked again
  *   npm run board-big -w @nepenthe/robot-school -- --check  # plays a few of them again, and compares
  */
 import { execFileSync } from 'node:child_process';
@@ -36,7 +38,9 @@ const one = ({ problem, method, i }: Job): Outcome => play(episodeOf({ problem, 
 const asked = isMainThread && process.argv[1] === fileURLToPath(import.meta.url), check = process.argv.includes('--check'), problems = (flag('problems')?.split(',') ?? BIG) as Problem[];
 if (!isMainThread) await shared<Job, Outcome>('', [], one);
 if (asked) {
-  const jobs = METHODS.flatMap((method) => problems.flatMap((problem) => Array.from({ length: check ? 2 : LAYOUTS[problem]! }, (_, i): Job => ({ problem, method, i })))), began = process.cpuUsage(), all = await shared(fileURLToPath(import.meta.url), jobs, one), { user, system } = process.cpuUsage(began), was = readBig();
+  const was = readBig(), prints = Object.fromEntries(METHODS.filter((m) => m !== 'planner').map((m) => [m, fingerprint(new Uint8Array(readFileSync(bigWeights(m))))])) as Partial<Record<Method, string>>;
+  const kept = !check && was?.spec === FEAST_HASH && problems.length === BIG.length && !process.argv.includes('--again') ? was : null, methods = METHODS.filter((m) => !kept || kept.weights[m] !== prints[m]);
+  const jobs = methods.flatMap((method) => problems.flatMap((problem) => Array.from({ length: check ? 2 : LAYOUTS[problem]! }, (_, i): Job => ({ problem, method, i })))), began = process.cpuUsage(), all = await shared(fileURLToPath(import.meta.url), jobs, one), { user, system } = process.cpuUsage(began);
   const ofOne = (problem: Problem, method: Method) => all.filter((_, k) => jobs[k]!.problem === problem && jobs[k]!.method === method);
   if (check) {
     if (!was || was.spec !== FEAST_HASH) throw new Error('There is no record for these rules yet.');
@@ -44,10 +48,10 @@ if (asked) {
     console.log(`The same ${jobs.length} episodes on big tables and puzzles as their record, to the bit.`);
   } else {
     const ends = (o: Outcome[]): Ends => { const moves = new Uint8Array(2 * o.length), prints = new Uint8Array(4 * o.length), m = new DataView(moves.buffer), p = new DataView(prints.buffer); o.forEach((x, i) => { m.setUint16(2 * i, x.moves); p.setUint32(4 * i, parseInt(x.fingerprint, 16)); }); const list = (f: (x: Outcome) => number) => textFrom(Uint8Array.from(o, f)); return { ends: list((x) => +x.success), done: list((x) => x.done), tipped: list((x) => x.tipped), moves: textFrom(moves), prints: textFrom(prints) }; };
-    const record: BigRecord = { v: 1, spec: FEAST_HASH, recorded: flag('date') ?? new Date().toISOString().slice(0, 10), commit: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: at(''), encoding: 'utf8' }).trim(), weights: Object.fromEntries(METHODS.filter((m) => m !== 'planner').map((m) => [m, fingerprint(new Uint8Array(readFileSync(bigWeights(m))))])), minutes: Number(((user + system) / 6e7).toFixed(1)),
-      of: Object.fromEntries(problems.map((p) => [p, ofOne(p, 'planner')[0]!.of])), answers: Object.fromEntries(problems.map((p) => [p, Object.fromEntries(METHODS.map((m) => [m, ends(ofOne(p, m))]))])) as BigRecord['answers'] };
+    const record: BigRecord = { v: 1, spec: FEAST_HASH, recorded: flag('date') ?? new Date().toISOString().slice(0, 10), commit: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: at(''), encoding: 'utf8' }).trim(), weights: prints, minutes: Number(((user + system) / 6e7 + (kept?.minutes ?? 0)).toFixed(1)),
+      of: kept?.of ?? Object.fromEntries(problems.map((p) => [p, ofOne(p, 'planner')[0]!.of])), answers: Object.fromEntries(problems.map((p) => [p, Object.fromEntries(METHODS.map((m) => [m, methods.includes(m) ? ends(ofOne(p, m)) : kept!.answers[p]![m]]))])) as BigRecord['answers'] };
     writeFileSync(flag('out') ?? bigFile, `${JSON.stringify(record, null, 1)}\n`);
     const share = (o: Outcome[], f: (x: Outcome) => number) => `${((100 * o.reduce((s, x) => s + f(x), 0)) / o.length).toFixed(0)}%`;
-    for (const p of problems) console.log(p, METHODS.map((m) => { const o = ofOne(p, m); return `${m} ${share(o, (x) => +x.success)} whole, ${share(o, (x) => x.placement)} of things, ${(o.reduce((s, x) => s + x.tipped, 0) / o.length).toFixed(2)} tipped`; }).join(' | '));
+    for (const p of problems) console.log(p, methods.map((m) => { const o = ofOne(p, m); return `${m} ${share(o, (x) => +x.success)} whole, ${share(o, (x) => x.placement)} of things, ${(o.reduce((s, x) => s + x.tipped, 0) / o.length).toFixed(2)} tipped`; }).join(' | '));
   }
 }

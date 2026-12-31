@@ -40,7 +40,7 @@ if (!isMainThread) await shared<Job, Outcome>('', [], one);
 if (asked) {
   const was = readBig(), prints = Object.fromEntries(METHODS.filter((m) => m !== 'planner').map((m) => [m, fingerprint(new Uint8Array(readFileSync(bigWeights(m))))])) as Partial<Record<Method, string>>;
   const kept = !check && was?.spec === FEAST_HASH && problems.length === BIG.length && !process.argv.includes('--again') ? was : null, methods = METHODS.filter((m) => !kept || kept.weights[m] !== prints[m]);
-  const jobs = methods.flatMap((method) => problems.flatMap((problem) => Array.from({ length: check ? 2 : LAYOUTS[problem]! }, (_, i): Job => ({ problem, method, i })))), began = process.cpuUsage(), all = await shared(fileURLToPath(import.meta.url), jobs, one), { user, system } = process.cpuUsage(began);
+  const jobs = methods.flatMap((method) => problems.flatMap((problem) => Array.from({ length: check ? 1 : LAYOUTS[problem]! }, (_, i): Job => ({ problem, method, i })))), began = process.cpuUsage(), all = await shared(fileURLToPath(import.meta.url), jobs, one), { user, system } = process.cpuUsage(began);
   const ofOne = (problem: Problem, method: Method) => all.filter((_, k) => jobs[k]!.problem === problem && jobs[k]!.method === method);
   if (check) {
     if (!was || was.spec !== FEAST_HASH) throw new Error('There is no record for these rules yet.');

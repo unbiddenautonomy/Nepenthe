@@ -7,8 +7,8 @@ import type { Colour, Ink } from '../gpu/field.ts';
 
 /** The site's seven accents, as `tokens.css` has them. */
 export const ACCENTS = ['blue', 'cyan', 'violet', 'mint', 'amber', 'coral', 'lime'] as const;
-/** What a creature drawn in full is coloured in: its back and its belly, its far legs, its ears and its bones, its muscles, and its shadow. */
-export type Hide = Readonly<Record<'top' | 'body' | 'far' | 'dark' | 'light' | 'muscle' | 'shadow', Colour>>;
+/** What a creature drawn in full is coloured in: its back and its belly, its far legs, its ears and its eye, its bones, its muscles, and its shadow. */
+export type Hide = Readonly<Record<'top' | 'body' | 'far' | 'dark' | 'light' | 'bone' | 'muscle' | 'shadow', Colour>> & { /** How much of the hide is seen, so that the skeleton shows through it. */ readonly sheer: number };
 /** The field's inks, the visitor's creature and the house creature in a race, and what the names over the racers are written in. */
 export type RoomInk = Ink & { mine: Hide; house: Hide; words: string; font: string };
 /** Reads the inks from the style sheet, so that day, night and the accent reach the canvases too. */
@@ -18,7 +18,7 @@ export function readInk(): RoomInk {
     swatch.style.color = `var(--${name})`; pen.fillStyle = getComputedStyle(swatch).color; pen.fillRect(0, 0, 1, 1);
     const [r, g, b] = pen.getImageData(0, 0, 1, 1).data; return [r! / 255, g! / 255, b! / 255, alpha];
   };
-  const dark = ink('hide-dark'), light = ink('hide-light'), shadow = ink('hide-shadow', 0.16), hide = (of: string): Hide => ({ top: ink(`${of}-top`), body: ink(of), far: ink(`${of}-far`), dark, light, muscle: ink(`${of}-lit`), shadow });
+  const dark = ink('hide-dark'), light = ink('hide-light'), shadow = ink('hide-shadow', 0.16), hide = (of: string): Hide => ({ top: ink(`${of}-top`), body: ink(of), far: ink(`${of}-far`), dark, light, bone: ink(`${of}-bone`), muscle: ink(`${of}-lit`), shadow, sheer: 0.38 });
   const inks = { crowd: ink('crowd', 0.05), front: ink('herd'), back: ink('herd-back'), floor: ink('floor'), edge: ink('floor-edge'), ice: ink('ice'), mine: hide('hide'), house: hide('rival'), words: getComputedStyle(document.body).color, font: getComputedStyle(document.body).fontFamily };
   swatch.remove();
   return { thick: 1, line: 2, pale: 0.4, herd: 5, ...inks };

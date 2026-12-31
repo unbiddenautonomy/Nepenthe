@@ -2,8 +2,8 @@
 @import url('./tokens.css');
 @font-face{font-family:Inter;src:url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');font-weight:100 900;font-display:swap}
 @font-face{font-family:"JetBrains Mono";src:url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2');font-weight:100 800;font-display:swap}
-:root{--hide-top:#7b8fb8;--hide:#465980;--hide-far:#2f3d5a;--hide-lit:var(--l1);--hide-dark:#2a3856;--hide-light:#ffffff;--hide-shadow:#000208;--rival-top:#4c5a75;--rival:#36435c;--rival-far:#232f45;--rival-lit:#7587a5;--crowd:#9fb3d4;--herd:#7f95bd;--herd-back:#1d2940;--floor:#1d2a42;--floor-edge:#4b5e80;--ice:#2c6183;--series-1:#1f86e6;--series-2:#c77f1c;--series-3:#1fa67c}
-:root[data-theme="light"]{--hide-top:#4c5f80;--hide:#33435f;--hide-far:#8a99b3;--hide-lit:var(--acc-base);--hide-dark:#141d2e;--hide-shadow:#0a1a33;--rival-top:#a9b6ca;--rival:#8796b0;--rival-far:#c0cbda;--rival-lit:#dfe6ee;--crowd:#3c4f6e;--herd:#5c6f92;--herd-back:#d5dde8;--floor:#dbe3ed;--floor-edge:#a3b3c8;--ice:#a9dcf2;--series-1:#1766c4;--series-2:#935600;--series-3:#0a7a58}
+:root{--hide-top:#7b8fb8;--hide:#465980;--hide-far:#2f3d5a;--hide-bone:#ffffff;--hide-lit:var(--l1);--hide-dark:#40527a;--hide-light:#ffffff;--hide-shadow:#000208;--rival-top:#4c5a75;--rival:#36435c;--rival-far:#232f45;--rival-bone:#8d9cb8;--rival-lit:#7587a5;--crowd:#9fb3d4;--herd:#7f95bd;--herd-back:#1d2940;--floor:#1d2a42;--floor-edge:#4b5e80;--ice:#2c6183;--series-1:#1f86e6;--series-2:#c77f1c;--series-3:#1fa67c}
+:root[data-theme="light"]{--hide-top:#4c5f80;--hide:#33435f;--hide-far:#8a99b3;--hide-bone:#141d2e;--hide-lit:var(--acc-base);--hide-dark:#141d2e;--hide-shadow:#0a1a33;--rival-top:#a9b6ca;--rival:#8796b0;--rival-far:#c0cbda;--rival-bone:#7c8aa3;--rival-lit:#a9b6ca;--crowd:#3c4f6e;--herd:#5c6f92;--herd-back:#d5dde8;--floor:#dbe3ed;--floor-edge:#a3b3c8;--ice:#a9dcf2;--series-1:#1766c4;--series-2:#935600;--series-3:#0a7a58}
 
 *{box-sizing:border-box;min-width:0}
 html{background:var(--base)}

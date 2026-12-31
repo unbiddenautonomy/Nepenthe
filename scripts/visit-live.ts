@@ -2,7 +2,7 @@
  * Opens the site in a real browser at its real address after a deploy: every page on a laptop and a phone, and every
  * app that runs. Stops on a script error, a file that does not arrive, or an app that shows nothing. CHROME sets the browser.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { chromium, type Page } from 'playwright-core';
 import { listed } from '../src/lib/listing.ts';
 import { loadAll } from '../src/lib/load.ts';
@@ -34,6 +34,14 @@ async function visit(what: string, size: keyof typeof sizes, path: string, see?:
   await context.close();
 }
 const open = async (p: Page) => { await p.locator('[data-power]').click(); return p.frameLocator('iframe'); };
+
+// A deploy takes a while to reach every machine that answers for the address. Until then one of them can hand out the last build's page,
+// whose scripts are gone. So the visits begin once this build's page has come back ten times in a row.
+const scripts = (html: string) => [...html.matchAll(/\/_astro\/[\w.-]+/g)].map((m) => m[0]).sort().join(), built = scripts(readFileSync('dist/index.html', 'utf8'));
+for (let same = 0, tries = 0; same < 10 && tries < 90; tries++) {
+  same = scripts(await fetch(`${data.address}/?${tries}`, { headers: { 'cache-control': 'no-cache' } }).then((r) => r.text(), () => '')) === built ? same + 1 : 0;
+  await new Promise((done) => setTimeout(done, 2000));
+}
 
 const jobs = (['laptop', 'phone'] as const).flatMap((size) => [
   // The glass on Home writes a word by itself, and the network has to read it back.

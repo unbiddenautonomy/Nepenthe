@@ -25,8 +25,8 @@ back:
   tests: 132
   notes: >-
     Each generation on screen is worked out twice, once to learn from and once to be watched, and both must score the same to the last bit.
-    Its Board holds 720 recorded runs, 20 for every result. In 114 of 120 the room's own learner ends with a creature that stays up from starts it never practised. The best rival does so in 86.
-    Another 120 runs teach creatures to find food ahead of them and behind them, and 114 of those do.
+    Nobody shows a creature how to walk. It earns its pace, and pays for the work of its muscles, hard landings, scuffed feet and haste.
+    Each of the nine creatures was taught 20 times, and 179 of those 180 lessons ended with a good walker: one that stays up on at least 61 of 64 starts that it never practised.
     The GPU program has been checked on a software GPU, and not yet on a range of real ones.
   flow:
     nodes:

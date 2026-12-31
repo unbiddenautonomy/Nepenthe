@@ -43,7 +43,7 @@ await withBrowser((path) => { const file = join(home, path.endsWith('/') ? `${pa
   const step = () => page.evaluate(async (ms) => { film.step(ms); await (room.lesson!.replay as unknown as { state(): Promise<unknown> }).state(); const { at = 0, generation = 0 } = room.lesson!.showing ?? {}; return { at, generation }; }, SCREEN);
 
   for (const { generation, from, to } of SCENES) {
-    await page.waitForFunction((n) => room.lesson!.curve.length >= n, generation, { timeout: 300_000 });
+    await page.waitForFunction((n) => (room.lesson?.curve.length ?? 0) >= n, generation, { timeout: 300_000 });
     await page.evaluate((g) => { film.held = true; room.lesson!.show(g); }, generation);
     // The replay that was on the screen makes way at the next frame.
     let now = await step();

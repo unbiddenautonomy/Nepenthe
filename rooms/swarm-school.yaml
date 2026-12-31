@@ -23,10 +23,11 @@ controls: [creature, floor, swarm]
 back:
   runs_on: Your GPU, or your processor where there is none. Nothing leaves the device
   monthly_cost_usd: 0
-  tests: 91
+  tests: 132
   notes: >-
     Each generation on screen is worked out twice, once to learn from and once to be watched, and both must score the same to the last bit.
-    Its Board holds 720 recorded runs, 20 for every result. They say that simple random search goes further than the method the room teaches with.
+    Nobody shows a creature how to walk. It earns its pace, and pays for the work of its muscles, hard landings, scuffed feet and haste.
+    Each of the nine creatures was taught 20 times, and 179 of those 180 lessons ended with a good walker: one that stays up on at least 61 of 64 starts that it never practised.
     The GPU program has been checked on a software GPU, and not yet on a range of real ones.
   flow:
     nodes:

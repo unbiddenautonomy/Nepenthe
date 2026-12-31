@@ -1,12 +1,12 @@
 /**
- * The wall behind the field, and the tape along its foot. A lamp stands at every five body lengths, which is as far as
- * a creature that walks gets in a test, and it lights up when the creature that is drawn in full gets there. The tape has a mark for every
- * body length. Both move with the camera, and neither is drawn again: they slide.
+ * The wall behind the field, and the tape along its foot. A lamp stands at every five body lengths, and it lights up when
+ * the creature that is drawn in full gets there. The tape has a mark for every body length. Both move with the camera,
+ * and neither is drawn again: they slide.
  */
-import { SPEC } from '../core/spec.ts';
+import { SIZE } from './look.ts';
 import { html } from './make.ts';
 
-const { walk: BAY } = SPEC;
+const { bay: BAY } = SIZE;
 export class Wall {
   #wall: HTMLElement; #tape: HTMLElement; #bays: { bay: HTMLElement; words: HTMLElement; number: number }[] = []; #one = 0; #reached = 0;
   constructor(wall: HTMLElement, tape: HTMLElement) { this.#wall = wall; this.#tape = tape; }

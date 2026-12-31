@@ -21,20 +21,22 @@
 <header>
 <p class="kicker">Evolution, on your own device</p>
 <h1>Swarm school</h1>
-<p class="lead">A swarm that has never moved learns to walk. Every generation, the creatures that got further teach the next one.</p>
+<p class="lead">A swarm that has never moved learns to walk. Every generation, the ones that kept a steady pace at the least cost to their bodies teach the next.</p>
 </header>
 <div id="stage">
 <div class="frame hud"><div id="field">
 <div id="wall" aria-hidden="true"></div>
 <canvas id="plain" role="img" aria-label="The champion on its floor"></canvas>
 <div id="tape" aria-hidden="true"></div>
+<div id="heights" aria-hidden="true" hidden></div>
 </div>
-<div id="swarm"><div id="marks" aria-hidden="true"></div><canvas id="gpu" hidden></canvas><canvas id="crowd" role="img" aria-label="The swarm in its test"></canvas></div><i class="fold" aria-hidden="true"></i></div>
+<div id="swarm"><div id="marks" aria-hidden="true"></div><div id="things" aria-hidden="true"></div><canvas id="gpu" hidden></canvas><canvas id="crowd" role="img" aria-label="The swarm in its test"></canvas></div><i class="fold" aria-hidden="true"></i></div>
 <dialog id="editor" aria-labelledby="editor-title">
 <div class="row"><h2 id="editor-title">Draw a creature</h2><button id="editor-close" type="button" class="btn">Close</button></div>
 <svg id="grid" tabindex="0" role="application" aria-label="Drawing grid of 16 by 16 squares" aria-describedby="editor-keys"></svg>
 <p id="draft-says" role="status">Tap a square to place a point. It joins its nearest neighbours by itself.</p>
 <p id="draft-needs"></p>
+<dl id="draft-facts"><div><dt>Feet</dt><dd>–</dd></div><div><dt>Push for its weight</dt><dd>–</dd></div><div><dt>Closest animal</dt><dd>–</dd></div><div><dt>Stands by itself</dt><dd>–</dd></div></dl>
 <div class="row"><button id="undo" type="button" class="btn">Undo</button><button id="remove" type="button" class="btn">Remove</button><button id="clear" type="button" class="btn">Start again</button><button id="teach" type="button" class="btn fill">Teach it to walk</button></div>
 <ul id="editor-help"><li>Drag a point to move it.</li><li>Tap two points to join them. Tap them again for a plain spring, and once more for none.</li><li>Tap a spring to switch it between a muscle, drawn thick, and a plain spring.</li></ul>
 <p id="editor-keys" class="unseen">Arrow keys move. Enter places a point, picks one, or joins the picked one to another. Shift and an arrow key moves the picked point. Delete removes it.</p>
@@ -42,70 +44,99 @@
 </div>
 <div id="counters"><p class="gl">One moment.</p></div>
 <div id="under"><p id="showing">Nothing is running.</p>
-<p id="key"><span class="champion" id="star">The champion: what the swarm has learned so far</span> <span class="middle">The swarm in its test: four seconds from the start line, again and again</span></p></div>
+<p id="key"><span class="champion" id="star">The champion: what the swarm has learned so far</span> <span class="middle">The swarm in its test: <data id="long">eight</data> seconds from the start line, again and again</span></p></div>
 <p id="notice" hidden></p>
 <div id="dock">
 <button id="play" type="button" class="btn fill" disabled>Getting ready</button>
-<button id="restart" type="button" class="btn" hidden>From the start</button>
+<button id="restart" type="button" class="btn" hidden>Restart</button>
 <button id="draw" type="button" class="btn">Draw<span class="more">&nbsp;a creature</span></button>
 <button id="race" type="button" class="btn" disabled>Race<span class="more">&nbsp;the dog</span></button>
 <button id="follow" type="button" class="btn" disabled>Follow<span class="more">&nbsp;one</span></button>
 <button id="back" type="button" class="btn" hidden>Back to the swarm</button>
 </div>
+<section id="course" class="plate" aria-labelledby="course-title" hidden>
+<h2 id="course-title">Its course</h2>
+<dl id="stands"></dl>
+<p id="course-says"></p>
+<p class="soft">It climbs and does not leap. The dog sets its feet on a hurdle and pushes itself over, and it goes under a bar with its body low.</p>
+</section>
 <section id="solo" class="plate" aria-labelledby="solo-title" hidden>
 <div class="row"><h2 id="solo-title">One creature</h2><button id="shove" type="button" class="btn">Shove it</button><button id="another" type="button" class="btn">The next best</button></div>
 <p id="solo-says"></p>
 <canvas id="traces" role="img" aria-label="How hard each muscle pulls, over the last four seconds"></canvas>
 <p class="soft">Each line is one muscle, over four seconds. It goes up as the muscle shortens and down as it stretches.</p>
 </section>
-<details id="world" class="plate">
-<summary><h2>Its world</h2><span id="world-now" class="soft"></span></summary>
-<fieldset id="settings"><legend id="settings-legend"></legend></fieldset>
-<p id="measured" class="soft"></p>
-<div id="alive">
-<div id="bars"></div>
-<div id="strengths"><svg id="muscles" role="group" aria-label="The creature's muscles"></svg><p id="muscles-say" class="soft"></p><button id="whole" type="button" class="btn" hidden>Make all of them whole</button></div>
-<label id="shoving"><input id="shoves" type="checkbox"> <span><b>Shoves.</b> Four in every walk, at moments that no creature can know</span></label>
-<p class="soft">All of it can be changed while the swarm learns. The next generation lives in the new world. This is free play, and one run proves nothing.</p>
-<button id="anew" type="button" class="btn" hidden>Start again from nothing</button>
-</div>
-</details>
 <div id="tools">
-<div><fieldset id="zoo"><legend>House creatures</legend></fieldset>
-<div class="row"><button id="watch" type="button" class="btn">Watch its recorded lesson</button><button id="share" type="button" class="btn" disabled>Copy link</button><button id="again" type="button" class="btn" hidden>Try the GPU again</button></div>
+<fieldset id="zoo"><legend>House creatures</legend></fieldset>
+<div><div class="row"><button id="watch" type="button" class="btn">Watch its recorded lesson</button><button id="share" type="button" class="btn" disabled>Copy link</button><button id="again" type="button" class="btn" hidden>Try the GPU again</button></div>
 <div id="shared" hidden><label for="link">A link to this creature</label><input id="link" type="text" readonly><label id="light"><input id="short" type="checkbox"> Shorter, without its brain. It learns again where it is opened</label></div></div>
 <div><fieldset id="floors"><legend>Floor</legend></fieldset>
 <p id="slope" hidden><label for="tilt">Tilt</label> <span id="tilt-now"></span><input id="tilt" type="range" step="1" value="5"></p>
 <fieldset id="dial" hidden><legend>Creatures in the swarm</legend></fieldset></div>
 </div>
+<details id="world" class="plate">
+<summary><h2>Its world</h2><span id="world-now" class="soft"></span></summary>
+<fieldset id="settings" hidden><legend>Each of these is a recorded lesson</legend></fieldset>
+<div id="tasks" hidden>
+<label class="tick"><input id="course-on" type="checkbox"> <span><b>Hurdles and bars.</b> It walks first. Then hurdles stand in its way and low bars hang over it, and each kind grows harder only while it gets past. This starts a new lesson. <span id="course-tried"></span></span></label>
+</div>
+<p id="measured" class="soft"></p>
+<div id="alive">
+<div id="bars" class="bars"></div>
+<div id="strengths"><svg id="muscles" role="group" aria-label="The creature's muscles"></svg><p id="muscles-say" class="soft"></p><button id="whole" type="button" class="btn" hidden>Make all of them whole</button></div>
+<label id="shoving" class="tick"><input id="shoves" type="checkbox"> <span><b>Shoves.</b> Eight in every test, at moments that no creature can know</span></label>
+<p class="soft">All of it can be changed while the swarm learns. The next generation lives in the new world. This is free play, and one run proves nothing.</p>
+<div class="row"><button id="home" type="button" class="btn" hidden>Put it back as it was</button><button id="anew" type="button" class="btn" hidden>Start again from nothing</button></div>
+</div>
+<details id="effects" hidden><summary><h3>What each bar does</h3><span class="soft">Measured on 20 swarms at every stop</span></summary></details>
+</details>
+<details id="lesson" class="plate">
+<summary><h2>Its lesson</h2><span id="lesson-now" class="soft"></span></summary>
+<p class="soft">Set the dials before you press Play, or turn one while the swarm learns, and the next generation lives by it. A dog that is paid for a gallop gets more than twice as far, and one with twice the beat gets half as far again. The exam stays the same, and it asks for a walk.</p>
+<div id="dials"></div>
+<div class="row"><button id="unturned" type="button" class="btn" hidden>Put the dials back</button></div>
+</details>
 <div id="charts">
+<div class="stack">
 <section class="plate" aria-labelledby="bar-title">
 <p class="kicker">On screen</p>
 <h2 id="bar-title">How far they got in this test, in body lengths</h2>
 <svg id="bar" role="img" aria-labelledby="bar-title bar-text" preserveAspectRatio="none"></svg>
 <p id="bar-text"></p>
 </section>
+<section id="price" class="plate" aria-labelledby="price-title">
+<p class="kicker">The champion</p>
+<h2 id="price-title">What its walk costs it</h2>
+<p>It earns the pace of <span id="paid">an unhurried walk</span>, and nothing for going faster. These are taken off.</p>
+<dl id="gait-costs"></dl>
+</section>
+</div>
 <section id="gait" class="plate" aria-labelledby="gait-title">
 <p class="kicker">The champion</p>
 <h2 id="gait-title">The Gait</h2>
 <p id="gait-says"></p>
 <svg id="falls" role="img" preserveAspectRatio="none"></svg>
-<p class="soft ends"><span>Hind feet at the top, fore feet below</span><span>The last 4 seconds</span></p>
+<p class="soft ends"><span>The rearmost foot is at the top</span><span>The last 4 seconds</span></p>
 <dl id="gait-facts"></dl>
 </section>
 <section id="so-far" class="plate" aria-labelledby="curve-title">
 <p class="kicker">So far</p>
 <h2 id="curve-title">What each generation learned</h2>
 <fieldset id="which"><legend class="unseen">Graph</legend></fieldset>
-<div id="graphs"><figure data-graph="distance"><figcaption id="curve-name">Distance, in body lengths</figcaption><svg id="curve" role="img" aria-labelledby="curve-name curve-text" preserveAspectRatio="none"></svg></figure></div>
+<div id="graphs"><figure data-graph="exam"><figcaption id="exam-name">The exam, in body lengths <b id="exam-now"></b></figcaption><svg id="exam" role="img" aria-labelledby="exam-name curve-text" preserveAspectRatio="none"></svg></figure><figure data-graph="distance"><figcaption id="curve-name">The pace it keeps up in the test, against the one it is paid for</figcaption><svg id="curve" role="img" aria-labelledby="curve-name curve-text" preserveAspectRatio="none"></svg></figure><figure data-graph="costs"><figcaption id="costs-name">What the walk costs its body <b id="costs-now"></b></figcaption><svg id="costs" role="img" aria-labelledby="costs-name curve-text" preserveAspectRatio="none"></svg></figure></div>
 <p id="curve-text"></p>
+<p id="exam-is"></p>
 <p id="past" hidden><label for="time">Replay generation</label> <span id="past-now"></span><input id="time" type="range" min="1" value="1"></p>
 </section>
 </div>
-<nav id="panels" aria-label="Behind the room"><button id="board-open" type="button" class="btn" aria-expanded="false" aria-controls="board">The Board</button></nav>
+<nav id="panels" aria-label="Behind the room"><button id="board-open" type="button" class="btn" aria-expanded="false" aria-controls="board" hidden>The Board</button><button id="evolved-open" type="button" class="btn" aria-expanded="false" aria-controls="evolved" hidden>The Wall</button></nav>
 <section id="board" class="plate" aria-labelledby="board-title" hidden>
 <h2 id="board-title" tabindex="-1">The Board</h2>
 <div id="board-rows"></div>
+</section>
+<section id="evolved" class="plate" aria-labelledby="evolved-title" hidden>
+<h2 id="evolved-title" tabindex="-1">Bodies that evolve</h2>
+<div id="evolved-body"></div>
 </section>
 <section id="panel" class="plate" aria-labelledby="panel-title" hidden>
 <h2 id="panel-title" tabindex="-1"></h2>

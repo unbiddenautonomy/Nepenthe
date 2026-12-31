@@ -1,7 +1,7 @@
 /** What `zoo/gaits.json` keeps of a champion's gait: what the room's sentence about it is made from. */
 export function championGait(link: string) {
   const read = readLink(link); if (!read.ok || !read.shared.brain) throw new Error('A champion cannot be read.');
-  const { points, springs, limits, pull, floor, brain } = read.shared, { distance, air, dragged, steps, ended } = gaitOf(frameOf({ v: 1, id: 'champion', name: 'Champion', points, springs }), worldOf(groundOf(floor), limits, pull), brain.kind, unpackBrain(brain)), short = (n: number) => Number(n.toFixed(3));
+  const { points, springs, mass, limits, pull, floor, brain } = read.shared, { distance, air, dragged, steps, ended } = gaitOf(frameOf({ v: 1, id: 'champion', name: 'Champion', points, springs, ...(mass && { mass }) }), worldOf(groundOf(floor), limits, pull), brain.kind, unpackBrain(brain)), short = (n: number) => Number(n.toFixed(3));
   return { distance: short(distance), air: short(air), dragged: short(dragged), steps, ended };
 }
 

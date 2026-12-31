@@ -54,3 +54,6 @@ export function hitAt(draft: Draft, x: number, y: number, reach: number): Hit {
   });
   return best >= 0 ? { on: 'spring', spring: best } : { on: 'cell', x: Math.max(0, Math.min(grid - 1, Math.round(x))), y: Math.max(0, Math.min(grid - 1, Math.round(y))) };
 }
+
+/** The points that the body stands on: its lowest ones, from hind to fore. */
+export function standsOn({ points }: Pick<Draft, 'points'>): number[] { const low = Math.min(...points.map(([, y]) => y)); return [...points.keys()].filter((p) => points[p]![1] === low).sort((a, b) => points[a]![0] - points[b]![0]); }

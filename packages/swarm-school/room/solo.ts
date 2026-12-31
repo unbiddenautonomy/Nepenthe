@@ -1,7 +1,7 @@
 /** One creature of the generation on screen, followed alone: which one was meant, and how hard each of its muscles pulls while it walks. */
 import type { Frame } from '../core/body.ts';
+import { GAIT } from '../core/gait.ts';
 import { PLACE, stride } from '../core/sim.ts';
-import { SPEC } from '../core/spec.ts';
 import { TRACE } from './look.ts';
 
 /** How far a place is from a line between two others. */
@@ -24,7 +24,7 @@ export function placeOf(scores: Float32Array, creature: number): { place: number
   return { place: at + 1, of: order.length, next: order[(at + 1) % order.length]! };
 }
 
-/** A small line for each muscle. */
+/** A small line for each muscle, over the last four seconds. */
 export class Traces {
   #canvas: HTMLCanvasElement; #muscles = 0; #seen: { step: number; pulls: Float32Array }[] = [];
   constructor(canvas: HTMLCanvasElement) { this.#canvas = canvas; }
@@ -47,7 +47,7 @@ export class Traces {
       const left = (m % columns) * cell, middle = (Math.floor(m / columns) + 0.5) * TRACE.high;
       pen.globalAlpha = 0.25; pen.lineWidth = 1; pen.beginPath(); pen.moveTo(left, middle); pen.lineTo(left + long, middle); pen.stroke();
       pen.globalAlpha = 1; pen.lineWidth = 1.75; pen.beginPath();
-      for (const { step, pulls } of this.#seen) pen.lineTo(left + (step / SPEC.world.episode) * long, middle + pulls[m]! * tall);
+      for (const { step, pulls } of this.#seen) pen.lineTo(left + (step / GAIT.seen) * long, middle + pulls[m]! * tall);
       pen.stroke();
     }
   }

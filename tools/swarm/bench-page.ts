@@ -9,7 +9,7 @@ import { groundOf } from '../../packages/swarm-school/core/ground.ts';
 import { train } from '../../packages/swarm-school/core/run.ts';
 import { rest, runnerFor, stateSize } from '../../packages/swarm-school/core/sim.ts';
 import { SPEC } from '../../packages/swarm-school/core/spec.ts';
-import { FREE } from '../../packages/swarm-school/core/world.ts';
+import { HOME } from '../../packages/swarm-school/core/world.ts';
 import { sliceFor, speedOf, type Speed } from '../../packages/swarm-school/gpu/bench.ts';
 import { BUDGET } from '../../packages/swarm-school/gpu/budget.ts';
 import { compile, GpuEngine, openDevice, roomFor } from '../../packages/swarm-school/gpu/engine.ts';
@@ -26,7 +26,7 @@ const SHARE = BUDGET.frame / (1000 / 60);
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const millions = (n: number) => (n / 1e6 >= 100 ? (n / 1e6).toFixed(0) : (n / 1e6).toFixed(n / 1e6 >= 10 ? 1 : 2)), count = (n: number) => n.toLocaleString('en-GB'), ms = (n: number) => `${n.toFixed(1)} ms`;
-const setup = (body: Body, n: number, seed = 1): Setup => ({ body, ground: flat, brain: 'network', method: 'es', n, seed });
+const setup = (body: Body, n: number, seed = 1): Setup => ({ body, ground: flat, brain: 'network', method: 'ars', n, seed });
 const pause = (time: number) => new Promise((go) => setTimeout(go, time));
 const row = (table: string, cells: string[]) => { const tr = document.createElement('tr'); cells.forEach((text, i) => { const cell = document.createElement(i ? 'td' : 'th'); cell.textContent = text; tr.append(cell); }); $(table).append(tr); return tr; };
 const say = (text: string) => { $('now').textContent = text; };
@@ -92,7 +92,7 @@ async function bench() {
     const speeds: number[] = [];
     // Turn and turn about, because a phone slows down as it warms.
     for (const on of [false, true, false, true]) {
-      await engine.setup({ ...setup(benchBody, best.creatures), ...(on ? { limits: { ...FREE, energy: 1e6, shoves: true } } : {}) }); engine.perturb(1); engine.reset();
+      await engine.setup({ ...setup(benchBody, best.creatures), ...(on ? { limits: { ...HOME, energy: 1e6, shoves: true } } : {}) }); engine.perturb(1); engine.reset();
       speeds.push((await speedOf(engine, best.creatures, sliceFor(best.stepsASecond, best.creatures) ?? tick, 800)).own);
     }
     limited = { stepsASecond: (speeds[1]! + speeds[3]!) / 2, more: (speeds[0]! + speeds[2]!) / (speeds[1]! + speeds[3]!) - 1 };
@@ -113,11 +113,11 @@ async function bench() {
   row('more', ['Whole generations a second', generations.map((g) => `${count(g.creatures)}: ${g.aSecond.toFixed(1)}`).join(', ') || 'too slow to try']);
   row('more', ['The swarm it would open with', count(opening)]);
 
-  const dog = candidates.find((b) => b.id === 'dog')!, learners = opening >= 1024 ? 1024 : 256, slice = sliceFor(rate, learners);
+  const dog = candidates[0]!, learners = opening >= 1024 ? 1024 : 256, slice = sliceFor(rate, learners);
   let learned = { creatures: learners, generations: 0, seconds: 0, reached: null as number | null };
   if (slice !== null) {
     const from = performance.now();
-    const { reached, generations: all, middle } = await train(engine, setup(dog, learners, 7), { generations: 100, untilHalfWalks: true, slice, each: (g) => { say(`Teaching a dog to walk. Generation ${g.generation}, ${Math.round(100 * g.walking)}% walk`); return performance.now() - from < 45_000; } });
+    const { generations: all, middle } = await train(engine, setup(dog, learners, 7), { generations: 100, slice, each: (g) => { say(`Teaching a dog to walk. Generation ${g.generation}, ${Math.round(100 * g.walking)}% walk`); return g.walking < 0.5 && performance.now() - from < 45_000; } }), reached = all.at(-1)!.walking >= 0.5 ? all.length : null;
     learned = { creatures: learners, generations: all.length, seconds: (performance.now() - from) / 1000, reached };
     row('more', ['Teaching a dog to walk', reached ? `${learned.seconds.toFixed(1)} seconds, ${reached} generations of ${count(learners)}` : `not in ${learned.seconds.toFixed(0)} seconds`]);
     show(dog, middle);

@@ -1,9 +1,10 @@
 /**
- * Floors. A floor is 256 cells, each with a height at its left edge and a grip, and the height between two edges is
+ * Floors. A floor is 512 cells, each with a height at its left edge and a grip, and the height between two edges is
  * a straight line. A step's riser is therefore a steep ramp one cell wide. Only points touch the floor, so a spring
  * can rest across a corner.
  */
 import { f32, smallTangent } from './maths.ts';
+import type { Hurdles } from './hurdles.ts';
 import { SPEC } from './spec.ts';
 
 export type FloorKind = 'flat' | 'tilt' | 'steps' | 'gap' | 'ice';
@@ -16,6 +17,8 @@ export interface Ground {
   height: Float32Array; grip: Float32Array;
   /** Worked out once for each cell, so that both engines use the same numbers: how far it rises, its normal, and 1 - grip. */
   rise: Float32Array; normalX: Float32Array; normalY: Float32Array; slide: Float32Array;
+  /** What stands on it and what hangs over it, on a course. See hurdles.ts. */
+  hurdles?: Hurdles;
 }
 
 const { cell, cells, start, pad, grip, steepest, riser, tread, gapAt, gapCells, gapDeep, iceFrom, iceTo, iceGrip } = SPEC.floor;
@@ -58,7 +61,7 @@ export function floorHeight(ground: Ground, x: number): number {
 }
 
 /** A floor without an end: the first `long` cells after the cell `from` of a floor, again and again. Each stretch begins as high as the one before it ended. */
-export const STRETCH = { from: cellAt(-pad), long: cells / 2 } as const;
+export const STRETCH = { from: cellAt(-pad), long: 128 } as const;
 export interface Track { ground: Ground; /** How long a stretch is, and how much higher the next one lies, in the world's units. */ long: number; climb: number }
 export function trackOf({ floor, height, grip: gripOf }: Ground): Track {
   const { from, long } = STRETCH, climb = f32(height[from + long]! - height[from]!), at = (i: number) => from + ((i - from + long) % long);

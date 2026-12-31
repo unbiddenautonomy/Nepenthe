@@ -58,3 +58,9 @@ export function smallTangent(x: number): number {
   const q = x * x;
   return x * (1 + q * (1 / 3 + q * (2 / 15 + q * (17 / 315 + q * (62 / 2835)))));
 }
+
+/** What is left of 1 after `x` of a slow loss, which is e to the power of minus x, for an x below 1: its series, without a function that two browsers may round differently. */
+export function leftAfter(x: number): number {
+  let sum = 1; for (let k = 16; k; k--) sum = 1 - (x / k) * sum;
+  return sum;
+}

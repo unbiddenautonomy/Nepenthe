@@ -1,14 +1,26 @@
 {
-  "counted": "2026-12-27",
+  "counted": "2026-12-28",
   "runs": 720,
-  "core_hours": 30.5,
+  "core_hours": 6.1,
   "bars": {
-    "runs": 1080,
-    "core_hours": 23.7
+    "runs": 2520,
+    "core_hours": 9.8
   },
-  "recording_minutes": 1496,
-  "github_minutes": 519,
+  "food": {
+    "runs": 120,
+    "core_hours": 2.6
+  },
+  "course": {
+    "runs": 120,
+    "core_hours": 3.1
+  },
+  "life": {
+    "runs": 240,
+    "core_hours": 1.9
+  },
+  "recording_minutes": 1745,
+  "github_minutes": 743,
   "gpu_hours": 0,
   "dollars": 0,
-  "days": 1
+  "days": 2
 }

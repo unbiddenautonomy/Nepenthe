@@ -10,14 +10,24 @@ struct Shape {
   long: f32,        // body length
   start_x: f32,     // the centre's x at rest
   seed: u32,
-  spare: u32,
+  weights: u32,     // the first numbers of a brain, which a swarm varies. The scale of its senses is behind them
+  own: u32,         // how many of the last senses have a scale of their own
+  sees: u32,        // 1 for a creature that sees what stands in its way
+  voices: u32,      // how many muscles its brain speaks to, one of each pair
+  feet: u32,
+  triangles: u32,
+  paired: u32,      // 1 for a body with two sides
 }
 
 struct Body {
-  rest: array<vec4f, MOST_POINTS>,       // x and y at rest
+  weighs: array<vec4f, MOST_POINTS>,     // what a point weighs, and one over that
   ends: array<vec4u, MOST_SPRINGS>,      // the two points, and the muscle's number or NO_MUSCLE
-  pull: array<vec4f, MOST_SPRINGS>,      // length at rest, how far the muscle moves it, and how much the spring rubs
-  beat: array<vec4f, BEAT>,              // the metronome, one row a tick
+  pull: array<vec4f, MOST_SPRINGS>,      // length at rest, how far the muscle moves it, how much the spring rubs and how stiff it is
+  speaks: array<vec4u, MOST_SPRINGS>,    // for each muscle, which voice of the brain drives it, and 1 if it is on the far side
+  mirror: array<vec4u, MIRRORS>,         // where each sense is felt on the other side, four to a row
+  stands: array<vec4u, MOST_POINTS>,     // for each foot, which point it is
+  corners: array<vec4i, MOST_TRIANGLES>, // three points of a triangle of bones, and which way round they lie
+  beat: array<vec4f, MOST_BEATS>,        // the metronome, one row a tick: for the near side and for the far one
 }
 
 fn pcg(value: u32) -> u32 {

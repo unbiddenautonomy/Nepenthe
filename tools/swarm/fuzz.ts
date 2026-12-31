@@ -27,7 +27,7 @@ async function look({ from, to }: Job): Promise<Found> {
     if (!ok) { f.refused++; continue; }
     f.clamped = Math.max(f.clamped, clamped);
     // The two pieces of the twin's work that cannot be cut any shorter: making a swarm's brains, and one brain tick.
-    await engine.setup({ body, ground: groundOf({ kind: 'flat' }), brain: 'network', method: 'es', n: N, seed });
+    await engine.setup({ body, ground: groundOf({ kind: 'flat' }), brain: 'network', method: 'ars', n: N, seed });
     f.make = Math.max(f.make, best(() => engine.perturb(1)));
     f.slice = Math.max(f.slice, best(() => engine.step(SPEC.world.tick)));
     if (!engine.state.every(Number.isFinite)) f.broken++;

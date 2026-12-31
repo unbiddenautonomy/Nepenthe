@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SPEC } from '../../packages/swarm-school/core/spec.ts';
 import type { Room } from '../../packages/swarm-school/room/main.ts';
 import { withBrowser } from './browser.ts';
 
@@ -24,7 +25,7 @@ const POSTER = 2.95;
 const FRAMING = `main{width:100%;height:100vh;margin:0;padding:0;border-radius:0;box-shadow:none}
 main::before,.hud::before,.hud::after{content:none!important}header,.fold,#under,#notice,#dock,#solo,#tools,#charts,#panels,#board,#panel,#dress{display:none!important}
 #stage{gap:0}.frame{padding:0;border-radius:0}#field{height:100vh;border-radius:0;clip-path:none}
-#counters{position:absolute;inset:84px 22px auto;z-index:2}.bay i{top:43%;height:27%}.bay b{top:43%}`;
+#counters{position:absolute;inset:52px 22px auto;z-index:2}.bay i{top:36%;height:34%}.bay b{top:31%}`;
 
 const root = fileURLToPath(new URL('../../', import.meta.url)), home = join(root, 'public'), TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2' };
 const kept = mkdtempSync(join(tmpdir(), 'swarm-loop-')); let count = 0;
@@ -43,12 +44,12 @@ await withBrowser((path) => { const file = join(home, path.endsWith('/') ? `${pa
   const step = () => page.evaluate(async (ms) => { film.step(ms); await (room.lesson!.replay as unknown as { state(): Promise<unknown> }).state(); const { at = 0, generation = 0 } = room.lesson!.showing ?? {}; return { at, generation }; }, SCREEN);
 
   for (const { generation, from, to } of SCENES) {
-    await page.waitForFunction((n) => room.lesson!.curve.length >= n, generation, { timeout: 300_000 });
+    await page.waitForFunction((n) => (room.lesson?.curve.length ?? 0) >= n, generation, { timeout: 300_000 });
     await page.evaluate((g) => { film.held = true; room.lesson!.show(g); }, generation);
     // The replay that was on the screen makes way at the next frame.
     let now = await step();
     for (let waited = 0; now.at > 100 || now.generation !== generation; waited++) { if (waited > 600) throw new Error(`The room did not go back to generation ${generation}. It shows ${now.generation}.`); now = await step(); }
-    const take = (seconds: number) => Math.round(seconds * 250);
+    const take = (seconds: number) => Math.round(seconds / SPEC.world.dt);
     while (now.at < take(from)) now = await step();
     let poster = generation === SCENES.at(-1)!.generation;
     while (now.at < take(to) && now.generation === generation) {

@@ -4,7 +4,7 @@
  * 1. A run depends on its settings and its seed alone: no clock, no unseeded random numbers, no maths function that
  *    two devices may round differently.
  * 2. The world, the brains, the learners and the twin are plain code with nothing from a browser or from Node.
- *    Only the twin's worker may speak to a page.
+ *    Only the twin's threads may speak to a page.
  * 3. No constant of the world is typed twice: the shaders' source holds names, and `gpu/constants.ts` fills them in.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -18,8 +18,8 @@ const BANNED = new Set(['Date', 'performance', 'crypto', 'Temporal', 'Intl', 'gl
   'require', 'eval', 'Function', 'setTimeout', 'setInterval', 'requestAnimationFrame', 'fetch', 'console', 'postMessage']);
 /** Each pure folder, and the folders it may import from. */
 const MAY_IMPORT: Record<string, string[]> = { core: ['core'], twin: ['core', 'twin'], zoo: ['core', 'zoo'], board: ['core', 'zoo', 'board'] };
-/** The worker's own file, which has to speak to the page. */
-const MAY_SPEAK = new Set(['twin/worker.ts']);
+/** The threads' own files, which have to speak to the page. */
+const MAY_SPEAK = new Set(['twin/worker.ts', 'twin/raiser.ts']);
 
 export function checkFile(name: string, text: string): string[] {
   const source = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true), problems: string[] = [];

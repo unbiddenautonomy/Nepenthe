@@ -12,7 +12,7 @@ struct Noise { generation: u32, fresh: u32, spread: f32, spare: u32 }
   if (j >= shape.size || creature >= shape.n) { return; }
   let pair = creature >> 1u;
   var value = middle[j];
-  if (pair > 0u) {
+  if (pair > 0u && j < shape.weights) {
     let nudge = noise.spread * noise_at(pair_key(shape.seed, noise.generation, pair), j);
     if (noise.fresh == 1u) { value = 0f; }
     if ((creature & 1u) == 0u) { value = value + nudge; } else { value = value - nudge; }

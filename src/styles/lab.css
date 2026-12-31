@@ -70,19 +70,27 @@ main,footer{position:relative;z-index:1}
 .odo span:last-child{text-align:right}
 
 /* 3. handwriting reader */
+.gap[data-gadget="ink"]{height:186px}
 .gl.pad{cursor:crosshair}
 .pad canvas{touch-action:pan-y}.pad.on canvas{touch-action:none}
-.pad::after{content:"";position:absolute;left:20px;right:20px;bottom:27px;border-bottom:1.5px dashed color-mix(in srgb,var(--tick) 55%,transparent);pointer-events:none}
+.pad::after{content:"";position:absolute;left:20px;right:20px;bottom:54px;border-bottom:1.5px dashed color-mix(in srgb,var(--tick) 55%,transparent);pointer-events:none}
 .pad .tip{left:20px;top:14px}
-.wipe{position:absolute;right:10px;top:10px;min-height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--solid);opacity:0;pointer-events:none;transition:opacity .25s}
-.wipe.on{opacity:1;pointer-events:auto}.wipe:hover{color:var(--acc);border-color:var(--acc)}
+.tools{position:absolute;right:10px;top:10px;display:flex;gap:6px;opacity:0;pointer-events:none;transition:opacity .25s}
+.tools.on{opacity:1;pointer-events:auto}
+.tools button{min-height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--solid)}.tools button:hover{color:var(--acc);border-color:var(--acc)}
+/* what was read, each letter under its own ink. The line is as wide as the letter, so it shows where one ends and the next begins */
+.marks{position:absolute;inset:auto 0 0;height:36px;pointer-events:none;opacity:0;background:color-mix(in srgb,var(--solid) 80%,transparent);transition:opacity .25s}.marks:not(:empty){opacity:1}
+.gap .mk{position:absolute;top:0;height:32px;padding:7px 0 0;border:0;background:none;font:600 15px/1 var(--mono);color:var(--fg);text-align:center;pointer-events:auto;overflow:visible}
+.mk::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;border-radius:2px;background:var(--acc-base);transition:background .2s}
+.gap .mk.un{text-decoration:underline dotted 2px;text-decoration-color:var(--acc);text-underline-offset:.2em}.gap .mk:is(:hover,.on){color:var(--acc)}
+.gap .mk.sp{pointer-events:none}.mk.sp::before{background:none;height:5px;top:-1px;border-radius:0;border:solid color-mix(in srgb,var(--tick) 85%,transparent);border-width:0 1.5px 1.5px}
 .tapw{position:absolute;inset:0;width:100%;border:0;background:none;color:var(--acc);display:none}
 .gl.out{flex:0 0 288px;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:10px 20px}
 .out p{margin:0}
-.ans{font:600 27px/1.1 var(--sans);letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:30px}
+.ans{font:600 27px/1.1 var(--sans);letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:30px}.ans.long{font-size:20px;white-space:normal;overflow-wrap:anywhere}
 .ans.wait{color:var(--mute)}
 .ans.pop{animation:pop .35s var(--ease)}
-.alt{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute);min-height:32px;white-space:nowrap}
+.alt{display:flex;gap:6px;align-items:center;font-size:13px;line-height:1.35;color:var(--mute);min-height:36px}.alt button{white-space:nowrap}
 :is(.alt button,.alt .go){display:inline-flex;align-items:center;text-decoration:none;font:500 13px var(--sans);min-height:32px;padding:0 11px;border-radius:99px;border:1px solid var(--line);background:var(--solid);overflow:hidden;text-overflow:ellipsis}
 :is(.alt button,.alt .go):hover{color:var(--acc);border-color:var(--acc)}
 .alt .go{flex:none;background:var(--acc);border-color:transparent;color:var(--acc-ink)}.alt .go:hover{color:var(--acc-ink);filter:brightness(1.1)}
@@ -107,11 +115,10 @@ main,footer{position:relative;z-index:1}
 @media (max-width:760px){
  .gl.dial{flex-basis:142px;flex-direction:column;gap:0}.dial svg{width:92px;height:62px}.dial .rd{width:auto;text-align:center;font-size:16px}.dial .rd span{display:inline;font-size:13px;margin-left:5px}.dial .rd .bs{display:none}
  .odo{left:14px;right:14px;top:14px;font-size:13px}.odo .lab,.odo span:last-child{display:none}.odo b{margin:0}
- .gap[data-gadget="ink"]{height:214px;flex-direction:column}.gl.pad{flex:1 1 118px}.gl.out{flex:0 0 78px;flex-direction:row;align-items:center;justify-content:space-between;padding:8px 14px}.ans{font-size:23px;flex:none;max-width:52%}.ans.wait{font-size:19px;max-width:none}.ans.wait+.alt{white-space:normal;text-align:right;line-height:1.3}
+ .gap[data-gadget="ink"]{height:296px;flex-direction:column}.gl.pad{flex:1 1 160px}.gl.out{flex:0 0 112px;padding:10px 14px}.ans{font-size:23px;max-width:calc(100% - 140px)}.ans.long{font-size:17px}
  .vessel{inset:14px 10px}
 }
 
-.ans .un{font:inherit;letter-spacing:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-decoration:underline dotted 2px;text-decoration-color:var(--acc);text-underline-offset:.2em}.ans .un:hover{color:var(--acc)}
 /* the light by the title: glass slats in the wall, see the end of gadgets.js */
 #lights canvas.act{position:absolute;display:block;border-radius:10px;background:var(--loff);box-shadow:inset 0 0 0 1.5px var(--eh),0 0 0 1px var(--ed),0 0 26px 0 color-mix(in srgb,var(--lg) 34%,transparent)}
 .hero.slim{padding-top:112px}
@@ -489,8 +496,8 @@ footer nav a:hover{color:var(--acc)}
 .ctl .arr{width:44px;height:44px}
 .pips{pointer-events:none}
 .chead button{width:44px;height:44px}
-.wipe,:is(.alt button,.alt .go){min-height:44px}
-.ans .un{position:relative}.ans .un::after{content:"";position:absolute;inset:-9px -5px}
+:is(.tools button,.alt button,.alt .go){min-height:44px}
+.mk::after{content:"";position:absolute;inset:-8px -4px}
 .cell p:has(.lnk){line-height:32px;margin:-4px 0 -6px}
 .lnk::after{content:"";position:absolute;inset:-9px -4px}
 }

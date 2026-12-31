@@ -14,6 +14,7 @@ document.addEventListener('submit', async (e) => {
     const body = (await r.json()) as { ok?: boolean; error?: string };
     if (!body.ok) throw new Error(body.error);
     form.reset();
+    document.dispatchEvent(new CustomEvent('note-sent')); // the robot arm posts it
     say.textContent = put(form.dataset.sent!, { visitor: fields.name!.trim(), email: fields.email! });
   } catch (err) {
     say.textContent = (err instanceof Error && !(err instanceof TypeError) && !(err instanceof SyntaxError) && err.message) || 'That did not send. Check your connection and try again.';

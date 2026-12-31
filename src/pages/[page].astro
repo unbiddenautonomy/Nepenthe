@@ -2,6 +2,7 @@
 /** The pages a words file can turn on. With `with_me: false` there is no such page, and nothing links to one. */
 import Page from '../components/Page.astro';
 import Picture from '../components/Picture.astro';
+import Gap from '../components/Gap.astro';
 import Contact from '../components/Contact.astro';
 import { data } from '../lib/data.ts';
 export const getStaticPaths = () => (data.words.settings.pages.with_me ? [{ params: { page: 'with-me' } }] : []);
@@ -27,5 +28,7 @@ const cards = words.offer.cards;
     <header class="sh in"><p class="kicker">{me.steps_head.kicker}</p><h2>{me.steps_head.title}</h2></header>
     <ol class="steps in">{me.steps.map((s) => <li><h3>{s.title}</h3><p>{s.line}</p></li>)}</ol>
   </div></section>
+  <Gap gadget="arm" />
   <Contact />
+  <script>import '../client/gadgets/index.ts';</script>
 </Page>

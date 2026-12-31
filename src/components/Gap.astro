@@ -1,0 +1,17 @@
+---
+/**
+ * A gadget between two sections. src/client/gadgets/ brings it to life: `tube` liquid with a submarine, `dash` a speedometer
+ * and an endless tape, `ink` glass that reads handwriting, `belt` every project's icon riding past, `arm` a robot arm with
+ * marbles. Without scripts only the belt shows, as a row of links.
+ */
+import { data } from '../lib/data.ts';
+import Icon from './Icon.astro';
+interface Props { gadget: 'tube' | 'dash' | 'ink' | 'belt' | 'arm' }
+const { gadget } = Astro.props;
+const { slider, words } = data;
+/** What a word written on the glass can open: a project by its name, by its number in the row, or by a word about it. */
+const leads = () => JSON.stringify({ name: words.name, many: words.thing.many, all: '#things', list: slider.map((p) => ({ id: p.id, title: p.title, also: p.also ?? [] })) });
+---
+<div class="gap" data-gadget={gadget} data-leads={gadget === 'ink' ? leads() : undefined}>
+  {gadget === 'belt' && <div class="gl belt" role="group" aria-label={`Every ${words.thing.one}, on a belt`}><div class="run" aria-hidden="true"></div>{slider.map((p) => <a class="it" href={`/p/${p.id}`} draggable="false"><Icon id={p.id} title={p.title} /><span>{p.title}</span></a>)}</div>}
+</div>

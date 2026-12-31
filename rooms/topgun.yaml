@@ -16,6 +16,7 @@ poster: topgun.webp
 blank: true
 paint: [pad-concrete, signal-orange]
 face: [85, 750]
+also: [drone, fly, flying, air, plane, pilot, sky]
 try: Hold it steady in a gust.
 why: The flight logic is tested on a computer before any propeller goes on.
 back:

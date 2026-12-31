@@ -16,6 +16,7 @@ poster: graded-forecast.webp
 loop: graded-forecast.mp4
 paint: [racing-blue, vermilion]
 face: [100, 500]
+also: [weather, rain, sun, cloud, storm, hot, cold, monsoon, tomorrow, city]
 try: Guess tomorrow, see which model wins where, then build a model of your own.
 why: Every forecast is saved before the weather happens, and its misses stay on the page.
 client_line: A model you can open up, with a public record of every time it was wrong.

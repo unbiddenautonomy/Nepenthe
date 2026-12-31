@@ -14,6 +14,7 @@ poster: swarm-school.webp
 loop: swarm-school.mp4
 paint: [cobalt, mint]
 face: [100, 400]
+also: [swarm, creature, creatures, walk, evolve, evolution, gpu, physics]
 try: Draw a creature and teach it to walk.
 why: A physics engine and a learner written for your GPU. Your swarm starts from nothing.
 client_line: Training that usually needs a rented cluster, running live in a browser tab at no cost.

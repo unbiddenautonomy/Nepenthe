@@ -17,6 +17,7 @@ poster: rangrez.webp
 loop: rangrez.mp4
 paint: [violet, amber]   # two of the five Atelier glass colours. Whitewash vanished into the plaster page
 face: [100, 700]
+also: [dice, die, colour, color, dye, cloth, fabric, textile, glass]
 try: Draft a die and drop it into the window.
 why: One room per game, live sync, timed turns.
 client_line: Several people act on one shared screen at once, and nobody loses their place when they leave.

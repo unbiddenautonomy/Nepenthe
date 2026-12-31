@@ -5,6 +5,7 @@ import Droid from './Droid.astro';
 import Name from './Name.astro';
 import { data } from '../lib/data.ts';
 import { siteName } from '../lib/listing.ts';
+import { MARKED } from '../lib/words.ts';
 /** `alone`: a project page on its own address. It is one big plate, without the wall, the header or the portal's landing page.
  *  `here`: the page's own address, which search engines and shared links are given. `card`: whose picture a shared link shows. */
 interface Props { title: string; description?: string; noindex?: boolean; here?: string; alone?: boolean; contact?: string; card?: string }
@@ -42,6 +43,7 @@ const url = here && address ? `${address}${here}` : undefined;
     {url && home && <script is:inline type="application/ld+json" set:html={siteName(data)} />}
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
+    {words.name === MARKED && !alone && <link rel="preload" href="/fonts/mark.woff2" as="font" type="font/woff2" crossorigin />}
     <script is:inline define:vars={{ theme: settings.theme, accent: settings.accent }}>
       // Set before the first paint, so the page never flashes the other theme.
       (() => { const r = document.documentElement; r.classList.add('js'); try { r.dataset.theme = localStorage.theme || theme; r.dataset.accent = localStorage.accent || accent; } catch { /* storage is off */ } })();
@@ -53,7 +55,7 @@ const url = here && address ? `${address}${here}` : undefined;
       <div class="room" aria-hidden="true"><svg id="wall" width="0" height="0"></svg><div id="lights"></div></div>
       <canvas id="sky" aria-hidden="true"></canvas>
       <header class="top"><div class="bar">
-        <a class="brand" href="/" aria-current={home ? 'page' : undefined}><Name />{!words.accent_letters && <b>.</b>}</a>
+        <a class="brand" href="/" aria-current={home ? 'page' : undefined}><Name small />{!words.accent_letters && <b>.</b>}</a>
         <div class="sw" role="group" aria-label="Accent colour">{accents.map(([name, hex]) => <button type="button" style={`--c:${hex}`} data-accent-to={name} aria-label={name} aria-pressed={name === settings.accent ? 'true' : 'false'}></button>)}</div>
         <button class="btn" type="button" id="theme" aria-label="Switch to night">Night</button>
         <a class="btn hideS" href={home ? '#things' : '/work'} aria-current={here === '/work' ? 'page' : undefined}>{nav.things}</a>
@@ -67,7 +69,7 @@ const url = here && address ? `${address}${here}` : undefined;
         {settings.pages.with_me && <a href="/with-me">{words.with_me!.link}</a>}
         {site.house && <a href="/house">{nav.house}</a>}
         {words.contact.extra.map((c) => <a href={c.href}>{c.label}</a>)}
-      </nav></footer>
+      </nav>{home && <p>Handwriting is read on your device, by a small network trained on EMNIST (NIST), Omniglot (MIT) and open handwriting fonts.</p>}</footer>
       <div class="detail" id="detail" role="dialog" aria-modal="true" aria-label={words.thing.one}></div>
     )}
     <Droid />

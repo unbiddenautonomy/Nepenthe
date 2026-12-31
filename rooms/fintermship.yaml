@@ -1,7 +1,7 @@
 id: fintermship
 title: FinTermShip
-plain: Lessons and games for learning market language
-about: Lessons and games for learning the language of markets.
+plain: Finance words, taught through games
+about: Finance vocabulary, taught through short lessons and games.
 room: Classroom
 floor: money
 theme: money
@@ -16,7 +16,8 @@ poster: fintermship.webp
 blank: true
 paint: [mustard, slate]
 face: [100, 600]
-try: Quote a price while someone at the table knows more than you.
+also: [finance, stock, stocks, market, bank, learn, study, bond, invest, trade]
+try: Pick a finance word you nod along to, and finally learn it.
 why: You learn a term by using it, the way a desk does.
 back:
   runs_on: Cloudflare Worker

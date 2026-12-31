@@ -44,7 +44,13 @@ Add `rooms/<id>.yaml` and `posters/<poster>`. Nothing else. `src/lib/schema.ts` 
 
 ## The look
 
-Approved on 24 Dec 2026. `src/styles/lab.css` holds it. `src/client/wall.ts` draws the wall from the page's own layout, `instruments.ts` moves the dividers, and `portal.ts` opens a project over the page and changes the address. The name on Home is plain text in a block of fixed height, ready for a graphic. Page transitions stay solid: nothing fades, and the rings share one canvas.
+Approved on 24 Dec 2026. `src/styles/lab.css` holds it. `src/client/wall.ts` draws the wall from the page's own layout, and `portal.ts` opens a project over the page and changes the address. The name on Home sits in a block of fixed height, ready for a graphic. Page transitions stay solid: nothing fades, and the rings share one canvas.
+
+`<Gap gadget="…" />` puts a gadget between two sections: `tube`, `dash`, `ink`, `belt` or `arm`. Each is one file in `src/client/gadgets/`, runs only while it is on screen, and stands still when motion is unwanted. `light.ts` in the same folder acts out the word being typed beside the title. The belt is made from the project files, so a new project rides along at once.
+
+- `src/lib/icons.ts` holds an icon for each project. One without an icon shows its first letter. `also` in a project file lists other words for it, which search and the glass that reads handwriting both use.
+- `fonts/mark.woff2` holds the ten letters of "plAIground" and nothing else: Inter at 650, with a foot on the l and an I shaped like a doll. `Name.astro` lays a robot eye over its head. Any other name is set in plain Inter.
+- `src/client/gadgets/reader.js` is a trained network and the code that runs it, in a worker. It has no word list and corrects nothing. It is made outside this repository, so it is not edited by hand.
 
 ## Board games
 

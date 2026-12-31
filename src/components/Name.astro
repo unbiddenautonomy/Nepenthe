@@ -1,7 +1,19 @@
 ---
-/** The site's name, with its accent letters marked. Always one unbroken word, spelled exactly as the words file has it. */
+/**
+ * The site's name, with its accent letters marked. Always one unbroken word, spelled exactly as the words file has it.
+ *
+ * "plAIground" has letters of its own: fonts/mark.woff2 is Inter at 650 with a foot on the l, so it never looks like the I,
+ * and an I shaped like a doll. A robot eye sits in its head. Another name is set in plain Inter. `small`: for the header.
+ */
 import { data } from '../lib/data.ts';
+import { MARKED } from '../lib/words.ts';
+interface Props { small?: boolean }
+const { small } = Astro.props;
 const { name, accent_letters: accent } = data.words;
 const at = accent ? name.indexOf(accent) : name.length;
+const lid = small ? 'lid-s' : 'lid';
 ---
-<span>{name.slice(0, at)}{accent && <b>{accent}</b>}{name.slice(at + accent.length)}</span>
+{name === MARKED ? <span class="mark">pl<b>A<span class="i">I<svg class="eye" viewBox="0 0 240 240" aria-hidden="true"><defs><clipPath id={lid}><circle cx="120" cy="120" r="120" /></clipPath></defs><g clip-path={`url(#${lid})`}><circle class="s" cx="120" cy="120" r="120" />{small
+  ? <circle class="w" cx="120" cy="120" r="67" />
+  : <><circle class="w" cx="120" cy="120" r="93" /><g class="look"><circle class="p" cx="120" cy="120" r="67" /><circle class="k" cx="120" cy="120" r="35" /><circle class="h" cx="146" cy="91" r="18" /></g></>}<rect class="s up" width="240" height="123" /><rect class="s down" y="120" width="240" height="121" /></g></svg></span></b>ground</span>
+  : <span>{name.slice(0, at)}{accent && <b>{accent}</b>}{name.slice(at + accent.length)}</span>}

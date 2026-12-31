@@ -2,6 +2,7 @@
 import type { Project } from '../lib/load.ts';
 import Picture from './Picture.astro';
 import Arrow from './Arrow.astro';
+import Icon from './Icon.astro';
 import { data } from '../lib/data.ts';
 interface Props { projects: Project[] }
 const { projects } = Astro.props;
@@ -15,7 +16,7 @@ const pad = (v: number) => String(v).padStart(2, '0');
       <a class="frame hud" href={`/p/${p.id}`} tabindex="-1" aria-hidden="true"><div class="win"><Picture project={p} sizes="(max-width: 820px) 94vw, 520px" /></div></a>
       <div>
         <span class="ix">{pad(i + 1)} / {pad(n)} · {p.status === 'live' ? 'Live' : 'Being built'}</span>
-        <h3>{p.title}</h3>
+        <div class="hd"><Icon id={p.id} title={p.title} /><h3>{p.title}</h3></div>
         <p>{p.about ?? p.plain}</p>
         <p class="try">{p.try}</p>
         {data.tags(p).length > 0 && <div class="tags">{data.tags(p).map((t) => <span>{t}</span>)}</div>}

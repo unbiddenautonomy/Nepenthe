@@ -5,6 +5,9 @@
  */
 import { z } from 'zod';
 
+/** The one name drawn in letters of its own (fonts/mark.woff2). Any other name is set in plain Inter. */
+export const MARKED = 'plAIground';
+
 const line = z.string();
 const head = z.strictObject({ kicker: line, title: line });
 export const WordsFile = z

@@ -17,6 +17,7 @@ poster: miyabiwi.webp
 loop: miyabiwi.mp4
 paint: [dusty-rose, sage]
 face: [100, 600]
+also: [money, spend, couple, marriage, wedding, home, budget, cash, love, husband, wife]
 try: Type "Swiggy dinner 480" and see where it lands.
 why: One line of plain words becomes an amount, a category and a date.
 client_line: People log things when it takes one line. The software does the filing.

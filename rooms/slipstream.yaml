@@ -17,6 +17,7 @@ poster: slipstream.webp
 loop: slipstream.mp4
 paint: [racing-blue, signal-yellow]   # the Garage pair without its concrete, which read as an unpainted page
 face: [75, 800]
+also: [race, racing, car, cars, drive, fast, speed, wheel, road]
 try: Beat the bronze time on Solar Ruins.
 why: A fixed physics step, so the same inputs always give the same race.
 client_line: Heavy 3D can load from a plain link, with nothing to install.

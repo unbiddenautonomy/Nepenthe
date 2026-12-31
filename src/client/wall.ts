@@ -1,10 +1,9 @@
-/** The wall, drawn from the page's own layout: a plain panel behind each section, a glass divider where two sections
+/** The wall, drawn from the page's own layout: a plain panel behind each section, room for the gadget where two sections
  *  meet, and columns of small panels with lights, ports and vents in the margins and beside the name. */
 import { all, covered, one, root, still } from './env.ts';
-import { divider, wire } from './instruments.ts';
 
-const GAP = 3, HALF = 50; // the seam between panels, and half the space a divider takes
-const wall = one<SVGSVGElement>('#wall'), lights = one('#lights');
+const GAP = 3; // the seam between panels
+const main = one('main')!, wall = one<SVGSVGElement>('#wall'), lights = one('#lights');
 let drawn = '';
 let lamps: HTMLElement[] = [];
 const wake = new IntersectionObserver((list) => { for (const e of list) { e.target.classList.toggle('on', e.isIntersecting); if (!e.isIntersecting) e.target.classList.remove('near'); } }, { rootMargin: '-7% 0px' });
@@ -14,6 +13,16 @@ function seeded(seed: number) {
   return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 const f = (n: number) => Math.round(n * 10) / 10;
+/** How wide the words themselves are, not their box. */
+const inkWidth = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width; };
+/** How wide the typed line gets with its longest word. */
+function typedWidth() {
+  const ty = one('.ty'), line = one('.build');
+  if (!ty || !line) return 0;
+  const was = ty.textContent, most = Math.max(...ty.dataset.words!.split('|').map((w) => { ty.textContent = w; return inkWidth(line); }));
+  ty.textContent = was;
+  return most;
+}
 
 function build() {
   const sections = all('main>section').filter((s) => s.offsetHeight), column0 = one('main .wrap');
@@ -21,7 +30,8 @@ function build() {
   const W = root.clientWidth, H = document.body.offsetHeight, wrap = column0.getBoundingClientRect(), key = `${W}x${H}x${sections.length}`;
   if (key === drawn) return;
   drawn = key;
-  const rnd = seeded(11), shapes: string[] = [], lit: string[] = [], glass: string[] = [];
+  const rnd = seeded(11), shapes: string[] = [], lit: string[] = [];
+  let quiet = false;
 
   const panel = (x: number, y: number, w: number, h: number, r = 14, kind = '') => {
     if (w < 10 || h < 10) return;
@@ -43,7 +53,7 @@ function build() {
   const fit = (x: number, y: number, w: number, h: number, k: number) => {
     const r = rnd(), cx = x + w / 2;
     let full = false;
-    if (w >= 58 && h >= 190 && (k % 3 === 1 || r < 0.18)) {
+    if (!quiet && w >= 58 && h >= 190 && (k % 3 === 1 || r < 0.18)) {
       const lw = Math.max(28, Math.min(62, w * 0.3)), lh = Math.min(200, h - 100);
       lamp(cx - lw / 2, y + 32, lw, lh);
       if (h - lh > 124) { port(cx, y + lh + 80, 10); led(cx, y + lh + 108); full = h - lh < 176; }
@@ -75,26 +85,42 @@ function build() {
   const sides = left >= 26;
   if (!sides) { left = GAP; right = W - GAP; }
   const wide = right - left;
-  const bottom = (s: HTMLElement) => Math.round(s.getBoundingClientRect().bottom + scrollY) - HALF;
+  main.style.setProperty('--gw', `${wide}px`);
   let y = -20;
   sections.forEach((s, i) => {
-    const last = i === sections.length - 1, end = last ? H + 20 : bottom(s);
+    const last = i === sections.length - 1, gap = s.nextElementSibling?.classList.contains('gap') ? s.nextElementSibling.getBoundingClientRect() : null;
+    const end = last ? H + 20 : Math.round((gap?.top ?? s.getBoundingClientRect().bottom) + scrollY);
     panel(left, y, wide, end - y - GAP, 22);
     if (i) { screw(left + 16, y + 16); screw(right - 16, y + 16); }
     if (last) return;
     screw(left + 16, end - GAP - 16); screw(right - 16, end - GAP - 16);
-    glass.push(divider(i, left, end, wide, 2 * HALF - GAP));
-    y = end + 2 * HALF;
+    y = gap ? Math.round(gap.bottom + scrollY) + GAP : end;
   });
 
-  const jump = one('#jump');
-  if (jump) {
-    const end = bottom(sections[0]!), half = Math.max(jump.offsetWidth / 2 + 54, 330);
-    if (W / 2 - half - (left + 16) >= 84) { column(left + 16, W / 2 - half, 84, end - 22, 'flat'); column(W / 2 + half, right - 16, 84, end - 22, 'flat'); }
-    else {
-      const x = left + 14, w = wide - 28, lw = Math.round(w * 0.62), px = x + lw + GAP + (w - lw - GAP) / 2;
-      panel(x, 84, lw, 70, 16, 'flat'); lamp(x + 15, 99, lw - 30, 40);
-      panel(x + lw + GAP, 84, w - lw - GAP, 70, 16, 'flat'); port(px - 12, 119); led(px + 18, 119);
+  const hero = one('.hero'), jump = one('#jump');
+  if (hero && jump) {
+    // The columns keep clear of the widest line of the title block. Where there is no room for them, one band sits above it.
+    const end = Math.round(hero.getBoundingClientRect().bottom + scrollY), half = Math.max(jump.offsetWidth / 2 + 54, ...all('.kicker,.name', hero).map((e) => inkWidth(e) / 2 + 34), typedWidth() / 2 + 34, 330), slim = W / 2 - half - (left + 16) < 84;
+    if (hero.classList.contains('slim') !== slim) { hero.classList.toggle('slim', slim); drawn = ''; build(); return; }
+    /** The light that acts out the typed word. src/client/gadgets/light.ts draws in it. */
+    const stage = (x: number, y: number, w: number, h: number) => {
+      shapes.push(`<rect class="p" x="${f(x - 7)}" y="${f(y - 7)}" width="${f(w + 14)}" height="${f(h + 14)}" rx="17"/>`);
+      lit.push(`<canvas class="act" style="left:${f(x)}px;top:${f(y)}px;width:${f(w)}px;height:${f(h)}px"></canvas>`);
+    };
+    if (!slim) {
+      const tall = Math.round(Math.max(230, Math.min(330, (end - 106) * 0.56)));
+      quiet = true; // no plain lamps here, so nothing beside the title is louder than the name
+      for (const [a, b] of [[left + 16, W / 2 - half], [W / 2 + half, right - 16]] as const) {
+        const w = b - a, c = a + w / 2;
+        panel(a, 84, w, tall - GAP, 16, 'flat'); stage(c - 19, 104, 38, tall - 104);
+        port(c, 84 + tall - 42, 9); led(c + (w > 120 ? 34 : 0), 84 + tall - (w > 120 ? 42 : 16));
+        column(a, b, 84 + tall, end - 22, 'flat');
+      }
+      quiet = false;
+    } else {
+      const x = left + 14, w = wide - 28, lw = Math.round(w * (w < 420 ? 0.7 : 0.76)), px = x + lw + GAP + (w - lw - GAP) / 2;
+      panel(x, 84, lw, 58, 16, 'flat'); stage(x + 14, 98, lw - 28, 30);
+      panel(x + lw + GAP, 84, w - lw - GAP, 58, 16, 'flat'); port(px - 11, 113, 9); led(px + 17, 113);
       vent(right - 64, end - 56, 34);
     }
   }
@@ -115,8 +141,8 @@ function build() {
   wall.setAttribute('width', String(W));
   wall.setAttribute('height', String(H));
   wall.innerHTML = shapes.join('');
-  lights.innerHTML = glass.join('') + lit.join('');
-  wire();
+  lights.innerHTML = lit.join('');
+  dispatchEvent(new Event('wall'));
   wake.disconnect();
   lamps = all('.lw,.ls', lights);
   for (const l of lamps) if (still) l.classList.add('on'); else wake.observe(l);

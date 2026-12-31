@@ -17,6 +17,7 @@ poster: mixit.webp
 blank: true
 paint: [mulberry, lime]
 face: [100, 800]
+also: [music, mix, dj, song, songs, sound, beat, dance, party, disco]
 try: Press one button and hear two tracks become one.
 why: A Rust engine that plays live and renders offline with the same code.
 back:

@@ -16,6 +16,7 @@ poster: robot-school.webp
 loop: robot-school.mp4
 paint: [racing-blue, ivory]
 face: [100, 400]
+also: [robot, robots, robotics, cup, tumbler, finger, policy, puzzle]
 try: Put a tumbler in its way, or solve a puzzle by hand and let a method try it.
 why: Four methods to pick from on one table, with their scores and their failures on the same page.
 client_line: The method behind current robot learning, trained without a graphics card and running on your phone.

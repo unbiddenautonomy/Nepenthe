@@ -59,6 +59,8 @@ export const RoomFile = z
     /** The fields it uses. Each one becomes a cell in the skills grid. */
     skills: z.array(z.string().max(28)).optional(),
     featured: z.number().int().min(1).optional(),
+    /** Other words people use for it. Search finds it by them, and so does the glass on Home that reads handwriting. */
+    also: z.array(z.string().regex(/^[a-z0-9]+$/, 'one word, in lower-case letters')).optional(),
   })
   .superRefine((r, ctx) => {
     const need = (ok: unknown, message: string) => ok || ctx.addIssue({ code: 'custom', message });

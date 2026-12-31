@@ -42,6 +42,8 @@ const home = { path: location.pathname, title: document.title };
 let shown: string | null = over ? null : idOf(location.pathname);
 let busy = false;
 let from: HTMLElement | null = null;
+/** The link a project was opened from, when its own window was out of sight: an icon on the belt, or an answer on the glass. */
+let source: { id: string; el: HTMLElement } | null = null;
 let height = 0;
 const holder = () => over ?? main;
 const middle = (r: DOMRect) => [r.left + r.width / 2, r.top + r.height / 2] as const;
@@ -76,7 +78,7 @@ const inert = (on: boolean) => { for (const e of [main, top, foot]) if (e) e.ine
 const windowOf = (id: string | null) => { const box = one(`[data-from="${id}"]`); return box ? (one('.win', box) ?? box) : null; };
 const visible = (r: DOMRect) => r.width > 0 && r.bottom > 60 && r.top < innerHeight - 20 && r.right > 0 && r.left < innerWidth;
 
-async function open(path: string, push: boolean) {
+async function open(path: string, push: boolean, link?: HTMLElement) {
   if (busy || !over) return;
   busy = true;
   let sheet: Sheet;
@@ -84,6 +86,8 @@ async function open(path: string, push: boolean) {
   from = document.activeElement as HTMLElement | null;
   const win = windowOf(idOf(path));
   let r = win?.getBoundingClientRect();
+  source = null;
+  if (link && (!r || !visible(r))) { const el = one('.ico', link) ?? link; r = el.getBoundingClientRect(); source = { id: idOf(path)!, el }; }
   if (!r || !visible(r)) r = new DOMRect(innerWidth / 2 - 160, innerHeight / 2 - 100, 320, 200);
   const [x, y] = middle(r);
   aim(x, y);
@@ -116,7 +120,7 @@ async function close() {
   inert(false);
   scrollTo({ top: height, behavior: 'instant' });
   document.dispatchEvent(new CustomEvent('portal-aim', { detail: id }));
-  const win = windowOf(id);
+  const back = source?.id === id && source.el.isConnected && visible(source.el.getBoundingClientRect()) ? source.el : null, win = back ?? windowOf(id);
   if (win && !visible(win.getBoundingClientRect())) win.scrollIntoView({ block: 'center', behavior: 'instant' });
   if (!still) {
     const r = win?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2 - 160, innerHeight / 2 - 100, 320, 200);
@@ -172,7 +176,7 @@ document.addEventListener('click', (e) => {
   if (!idOf(a.pathname)) return;
   if (busy) { e.preventDefault(); return; }
   if (shown) { e.preventDefault(); void swap(a.pathname, Number(a.dataset.dir ?? 1), over ? 'replace' : 'push'); }
-  else if (over) { e.preventDefault(); void open(a.pathname, true); }
+  else if (over) { e.preventDefault(); void open(a.pathname, true, a); }
 });
 for (const kind of ['pointerover', 'focusin'] as const) document.addEventListener(kind, (e) => {
   const a = (e.target as Element).closest?.('a');

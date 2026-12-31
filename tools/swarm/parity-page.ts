@@ -25,15 +25,15 @@ const checks = {
   /** The generation at which half the swarm walked, or null, for one seed. */
   async learn(body: Body, seed: number, n: number, generations: number) {
     const { device, pipelines } = await open(), engine = new GpuEngine(device, pipelines);
-    const { reached } = await train(engine, { body, ground: groundOf({ kind: 'flat' }), brain: 'network', method: 'es', n, seed }, { generations, untilHalfWalks: true, slice: 100 });
+    const { generations: all } = await train(engine, { body, ground: groundOf({ kind: 'flat' }), brain: 'network', method: 'ars', n, seed }, { generations, slice: 100, each: (g) => g.walking < 0.5 });
     engine.dispose(); device.destroy();
-    return reached;
+    return all.at(-1)!.walking >= 0.5 ? all.length : null;
   },
   /** Two clocks on one device: every replay is compared with the learner, and the device is taken away once in the middle. */
   async lesson(body: Body, n: number, generations: number) {
     let device: GPUDevice | null = null;
     const swarms = async () => { const opened = await open(); device = opened.device; return { learner: new GpuEngine(opened.device, opened.pipelines), replay: new GpuEngine(opened.device, opened.pipelines), lost: opened.device.lost, stepsASecond: 5e5 }; };
-    const lesson = new Lesson(swarms, { body, ground: groundOf({ kind: 'flat' }), brain: 'network', method: 'es', n, seed: 11 }), proven = new Map<number, boolean>();
+    const lesson = new Lesson(swarms, { body, ground: groundOf({ kind: 'flat' }), brain: 'network', method: 'ars', n, seed: 11 }), proven = new Map<number, boolean>();
     let now = 0, lost: { at: number; from: number } | null = null;
     /** Frames as fast as they come, each telling the lesson that 40 milliseconds passed. */
     const until = async (done: () => boolean, most = 4000) => { for (let f = 0; f < most && !done() && !lesson.trouble; f++) { lesson.frame((now += 40)); if (lesson.proven) proven.set(lesson.proven.generation, lesson.proven.same); await new Promise((go) => requestAnimationFrame(go)); } };

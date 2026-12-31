@@ -1,6 +1,6 @@
 /**
  * Teaches a creature to walk on flat ground, puts the swarm on each other floor, and lets it learn on.
- *   npm run floors -w @nepenthe/swarm-school -- --bodies dog,kite --seeds 4
+ *   npm run floors -w @nepenthe/swarm-school -- --bodies hound,kite --seeds 4
  *
  * --bodies all | ids     --seeds how many, from 1     --n swarm size
  * --before generations on flat ground                 --after generations on the other floor
@@ -8,22 +8,25 @@
 import { parseArgs } from 'node:util';
 import { isMainThread, parentPort } from 'node:worker_threads';
 import type { Body } from '../../packages/swarm-school/core/body.ts';
+import { MAIN } from '../../packages/swarm-school/core/engine.ts';
 import { groundOf, type Floor } from '../../packages/swarm-school/core/ground.ts';
 import { train } from '../../packages/swarm-school/core/run.ts';
+import { compiled } from '../../packages/swarm-school/scripts/lanes.ts';
 import { CpuEngine } from '../../packages/swarm-school/twin/engine.ts';
 import { candidates } from './candidates.ts';
 import { onEveryCore } from './pool.ts';
-import { floorName } from '../../packages/swarm-school/zoo/lesson.ts';
+import { floorName, LESSON } from '../../packages/swarm-school/zoo/lesson.ts';
 
 /** The five floors that the plan's Board scores a flat champion on, and the two steepest that a visitor can set. */
 const OTHERS: readonly Floor[] = [{ kind: 'tilt', degrees: 5 }, { kind: 'tilt', degrees: -5 }, { kind: 'steps' }, { kind: 'gap' }, { kind: 'ice' }, { kind: 'tilt', degrees: 10 }, { kind: 'tilt', degrees: -10 }];
+const { module: lanes } = compiled(), twin = () => new CpuEngine({ lanes });
 interface Job { body: Body; seed: number; n: number; before: number; after: number }
 interface Row { floor: string; champion: number[]; walking: number[] }
 
 async function learnOn({ body, seed, n, before, after }: Job): Promise<Row[]> {
-  const setup = { body, ground: groundOf({ kind: 'flat' }), brain: 'network', method: 'es', n, seed } as const, first = await train(new CpuEngine(), setup, { generations: before }), rows: Row[] = [];
+  const setup = { body, ground: groundOf({ kind: 'flat' }), brain: 'network', method: MAIN, n, seed } as const, first = await train(twin(), setup, { generations: before }), rows: Row[] = [];
   for (const floor of [{ kind: 'flat' } as const, ...OTHERS]) {
-    const { generations } = await train(new CpuEngine(), { ...setup, ground: groundOf(floor) }, { generations: before + after, from: { generation: before, middle: first.middle } });
+    const { generations } = await train(twin(), { ...setup, ground: groundOf(floor) }, { generations: before + after, from: { generation: before, middle: first.middle } });
     rows.push({ floor: floorName(floor), champion: generations.map((g) => g.champion), walking: generations.map((g) => g.walking) });
   }
   return rows;
@@ -31,7 +34,7 @@ async function learnOn({ body, seed, n, before, after }: Job): Promise<Row[]> {
 
 if (!isMainThread) parentPort!.on('message', async ({ at, job }: { at: number; job: Job }) => parentPort!.postMessage({ at, result: await learnOn(job) }));
 else {
-  const { values: o } = parseArgs({ options: { bodies: { type: 'string', default: 'dog,kite,stool,arch' }, seeds: { type: 'string', default: '2' }, n: { type: 'string', default: '256' }, before: { type: 'string', default: '40' }, after: { type: 'string', default: '20' } } });
+  const { values: o } = parseArgs({ options: { bodies: { type: 'string', default: 'hound,kite,stool,arch' }, seeds: { type: 'string', default: '2' }, n: { type: 'string', default: String(LESSON.n) }, before: { type: 'string', default: String(LESSON.generations) }, after: { type: 'string', default: '20' } } });
   const bodies = o.bodies === 'all' ? candidates : candidates.filter((b) => o.bodies.split(',').includes(b.id)), mean = (all: number[]) => all.reduce((a, b) => a + b, 0) / all.length;
   const jobs: Job[] = bodies.flatMap((body) => Array.from({ length: Number(o.seeds) }, (_, i) => ({ body, seed: i + 1, n: Number(o.n), before: Number(o.before), after: Number(o.after) }))), found = new Map<string, Row[][]>();
   await onEveryCore<Job, Row[]>(new URL(import.meta.url), jobs, (rows, { body }) => { found.set(body.id, [...(found.get(body.id) ?? []), rows]); });

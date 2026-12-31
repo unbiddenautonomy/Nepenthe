@@ -1,0 +1,8 @@
+{
+  "hound": {"climbs":0.21,"ducks":0.77},
+  "dromedary": {"climbs":0.2,"ducks":0.74},
+  "kangaroo": {"climbs":0.12,"ducks":0.76},
+  "stool": {"climbs":0.19,"ducks":0.71},
+  "tent": {"climbs":0.32,"ducks":0.79},
+  "worm": {"climbs":0.6,"ducks":0.78}
+}

@@ -1,16 +1,17 @@
 /**
  * The wobble test. A body can pass every check and still shake itself apart once its muscles pull, so before a body
  * is taught, a few copies of it are driven at random for two seconds. The same body always gets the same answer.
+ * And whether a body stands on its own legs, with muscles that do nothing.
  */
 import { frameOf, type Body } from './body.ts';
 import { groundOf } from './ground.ts';
 import { stream } from './rng.ts';
-import { PLACE, rest, runnerFor, stateSize, STEP } from './sim.ts';
+import { MARK, marksAt, PLACE, rest, runnerFor, stateSize, STEP } from './sim.ts';
 import { SPEC } from './spec.ts';
-import { FREE, type Limits } from './world.ts';
+import { HOME, type Limits } from './world.ts';
 
 /** `clamped` is the share of point-steps that may be at the speed limit, and `grown` how many times its length a body may reach. */
-export const WOBBLE = { copies: 16, steps: 500, seed: 1, clamped: 0.01, grown: 3 } as const;
+export const WOBBLE = { copies: 16, steps: 1000, seed: 1, clamped: 0.01, grown: 3 } as const;
 export interface Wobble {
   ok: boolean;
   /** The share of point-steps at the speed limit, and the body's largest size against its length at rest. */
@@ -19,7 +20,16 @@ export interface Wobble {
   busiest: number;
 }
 
-export function wobble(body: Body, limits: Limits = FREE): Wobble {
+/** The seconds that a body stays up by itself, of the eight that a test lasts. One that folds up has to learn to stand before it can walk. */
+export function standsFor(body: Pick<Body, 'points' | 'springs' | 'mass'>, limits: Limits = HOME): number {
+  const { tick, episode, dt } = SPEC.world, frame = frameOf({ v: 1, id: 'draft', name: 'Draft', ...body }), state = new Float32Array(stateSize(frame, 1)), none = new Float32Array(0), over = marksAt(frame) + MARK.over;
+  const run = runnerFor(frame, groundOf({ kind: 'flat' }), 'one-layer', { drive: (_, signals) => { signals.fill(0); } }, { ...STEP, limits: { ...limits, shoves: false } }); let at = 0;
+  for (rest(frame, state, 0); at < episode && !state[over]; at += tick) run(none, state, 0, at, tick);
+  return at * dt;
+}
+
+/** Nothing ends a copy's run, or a body that falls at once would never be tried. */
+export function wobble(body: Body, limits: Limits = HOME): Wobble {
   const frame = frameOf(body), { points } = frame, next = stream(WOBBLE.seed), hits = new Uint32Array(points), state = new Float32Array(stateSize(frame, 1));
   let hold = 1, grown = 0, far = 0, finite = true;
   // Every muscle pulls or pushes with all it has. The first copy changes its mind at every tick, and the last at every sixteenth.
@@ -39,7 +49,7 @@ export function wobble(body: Body, limits: Limits = FREE): Wobble {
       for (let p = 0, o = 0; p < points; p++, o += PLACE) { const d = Math.max(Math.abs(state[o]! - (left + right) / 2), Math.abs(state[o + 1]! - (low + high) / 2)); if (d > most) { most = d; far = p; } }
     }
   };
-  const run = runnerFor(frame, groundOf({ kind: 'flat' }), 'one-layer', { after, drive }, { ...STEP, limits }), none = new Float32Array(0);
+  const run = runnerFor(frame, groundOf({ kind: 'flat' }), 'one-layer', { after, drive }, { ...STEP, limits: { ...limits, fragility: 0 } }), none = new Float32Array(0);
   for (let copy = 0; copy < WOBBLE.copies && finite; copy++) { hold = copy + 1; rest(frame, state, 0); run(none, state, 0, 0, WOBBLE.steps); }
   const clamped = hits.reduce((a, b) => a + b, 0) / (points * WOBBLE.steps * WOBBLE.copies), calm = clamped < WOBBLE.clamped;
   return { ok: finite && calm && grown <= WOBBLE.grown, clamped, grown, busiest: calm ? far : hits.indexOf(Math.max(...hits)) };

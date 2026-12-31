@@ -4,14 +4,15 @@ import type { Body } from '../core/body.ts';
 import type { Setup, Swarm, Work } from '../core/engine.ts';
 import { groundOf } from '../core/ground.ts';
 import { SPEC } from '../core/spec.ts';
-import { FREE } from '../core/world.ts';
+import { HOME } from '../core/world.ts';
 import { BUDGET } from '../gpu/budget.ts';
 import { Lesson, Planner, type Pair } from '../gpu/scheduler.ts';
+import { compiled } from '../scripts/lanes.ts';
 import { CpuEngine } from '../twin/engine.ts';
 
 const body: Body = { v: 1, id: 't', name: 'T', points: [[0, 0], [6, 0], [3, 5]], springs: [[0, 1, 1], [1, 2, 1], [0, 2, 1]] };
 const N = 16, setup = (over: Partial<Setup> = {}): Setup => ({ body, ground: groundOf({ kind: 'flat' }), brain: 'one-layer', method: 'es', n: N, seed: 3, ...over });
-const settle = () => new Promise((go) => setImmediate(go));
+const { module: lanes } = compiled(), settle = () => new Promise((go) => setImmediate(go));
 
 /** The twin's real sums with a stopwatch that says whatever a test wants. Answers arrive one frame late, as a GPU's do. */
 class Bench {
@@ -33,7 +34,7 @@ class Bench {
 }
 class Timed extends CpuEngine {
   #bench: Bench; #n = N;
-  constructor(bench: Bench) { super(); this.#bench = bench; }
+  constructor(bench: Bench) { super({ lanes }); this.#bench = bench; }
   override setup(s: Setup): Promise<void> { this.#n = s.n; return super.setup(s); }
   override step(steps: number): void { super.step(steps); this.#bench.note('step', steps, steps * this.#n * this.#bench.step, this.spent); }
   override perturb(generation: number): void { super.perturb(generation); this.#bench.note('perturb', 1, this.#n * this.#bench.brain, this.spent); }
@@ -42,11 +43,11 @@ class Timed extends CpuEngine {
 const ms = (sent: readonly { ms: number }[]) => sent.reduce((sum, s) => sum + s.ms, 0);
 
 test('a frame never sends more than its budget, on devices of every speed', async () => {
-  // Creature-steps a second for a swarm of 4,096, folded into the 16 that this test really runs.
+  // Creature-steps a second for a swarm of 2,048, folded into the 16 that this test really runs.
   for (const speed of [2e6, 2e7, 2e8]) {
-    const cost = (1000 / speed) * (4096 / N), bench = new Bench(cost), lesson = new Lesson(async () => bench.pair(), setup());
+    const cost = (1000 / speed) * (2048 / N), bench = new Bench(cost), lesson = new Lesson(async () => bench.pair(), setup());
     await lesson.start();
-    let whole = 0, most = 0, frames = 700;
+    let whole = 0, most = 0, frames = 1500;
     for (let f = 1; f <= frames; f++) {
       const sent = await bench.frame(lesson, f * (1000 / 60)), long = sent.some((s) => s.ms > BUDGET.slice + 1e-6 && (s.work !== 'step' || s.steps === SPEC.world.tick));
       whole += ms(sent); if (!long) most = Math.max(most, ms(sent));
@@ -65,7 +66,8 @@ test('a device that turns slow is believed at once, and one that is fast again b
   let now = 0;
   const run = async (frames: number) => { let most = 0; for (let f = 0; f < frames; f++) most = Math.max(most, ms(await bench.frame(lesson, (now += 1000 / 60)))); return most; };
   await run(60); bench.step = 3 * cost; bench.brain = 60 * cost;
-  await run(4);
+  // A generation takes some 30 frames now, and moving the brains is timed only once in each.
+  await run(40);
   assert.ok((await run(200)) <= BUDGET.frame + 1e-6);
   const slow = lesson.planner.stepsASecond; bench.step = cost; bench.brain = 20 * cost; await run(200);
   assert.ok(lesson.planner.stepsASecond > 2.7 * slow);
@@ -119,13 +121,13 @@ test('the replay keeps its own time on a 60, a 120 and a slow 20 hertz screen, a
     const lived = (lesson.showing!.at - from) * SPEC.world.dt;
     assert.ok(Math.abs(lived - lengths) < 0.05, `${lived} seconds were shown in one at ${hertz} hertz`);
     assert.equal(lesson.showing!.generation, 1); assert.equal(lesson.proven, null);
-    for (let f = 1; f <= 4 * hertz; f++) await bench.frame(lesson, 1001 + (f * 1000) / hertz);
+    for (let f = 1; f <= 11 * hertz; f++) await bench.frame(lesson, 1001 + (f * 1000) / hertz);
     assert.ok(lesson.showing!.generation > 1);
   }
   const bench = new Bench(1e-4), lesson = new Lesson(async () => bench.pair(), setup());
   await lesson.start();
   const seen = new Set<number>();
-  for (let f = 1; f < 1500; f++) { await bench.frame(lesson, (f * 1000) / 60); if (lesson.proven) { assert.equal(lesson.proven.same, true); seen.add(lesson.proven.generation); } }
+  for (let f = 1; f < 2500; f++) { await bench.frame(lesson, (f * 1000) / 60); if (lesson.proven) { assert.equal(lesson.proven.same, true); seen.add(lesson.proven.generation); } }
   assert.ok(seen.size > 4, `only ${seen.size} replays were compared`);
 });
 
@@ -172,7 +174,7 @@ test('a past generation is rebuilt from its checkpoint, in the world it lived in
   lesson.show(9); await until(() => lesson.proven?.generation === 9);
   assert.deepEqual(lesson.proven, { generation: 9, same: true });
   // Then one from after limits came, a muscle went slack and shoves began. The floor stays as it was.
-  lesson.setWorld({ limits: { ...FREE, energy: 1, fragility: 1, weight: 12, shoves: true, joints: 0.1 } }); lesson.setWorld({ pull: Float32Array.of(1, 0, 0.5) });
+  lesson.setWorld({ limits: { ...HOME, energy: 1, fragility: 1, weight: 12, shoves: true, joints: 0.1 } }); lesson.setWorld({ pull: Float32Array.of(1, 0, 0.5) });
   const { from, ground } = lesson.worlds.at(-1)!; assert.equal(lesson.worlds.length, 3); assert.equal(ground.floor.kind, 'steps');
   const later = 8 * Math.ceil(from / 8) + 1; await until(() => lesson.generation > later);
   lesson.show(later); await until(() => lesson.proven?.generation === later);
@@ -183,11 +185,25 @@ test('a generation that is held walks again and again, and learning goes on besi
   const bench = new Bench(1e-4), lesson = new Lesson(async () => bench.pair(), setup());
   await lesson.start();
   let now = 0;
-  const walk = async () => { for (let f = 0; f < 1000 && lesson.showing?.at !== SPEC.world.episode; f++) await bench.frame(lesson, (now += 1000 / 60)); const scores = (await lesson.replay!.scores()).slice(); await bench.frame(lesson, (now += 1000 / 60)); return scores; };
+  const walk = async () => { for (let f = 0; f < 1000 && lesson.showing?.at !== SPEC.world.episode; f++) await bench.frame(lesson, (now += 1000 / 60)); const came = (await lesson.replay!.tallies()).slice(); await bench.frame(lesson, (now += 1000 / 60)); return came; };
   await bench.frame(lesson, (now += 1000 / 60)); lesson.held = true;
   const { generation } = lesson.showing!, first = await walk(), learned = lesson.generation, second = await walk();
   assert.deepEqual(second, first); assert.equal(lesson.showing!.generation, generation); assert.ok(lesson.generation > learned);
   lesson.held = false;
   for (let f = 0; f < 1000 && lesson.showing!.generation === generation; f++) await bench.frame(lesson, (now += 1000 / 60));
   assert.ok(lesson.showing!.generation > generation, 'let go, the replay shows what is new');
+});
+
+test('the newest champion takes the exam whenever the examiner is free, or every one that was picked does', async () => {
+  for (const [thorough, at, after] of [[undefined, [1], [1, 5]], [() => true, [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]], [(g: number) => g % 2 === 0, [2, 4], [2, 4]]] as const) {
+    const bench = new Bench(1e-5), asked: number[] = [], waiting: (() => void)[] = [], lesson: Lesson = new Lesson(async () => bench.pair(), setup(), { ...(thorough ? { thorough } : {}), examine: (_, world, g) => { assert.equal(world, lesson.worldAt(g)); asked.push(g); return new Promise((done) => waiting.push(() => done({ upright: g, lengths: g, pace: g }))); } });
+    await lesson.start(); let now = 0;
+    const until = async (g: number) => { while (lesson.curve.length < g) await bench.frame(lesson, (now += 16)); };
+    // The first exam takes as long as five generations.
+    await until(5); assert.deepEqual(asked, at);
+    lesson.pause(); for (const done of waiting.splice(0)) done(); await settle(); await settle();
+    // The swarm stands still now, and its last champion is asked for all the same.
+    assert.deepEqual(asked, after); for (const done of waiting.splice(0)) done(); await settle(); await settle();
+    assert.deepEqual(lesson.curve.flatMap((g) => (g.exam ? [g.generation] : [])), asked); assert.ok(lesson.curve.every((g) => !g.exam || g.exam.lengths === g.generation)); assert.equal(waiting.length, 0); lesson.dispose();
+  }
 });

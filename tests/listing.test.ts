@@ -11,7 +11,7 @@ test('the site map holds the pages that are on, at the site\'s own address', () 
   assert.deepEqual(JSON.parse(siteName(d)).url, 'https://example.com/');
 });
 test('without an address nothing points at one', () => {
-  const d = loadAll(undefined, {});
+  const d = loadAll(undefined, { SITE_ADDRESS: '' });
   assert.equal(d.address, '');
   assert.ok(!robots(d).includes('Sitemap'));
 });

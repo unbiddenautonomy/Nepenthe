@@ -10,7 +10,10 @@ house: false
 # The workers.dev name of the site's own Cloudflare account. Empty until the account exists.
 # It resolves "{account}" in room files, and the deploy stops if the key belongs to another account.
 # Visitors see it in every address until there is a domain, so it must not hold anyone's name.
-workers_dev: ""
+workers_dev: unbidden
+
+# A name that may show in the workers.dev address, and nowhere else on the site. The owner agreed to this one on 30 December 2026.
+address_shows: unbidden
 
 # The site's own domain, such as https://example.com. Empty: its workers.dev address.
 # Search listings and link previews need one of the two, because both only take whole addresses.

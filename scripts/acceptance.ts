@@ -219,7 +219,7 @@ try {
       const f = p.frameLocator('iframe'), frame = () => p.frames().find((one) => one.url().includes('/play/robot-school/'))!;
       const ask = (m: object) => p.evaluate((message) => document.querySelector('iframe')!.contentWindow!.postMessage({ v: 1, ...message }, location.origin), m);
       const heard = (name: string, value?: unknown) => p.waitForFunction(({ name, value }) => { const said = (window as unknown as { told: Record<string, unknown[]> }).told[name]; return value === undefined ? said?.length : said?.at(-1) === value; }, { name, value }, { timeout: 60_000 });
-      const now = () => frame().evaluate(() => { const { method, steps, lesson, move, drawn } = (globalThis as unknown as { robotSchool: Record<string, number | string> }).robotSchool; return { method, steps, lesson, move, drawn }; });
+      const now = () => frame().evaluate(() => { const { method, steps, problem: lesson, move, drawn } = (globalThis as unknown as { robotSchool: Record<string, number | string> }).robotSchool; return { method, steps, lesson, move, drawn }; });
       await heard('method', 'flow'); await heard('plan_ms');
       assert.equal(await f.locator('.dress').isVisible(), false, 'the site has its own switch for day and night');
       await ask({ type: 'control', name: 'lesson', value: 'A' }); await ask({ type: 'control', name: 'steps', value: 2 }); await p.waitForTimeout(300);

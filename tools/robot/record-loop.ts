@@ -15,7 +15,7 @@ import { RADIUS } from '../../packages/robot-school/core/shapes.ts';
 import { sideOf, type Point } from '../../packages/robot-school/core/sides.ts';
 import { mayTune, SPEC } from '../../packages/robot-school/core/spec.ts';
 import { AT } from '../../packages/robot-school/core/world.ts';
-import { inTheWay, putDown, write } from '../../packages/robot-school/room/hand.ts';
+import { inTheWay, putDown, write } from './small-hand.ts';
 import type { Probe } from '../../packages/robot-school/room/room.ts';
 import { shipped } from '../../packages/robot-school/scripts/golden.ts';
 import { withRoom } from './browser.ts';

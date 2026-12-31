@@ -33,12 +33,13 @@ const PRIOR: readonly (readonly [string, string, string, string])[] = [
 ];
 
 function openCard(into: HTMLElement, { card }: File): void {
-  const { hidden, blocks, weights, bytes, demos, steps, batch } = card;
+  const { hidden, blocks, weights, bytes, demos, steps, batch, big } = card;
   into.replaceChildren(facts(
     ['What it is', `Three networks of one shape: ${SPEC.policy.inputs} numbers in, ${blocks} blocks of ${hidden}, and ${SPEC.policy.outputs} numbers out, which are the next ${SPEC.policy.plans} moves. ${count(weights)} weights each, in a file of ${kb(Math.max(...Object.values(bytes)))}. A plain network, where the papers use larger kinds.`],
     ['What it sees', 'Positions, and not pictures: where the fingertip, the thali, the spoon, the tumbler and the two outlines are, now and one move ago. That is the easier problem.'],
     ['What taught it', `${count(demos.planner)} demonstrations by a planner written by hand${demos.human ? ` and ${count(demos.human)} by a person` : ''}. In some the planner did all the work. In the others a half-taught network had a go, and the planner put it right. Only demonstrations that succeeded were kept.`],
     ['How it was taught', `${count(steps)} steps of ${count(batch)} rows each, on a processor. All three networks saw the same rows and trained equally long.`],
+    ...(big ? [['Big tables and puzzles', `Three more networks play these, with ${big.seen} numbers to go by and ${count(big.weights)} weights each, in ${kb(big.bytes)}. However many things there are, one looks at seven: the five nearest to the fingertip, and the two nearest that can go to their places now. It is told what is still to do, which place each thing is for, what has to wait for another, and the next corner on the way round the walls, much as a map in a car would. What it learned is the pushing. They learned on ${count(big.tables)} tables, never one for more than four. In most, a half-taught network had a go and the planner put it right.`] as [string, string]] : []),
     ['Not for', 'Any claim about a real robot. This is a flat table with simple friction, and the world waits while the policy thinks.'],
     ['Licence', 'The code and the weights are not under an open licence. Push-T\'s demonstrations and its simulator are under Apache 2.0.']),
   el('h3', {}, 'What it is built on'), el('ul', { className: 'prior' }, ...PRIOR.map(([what, href, who, gave]) => el('li', {}, el('a', { href, target: '_blank', rel: 'noopener' }, what), ` ${who}. ${gave}`))));
@@ -56,7 +57,7 @@ function openLedger(into: HTMLElement, { ledger }: File): void {
 function openTrace(into: HTMLElement): (now: TraceNow) => void {
   const names = ['Move', 'Why it last planned', 'Thinking took', 'Steps', 'Plans again', 'Plans it weighed', 'Arithmetic', 'Layout', 'Noise seed'], cells = names.map(() => el('span'));
   into.replaceChildren(facts(...names.map((n, i): [string, Node] => [n, cells[i]!])), el('p', { className: 'soft' }, 'The table waits while the policy thinks, as is usual in simulation. A real robot cannot wait. The pause you see at the slow pace is for your eyes, and the real thinking is the time above.'));
-  return (t) => [`${t.move} of ${SPEC.time.moves}`, t.why, t.ms ? `${t.ms.toFixed(1)} thousandths of a second` : 'too short to measure', t.steps ? String(t.steps) : 'none', t.carries === 1 ? 'before every move' : `after ${t.carries} moves`, t.candidates > 1 ? `${t.candidates}${t.carries < LOOKS ? ', at every fourth move' : ''}. The first is always the one it takes${t.carries < LOOKS ? ', and in between it draws no others' : ''}` : '1', t.fast ? 'WebAssembly, four numbers at a time' : 'Plain JavaScript, because this browser lacks the fast kind. The plans are the same', t.layout, String(t.seed)].forEach((text, i) => { if (cells[i]!.textContent !== text) cells[i]!.textContent = text; });
+  return (t) => [`${t.move} of ${t.most.toLocaleString('en-GB')}`, t.why, t.ms ? `${t.ms.toFixed(1)} thousandths of a second` : 'too short to measure', t.steps ? String(t.steps) : 'none', t.carries === 1 ? 'before every move' : `after ${t.carries} moves`, t.candidates > 1 ? `${t.candidates}${t.carries < LOOKS ? ', at every fourth move' : ''}. The first is always the one it takes${t.carries < LOOKS ? ', and in between it draws no others' : ''}` : '1', t.fast ? 'WebAssembly, four numbers at a time' : 'Plain JavaScript, because this browser lacks the fast kind. The plans are the same', t.layout, String(t.seed)].forEach((text, i) => { if (cells[i]!.textContent !== text) cells[i]!.textContent = text; });
 }
 
 const TITLES = { board: 'Board', card: 'Card', trace: 'Trace', ledger: 'Ledger' } as const;

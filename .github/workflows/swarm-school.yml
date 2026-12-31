@@ -1,5 +1,5 @@
 name: Swarm school
-# The room's own rules and tests. They run only when this room's files change, and are held under eight minutes.
+# The room's own rules and tests. They run only when this room's files change. The tests alone are held under eight minutes.
 on:
   push:
     paths: ["packages/swarm-school/**", "tools/swarm/**", "tools/contrast.ts", "src/lib/messages.ts", "rooms/swarm-school.yaml", ".github/workflows/swarm-school.yml"]
@@ -17,12 +17,20 @@ jobs:
       - run: npm ci
       - run: npm run build -w @nepenthe/swarm-school
       - run: npm test -w @nepenthe/swarm-school
-      - name: The GPU programs against the CPU twin, on a software GPU
-        run: |
-          npx playwright-core install --with-deps chromium
-          npm run parity -w @nepenthe/swarm-school
       - name: How fast the CPU twin is on this machine
         run: npm run speed -w @nepenthe/swarm-school
+
+  # The GPU programs against the CPU twin. A lesson's test is twice as long as it was, and so is this.
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run parity -w @nepenthe/swarm-school
 
   # The room, opened the way a visitor does. A software GPU takes a whole machine, so that visit gets one to itself.
   visits:

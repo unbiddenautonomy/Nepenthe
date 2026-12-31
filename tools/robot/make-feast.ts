@@ -38,12 +38,13 @@ export function lesson(seed: number): Table {
     if (table) return table;
   }
 }
-/** Each row ends with its kind, and training draws every kind equally often: pushing each thing, the last stretch of a spoon, walking by a tumbler, and walking. */
+/** Each row ends with its kind, and training draws every kind equally often: pushing each thing, the last stretch of a spoon, walking by a tumbler, walking, and pushing something else with a tumbler beside the fingertip. */
 function kindFor(w: Table, belongs: Int8Array): number {
   const finger = fingertip(w); let nearest = -1, least = Infinity, glass = Infinity;
   for (let i = 0; i < w[HEAD.things]!; i++) if (here(w, i)) { const g = gap(finger, thing(w, i)); if (g < least) { least = g; nearest = i; } if (kindOf(w, i) === 'tumbler') glass = Math.min(glass, g); }
   if (nearest >= 0) {
     const kind = kindOf(w, nearest), j = belongs[nearest]!;
+    if (least <= 0.015 && kind !== 'tumbler' && glass < 0.08) return 7;
     if (kind === 'spoon' && j >= 0 && least < 0.08) { const t = thingAt(nearest), o = outlineAt(w, j); if (Math.hypot(w[t + PART.x]! - w[o + 1]!, w[t + PART.y]! - w[o + 2]!) < 0.07) return 4; }
     if (least <= 0.015) return KINDS.indexOf(kind);
   }
@@ -54,7 +55,7 @@ const JOG = { apart: Number(flag('jog') ?? 30), least: 2, most: 4, far: 0.1 }, G
 const learnerFile = flag('learner'), learner = learnerFile ? new FeastPolicy(readFeast(readFileSync(learnerFile)), 1) : null;
 interface Shown { rows: Float32Array; done: number; all: number; moves: number }
 function show(seed: number): Shown {
-  let world = lesson(seed); const outlines = world[HEAD.outlines]!, limit = (world[HEAD.walls] ? 240 : 140) * outlines + 60, next = stream(pcg((seed ^ 0x10c5) >>> 0)), between = (r: { least: number; most: number }) => r.least + Math.floor(next() * (r.most - r.least + 1));
+  let world = lesson(seed); const outlines = world[HEAD.outlines]!, limit = (world[HEAD.walls] ? 260 : 170) * outlines + 60, next = stream(pcg((seed ^ 0x10c5) >>> 0)), between = (r: { least: number; most: number }) => r.least + Math.floor(next() * (r.most - r.least + 1));
   /** The table before every move, the moves, and whether the teacher meant each one. */
   let was: Table[] = [snapshot(world)], moves: [number, number][] = [], meant: boolean[] = [];
   let jog = 0, dx = 0, dy = 0, turn = learner && next() < 0.5 ? between(GO) : 0, mine = turn > 0;
@@ -96,7 +97,7 @@ if (import.meta.main || !isMainThread) {
     const head = Buffer.from(JSON.stringify({ v: 1, spec: FEAST_HASH, name: `${tables} from ${from}`, seen: SEEN, writes: outputs, demos: { planner: tables, human: 0 } })), size = Buffer.alloc(4); size.writeUInt32LE(head.length);
     writeFileSync(out, Buffer.concat([size, head, Buffer.alloc((4 - (head.length % 4)) % 4)]));
   }
-  let rows = 0, done = 0, all = 0, whole = 0, moves = 0; const kinds = new Array<number>(7).fill(0);
+  let rows = 0, done = 0, all = 0, whole = 0, moves = 0; const kinds = new Array<number>(8).fill(0);
   await shared(fileURLToPath(import.meta.url), Array.from({ length: tables }, (_, i) => from + i), show, 4, (a) => {
     appendFileSync(out, Buffer.from(a.rows.buffer, a.rows.byteOffset, a.rows.byteLength)); rows += a.rows.length / WIDE; done += a.done; all += a.all; whole += a.done === a.all ? 1 : 0; moves += a.moves;
     for (let i = WIDE - 1; i < a.rows.length; i += WIDE) kinds[a.rows[i]!]!++;

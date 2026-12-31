@@ -22,13 +22,15 @@ import { HEAD, here, kindOf, outlineAt, PART, snapshot, thingAt, type Table } fr
 export const HABITS = {
   ...SMALL, room: { ...SMALL.room, spoon: 0.03 },
   /** How far ahead of the fingertip its target runs while it pushes a disc. A tumbler is pushed so slowly that it does not tip. */
-  push: { thali: 0.06, katori: 0.05, tumbler: 0.024 },
+  push: { thali: 0.06, katori: 0.05, tumbler: 0.018 },
+  /** Near a tumbler it goes as one does near glass: its target is never further than this past the place where the two would touch. */
+  glass: 0.008,
   /** The room that the fingertip leaves to each kind of thing as it walks by, and that a thing leaves to the others as it is pushed by. */
-  walkBy: { thali: 0.016, katori: 0.016, spoon: 0.016, tumbler: 0.045 }, pushBy: PUSH_BY,
+  walkBy: { thali: 0.016, katori: 0.016, spoon: 0.016, tumbler: 0.05 }, pushBy: PUSH_BY,
   /** Close enough to leave a thing alone: while still beside it, and once the fingertip has gone. */
   enough: { thali: [0.009, 0.017], katori: [0.009, 0.017], tumbler: [0.01, 0.017], spoon: [0.018, 0.021] },
   /** How near the fingertip goes straight to its place, and the room it leaves to everything then. */
-  near: 0.12, touch: { thali: 0.004, katori: 0.004, spoon: 0.004, tumbler: 0.008 },
+  near: 0.12, touch: { thali: 0.004, katori: 0.004, spoon: 0.004, tumbler: 0.016 },
   /** For how many steps the coins hold. */
   toss: 4000,
   /** From how far away a spoon begins to swing round, so as to arrive facing right. */
@@ -87,11 +89,11 @@ function pushDisc(w: Table, seed: number, i: number, aim: Aim): Go {
   const at = thingAt(i), x = w[at + PART.x]!, y = w[at + PART.y]!, kind = kindOf(w, i) as Exclude<Kind, 'spoon'>, back = FEAST[kind].radius + TIP, { way, dx, dy, straight } = wayFor(w, seed, i, aim);
   const fx = w[HEAD.finger]! - x, fy = w[HEAD.finger + 1]! - y, far = length(fx, fy), behind = -(fx * dx + fy * dy) / (far || 1), gentle = kind === 'tumbler';
   // Behind it, or nearly: push. The target is on the line through the middle, so the fingertip slides round the rim to it.
-  if (far < back + 0.02 && behind > 0.7) {
+  if (far < back + (gentle ? 0.026 : 0.02) && behind > 0.7) {
     const left = way.straight && straight ? way.far : 0.05, lead = clamp(left * HABITS.ease, HABITS.least, HABITS.push[kind]) * clamp((behind - 0.7) / 0.25, 0.1, 1), wrong = fx * dy - fy * dx;
     return { to: [x - dx * back + dx * lead - dy * wrong * 0.6, y - dy * back + dy * lead + dx * wrong * 0.6], far: 0 };
   }
-  const spare = gentle ? 0.014 : 0.008;
+  const spare = gentle ? 0.018 : 0.008;
   return walk(w, seed, x - dx * (back + spare), y - dy * (back + spare));
 }
 
@@ -251,11 +253,22 @@ function asideFrom(w: Table, k: number, belongs: Int8Array): Aim | null {
   return null;
 }
 
+/** How much of a way the fingertip may set out on, so that it never knocks into a tumbler that stands there. One that it is already pushing, it goes on pushing. */
+function easy(w: Table, dx: number, dy: number): number {
+  const d = length(dx, dy), touch = TIP + FEAST.tumbler.radius; let share = 1;
+  if (d > 0) for (let i = 0; i < w[HEAD.things]!; i++) if (here(w, i) && kindOf(w, i) === 'tumbler') {
+    const t = thingAt(i), x = w[t + PART.x]! - w[HEAD.finger]!, y = w[t + PART.y]! - w[HEAD.finger + 1]!, along = (x * dx + y * dy) / d, off = x * x + y * y - along * along;
+    if (along <= 0 || off >= touch * touch) continue;
+    const meets = along - Math.sqrt(touch * touch - off);
+    if (meets > 0.004 && d > meets + HABITS.glass) share = Math.min(share, (meets + HABITS.glass) / d);
+  }
+  return share;
+}
 /** The planner's next move: where to tell the fingertip to go. */
 export function nextMove(w: Table, seed: number): [number, number] {
   const next = choose(w, seed), fx = w[HEAD.finger]!, fy = w[HEAD.finger + 1]!, side = w[HEAD.side]!;
   const [x, y] = next?.to ?? [fx, fy];
-  const far = length(x - fx, y - fy), share = far > HABITS.lead ? HABITS.lead / far : 1, tidy = (v: number) => { const n = Math.round(clamp(v, 0, side) * 10000) / 10000; return n === 0 ? 0 : n; };
+  const far = length(x - fx, y - fy), share = Math.min(far > HABITS.lead ? HABITS.lead / far : 1, easy(w, x - fx, y - fy)), tidy = (v: number) => { const n = Math.round(clamp(v, 0, side) * 10000) / 10000; return n === 0 ? 0 : n; };
   return [tidy(fx + (x - fx) * share), tidy(fy + (y - fy) * share)];
 }
 

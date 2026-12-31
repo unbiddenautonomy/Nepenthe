@@ -21,7 +21,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx playwright-core install --with-deps chromium
-      - run: npm run visit -w @nepenthe/robot-school -- --visits room,hands,board,recorded
+      - run: npm run visit -w @nepenthe/robot-school -- --visits room,hands,bigger,board,recorded
   check:
     if: "!inputs.at"
     runs-on: ubuntu-latest
@@ -37,6 +37,8 @@ jobs:
         run: npm run speed -w @nepenthe/robot-school
       - name: Three of the Board's records, played again to the bit
         run: npm run board -w @nepenthe/robot-school -- --check
+      - name: Some of the big tables' and the puzzles' records, played again to the bit
+        run: npm run board-big -w @nepenthe/robot-school -- --check
       - name: The page, opened the way a person does
         run: |
           npx playwright-core install --with-deps chromium
@@ -55,7 +57,7 @@ jobs:
       - run: npm ci
       - run: npm run build -w @nepenthe/robot-school
       - run: npx playwright-core install --with-deps ${{ matrix.browser }}
-      - name: The same twenty episodes of each method as Node
+      - name: The same episodes of each method as Node
         run: npm run visit -w @nepenthe/robot-school -- --visits bench --within 60
       - name: A link ends the same in a fresh page
         if: always()
@@ -63,6 +65,9 @@ jobs:
       - name: The thinking view and its controls
         if: always()
         run: npm run visit -w @nepenthe/robot-school -- --visits room
+      - name: A bigger table, a puzzle, and trying one by hand
+        if: always()
+        run: npm run visit -w @nepenthe/robot-school -- --visits bigger
       - name: The Board, and any of its layouts played here
         if: always()
         run: npm run visit -w @nepenthe/robot-school -- --visits board

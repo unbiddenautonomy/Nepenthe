@@ -1,15 +1,15 @@
 # Robot school
 
-A small policy pushes a thali and a spoon into place on a tray, and the visitor sees every plan it weighs before it moves.
+A small policy pushes things into place, from a thali on a tray to a table laid for eight, and through six puzzles with walls. The visitor sees every plan it weighs before it moves, and can try all of it by hand.
 
 | Folder | Holds |
 | --- | --- |
-| `core` | The table, the layouts, the task, the planner and the links, as plain arithmetic that every device rounds the same way. `spec.ts` holds every constant once |
+| `core` | The table, the layouts, the task, the planner and the links, as plain arithmetic that every device rounds the same way. `spec.ts` holds every constant once. `feast` is the same for the big tables and the puzzles, where a table has any size and up to forty things |
 | `demos` | `planner.jsonl`, 300 demonstrations by the planner. Each is a layout number and the fingertip's targets, and replays exactly |
 | `train` | `train.py` trains the one network by any of the rules, on rows that the room's own code wrote. Python never runs the table. `pusht.py` teaches the same network Push-T and scores it in its official simulator. `learners` keeps the networks whose mistakes the planner put right, so that every demonstration can be made again |
-| `board` | The Board's records: one file for each trained network, with how every layout ended. `pusht.jsonl` holds Push-T's |
-| `golden` | Where twelve pushed-about tables end, and twenty episodes of each method, to the bit. A change to the arithmetic fails a check |
-| `public` | What is fetched when it is needed: `weights`, one network for each method, `board.json`, `recorded/floor.bin`, and `setting.json` |
+| `board` | The Board's records: one file for each trained network, with how every layout ended. `pusht.jsonl` holds Push-T's, and `big.json` the big tables' and the puzzles' |
+| `golden` | Where twelve pushed-about tables end, and twenty episodes of each method, to the bit. `big.json` holds nine more of each, one for every big table and puzzle. A change to the arithmetic fails a check |
+| `public` | What is fetched when it is needed: `weights`, for each method one network for the small table and one for the big ones, `board.json`, `recorded/floor.bin`, and `setting.json` |
 | `room` | The page. `player.ts` plays an episode against the clock, and `fan.ts` draws the plans that are weighed, and `hand.ts` is what a visitor's hand does. `panels` holds the Board, the Card, the Trace and the Ledger, and `site.ts` speaks with the site. `?record` opens the tool a person teaches with, and `?bench` measures a device |
 | `scripts` | `check-rules.ts` stops a clock, unseeded random numbers, or a maths function that devices round differently from entering an episode. It also stops a command that tunes from reading the test's layouts. `check-budgets.ts` stops a page that has grown too heavy |
 | `tests` | Node's test runner. `npm test` |
@@ -28,6 +28,8 @@ npm run rows -w @nepenthe/robot-school -- --out /tmp/rows.bin   # demonstrations
 npm run score -w @nepenthe/robot-school -- --weights /tmp/flow.rsw   # plays the checking layouts, never the test
 npm run board -w @nepenthe/robot-school                 # trains and scores whatever the Board still lacks, and picks up where it stopped
 npm run board -w @nepenthe/robot-school -- --check      # plays three recorded answers again and compares them
+npm run big-rows -w @nepenthe/robot-school -- --tables 3000 --out /tmp/g0.bin   # lessons on big tables, as training rows
+npm run board-big -w @nepenthe/robot-school             # scores all four methods on the big tables and the puzzles. --check plays some again
 npm run board-page -w @nepenthe/robot-school            # the records to public/board.json
 npm run floor -w @nepenthe/robot-school                 # records the episodes that play when the room is resting
 npm run loop -w @nepenthe/robot-school                  # films the loop and the poster that the site shows. It needs ffmpeg
@@ -49,13 +51,27 @@ python -m venv /tmp/venv && /tmp/venv/bin/pip install -r packages/robot-school/t
 
 It needs no GPU. `spec.json` carries every number that Python needs, and a test compares it with `core/spec.ts`.
 
+## The big tables and the puzzles
+
+`core/feast` holds one table for all of them: a square of any size, a list of things, a list of outlines, and a list of walls. The small table is one of these too, and a test plays both and compares them to the bit. Three problems are tables laid for two, four and eight people. The other six are puzzles: a gate, two sides to swap, a glass in the doorway, a narrow shelf, a long way round, and a drawer to sort. Every one is laid afresh from its layout number.
+
+- **One network for all nine.** It looks at the five things nearest to the fingertip, the two nearest that can go to their outlines now, and the three nearest walls. So a table for eight looks no bigger to it than a table for two.
+- **What it is told, and what it learns.** Ordinary code (`match.ts` and `order.ts`) settles which thali belongs in which outline and what has to wait for another, and gives the next corner on a way round walls, as a map in a car would. The network learns the rest: what to take next, how to get behind it, and how to push it there without knocking anything over. The planner is told the same.
+- **The teacher goes gently near glass.** At first it walked up to a tumbler nearly as fast as a tumbler can bear, and a network that copied it with small mistakes tipped one on every third table for one. Now the teacher's target is never more than a hair past the place where the two would touch.
+
+```sh
+npm run big-rows -w @nepenthe/robot-school -- --tables 3000 --out /tmp/g0.bin                                             # the planner alone
+npm run big-rows -w @nepenthe/robot-school -- --tables 6000 --from 20000 --learner /tmp/r.rsw --out /tmp/g1.bin           # the policy so far begins, and the planner takes its hand
+ROBOT_SPEC=feast.json python train/train.py --rows /tmp/g0.bin,/tmp/g1.bin --method flow --batch 512 --near 16 --steps 120000 --threads 2 --out public/weights/feast-flow.rsw
+```
+
 ## The Board
 
 `tools/robot/board-plan.ts` lists every network and every question that each one is asked, and `npm run board` answers whatever has no record yet. Set `PYTHON` to a Python with the packages in `train/requirements.txt`. Training is on a processor. Scoring runs the room's own code on layouts 200,000 to 200,499, which no command that teaches, tunes or chooses will read. An interval is made from 2,000 resamples of both the seeds and the layouts. The network that the room runs is seed 0, settled before it was trained.
 
 A training is the same only on the same machine, because PyTorch promises no more. The records say which machine it was. Scoring is the same everywhere, to the bit, so CI plays three of the records again on every push, and a visitor can do the same for any layout.
 
-After new weights: `npm run golden -- --write`, `npm run board-page`, `npm run floor`, `npm run build`, `npm run loop`.
+After new weights: `npm run golden -- --write`, `npm run board-big` for the big ones, `npm run board-page`, `npm run floor`, `npm run build`, `npm run loop`.
 
 ## The setting
 

@@ -5,7 +5,7 @@
  */
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync, copyFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadAll } from '../src/lib/load.ts';
@@ -370,6 +370,29 @@ try {
       await p.goBack();
       await p.waitForFunction(() => !document.querySelector('.detail h1') && !document.documentElement.classList.contains('closing'));
       assert.ok(Math.abs((await p.evaluate(() => scrollY)) - y) < 4, 'the page kept its place');
+    }),
+    check('the glass: two words come back with their space, crossing a letter out takes it away, Undo brings it back, a tap swaps a letter and a late cross turns an l into a t', {}, async (p) => {
+      await p.goto('/');
+      const glass = p.locator('[data-gadget=ink]'), reads = (t: string) => p.waitForFunction((t) => document.querySelector('.ans')!.textContent === t, t, { timeout: 8000 }).catch(async () => assert.fail(`"${await p.locator('.ans').textContent()}" was read, not "${t}"`));
+      await glass.scrollIntoViewIfNeeded();
+      const pad = (await p.locator('.pad').boundingBox())!, demos = JSON.parse(readFileSync('src/client/gadgets/demo.json', 'utf8')) as { t: string; s: number[][][] }[];
+      const draw = async (k: number[][]) => { await p.mouse.move(k[0]![0]!, k[0]![1]!); await p.mouse.down(); for (const [x, y] of k.slice(1)) await p.mouse.move(x!, y!); await p.mouse.up(); };
+      for (const k of demos.find((d) => d.t === 'go fast')!.s) await draw(k.map(([x, y]) => [pad.x + 40 + x! * 0.1, pad.y + 26 + y! * 0.1]));
+      await reads('go fast');
+      assert.equal(await p.locator('.mk.sp').count(), 1, 'the space is marked');
+      const t = (await p.locator('.mk').last().boundingBox())!;
+      await draw(Array.from({ length: 28 }, (_, i) => [i % 2 ? t.x - 4 : t.x + t.width + 4, pad.y + 26 + i * 2.6]));
+      await reads('go fas');
+      await p.locator('.undo').click();
+      await reads('go fast');
+      await p.locator('.mk').first().click();
+      const other = (await p.locator('.alt button').first().textContent())!;
+      await p.locator('.alt button').first().click();
+      await reads(`${other}o fast`);
+      await p.locator('.wipe').click();
+      await draw(Array.from({ length: 12 }, (_, i) => [pad.x + 100, pad.y + 30 + i * 7]));
+      await draw(Array.from({ length: 9 }, (_, i) => [pad.x + 80 + i * 5, pad.y + 54]));
+      await reads('t');
     }),
     check('the title block never shares a spot with a light, at any width', {}, async (p) => {
       await p.goto('/');

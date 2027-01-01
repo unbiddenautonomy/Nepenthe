@@ -48,6 +48,11 @@ test('small text passes on the panels in day and night, in all seven accents', (
   for (const block of [night, day]) for (const text of ['fg', 'soft', 'mute']) for (const under of ['pan', 'pan2', 'solid']) assert.ok(contrast(get(block, text), get(block, under)) >= 4.5, `${text} on ${under}`);
   const accents = [...css.matchAll(/data-accent="(\w+)"\]\{--acc-base:(#\w{6});--acc-day:(#\w{6})/g)];
   assert.equal(accents.length, 7);
+  const pastels = [...css.matchAll(/--acc-base:(#\w{6});--acc-day:#\w{6};--pale-ink:(#\w{6});--pale-big:(#\w{6})/g)];
+  assert.ok(pastels.length >= accents.length / 2, 'at least half are pastels');
+  for (const [, base, ink, big] of pastels) assert.ok(contrast(ink!, base!) >= 7 && contrast(big!, get(day, 'pan')) >= 3, `a button and the name in ${base}`);
+  const dots = readFileSync('src/components/Page.astro', 'utf8');
+  for (const [, name, base] of accents) assert.ok(new RegExp(`\\['${name}', '\\w+', '${base}'\\]`).test(dots), `the dot for ${name} shows its colour`);
   for (const [, name, base, dayShade] of accents) {
     assert.ok(contrast(dayShade!, get(day, 'pan')) >= 4.5 && contrast(dayShade!, '#ffffff') >= 4.5, `${name} by day`);
     assert.ok(contrast(mix(base!, 0.78), get(night, 'pan')) >= 4.5 && contrast(mix(base!, 0.78), '#04101f') >= 4.5, `${name} by night`);

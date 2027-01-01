@@ -12,7 +12,8 @@ interface Props { title: string; description?: string; noindex?: boolean; here?:
 const { site, words } = data;
 const { nav, settings } = words;
 const { title, description = words.description, noindex, here, alone, contact = '#contact', card = 'home' } = Astro.props;
-const accents = [['blue', '#2f9bff'], ['cyan', '#22cdea'], ['violet', '#8f7bff'], ['mint', '#2fd6a0'], ['amber', '#ffa62f'], ['coral', '#ff5f7e'], ['lime', '#9bd42a']] as const;
+/** The colours a visitor can pick: three bright ones, then four pastels. The first word is what a browser remembers, so it stays when a colour changes. */
+const accents = [['blue', 'blue', '#2f9bff'], ['amber', 'amber', '#ffa62f'], ['lime', 'lime', '#9bd42a'], ['coral', 'pink', '#ffb0c6'], ['violet', 'lavender', '#c9b9ff'], ['cyan', 'sky', '#a2daf9'], ['mint', 'mint', '#a3ebcc']] as const;
 const home = here === '/';
 const { address } = data;
 const url = here && address ? `${address}${here}` : undefined;
@@ -56,7 +57,7 @@ const url = here && address ? `${address}${here}` : undefined;
       <canvas id="sky" aria-hidden="true"></canvas>
       <header class="top"><div class="bar">
         <a class="brand" href="/" aria-current={home ? 'page' : undefined}><Name small />{!words.accent_letters && <b>.</b>}</a>
-        <div class="sw" role="group" aria-label="Accent colour">{accents.map(([name, hex]) => <button type="button" style={`--c:${hex}`} data-accent-to={name} aria-label={name} aria-pressed={name === settings.accent ? 'true' : 'false'}></button>)}</div>
+        <div class="sw" role="group" aria-label="Accent colour">{accents.map(([name, label, hex]) => <button type="button" style={`--c:${hex}`} data-accent-to={name} aria-label={label} aria-pressed={name === settings.accent ? 'true' : 'false'}></button>)}</div>
         <button class="btn" type="button" id="theme" aria-label="Switch to night">Night</button>
         <a class="btn hideS" href={home ? '#things' : '/work'} aria-current={here === '/work' ? 'page' : undefined}>{nav.things}</a>
         <a class="btn fill" href={contact}>{nav.contact}</a>

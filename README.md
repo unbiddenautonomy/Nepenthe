@@ -25,7 +25,7 @@ Add `rooms/<id>.yaml` and `posters/<poster>`. Nothing else. `src/lib/schema.ts` 
 | File | Holds |
 | --- | --- |
 | `rooms/` | One file per project, read by both modes |
-| `src/styles/tokens.css` | The approved look's colours, day and night, and the seven accents. `npm test` checks the contrast of small text |
+| `src/styles/tokens.css` | The approved look's colours, day and night, and the seven accents, four of them pastels. A new one also needs its dot in `Page.astro`. `npm test` checks the contrast of small text |
 | `paint.yaml` | The House's colour chart. Text contrast is checked at every build |
 | `themes.yaml`, `floors.yaml` | The site's sections, and the House's floors |
 | `words/` | Every word about the site itself, and its switches. One file is on at a time |

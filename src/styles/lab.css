@@ -9,7 +9,7 @@ body{position:relative;display:flow-root;margin:0;background:var(--base);color:v
 a{color:inherit}
 button,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:3px}
-::selection{background:var(--acc);color:var(--acc-ink)}
+::selection{background:var(--fill);color:var(--fill-ink)}
 .wrap{width:min(1000px,100% - 72px);margin-inline:auto}
 main,footer{position:relative;z-index:1}
 
@@ -93,7 +93,7 @@ main,footer{position:relative;z-index:1}
 .alt{display:flex;gap:6px;align-items:center;font-size:13px;line-height:1.35;color:var(--mute);min-height:36px}.alt button{white-space:nowrap}
 :is(.alt button,.alt .go){display:inline-flex;align-items:center;text-decoration:none;font:500 13px var(--sans);min-height:32px;padding:0 11px;border-radius:99px;border:1px solid var(--line);background:var(--solid);overflow:hidden;text-overflow:ellipsis}
 :is(.alt button,.alt .go):hover{color:var(--acc);border-color:var(--acc)}
-.alt .go{flex:none;background:var(--acc);border-color:transparent;color:var(--acc-ink)}.alt .go:hover{color:var(--acc-ink);filter:brightness(1.1)}
+.alt .go{flex:none;background:var(--fill);border-color:transparent;color:var(--fill-ink)}.alt .go:hover{color:var(--fill-ink);filter:brightness(1.1)}
 @media (hover:none){.tapw{display:block}.pad.on .tapw{display:none}}
 
 /* 4. conveyor belt */
@@ -126,7 +126,7 @@ main,footer{position:relative;z-index:1}
 .ico{display:block;--s:64px;width:var(--s);height:var(--s);flex:none;box-sizing:border-box;border-radius:calc(var(--s)*.27);padding:calc(var(--s)*.05);background:linear-gradient(160deg,var(--ti1),var(--ti2));box-shadow:inset 0 0 0 1px var(--ti3),inset 0 1.5px 0 var(--ti4),0 8px 14px -8px var(--shade);
  --ti1:#1d2b47;--ti2:#121c30;--ti3:rgba(170,200,245,.2);--ti4:rgba(210,228,255,.22);--ik:#dfeaff}
 :root[data-theme="light"] .ico{--ti1:#fff;--ti2:#eaf1f9;--ti3:#d3deeb;--ti4:#fff;--ik:#12294a}
-.ico .a{fill:var(--acc)}.ico .b{fill:var(--acc-base)}.ico .c{fill:color-mix(in srgb,var(--acc-base) 34%,var(--ti1))}.ico .k{fill:var(--ik)}.ico .w{fill:var(--ti1)}.ico text{font:650 38px var(--sans);letter-spacing:-.04em}
+.ico .a{fill:var(--big)}.ico .b{fill:var(--acc-base)}.ico .c{fill:color-mix(in srgb,var(--acc-base) 34%,var(--ti1))}.ico .k{fill:var(--ik)}.ico .w{fill:var(--ti1)}.ico text{font:650 38px var(--sans);letter-spacing:-.04em}
 :root:not([data-theme="light"]) .ico .a{fill:color-mix(in srgb,var(--acc-base) 72%,#fff)}:root:not([data-theme="light"]) .ico .b{fill:color-mix(in srgb,var(--acc-base) 88%,#0a1f44)}
 
 #sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
@@ -146,15 +146,15 @@ main,footer{position:relative;z-index:1}
 .top{position:sticky;top:10px;z-index:20;width:min(1072px,100% - 20px);margin:10px auto 0;border-radius:16px;background:color-mix(in srgb,var(--pan) 80%,transparent);backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);box-shadow:0 0 0 1px var(--ed),inset 0 1px 0 var(--eh),0 12px 28px -16px var(--shade)}
 .top .bar{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 8px 0 18px}
 .brand{white-space:nowrap;font:600 16px var(--sans);letter-spacing:-.015em;text-decoration:none;margin-right:auto}
-.brand b{color:var(--acc);font-weight:inherit}
+.brand b{color:var(--big);font-weight:inherit}
 .sw{display:flex;align-items:center;padding:0 5px;border:1px solid var(--line);border-radius:999px}
 .sw button{width:22px;height:30px;display:grid;place-items:center;border:0;background:none;cursor:pointer;padding:0}
-.sw button::before{content:"";width:16px;height:16px;border-radius:50%;background:var(--c)}
+.sw button::before{content:"";box-sizing:border-box;width:16px;height:16px;border-radius:50%;background:var(--c);border:1px solid color-mix(in srgb,var(--c) 78%,#1b2b4a)}
 .sw button[aria-pressed="true"]::before{box-shadow:0 0 0 2px var(--pan),0 0 0 3.5px var(--fg)}
 .btn{position:relative;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;min-height:36px;padding:0 15px;border-radius:999px;border:1px solid var(--line);background:var(--solid);text-decoration:none;font:500 13.5px var(--sans);cursor:pointer;transition:border-color .25s,color .25s,box-shadow .25s}
 .btn:hover{border-color:var(--acc);color:var(--acc)}
-.btn.fill{background:var(--acc);border-color:transparent;color:var(--acc-ink);box-shadow:0 8px 18px -10px var(--glow)}
-.btn.fill:hover{color:var(--acc-ink);filter:brightness(1.1)}
+.btn.fill{background:var(--fill);border-color:transparent;color:var(--fill-ink);box-shadow:0 8px 18px -10px var(--glow)}
+.btn.fill:hover{color:var(--fill-ink);filter:brightness(1.1)}
 @media (max-width:760px){
 .wrap{width:calc(100% - 44px)}
 .top .bar{padding:0 6px 0 16px;gap:6px}
@@ -180,7 +180,7 @@ h3{font-family:var(--sans)}
 .mark{font-family:Mark;font-weight:400;letter-spacing:0;white-space:nowrap}
 .mark .i{letter-spacing:0}
 .eye{display:inline;width:.1866em;height:.1866em;margin:0 .0609em 0 -.2475em;vertical-align:.5387em;overflow:visible}
-.eye .s{fill:var(--acc)}.eye .w{fill:var(--solid)}.eye .p{fill:var(--acc-base)}.eye .k{fill:#0b1c3d}.eye .h{fill:#fff}
+.eye .s{fill:var(--big)}.eye .w{fill:var(--solid)}.eye .p{fill:var(--acc-base)}.eye .k{fill:#0b1c3d}.eye .h{fill:#fff}
 .eye .look{transform:translate(calc(var(--ex,0)*22px),calc(var(--ey,0)*22px))}
 .eye .up{transform:translateY(-124px);animation:lid-up 7.4s cubic-bezier(.5,0,.3,1) infinite}
 .eye .down{transform:translateY(124px);animation:lid-down 7.4s cubic-bezier(.5,0,.3,1) infinite}
@@ -196,7 +196,7 @@ h3{font-family:var(--sans)}
 .name{margin:0;height:100%;display:grid;place-items:center;font:650 clamp(44px,8vw,96px)/1 var(--sans);letter-spacing:-.04em;color:var(--acc)}
 /* A name with accent letters: the word takes the text colour, and those letters the accent. */
 .name.two{color:var(--fg);font-size:clamp(44px,9.2vw,104px);white-space:nowrap}
-.name b{font-weight:inherit;color:var(--acc)}
+.name b{font-weight:inherit;color:var(--big)}
 .build{position:relative;margin:0;font:450 clamp(17px,1.8vw,21px)/1.2 var(--sans);letter-spacing:-.012em;min-height:1.2em;color:var(--soft)}
 .build .ty{color:var(--acc)}
 .build .cur{display:inline-block;width:.42em;height:.08em;background:var(--acc);margin-left:.08em;border-radius:2px;animation:blink 1s steps(1) infinite}
@@ -348,7 +348,7 @@ main,footer{transition:transform .9s var(--ease)}
 .clog{padding:14px;display:flex;flex-direction:column;gap:8px;max-height:min(250px,40svh);min-height:116px;overflow-y:auto;font-size:14px;line-height:1.45}
 .clog p{margin:0;padding:8px 12px;max-width:85%;border-radius:14px}
 .clog .b{align-self:flex-start;background:color-mix(in srgb,var(--fg) 6%,transparent);border-bottom-left-radius:4px}
-.clog .u{align-self:flex-end;background:var(--acc);color:var(--acc-ink);border-bottom-right-radius:4px}
+.clog .u{align-self:flex-end;background:var(--fill);color:var(--fill-ink);border-bottom-right-radius:4px}
 .clog .dots{color:var(--mute);letter-spacing:.3em}
 .cform{position:relative;z-index:2;display:flex;gap:8px;padding:6px 12px 12px;margin:0}
 .cform input{padding:8px 14px;font-size:16px;border-radius:999px}
@@ -362,7 +362,7 @@ main,footer{transition:transform .9s var(--ease)}
 
 /* what the sample did not need: running projects, the back side, the work page, the "with me" page, and pages without scripts */
 img,video{display:block;max-width:100%}
-.skip{position:absolute;left:12px;top:-80px;z-index:50;padding:12px 16px;border-radius:10px;background:var(--acc);color:var(--acc-ink)}
+.skip{position:absolute;left:12px;top:-80px;z-index:50;padding:12px 16px;border-radius:10px;background:var(--fill);color:var(--fill-ink)}
 .skip:focus{top:12px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .trap{position:absolute;left:-9999px}
@@ -392,7 +392,7 @@ footer nav a:hover{color:var(--acc)}
 .turn{display:flex;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--solid)}
 .turn label{display:grid;place-items:center;min-width:64px;min-height:34px;padding:0 14px;border-radius:999px;font:500 13px var(--sans);cursor:pointer;color:var(--soft)}
 .turn label:hover{color:var(--acc)}
-#front:checked~.dhead [for=front],#back:checked~.dhead [for=back]{background:var(--acc);color:var(--acc-ink)}
+#front:checked~.dhead [for=front],#back:checked~.dhead [for=back]{background:var(--fill);color:var(--fill-ink)}
 .dwrap:has(#front:focus-visible) [for=front],.dwrap:has(#back:focus-visible) [for=back]{outline:2px solid var(--acc);outline-offset:3px}
 #front:checked~.reverse,#back:checked~.stage{display:none}
 .dside .go{display:flex;flex-wrap:wrap;gap:8px;padding:0;border:0}
@@ -410,7 +410,7 @@ footer nav a:hover{color:var(--acc)}
 .dhead .meta{grid-template-columns:auto auto;justify-content:space-between;align-items:center}
 .stage[data-on] .frame{position:fixed;inset:52px 0 0;z-index:5;padding:0;border-radius:0;isolation:auto;transform:none;box-shadow:none}
 .stage[data-on] .win{aspect-ratio:auto;height:100%;border-radius:0}
-.stage[data-on] .shut{display:block;position:fixed;inset:0 0 auto;z-index:6;height:52px;border:0;background:var(--acc);color:var(--acc-ink);font:500 15px var(--sans);cursor:pointer}
+.stage[data-on] .shut{display:block;position:fixed;inset:0 0 auto;z-index:6;height:52px;border:0;background:var(--fill);color:var(--fill-ink);font:500 15px var(--sans);cursor:pointer}
 .stage-full .droid{display:none}
 }
 @media (max-width:760px){.turn label{min-height:44px}}
@@ -440,7 +440,7 @@ footer nav a:hover{color:var(--acc)}
 /* the work page: the theme on the left, its projects as wide plates on the right */
 .filter{display:flex;gap:12px;align-items:center;margin-top:32px}
 .filter>div{display:flex;flex-wrap:wrap;gap:8px}
-.filter button[aria-pressed=true]{background:var(--acc);border-color:transparent;color:var(--acc-ink)}
+.filter button[aria-pressed=true]{background:var(--fill);border-color:transparent;color:var(--fill-ink)}
 .filter input{flex:0 1 200px;min-width:0;min-height:36px;padding:6px 16px;border-radius:999px;font-size:14px;margin-left:auto;background:var(--solid)}
 .group{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px 44px}
 .group+.group{margin-top:56px;padding-top:56px;border-top:1px solid var(--line)}

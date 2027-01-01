@@ -67,7 +67,7 @@ export function tube(el: HTMLElement): Frame {
     const layer = (f: (i: number) => number, fill: string | CanvasGradient) => { x.beginPath(); x.moveTo(-2, H + 2); for (let i = 0; i < n; i++) x.lineTo(i * STEP, f(i)); x.lineTo(W + 2, H + 2); x.closePath(); x.fillStyle = fill; x.fill(); };
     layer((i) => base - 5 - high[n - 1 - i]! * 0.5 + Math.sin(i * 0.09 + t * 0.0011) * 3, ink('acc-base', 0.3));
     const water = x.createLinearGradient(0, base - 20, 0, H);
-    water.addColorStop(0, ink('acc-base', 0.78)); water.addColorStop(1, ink('acc', 0.92));
+    water.addColorStop(0, ink('acc-base', 0.78)); water.addColorStop(1, ink('water', 0.92));
     layer(top, water);
     x.beginPath(); for (let i = 0; i < n; i++) x.lineTo(i * STEP, top(i) + 1); x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 2; x.stroke();
     for (const b of bubbles) { b.y -= b.v * dt * (1 + page.speed / 900); const y0 = base + at(b.x); dot(x, b.x + Math.sin(t * 0.002 + b.r * 9) * 3, y0 + (H - y0) * b.y, b.r, 'rgba(255,255,255,.5)'); if (b.y < 0.03) { b.y = 1; b.x = Math.random() * W; } }

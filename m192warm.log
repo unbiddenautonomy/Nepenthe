@@ -81,3 +81,17 @@ m192warm 1327526 numbers
 7300 0.407 8851
 7400 0.394 8951
 7500 0.417 9036
+7600 0.377 9136
+7700 0.379 9236
+7800 0.393 9329
+7900 0.388 9419
+8000 0.398 9515
+  test {"new words, joined 5+": [8.9, 59], "new words, joined 2-4": [11.8, 54], "new words, print": [4.6, 78], "practised words, joined 5+": [7.4, 66], "practised words, joined 2-4": [9.1, 64], "practised words, print": [4.5, 78], "new words, joined 5+, mouse shake": [12.0, 54], "new words, joined 5+, drawn like a mouse": [13.4, 49], "single letters and digits": [11.3, 89], "words and numbers, messy mouse": [10.9, 53], "words and numbers, very messy": [15.1, 44], "joined-up writing, real words": [7.9, 49]}
+8100 0.401 9623
+8200 0.395 9723
+8300 0.395 9819
+8400 0.397 9919
+8500 0.385 10249
+8600 0.394 10341
+8700 0.386 10438
+8800 0.38 10538

@@ -373,7 +373,7 @@ try {
     }),
     check('the glass: two words come back with their space, crossing a letter out takes it away, Undo brings it back, a tap swaps a letter and a late cross turns an l into a t', {}, async (p) => {
       await p.goto('/');
-      const glass = p.locator('[data-gadget=ink]'), reads = (t: string) => p.waitForFunction((t) => document.querySelector('.ans')!.textContent === t, t, { timeout: 8000 }).catch(async () => assert.fail(`"${await p.locator('.ans').textContent()}" was read, not "${t}"`));
+      const glass = p.locator('[data-gadget=ink]'), reads = (t: string) => p.waitForFunction((t) => document.querySelector('.ans')!.textContent === t, t, { timeout: 8000 }).catch(async () => assert.fail(`"${await p.locator('.ans').textContent()}" was read, not "${t}"`)).then(() => p.waitForTimeout(400)); // a doubtful word is looked at twice
       await glass.scrollIntoViewIfNeeded();
       const pad = (await p.locator('.pad').boundingBox())!, demos = JSON.parse(readFileSync('src/client/gadgets/demo.json', 'utf8')) as { t: string; s: number[][][] }[];
       const draw = async (k: number[][]) => { await p.mouse.move(k[0]![0]!, k[0]![1]!); await p.mouse.down(); for (const [x, y] of k.slice(1)) await p.mouse.move(x!, y!); await p.mouse.up(); };
@@ -396,7 +396,7 @@ try {
     }),
     check('the glass reads joined-up writing: a word written in one stroke comes back, every letter has its own mark, crossing out one in the middle leaves the rest and no space, and Undo and a tap work on it', {}, async (p) => {
       await p.goto('/');
-      const glass = p.locator('[data-gadget=ink]'), reads = (t: string) => p.waitForFunction((t) => document.querySelector('.ans')!.textContent === t, t, { timeout: 8000 }).catch(async () => assert.fail(`"${await p.locator('.ans').textContent()}" was read, not "${t}"`));
+      const glass = p.locator('[data-gadget=ink]'), reads = (t: string) => p.waitForFunction((t) => document.querySelector('.ans')!.textContent === t, t, { timeout: 8000 }).catch(async () => assert.fail(`"${await p.locator('.ans').textContent()}" was read, not "${t}"`)).then(() => p.waitForTimeout(400)); // a doubtful word is looked at twice
       await glass.scrollIntoViewIfNeeded();
       const pad = (await p.locator('.pad').boundingBox())!, word = (JSON.parse(readFileSync('src/client/gadgets/demo.json', 'utf8')) as { t: string; w: number; h: number; s: number[][][] }[]).find((d) => d.t === 'cowboy')!, z = 130 / word.h;
       assert.equal(word.s.length, 1, 'the word is one stroke');

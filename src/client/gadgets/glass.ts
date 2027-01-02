@@ -54,15 +54,15 @@ export function glass(el: HTMLElement): Frame {
   /** Letters the visitor set by hand. They hold for as long as nothing new is written on them. */
   let pins: { c: string; x0: number; x1: number; at: number }[] = [];
   /** `sheetNo` changes whenever ink is taken away. A reading of an older sheet is dropped. */
-  let past: [Stroke[], Hole[]][] = [], holes: Hole[] = [], seen: Stroke[] = [], sent: Stroke[] = [], old: Stroke[] = [], fade = 0, turn = 0, sheetNo = 0, busy = false, wants = false;
+  let shown = '', past: [Stroke[], Hole[]][] = [], holes: Hole[] = [], seen: Stroke[] = [], sent: Stroke[] = [], old: Stroke[] = [], fade = 0, turn = 0, sheetNo = 0, busy = false, wants = false;
   let demo: { all: Point[][]; done: Stroke[]; i: number; j: number; ahead: number; until: number } | null = null, reader: Worker | null = null;
   const load = () => {
     if (reader) return;
     reader = new Worker(readerUrl);
-    reader.onmessage = ({ data }: MessageEvent<{ id: number; demo: boolean; letters: Letter[]; other: string }>) => {
+    reader.onmessage = ({ data }: MessageEvent<{ id: number; demo: boolean; more: boolean; letters: Letter[]; other: string }>) => {
       const of = sent;
-      busy = false;
-      if (wants) ask();
+      // A doubtful line is answered at once, and again after a second look.
+      if (!data.more) { busy = false; if (wants) ask(); }
       if (data.id === sheetNo) { seen = of; take(data.letters, data.other); }
     };
   };
@@ -97,11 +97,16 @@ export function glass(el: HTMLElement): Frame {
       if (l.c !== p.c) { l.alt = [[l.c, 0], ...l.alt.filter(([k]) => k !== p.c)]; l.c = p.c; }
       return (l.mine = true);
     });
-    letters = list; picked = -1; show(other);
+    if (list.map((l) => l.c).join('') !== letters.map((l) => l.c).join('')) picked = -1;
+    letters = list; show(other);
   }
   /** Under the ink: every letter below its own strokes, a line as wide as the letter, and a mark for every space. */
   function label() {
-    marks.textContent = '';
+    const unsure = (l: Letter) => !l.mine && !!l.alt[0] && l.alt[0][1] < UNSURE && !demo;
+    // A second look that changes nothing leaves the marks alone, so a tap on one is never lost.
+    const now = `${letters.map((l) => [l.c, l.x0, l.x1, unsure(l)]).join()} ${picked} ${!!demo}`;
+    if (now === shown && marks.firstChild) return;
+    shown = now; marks.textContent = '';
     // Joined letters lean over each other, so the line between two of them is drawn halfway, and never to the left of the one before.
     const edge: number[] = [];
     letters.forEach((l, i) => { const a = letters[i - 1]; edge.push(!a ? -1e9 : a.c === ' ' || l.c === ' ' ? edge[i - 1]! : Math.max(edge[i - 1]! + 9, (a.x1 + l.x0) / 2)); });
@@ -111,7 +116,7 @@ export function glass(el: HTMLElement): Frame {
       const x0 = space ? a!.x1 + 5 : Math.max(end, l.x0, edge[i]! + 1), x1 = space ? b!.x0 - 5 : b && b.c !== ' ' ? Math.min(l.x1, edge[i + 1]! - 1) : l.x1;
       const w = Math.max(x1 - x0, 9), at = Math.max(end, (x0 + x1 - w) / 2);
       end = at + w;
-      m.className = space ? 'mk sp' : `mk${i === picked ? ' on' : ''}${!l.mine && l.alt[0] && l.alt[0][1] < UNSURE && !demo ? ' un' : ''}`;
+      m.className = space ? 'mk sp' : `mk${i === picked ? ' on' : ''}${unsure(l) ? ' un' : ''}`;
       m.style.cssText = `left:${at.toFixed(1)}px;width:${w.toFixed(1)}px`;
       if (!space) { m.textContent = l.c; (m as HTMLButtonElement).type = 'button'; m.setAttribute('aria-label', `Read as ${l.c}. Tap to change it`); m.addEventListener('click', () => { if (!demo) { picked = picked === i ? -1 : i; show(); } }); }
       marks.append(m);

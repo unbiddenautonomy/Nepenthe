@@ -168,3 +168,10 @@ m136script 673782 numbers
 15200 0.336 7446
 15300 0.342 7485
 15400 0.346 7523
+15500 0.344 7568
+15600 0.355 7607
+15700 0.349 7646
+15800 0.335 7685
+15900 0.349 7818
+16000 0.352 7854
+  test {"new words, joined 5+": [9.0, 62], "new words, joined 2-4": [11.3, 54], "new words, print": [4.5, 79], "practised words, joined 5+": [6.9, 70], "practised words, joined 2-4": [8.8, 68], "practised words, print": [3.2, 84], "new words, joined 5+, mouse shake": [11.2, 56], "new words, joined 5+, drawn like a mouse": [13.6, 49], "single letters and digits": [11.3, 89], "words and numbers, messy mouse": [10.4, 47], "words and numbers, very messy": [13.4, 48], "joined-up writing, real words": [7.4, 53]}

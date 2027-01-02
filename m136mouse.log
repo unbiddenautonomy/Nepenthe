@@ -173,3 +173,5 @@ m136mouse 673782 numbers
 15700 0.376 8817
 15800 0.36 8983
 15900 0.379 9028
+16000 0.37 9074
+  test {"new words, joined 5+": [8.4, 63], "new words, joined 2-4": [10.5, 57], "new words, print": [4.7, 77], "practised words, joined 5+": [6.9, 68], "practised words, joined 2-4": [8.8, 67], "practised words, print": [3.3, 84], "new words, joined 5+, mouse shake": [10.4, 58], "new words, joined 5+, drawn like a mouse": [12.9, 52], "single letters and digits": [11.3, 89], "words and numbers, messy mouse": [9.0, 55], "words and numbers, very messy": [12.9, 48], "joined-up writing, real words": [7.9, 52]}

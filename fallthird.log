@@ -91,3 +91,21 @@ fallthird 673782 numbers
 8200 0.518 7387
 8300 0.543 7458
 8400 0.538 7524
+8500 0.538 7590
+8600 0.54 7895
+8700 0.55 7957
+8800 0.534 8023
+8900 0.528 8089
+9000 0.537 8151
+  test {"new words, joined 5+": [11.8, 50], "new words, joined 2-4": [13.5, 48], "new words, print": [6.5, 69], "practised words, joined 5+": [10.4, 56], "practised words, joined 2-4": [11.2, 58], "practised words, print": [5.9, 72], "new words, joined 5+, mouse shake": [14.3, 46], "new words, joined 5+, drawn like a mouse": [16.8, 38], "single letters and digits": [22.7, 78], "words and numbers, messy mouse": [14.3, 41], "words and numbers, very messy": [18.2, 33], "joined-up writing, real words": [10.1, 42], "held-back fonts, drawn like a mouse": [16.1, 43], "held-back fonts, names and made-up words": [19.3, 33]}
+9100 0.535 8230
+9200 0.54 8297
+9300 0.53 8362
+9400 0.506 8431
+9500 0.526 8495
+9600 0.508 8569
+9700 0.51 8639
+9800 0.515 8933
+9900 0.506 8999
+10000 0.487 9069
+  test {"new words, joined 5+": [11.7, 51], "new words, joined 2-4": [13.7, 46], "new words, print": [6.2, 71], "practised words, joined 5+": [10.0, 58], "practised words, joined 2-4": [11.3, 56], "practised words, print": [5.6, 73], "new words, joined 5+, mouse shake": [15.2, 46], "new words, joined 5+, drawn like a mouse": [16.0, 40], "single letters and digits": [19.3, 81], "words and numbers, messy mouse": [14.4, 37], "words and numbers, very messy": [16.6, 36], "joined-up writing, real words": [10.4, 45], "held-back fonts, drawn like a mouse": [15.5, 46], "held-back fonts, names and made-up words": [18.8, 34]}

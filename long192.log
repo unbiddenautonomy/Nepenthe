@@ -61,3 +61,25 @@ long192 1327526 numbers
 5500 0.544 4247
 5600 0.547 4405
 5700 0.559 4471
+5800 0.553 4532
+5900 0.543 4603
+6000 0.552 4671
+  test {"new words, joined 5+": [11.2, 53], "new words, joined 2-4": [13.4, 50], "new words, print": [5.7, 72], "practised words, joined 5+": [9.8, 60], "practised words, joined 2-4": [10.4, 61], "practised words, print": [5.2, 74], "new words, joined 5+, mouse shake": [15.9, 44], "single letters and digits": [13.3, 88], "words and numbers, messy mouse": [12.4, 43], "words and numbers, very messy": [15.6, 40], "joined-up writing, real words": [8.8, 47]}
+6100 0.559 4745
+6200 0.552 4811
+6300 0.545 4879
+6400 0.543 4942
+6500 0.518 5015
+6600 0.522 5086
+6700 0.518 5244
+6800 0.523 5310
+6900 0.524 5379
+7000 0.517 5446
+  test {"new words, joined 5+": [11.2, 54], "new words, joined 2-4": [13.1, 48], "new words, print": [5.2, 74], "practised words, joined 5+": [9.8, 59], "practised words, joined 2-4": [9.4, 61], "practised words, print": [4.9, 77], "new words, joined 5+, mouse shake": [15.2, 43], "single letters and digits": [12.0, 88], "words and numbers, messy mouse": [12.4, 44], "words and numbers, very messy": [15.6, 43], "joined-up writing, real words": [8.6, 47]}
+7100 0.509 5521
+7200 0.513 5587
+7300 0.508 5655
+7400 0.526 5723
+7500 0.519 5788
+7600 0.511 5857
+7700 0.507 5927

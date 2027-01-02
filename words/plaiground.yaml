@@ -49,8 +49,8 @@ offer:
   proof: Try
   cards:
     - title: Games worth a rematch
-      line: "Draft a die, trade a sheep, shave a second off your lap."
-      points: ["Dice, trading and racing", "Alone, or with friends in a live room"]
+      line: "Stitch a patch, trade a sheep, shave a second off your lap."
+      points: ["Patchwork, trading and racing", "Alone, or with friends in a live room"]
       proof: rangrez
     - title: Tools you can't break
       line: "Ring up a table, split a dinner, blend two tracks. None of it is real, so press everything."

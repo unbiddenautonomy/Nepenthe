@@ -188,3 +188,31 @@ long160 927078 numbers
   test {"new words, joined 5+": [8.4, 62], "new words, joined 2-4": [11.5, 54], "new words, print": [5.6, 73], "practised words, joined 5+": [7.6, 66], "practised words, joined 2-4": [9.4, 64], "practised words, print": [3.9, 79], "new words, joined 5+, mouse shake": [10.9, 56], "single letters and digits": [14.7, 86], "words and numbers, messy mouse": [10.9, 49], "words and numbers, very messy": [14.4, 44], "joined-up writing, real words": [8.3, 50]}
 17100 0.382 10434
 17200 0.399 10484
+17300 0.379 10536
+17400 0.375 10589
+17500 0.392 10638
+17600 0.391 10691
+17700 0.361 10845
+17800 0.368 10896
+17900 0.374 10949
+18000 0.375 11001
+  test {"new words, joined 5+": [8.7, 61], "new words, joined 2-4": [11.7, 53], "new words, print": [5.7, 74], "practised words, joined 5+": [7.1, 68], "practised words, joined 2-4": [9.5, 63], "practised words, print": [3.8, 80], "new words, joined 5+, mouse shake": [11.2, 56], "single letters and digits": [16.0, 84], "words and numbers, messy mouse": [10.4, 51], "words and numbers, very messy": [14.8, 42], "joined-up writing, real words": [8.1, 49]}
+18100 0.355 11058
+18200 0.366 11106
+18300 0.361 11156
+18400 0.35 11207
+18500 0.359 11257
+18600 0.361 11308
+18700 0.364 11358
+18800 0.381 11502
+18900 0.361 11554
+19000 0.359 11605
+  test {"new words, joined 5+": [9.0, 62], "new words, joined 2-4": [11.6, 53], "new words, print": [5.3, 75], "practised words, joined 5+": [7.3, 68], "practised words, joined 2-4": [9.4, 64], "practised words, print": [3.5, 82], "new words, joined 5+, mouse shake": [11.2, 56], "single letters and digits": [15.3, 85], "words and numbers, messy mouse": [10.5, 50], "words and numbers, very messy": [15.2, 41], "joined-up writing, real words": [8.7, 48]}
+19100 0.364 11658
+19200 0.363 11706
+19300 0.342 11763
+19400 0.367 11813
+19500 0.364 11859
+19600 0.359 11910
+19700 0.34 11962
+19800 0.35 12014

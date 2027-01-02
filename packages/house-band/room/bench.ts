@@ -3,8 +3,8 @@
  * underlined and rings show where the faders would land. Enter makes it real. An answer can be taken back, corrected, or
  * turned into a word of the visitor's own. Nothing typed here leaves the device.
  */
-import { ACTED, describe, diff, isSame, listed, nameOf, who, type Change } from '../ask/change.ts';
-import type { Outcome } from '../ask/history.ts';
+import { ACTED, describe, diff, isSame, listed, low, nameOf, who, type Change } from '../ask/change.ts';
+import type { Outcome, Step } from '../ask/history.ts';
 import { playerIn, readKeywords } from '../ask/keywords.ts';
 import facts from '../ask/model/facts.json' with { type: 'json' };
 import { placesOf, type Answer, type AskedVoice, type Move } from '../ask/moves.ts';
@@ -19,7 +19,7 @@ import { examples, surprise } from './ideas.ts';
 import { $, button, hold, kept, make } from './page.ts';
 
 /** What the page does for a request that is more than a fader. */
-export interface Acts { go(section: 'break' | 'drop'): void; next(): void; /** Starts the sound, if nothing has been played yet. */ begin(): void }
+export interface Acts { go(section: 'break' | 'drop'): void; next(): void; /** Starts the sound, if nothing has been played yet. `paused` starts it from a pause as well. */ begin(paused?: boolean): void }
 interface Reading { words: string; answer: Answer; found: Found[]; outcome: Outcome; took: number }
 /** One request and how it went, for the score. */
 interface Asked { words: string; did: string; meant: string }
@@ -28,7 +28,7 @@ interface Score { right: number; wrong: number; misses: Asked[] }
 /** A change that is to wait, last or come bit by bit. The band only changes now. */
 const TIMED = /\b(bars?|beats?|minutes?|seconds?|gradually|slowly (over|get|bring|fade)|until|every|one by one|at the (start|end)|(in|during|before|after|when) the (intro|break|build|drop|end))\b/i, QUESTION = /^(who|what|why|how|when|where|which|is|are|do|does|did)\b/i;
 const SUMMARY = 'I can change the tempo, how dark, deep, busy or sad it is, who plays, how loud, on what, and with which part.', MISSES = 50, SEEN = 4;
-const HELLO = 'Type anything you like. Each word the band understands is underlined, and rings show where the faders would land. Enter makes it real.';
+const HELLO = 'Type anything you like. Each word the band understands is underlined, and rings show where the faders would land. Enter makes it real. With Live on, the band follows while you type.';
 const quoted = (t: string) => `“${t}”`;
 
 export class Bench {
@@ -37,9 +37,9 @@ export class Bench {
   private readonly line = $<HTMLInputElement>('words'); private readonly live = $<HTMLInputElement>('follow');
   private words: Taught[] = readList(kept.get('words')); private score: Score = { right: 0, wrong: 0, misses: [] };
   /** The last request, until the next one. It counts as right for as long as nobody corrects it. */
-  private last: (Asked & { counted: boolean; before: number }) | null = null;
+  private last: (Asked & { counted: boolean; /** The step it was made from. */ before: Step }) | null = null;
   /** The word being taught, and the version it starts from. */
-  private lesson: { from: Version; setting: boolean } | null = null;
+  private lesson: { from: Version; setting: boolean; /** Whether it corrects the last answer. */ fixes: boolean } | null = null;
   private surprises = 0;
 
   constructor(desk: Desk, controls: Controls, acts: Acts, load: () => Promise<Reader>) {
@@ -49,8 +49,9 @@ export class Bench {
     $('facts').textContent = `The model is ${(facts.size / 1e6).toFixed(1)} MB and runs on your device, and nothing you type leaves it. It began as the smallest BERT, a language model Google gives away, and then learnt this one job from about two million requests put together by a program. It can only move what you can move here by hand. It still gets some wrong, such as ${facts.misses.map(quoted).join(', ')}.`;
     // The model is fetched when someone first shows an interest, and never before.
     line.onfocus = () => void this.ready().then(() => this.typed()).catch(() => {});
-    line.oninput = () => this.typed(); line.onscroll = () => { $('under').scrollLeft = line.scrollLeft; };
-    line.onkeydown = (e) => { if (e.key === 'Escape') { line.value = ''; this.typed(); } };
+    const typing = () => { if (!line.value && !this.lesson) this.say(''); this.typed(); };
+    line.oninput = typing; line.onscroll = () => { $('under').scrollLeft = line.scrollLeft; };
+    line.onkeydown = (e) => { if (e.key === 'Escape') { line.value = ''; typing(); } };
     this.live.onchange = () => this.typed();
     $<HTMLFormElement>('asking').onsubmit = (e) => { e.preventDefault(); const words = line.value.trim(); if (words) void this.ask(words); };
     $<HTMLFormElement>('teach').onsubmit = (e) => { e.preventDefault(); this.learnt(); };
@@ -66,7 +67,7 @@ export class Bench {
     const began = performance.now(), { answer, found } = readTaught(words, this.words, this.reader!), took = performance.now() - began, { version, home } = this.desk;
     // The visitor's own words come first, and the rest of the request works on what they leave.
     let now = version;
-    const first = found.map((f): Change => { const from = now; now = apply(f, from, home); return { text: f.taught.setting ? f.taught.name : `${f.away ? 'Less ' : ''}${f.taught.name}: ${listed(['', ...describe(from, now, home)]).slice(2) || 'as it already is'}`, from, to: now }; });
+    const first = found.map((f): Change => { const from = now; now = apply(f, from, home); return { text: f.taught.setting ? f.taught.name : `${f.away ? 'Less ' : ''}${f.taught.name}: ${low(listed(describe(from, now, home))) || 'as it already is'}`, from, to: now }; });
     // In the order they were asked for.
     return { words, answer, found, took, outcome: this.desk.past.see([...answer.moves].sort((a, b) => (a.at ?? 0) - (b.at ?? 0)), words, first) };
   }
@@ -100,19 +101,19 @@ export class Bench {
     take.ariaLabel = `Keep ${name}`;
     if (outcome.acts.length || isSame(diff(desk.version, outcome.version, desk.home))) { take.textContent = name; return make('span', 'guess', take); }
     const hear = button(name, () => {}), rings = (v: Version | null) => this.controls.land(v);
-    hear.ariaLabel = `Hold to hear: ${name}`; hold(hear, () => { this.acts.begin(); desk.try(outcome.version, true); rings(outcome.version); }, () => { desk.try(null, true); rings(null); });
+    hear.ariaLabel = `Hold to hear: ${name}`; hold(hear, () => { this.acts.begin(true); desk.try(outcome.version, true); rings(outcome.version); }, () => { desk.try(null, true); rings(null); });
     return make('span', 'guess', hear, take);
   }
   /** Does it, and shows each change with a way to take it back. */
   private answer({ words, answer }: Reading, outcome: Outcome, counts = true): void {
     const { desk, acts } = this, { past } = desk;
     if (outcome.acts.includes('undo')) {
-      if (this.last?.counted && this.last.before === past.at - 1) this.mistaken();
-      const text = past.steps[past.at]!.text, can = past.at > 0;
-      desk.go(past.at - 1); this.last = null; this.say(can ? `Taken back: ${text.charAt(0).toLowerCase()}${text.slice(1)}.` : 'There is nothing to take back yet.'); return;
+      if (this.last?.counted && this.last.before === past.steps[past.at - 1]) this.mistaken();
+      const { text } = past.step, can = past.at > 0;
+      desk.go(past.at - 1); this.last = null; this.say(can ? `Taken back: ${low(text)}.` : 'There is nothing to take back yet.'); return;
     }
     if (outcome.lost) { this.say('Nothing has been changed yet, so I don’t know what to do that to.'); return; }
-    const before = past.at, { changes, keeps, missing } = outcome;
+    const before = past.step, { changes, keeps, missing } = outcome;
     desk.act(() => past.do(outcome));
     for (const act of outcome.acts) { if (act === 'new') acts.next(); else if (act !== 'undo') acts.go(act); }
     const acted = outcome.acts.map((a) => ACTED[a]), did = [...changes.map((c) => c.text), ...acted, ...keeps.map((p) => `${who(p)} kept`)];
@@ -122,7 +123,7 @@ export class Bench {
       b.append(undo); b.ariaLabel = `Undo ${c.text}`; if (isSame(diff(c.from, c.to, desk.home))) b.disabled = true;
       return b;
     });
-    const scene = answer.scene && changes.length > 1 ? [button('Undo all of it', () => { desk.go(before); this.mistaken(); for (const c of chips) c.disabled = true; })] : [];
+    const scene = answer.scene && changes.length > 1 ? [button('Undo all of it', () => { desk.back(before); this.mistaken(); for (const c of chips) c.disabled = true; })] : [];
     this.say([...missing.map((v) => this.absent(v)), ...(answer.outside && did.length ? ['I did the part I can.'] : [])].join(' '), [...chips, ...[...acted, ...keeps.map((p) => `${who(p)} kept`)].map((t) => make('span', 'did', t)), ...scene, ...(did.length ? [this.wrong()] : [])]);
   }
   /** An honest no: what was heard, and what cannot be done about it. */
@@ -145,8 +146,8 @@ export class Bench {
   private wrong(): HTMLElement { const b = button('Not what I meant', () => this.teach()); b.className = 'quiet'; return b; }
   /** Takes the answer back, and waits for the visitor to show what they meant. */
   private teach(name = wordToTeach(this.last?.words ?? this.line.value), from?: Version, setting = false): void {
-    if (this.last && !from) { if (this.last.before < this.desk.past.at) this.desk.go(this.last.before); this.mistaken(true); }
-    this.lesson = { from: from ?? this.desk.version, setting };
+    if (this.last && !from) { this.desk.back(this.last.before); this.mistaken(true); }
+    this.lesson = { from: from ?? this.desk.version, setting, fixes: !from };
     this.say(''); this.underline(null); $('tries').hidden = true; $('teach').hidden = false; $<HTMLInputElement>('word').value = name; this.soFar(); $('word').focus({ preventScroll: true });
   }
   private soFar(): void {
@@ -157,7 +158,7 @@ export class Bench {
     const name = $<HTMLInputElement>('word').value.trim().toLowerCase(), { lesson, desk } = this;
     if (!lesson || !name) return;
     const taught = lesson.setting ? keep(name, desk.version, desk.home) : learn(name, lesson.from, desk.version, desk.home);
-    if (this.last) this.last.meant = meaning(taught, desk.home);
+    if (this.last && lesson.fixes) this.last.meant = meaning(taught, desk.home);
     this.remember(taught); this.endLesson(); this.line.value = ''; this.typed(); this.save();
     this.say(`Kept. From now on ${quoted(name)} means ${meaning(taught, desk.home)}. Try “a bit ${name}”, or “not so ${name}”.`);
   }
@@ -174,7 +175,7 @@ export class Bench {
   }
 
   // Its score with this visitor.
-  private note(words: string, did: string, counted: boolean, before = this.desk.past.at): void { this.last = { words, did, meant: '', counted, before }; if (counted) this.score.right++; this.save(); }
+  private note(words: string, did: string, counted: boolean, before = this.desk.past.step): void { this.last = { words, did, meant: '', counted, before }; if (counted) this.score.right++; this.save(); }
   /** The last answer was taken back or corrected. */
   private mistaken(sure = false): void {
     const { last, score } = this;
@@ -205,15 +206,15 @@ export class Bench {
   }
   private surpriser(): HTMLButtonElement {
     return button('Surprise me', () => {
-      const { desk } = this, before = desk.past.at, { to, say } = surprise(desk.version, trackOf(desk.version.number, house), desk.home, this.surprises++), from = desk.version;
+      const { desk } = this, before = desk.past.step, { to, say } = surprise(desk.version, trackOf(desk.version.number, house), desk.home, this.surprises++), from = desk.version;
       this.acts.begin(); this.last = null; desk.change(to);
-      const text = listed(describe(from, to, desk.home)), b = button(text, () => { desk.go(before); b.disabled = true; });
+      const text = listed(describe(from, to, desk.home)), b = button(text, () => { desk.back(before); b.disabled = true; });
       b.append(make('span', '', 'Undo')); b.ariaLabel = `Undo ${text}`; this.say(say, [b, this.surpriser()]);
     });
   }
   /** One dot for each change. Any of them can be gone back to. */
   private dots(): void {
-    const { past } = this.desk, told = $('told'), rest = past.steps[past.at]!.text;
+    const { past } = this.desk, told = $('told'), rest = past.step.text;
     told.textContent = past.steps.length > 1 ? rest : 'Each change you make becomes a dot here, and you can go back to any of them.';
     $('dots').replaceChildren(...past.steps.map((s, i) => { const b = button('', () => this.desk.go(i)); b.ariaLabel = `${i ? `Change ${i}: ` : ''}${s.text}`; b.ariaCurrent = String(i === past.at); b.className = i > past.at ? 'undone' : ''; b.onpointerenter = b.onfocus = () => { told.textContent = s.text; }; b.onpointerleave = b.onblur = () => { told.textContent = rest; }; return b; }));
     $('dots').hidden = past.steps.length < 2;
@@ -243,7 +244,7 @@ export class Bench {
   private explain({ words, answer, found, outcome, took }: Reading): void {
     this.meters(answer.seen.filter((m) => m.sure > 0.03), found);
     const list = this.desk.past.see(readKeywords(words).moves, words), names = (o: Outcome) => [...o.changes.map((c) => c.text), ...o.acts.map((a) => ACTED[a]), ...o.keeps.map((p) => `${who(p)} kept`)], theirs = names(list), ours = names(outcome), same = [...theirs].sort().join() === [...ours].sort().join();
-    $('plain').textContent = `A plain list of keywords would ${same ? 'do the same' : theirs.length ? `do this: ${listed(['', ...theirs]).slice(2)}` : 'do nothing'}.`;
+    $('plain').textContent = `A plain list of keywords would ${same ? 'do the same' : theirs.length ? `do this: ${low(listed(theirs))}` : 'do nothing'}.`;
     $('took').textContent = `Read in ${took < 10 ? took.toFixed(1) : Math.round(took)} ms, on this device`;
   }
   private meters(seen: readonly Move[], found: readonly Found[] = []): void {

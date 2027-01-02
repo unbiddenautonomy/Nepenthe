@@ -46,6 +46,8 @@ export class Player {
   async play(asked: Asked): Promise<void> {
     if (!Player.able()) { this.be('unable'); return; }
     this.wants = asked; this.on = this.owed = true;
+    // If the first call was not from a tap, this one may be.
+    void this.context?.resume().catch(() => {});
     if (!this.node) { this.be('starting'); if (!(await this.open())) return; }
     // Before the sound was ready the visitor may have asked for something else. The last thing they asked for is what they get.
     if (this.on && this.owed) await this.start(); else if (!this.on) this.rest();

@@ -43,7 +43,7 @@ h1 { font-size: 24px; line-height: 1.1; letter-spacing: -0.02em; margin: 0; whit
 .reply button:disabled span { display: none; }
 .reply .quiet { padding-inline: 4px; background: none; border-color: transparent; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
 .guess { display: flex; }
-.guess button { touch-action: none; user-select: none; -webkit-user-select: none; }
+.guess button, .way > button { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .guess button:first-child:not(:last-child) { border-radius: 10px 0 0 10px; border-inline-end: 0; }
 .guess button + button { border-radius: 0 10px 10px 0; color: var(--accent); }
 #heard p { flex-basis: 100%; color: var(--ink); }
@@ -73,7 +73,7 @@ h1 { font-size: 24px; line-height: 1.1; letter-spacing: -0.02em; margin: 0; whit
 .dial input { height: 24px; }
 /* Every change is a dot, and any of them can be gone back to. */
 .way { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px 16px; min-height: 44px; }
-.way > button { min-height: 44px; padding: 0 16px; font-size: 15px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.way > button { min-height: 44px; padding: 0 16px; font-size: 15px; }
 #dots { display: flex; flex-wrap: wrap; }
 #dots button { width: 24px; min-height: 24px; height: 28px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
 #dots button::before { content: ''; width: 11px; height: 11px; border-radius: 50%; background: var(--hole); }
@@ -216,6 +216,7 @@ details p { padding-top: 8px; }
   .how { grid-template-columns: 132px auto minmax(0, 1fr) auto; }
   select { height: 44px; font-size: 16px; }
   #parts { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 4px; }
+  #parts button, #copy { min-height: 44px; }
   #why { min-height: 3em; margin-top: 8px; font-size: 15px; }
   .punch { grid-template-columns: minmax(0, 1fr); }
   #tabs { margin: 0; }

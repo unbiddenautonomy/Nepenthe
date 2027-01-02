@@ -75,8 +75,10 @@ export function follow(v: Version, last: Sense, way: 'more' | 'less' | 'flip', s
   return { version: way === 'less' ? unmade(moved) : what.sounds.reduce((w, p) => give(w, home, p, nextSound(w, home, p)), roll(moved, what.rolls)), sense };
 }
 
+/** What a change is called in the middle of a sentence. A track keeps its own name. */
+export const low = (text: string): string => (/^H-/.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1));
 /** Several changes in one sentence. */
-export const listed = (texts: readonly string[]): string => texts.map((t, i) => (i ? t.charAt(0).toLowerCase() + t.slice(1) : t)).join(', ');
+export const listed = (texts: readonly string[]): string => texts.map((t, i) => (i ? low(t) : t)).join(', ');
 
 /** One change a visitor can read and take back on its own. */
 export interface Change { text: string; from: Version; to: Version }

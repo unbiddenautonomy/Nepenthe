@@ -39,7 +39,7 @@ test('a setting puts everything in its place, on any track', () => {
 });
 test('the word to teach is the one the request hangs on', () => {
   for (const [text, word] of [['make it spicy', 'spicy'], ['give it some zing please', 'zing'], ['I want it to sound like a friday night', 'friday night'], ['more oomph!', 'oomph'], ['a bit less wobbly', 'wobbly'], ['more', 'more']] as const) assert.equal(wordToTeach(text), word);
-  for (const [text, name] of [['call this sunday', 'sunday'], ['Save this as "late shift"', 'late shift'], ['remember this', null], ['call my mum', null], ['keep the chords', null]] as const) assert.equal(nameIn(text), name);
+  for (const [text, name] of [['call this sunday', 'sunday'], ['Save this as "late shift"', 'late shift'], ['remember this', null], ['keep it simple', null], ['keep it going that way', null], ['remember this as home', 'home'], ['call my mum', null], ['keep the chords', null]] as const) assert.equal(nameIn(text), name);
 });
 test('a list that was kept reads back, and a broken one does no harm', () => {
   const list = [taught('spicy'), keep('sunday', place(plain, { tempo: 100 }, own), home)];

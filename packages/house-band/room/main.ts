@@ -130,23 +130,23 @@ function goToTrack(number: number): void {
   if (player.state === 'silent') turnTo(0, true);
 }
 
-const controls = new Controls(desk);
+const controls = new Controls(desk, (paused) => begin(paused));
 const sheet = new CardSheet({
   changed: (card) => desk.change({ ...desk.version, card }, 'card', 'Your notes'),
   tapped: (lane, length) => { void player.tap(track.number, lane, length, desk.version.lineup); },
   say: (text) => { $('say').textContent = text; },
 });
-/** From silence the sound joins the paper at the next sixteenth. */
-function begin(): void {
-  if (player.state !== 'silent') return;
+/** From silence the sound joins the paper at the next sixteenth. `paused` starts it from a pause as well. */
+function begin(paused = false): void {
+  if (player.state === 'paused' && paused) { void player.go(); return; }
+  if (player.state === 'playing' || player.state === 'paused' || player.state === 'unable') return;
   const at = Math.ceil(now()), { number, card, tempo, feel, lineup } = desk.heard;
   held = at; since = performance.now(); listen(number);
   void player.play({ number, bar: Math.floor(at / STEPS), step: at % STEPS, card, tempo, feel, lineup });
 }
 $('play').onclick = () => {
   if (player.state === 'playing' || player.state === 'starting') { held = now(); player.pause(); }
-  else if (player.state === 'paused' || player.state === 'held') void player.go();
-  else begin();
+  else begin(true);
 };
 $('next').onclick = () => goToTrack(nextNumber(track.number));
 /** The next place in the track with this part, which every side has. */

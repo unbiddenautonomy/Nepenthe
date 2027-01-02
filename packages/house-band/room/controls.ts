@@ -20,7 +20,7 @@ export class Controls {
   private readonly desk: Desk; private readonly sliders = new Map<Control, HTMLInputElement>(); private readonly rows = new Map<Voice, HTMLElement[]>();
   private readonly names = new Map<Voice, HTMLButtonElement>(); private readonly dice = new Map<Player, HTMLButtonElement>(); private readonly pins = new Map<Player, HTMLButtonElement>(); private readonly picks = new Map<Changer, HTMLSelectElement>();
 
-  constructor(desk: Desk) {
+  constructor(desk: Desk, begin: (paused: boolean) => void) {
     this.desk = desk;
     $('dials').append(this.dial('Tempo', make('output'), 'tempo', 'Tempo'), ...DIALS.map((f) => this.dial(ENDS[f][0], make('span', '', ENDS[f][1]), f, ENDS[f][2])));
     for (const v of VOICES) this.rows.set(v, this.player(v));
@@ -28,7 +28,8 @@ export class Controls {
     $('parts-new').onclick = () => desk.change(roll(desk.version, PLAYERS.filter((p) => plays(desk.version, desk.home, p) && !desk.past.pins.has(p))));
     $('hands').onclick = () => { const { version } = desk; desk.change({ ...version, lineup: { ...version.lineup, hands: !version.lineup.hands } }); };
     $('reset').onclick = () => desk.change({ ...asWritten(desk.version.number), card: desk.version.card }, '', 'Everything put back');
-    hold($<HTMLButtonElement>('written'), () => desk.try(asWritten(desk.version.number), true), () => desk.try(null, true));
+    // On a phone the sound may only start as the finger is lifted.
+    hold($<HTMLButtonElement>('written'), () => { begin(true); desk.try(asWritten(desk.version.number), true); }, () => { desk.try(null, true); begin(true); });
     desk.watch(() => this.show());
   }
   private dial(low: string, high: HTMLElement, c: Control, name: string): HTMLElement { const ends = make('span', 'ends', make('span', '', low), high); if (c !== 'tempo') ends.ariaHidden = 'true'; return make('label', 'dial', ends, this.slide(c, name)); }

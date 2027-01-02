@@ -33,7 +33,7 @@ export function wordToTeach(text: string): string {
   return run.slice(-3).join(' ');
 }
 /** "Call this sunday". */
-export const nameIn = (text: string): string | null => /^(?:please |ok(?:ay)?,? )?(?:call|name|save|remember|keep) (?:this|it|that)(?: (?:one|sound|setting|version))?(?: as)?:? ["“']?([^"”']{2,24}?)["”']?[.!]?$/i.exec(text.trim())?.[1]?.trim().toLowerCase() ?? null;
+export const nameIn = (text: string): string | null => /^(?:please |ok(?:ay)?,? )?(?:(?:call|name) (?:this|it|that)(?: (?:one|sound|setting|version))?|(?:save|remember|keep) (?:this|it|that)(?: (?:one|sound|setting|version))? as):? ["“']?([^"”']{2,24}?)["”']?[.!]?$/i.exec(text.trim())?.[1]?.trim().toLowerCase() ?? null;
 
 const scales: Record<Size, number> = { little: 0.5, plain: 1, lots: 2 };
 /** What a visitor did by hand, as a word to keep. */

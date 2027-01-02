@@ -83,3 +83,25 @@ long192 1327526 numbers
 7500 0.519 5788
 7600 0.511 5857
 7700 0.507 5927
+7800 0.508 6085
+7900 0.498 6153
+8000 0.492 6221
+  test {"new words, joined 5+": [10.9, 55], "new words, joined 2-4": [12.7, 52], "new words, print": [5.6, 73], "practised words, joined 5+": [8.9, 61], "practised words, joined 2-4": [9.8, 61], "practised words, print": [5.3, 75], "new words, joined 5+, mouse shake": [15.1, 44], "single letters and digits": [16.7, 83], "words and numbers, messy mouse": [12.2, 45], "words and numbers, very messy": [15.5, 34], "joined-up writing, real words": [8.9, 46]}
+8100 0.492 6295
+8200 0.512 6360
+8300 0.488 6429
+8400 0.475 6496
+8500 0.461 6568
+8600 0.48 6638
+8700 0.477 6706
+8800 0.474 6773
+8900 0.473 6930
+9000 0.466 7000
+  test {"new words, joined 5+": [10.4, 56], "new words, joined 2-4": [12.2, 52], "new words, print": [5.3, 75], "practised words, joined 5+": [9.1, 62], "practised words, joined 2-4": [10.2, 62], "practised words, print": [5.3, 75], "new words, joined 5+, mouse shake": [13.7, 50], "single letters and digits": [11.3, 89], "words and numbers, messy mouse": [11.4, 49], "words and numbers, very messy": [16.0, 38], "joined-up writing, real words": [9.3, 45]}
+9100 0.455 7075
+9200 0.479 7139
+9300 0.461 7208
+9400 0.443 7275
+9500 0.459 7346
+9600 0.446 7414
+9700 0.456 7481

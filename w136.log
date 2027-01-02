@@ -74,3 +74,28 @@ w136 673782 numbers
 6700 0.472 4381
 6800 0.48 4435
 6900 0.482 4488
+7000 0.475 4544
+  test {"new words, joined 5+": [9.4, 59], "new words, joined 2-4": [12.4, 54], "new words, print": [5.7, 73], "practised words, joined 5+": [9.1, 61], "practised words, joined 2-4": [10.0, 62], "practised words, print": [4.8, 77], "new words, joined 5+, mouse shake": [12.4, 50], "single letters and digits": [12.0, 88], "words and numbers, messy mouse": [10.6, 51], "words and numbers, very messy": [13.9, 49], "joined-up writing, real words": [8.4, 46]}
+7100 0.477 4625
+7200 0.465 4678
+7300 0.458 4735
+7400 0.47 4790
+7500 0.451 4844
+7600 0.465 4892
+7700 0.449 4946
+7800 0.444 5092
+7900 0.448 5146
+8000 0.445 5198
+  test {"new words, joined 5+": [9.4, 59], "new words, joined 2-4": [11.3, 57], "new words, print": [5.0, 76], "practised words, joined 5+": [9.6, 59], "practised words, joined 2-4": [9.6, 62], "practised words, print": [4.6, 76], "new words, joined 5+, mouse shake": [13.4, 51], "single letters and digits": [15.3, 85], "words and numbers, messy mouse": [10.0, 53], "words and numbers, very messy": [13.8, 43], "joined-up writing, real words": [8.2, 49]}
+8100 0.451 5283
+8200 0.458 5338
+8300 0.45 5395
+8400 0.434 5457
+8500 0.455 5512
+8600 0.437 5566
+8700 0.428 5618
+8800 0.427 5669
+8900 0.421 5825
+9000 0.428 5877
+  test {"new words, joined 5+": [8.6, 61], "new words, joined 2-4": [11.3, 56], "new words, print": [5.2, 77], "practised words, joined 5+": [8.4, 64], "practised words, joined 2-4": [9.4, 62], "practised words, print": [4.6, 77], "new words, joined 5+, mouse shake": [11.4, 54], "single letters and digits": [14.0, 86], "words and numbers, messy mouse": [9.7, 54], "words and numbers, very messy": [14.1, 47], "joined-up writing, real words": [8.7, 47]}
+9100 0.418 6002

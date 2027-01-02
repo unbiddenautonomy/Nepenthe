@@ -34,3 +34,20 @@ fall 673782 numbers
   test {"new words, joined 5+": [12.6, 48], "new words, joined 2-4": [16.3, 42], "new words, print": [6.7, 69], "practised words, joined 5+": [11.5, 55], "practised words, joined 2-4": [13.0, 50], "practised words, print": [6.3, 69], "new words, joined 5+, mouse shake": [16.3, 42], "new words, joined 5+, drawn like a mouse": [18.0, 38], "single letters and digits": [21.3, 79], "words and numbers, messy mouse": [17.0, 34], "words and numbers, very messy": [20.5, 24], "joined-up writing, real words": [10.4, 42], "held-back fonts, drawn like a mouse": [20.5, 32], "held-back fonts, names and made-up words": [23.6, 27]}
 3100 0.686 2895
 3200 0.663 2964
+3300 0.671 3033
+3400 0.681 3097
+3500 0.678 3160
+3600 0.69 3225
+3700 0.702 3512
+3800 0.667 3580
+3900 0.675 3647
+4000 0.682 3707
+  test {"new words, joined 5+": [11.8, 53], "new words, joined 2-4": [15.3, 44], "new words, print": [6.9, 69], "practised words, joined 5+": [11.3, 54], "practised words, joined 2-4": [11.5, 54], "practised words, print": [6.2, 70], "new words, joined 5+, mouse shake": [15.6, 44], "new words, joined 5+, drawn like a mouse": [18.4, 37], "single letters and digits": [19.3, 81], "words and numbers, messy mouse": [14.8, 39], "words and numbers, very messy": [19.1, 32], "joined-up writing, real words": [9.8, 42], "held-back fonts, drawn like a mouse": [19.7, 34], "held-back fonts, names and made-up words": [21.3, 29]}
+4100 0.683 3788
+4200 0.686 3855
+4300 0.645 3925
+4400 0.67 3990
+4500 0.667 4058
+4600 0.657 4128
+4700 0.656 4195
+4800 0.631 4259

@@ -87,3 +87,32 @@ m136mouse 673782 numbers
 7900 0.434 4424
 8000 0.41 4473
   test {"new words, joined 5+": [8.7, 62], "new words, joined 2-4": [11.6, 54], "new words, print": [5.0, 76], "practised words, joined 5+": [6.9, 68], "practised words, joined 2-4": [9.1, 66], "practised words, print": [4.0, 81], "new words, joined 5+, mouse shake": [11.2, 55], "new words, joined 5+, drawn like a mouse": [13.3, 50], "single letters and digits": [12.7, 87], "words and numbers, messy mouse": [10.3, 51], "words and numbers, very messy": [13.8, 46], "joined-up writing, real words": [8.1, 51]}
+8100 0.43 4526
+8200 0.421 4571
+8300 0.417 4613
+8400 0.42 4659
+8500 0.403 4826
+8600 0.418 4873
+8700 0.407 4919
+8800 0.41 4964
+8900 0.425 5006
+9000 0.399 5055
+  test {"new words, joined 5+": [8.8, 62], "new words, joined 2-4": [11.1, 55], "new words, print": [4.8, 77], "practised words, joined 5+": [7.4, 68], "practised words, joined 2-4": [8.4, 68], "practised words, print": [3.6, 82], "new words, joined 5+, mouse shake": [11.6, 54], "new words, joined 5+, drawn like a mouse": [13.0, 50], "single letters and digits": [14.7, 85], "words and numbers, messy mouse": [10.9, 52], "words and numbers, very messy": [13.6, 48], "joined-up writing, real words": [8.3, 50]}
+9100 0.399 5106
+9200 0.415 5153
+9300 0.408 5202
+9400 0.409 5249
+9500 0.415 5293
+9600 0.389 5340
+9700 0.397 5454
+9800 0.408 5555
+9900 0.414 5602
+10000 0.416 5648
+  test {"new words, joined 5+": [8.3, 64], "new words, joined 2-4": [11.3, 54], "new words, print": [4.8, 76], "practised words, joined 5+": [6.9, 68], "practised words, joined 2-4": [9.0, 66], "practised words, print": [3.4, 83], "new words, joined 5+, mouse shake": [10.9, 56], "new words, joined 5+, drawn like a mouse": [12.8, 51], "single letters and digits": [13.3, 87], "words and numbers, messy mouse": [9.8, 53], "words and numbers, very messy": [14.2, 47], "joined-up writing, real words": [8.8, 52]}
+10100 0.4 5699
+10200 0.388 5747
+10300 0.401 5791
+10400 0.388 5838
+10500 0.388 5888
+10600 0.423 5929
+10700 0.396 5977

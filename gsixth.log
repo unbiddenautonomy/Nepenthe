@@ -1,0 +1,17 @@
+gsixth 673782 numbers
+100 0.388 352
+200 0.383 417
+300 0.382 484
+400 0.382 548
+500 0.382 613
+600 0.374 675
+700 0.373 747
+800 0.379 813
+900 0.372 877
+1000 0.375 943
+  test {"new words, joined 5+": [8.7, 64], "new words, joined 2-4": [11.6, 53], "new words, print": [4.6, 78], "practised words, joined 5+": [6.7, 70], "practised words, joined 2-4": [9.2, 67], "practised words, print": [3.5, 82], "new words, joined 5+, mouse shake": [11.9, 50], "new words, joined 5+, drawn like a mouse": [12.9, 53], "single letters and digits": [12.0, 88], "words and numbers, messy mouse": [10.3, 52], "words and numbers, very messy": [13.9, 47], "joined-up writing, real words": [8.1, 51], "held-back fonts, drawn like a mouse": [15.3, 44], "held-back fonts, names and made-up words": [19.0, 38]}
+1100 0.379 1017
+1200 0.408 1084
+1300 0.406 1321
+1400 0.396 1393
+1500 0.413 1461

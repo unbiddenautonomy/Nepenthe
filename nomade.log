@@ -56,3 +56,32 @@ nomade 460806 numbers
   test {"new words, joined 5+": [11.2, 51], "new words, joined 2-4": [14.6, 48], "new words, print": [6.1, 70], "practised words, joined 5+": [9.1, 61], "practised words, joined 2-4": [10.2, 60], "practised words, print": [4.6, 76], "new words, joined 5+, mouse shake": [15.1, 41], "single letters and digits": [16.7, 83], "words and numbers, messy mouse": [11.9, 45], "words and numbers, very messy": [17.0, 34], "joined-up writing, real words": [8.9, 48]}
 5100 0.402 2935
 5200 0.378 2982
+5300 0.359 3029
+5400 0.357 3071
+5500 0.359 3117
+5600 0.385 3257
+5700 0.365 3299
+5800 0.37 3338
+5900 0.37 3379
+6000 0.37 3420
+  test {"new words, joined 5+": [11.0, 52], "new words, joined 2-4": [14.0, 48], "new words, print": [6.8, 68], "practised words, joined 5+": [8.2, 64], "practised words, joined 2-4": [9.7, 62], "practised words, print": [4.8, 76], "new words, joined 5+, mouse shake": [14.8, 42], "single letters and digits": [19.3, 81], "words and numbers, messy mouse": [12.3, 45], "words and numbers, very messy": [15.5, 38], "joined-up writing, real words": [9.8, 43]}
+6100 0.342 3502
+6200 0.356 3545
+6300 0.349 3589
+6400 0.347 3632
+6500 0.336 3676
+6600 0.325 3719
+6700 0.342 3799
+6800 0.339 3898
+6900 0.339 3940
+7000 0.338 3980
+  test {"new words, joined 5+": [11.5, 49], "new words, joined 2-4": [14.2, 48], "new words, print": [6.6, 69], "practised words, joined 5+": [7.4, 67], "practised words, joined 2-4": [9.8, 64], "practised words, print": [4.9, 76], "new words, joined 5+, mouse shake": [14.3, 44], "single letters and digits": [14.7, 85], "words and numbers, messy mouse": [11.4, 47], "words and numbers, very messy": [15.0, 41], "joined-up writing, real words": [8.9, 47]}
+7100 0.325 4058
+7200 0.329 4105
+7300 0.339 4151
+7400 0.298 4199
+7500 0.332 4239
+7600 0.312 4281
+7700 0.296 4324
+7800 0.32 4374
+7900 0.312 4507

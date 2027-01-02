@@ -90,3 +90,20 @@ m192 1327526 numbers
 8100 0.573 7364
 8200 0.565 7444
 8300 0.552 7522
+8400 0.544 7607
+8500 0.539 7828
+8600 0.542 7902
+8700 0.514 7980
+8800 0.524 8061
+8900 0.514 8145
+9000 0.516 8222
+  test {"new words, joined 5+": [11.2, 53], "new words, joined 2-4": [13.8, 48], "new words, print": [5.8, 71], "practised words, joined 5+": [8.6, 60], "practised words, joined 2-4": [9.9, 62], "practised words, print": [5.2, 76], "new words, joined 5+, mouse shake": [13.4, 49], "new words, joined 5+, drawn like a mouse": [16.4, 38], "single letters and digits": [20.0, 81], "words and numbers, messy mouse": [13.2, 41], "words and numbers, very messy": [16.3, 38], "joined-up writing, real words": [8.9, 50]}
+9100 0.532 8309
+9200 0.509 8389
+9300 0.53 8462
+9400 0.515 8538
+9500 0.52 8613
+9600 0.531 8687
+9700 0.524 8865
+9800 0.5 8979
+9900 0.513 9057

@@ -275,3 +275,30 @@ long136 673782 numbers
 25000 0.374 14966
   test {"new words, joined 5+": [8.3, 66], "new words, joined 2-4": [11.6, 55], "new words, print": [4.7, 77], "practised words, joined 5+": [6.9, 69], "practised words, joined 2-4": [8.7, 66], "practised words, print": [3.8, 82], "new words, joined 5+, mouse shake": [11.1, 58], "single letters and digits": [12.0, 88], "words and numbers, messy mouse": [10.4, 53], "words and numbers, very messy": [13.7, 49], "joined-up writing, real words": [8.9, 49]}
 25100 0.356 15026
+25200 0.368 15076
+25300 0.337 15127
+25400 0.358 15175
+25500 0.344 15339
+25600 0.365 15382
+25700 0.337 15432
+25800 0.329 15481
+25900 0.341 15528
+26000 0.35 15578
+  test {"new words, joined 5+": [7.9, 67], "new words, joined 2-4": [11.6, 55], "new words, print": [4.8, 76], "practised words, joined 5+": [7.0, 70], "practised words, joined 2-4": [8.6, 66], "practised words, print": [3.7, 82], "new words, joined 5+, mouse shake": [11.1, 59], "single letters and digits": [11.3, 89], "words and numbers, messy mouse": [9.9, 52], "words and numbers, very messy": [14.1, 48], "joined-up writing, real words": [8.4, 52]}
+26100 0.347 15630
+26200 0.351 15682
+26300 0.365 15726
+26400 0.365 15774
+26500 0.363 15822
+26600 0.348 15986
+26700 0.359 16032
+26800 0.341 16082
+26900 0.347 16129
+27000 0.352 16176
+  test {"new words, joined 5+": [7.7, 67], "new words, joined 2-4": [11.3, 56], "new words, print": [4.8, 76], "practised words, joined 5+": [6.8, 70], "practised words, joined 2-4": [8.5, 67], "practised words, print": [3.8, 82], "new words, joined 5+, mouse shake": [11.2, 59], "single letters and digits": [11.3, 89], "words and numbers, messy mouse": [10.0, 51], "words and numbers, very messy": [14.1, 48], "joined-up writing, real words": [7.9, 52]}
+27100 0.339 16230
+27200 0.348 16275
+27300 0.354 16325
+27400 0.343 16374
+27500 0.344 16423
+27600 0.347 16475

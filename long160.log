@@ -106,3 +106,29 @@ long160 927078 numbers
 9600 0.488 5889
 9700 0.511 5939
 9800 0.501 5990
+9900 0.479 6043
+10000 0.487 6194
+  test {"new words, joined 5+": [10.2, 57], "new words, joined 2-4": [13.2, 48], "new words, print": [5.6, 73], "practised words, joined 5+": [9.3, 62], "practised words, joined 2-4": [10.2, 60], "practised words, print": [5.2, 76], "new words, joined 5+, mouse shake": [13.6, 46], "single letters and digits": [14.7, 85], "words and numbers, messy mouse": [11.3, 49], "words and numbers, very messy": [16.2, 35], "joined-up writing, real words": [8.4, 50]}
+10100 0.475 6252
+10200 0.502 6303
+10300 0.515 6352
+10400 0.497 6403
+10500 0.483 6454
+10600 0.473 6508
+10700 0.493 6554
+10800 0.5 6604
+10900 0.468 6658
+11000 0.479 6706
+  test {"new words, joined 5+": [10.4, 53], "new words, joined 2-4": [12.1, 53], "new words, print": [5.5, 74], "practised words, joined 5+": [9.5, 60], "practised words, joined 2-4": [10.0, 62], "practised words, print": [4.7, 76], "new words, joined 5+, mouse shake": [12.6, 51], "single letters and digits": [16.0, 84], "words and numbers, messy mouse": [11.0, 47], "words and numbers, very messy": [15.4, 38], "joined-up writing, real words": [8.9, 45]}
+11100 0.466 6860
+11200 0.467 6911
+11300 0.467 6964
+11400 0.455 7014
+11500 0.459 7065
+11600 0.472 7117
+11700 0.48 7166
+11800 0.456 7217
+11900 0.468 7265
+12000 0.458 7316
+  test {"new words, joined 5+": [10.1, 56], "new words, joined 2-4": [12.4, 51], "new words, print": [5.8, 72], "practised words, joined 5+": [9.3, 62], "practised words, joined 2-4": [10.0, 64], "practised words, print": [4.7, 77], "new words, joined 5+, mouse shake": [12.5, 51], "single letters and digits": [16.0, 84], "words and numbers, messy mouse": [12.1, 45], "words and numbers, very messy": [16.3, 37], "joined-up writing, real words": [8.9, 46]}
+12100 0.447 7374

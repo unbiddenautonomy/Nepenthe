@@ -67,3 +67,17 @@ m192warm 1327526 numbers
   test {"new words, joined 5+": [9.0, 59], "new words, joined 2-4": [11.7, 54], "new words, print": [5.0, 75], "practised words, joined 5+": [7.9, 66], "practised words, joined 2-4": [9.4, 64], "practised words, print": [4.4, 78], "new words, joined 5+, mouse shake": [11.7, 54], "new words, joined 5+, drawn like a mouse": [15.1, 43], "single letters and digits": [13.3, 87], "words and numbers, messy mouse": [10.8, 55], "words and numbers, very messy": [14.1, 48], "joined-up writing, real words": [8.2, 52]}
 6100 0.417 7451
 6200 0.404 7557
+6300 0.431 7654
+6400 0.432 7753
+6500 0.409 7849
+6600 0.425 7943
+6700 0.413 8035
+6800 0.4 8137
+6900 0.401 8235
+7000 0.401 8330
+  test {"new words, joined 5+": [8.5, 62], "new words, joined 2-4": [11.7, 56], "new words, print": [4.8, 76], "practised words, joined 5+": [7.7, 66], "practised words, joined 2-4": [8.9, 64], "practised words, print": [4.7, 76], "new words, joined 5+, mouse shake": [11.5, 53], "new words, joined 5+, drawn like a mouse": [13.5, 49], "single letters and digits": [10.7, 89], "words and numbers, messy mouse": [11.1, 51], "words and numbers, very messy": [15.1, 45], "joined-up writing, real words": [7.9, 50]}
+7100 0.407 8435
+7200 0.388 8535
+7300 0.407 8851
+7400 0.394 8951
+7500 0.417 9036

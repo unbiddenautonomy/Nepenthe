@@ -6,6 +6,8 @@ import { CONTROL, corner, fall, Filter, Line, Noise, pulse, quickSine, saw, soft
 export interface Tune {
   /** `round` closes the mouth of the voice from an ah to an oo. The others ignore it. */
   start(key: number, loud: number, samples: number, round: boolean): void;
+  /** Ends the note. A plucked string has already been let go of. */
+  hush(): void;
   render(out: Stereo, from: number, to: number): void;
 }
 
@@ -30,6 +32,7 @@ class Voice implements Tune {
     if (this.level < 0.02) { this.key = key - 0.8; this.shape = round ? 1 : 0; this.age = 0; }
     this.goal = key; this.loud = loud; this.left = samples; this.round = round ? 1 : 0; this.shut = 1;
   }
+  hush(): void { this.left = 0; }
   render({ left, right }: Stereo, from: number, to: number): void {
     if (this.left <= 0 && this.level < 0.0001) return;
     const { rate } = this, attack = 1 - fall(0.022, rate), leave = fall(0.085, rate), slide = 1 - fall(0.03, rate / CONTROL), move = 1 - fall(0.06, rate / CONTROL), opens = fall(0.06, rate / CONTROL);
@@ -80,6 +83,7 @@ class Square implements Tune {
     if (this.level < 0.02) this.key = key;
     this.goal = key; this.loud = loud; this.left = samples; this.age = 0; this.dip = 1; this.throw = 1;
   }
+  hush(): void { this.left = 0; }
   render({ left, right }: Stereo, from: number, to: number): void {
     if (this.left <= 0 && this.level < 0.0001) return;
     const { rate } = this, [a, b] = this.filters as [Filter, Filter], attack = 1 - fall(0.006, rate), leave = fall(0.1, rate), slide = 1 - fall(0.028, rate / CONTROL), rise = fall(0.03, rate / CONTROL), close = fall(0.16, rate / CONTROL);
@@ -140,6 +144,7 @@ class Plucked implements Tune {
     course.wires[0].pluck(key - 0.028, loud, ring, edge); course.wires[1].pluck(key + 0.028, loud * 0.9, ring * 0.9, edge);
     course.quiet = Math.ceil(ring * 1.2 * this.rate);
   }
+  hush(): void {}
   render({ left, right }: Stereo, from: number, to: number): void {
     const [a, b, c] = this.box as [Filter, Filter, Filter];
     for (let i = from; i < to; i++) {

@@ -74,11 +74,15 @@ export interface Style {
   kick: Rhythm;
   clap: Rhythm;
   open: Rhythm;
+  /** Light kicks and claps between the beats, for a part the visitor rolls. The band's own part has none. */
+  ghosts: { kick: readonly Rhythm[]; clap: readonly Rhythm[] };
   /** How many closed hats, and how many rim clicks, are spread over a bar. */
   closed: readonly number[];
   rim: readonly number[];
   /** How hard each sixteenth of a beat is shaken. */
   shaker: readonly [number, number, number, number];
+  /** Other ways to shake it, for a part the visitor rolls. */
+  shakers: readonly (readonly [number, number, number, number])[];
   hands: readonly HandRhythm[];
   bass: readonly Rhythm[];
   /** Rhythms for a bass that rolls: sixteenths that fill the space between the kicks. */

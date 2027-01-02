@@ -1,5 +1,5 @@
 /** The band's own tune: a call, then a shorter answer, over two bars. */
-import { between, chance, pick } from './dice.ts';
+import { between, chance, hash, pick, rolled } from './dice.ts';
 import { above, modulo, OCTAVE } from './harmony.ts';
 import { STEPS } from './link.ts';
 import type { Rhythm } from './style.ts';
@@ -19,11 +19,11 @@ const inside = (rung: number): number => Math.max(0, Math.min(FIVE.length - 1, r
 const RESTS = [5, 5, 5, 3], TURN = 3, RISE = 4, LONGEST = 8;
 
 /** The phrase as it goes by for the first, second, third or fourth time in a section. The third changes the call and the fourth rises. */
-export function phrase({ number, style: { calls, answers } }: Track, side: number, pass: number): TuneNote[] {
-  const call = pass === TURN ? 'second call' : 'call', up = pass === RISE ? 1 : 0;
-  const start = between([3, 6], number, 'tune', side, 'start'), rest = pick(RESTS, number, 'tune', side, 'rest');
-  const shape = pick(calls.shapes, number, 'tune', side, call, 'shape'), end = pick(answers.shapes, number, 'tune', side, 'answer', 'shape');
-  const first = hits(pick(calls.rhythms, number, 'tune', side, call, 'rhythm')), second = hits(pick(answers.rhythms, number, 'tune', side, 'answer', 'rhythm'));
+export function phrase({ number, style: { calls, answers }, rolls }: Track, side: number, pass: number): TuneNote[] {
+  const roll = rolls.tune ?? 0, again = roll ? ['roll', roll] : [], call = pass === TURN ? 'second call' : 'call', up = pass === RISE ? 1 : 0;
+  const start = between([3, 6], number, 'tune', side, 'start', ...again), rest = pick(RESTS, number, 'tune', side, 'rest', ...again);
+  const shape = pick(calls.shapes, number, 'tune', side, call, 'shape', ...again), end = pick(answers.shapes, number, 'tune', side, 'answer', 'shape', ...again);
+  const rhythm = (list: readonly Rhythm[], what: string) => hits(list[rolled(hash(number, 'tune', side, what, 'rhythm') % list.length, list.length, roll, number, what)]!), first = rhythm(calls.rhythms, call), second = rhythm(answers.rhythms, 'answer');
   const notes = [
     ...first.map((step, i) => ({ step, rung: inside(start + up + shape[i % shape.length]!), part: 'call' as const })),
     ...second.map((step, i) => ({ step: step + STEPS, rung: inside(rest + up + end[end.length - second.length + i]!), part: 'answer' as const })),

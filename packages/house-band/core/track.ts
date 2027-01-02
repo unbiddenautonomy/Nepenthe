@@ -1,6 +1,7 @@
 /** What a catalogue number fixes, and where in the track a bar falls. */
 import { between, chance, hash, pick } from './dice.ts';
 import type { Key } from './harmony.ts';
+import type { Rolls } from './lineup.ts';
 import type { Flavour, Section, SectionName, Style } from './style.ts';
 
 export const SIDE = 64, SECTION = 8;
@@ -15,6 +16,8 @@ export interface Track {
   flavour: Flavour;
   /** Small settings of the sound, each from 0 to 1. */
   tone: { bright: number; echo: number; room: number };
+  /** How often the visitor has rolled the dice for each player. Empty as the band wrote it. */
+  rolls: Rolls;
 }
 
 /** A flavour may be asked for by name, to hear one track in another. Otherwise the number picks it. */
@@ -28,6 +31,7 @@ export function trackOf(number: number, style: Style, flavourName?: string): Tra
     tempo: between(style.tempo, number, style.name, 'tempo'),
     swing: between(style.swing, number, style.name, 'swing'),
     tone: { bright: chance(number, style.name, 'bright'), echo: chance(number, style.name, 'echo'), room: chance(number, style.name, 'room') },
+    rolls: {},
   };
 }
 

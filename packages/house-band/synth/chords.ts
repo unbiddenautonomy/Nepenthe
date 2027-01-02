@@ -62,6 +62,7 @@ class Layer {
     press.loud = loud; press.left = samples; press.sunk = 1; press.level = 0; press.age = 0;
     this.thrown = 0.5 + 0.5 * loud;
   }
+  hush(): void { for (const press of this.presses) press.left = 0; }
   /** `open` is how far the section has opened the filter, from 0 to 1. */
   render(out: Stereo, from: number, to: number, open: number, bright: number): void {
     const { p, rate } = this;
@@ -150,6 +151,8 @@ export class Chords {
   thin(): void { this.stabs.thin = this.held.thin = true; }
   stab(keys: readonly number[], loud: number, samples: number): void { this.stabs.start(keys, loud, samples); }
   hold(keys: readonly number[], loud: number, samples: number): void { this.held.start(keys, loud, samples); }
+  /** Lets go of every key. */
+  hush(): void { this.stabs.hush(); this.held.hush(); }
   render(out: Stereo, from: number, to: number, open: number): void {
     this.stabs.render(out, from, to, open, this.bright);
     this.held.render(out, from, to, open, this.bright);

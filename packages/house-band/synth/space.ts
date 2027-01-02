@@ -116,9 +116,10 @@ export class Finish {
 
 /** How far the players dip under each kick. Worked out from where the composer put the kicks, not listened for. */
 export class Dip {
-  private readonly length: number; private readonly deep: number; private readonly soft: number; private at = Infinity; value = 1;
-  constructor(rate: number, depth: number, back: number) { this.length = back * rate; this.deep = 1 - exp(-0.1151292546497023 * depth); this.soft = 1 - fall(0.0018, rate); }
-  kick(): void { this.at = 0; }
+  private readonly rate: number; private readonly soft: number; private length = 0; private deep = 0; private at = Infinity; value = 1;
+  constructor(rate: number) { this.rate = rate; this.soft = 1 - fall(0.0018, rate); }
+  /** Begins a dip of so many decibels that takes so many seconds to come back from. */
+  kick(depth: number, back: number): void { this.at = 0; this.deep = 1 - exp(-0.1151292546497023 * depth); this.length = back * this.rate; }
   next(): number {
     let want = 1;
     if (this.at < this.length) { const x = 1 - this.at / this.length; want = 1 - this.deep * x * x * (3 - 2 * x); this.at++; }

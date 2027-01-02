@@ -3,6 +3,7 @@
  * picks up again after a phone call.
  */
 import type { Feel } from '../core/feel.ts';
+import type { Lineup } from '../core/lineup.ts';
 import type { Card } from '../core/link.ts';
 import type { Mix } from '../core/style.ts';
 import { makeKit, type Kit } from '../synth/drums.ts';
@@ -53,12 +54,16 @@ export class Player {
   punch(card: Card | null): void { if (this.wants) this.wants = { ...this.wants, card }; this.send({ kind: 'card', card }); }
   /** Says how dark, deep, busy and warm it should be. The band writes new notes from the next bar line. */
   feel(feel: Feel): void { if (this.wants) this.wants = { ...this.wants, feel }; this.send({ kind: 'feel', feel }); }
+  /** Says who plays, on what, and which parts. Heard from the next bar line. */
+  lineup(lineup: Lineup): void { if (this.wants) this.wants = { ...this.wants, lineup }; this.send({ kind: 'lineup', lineup }); }
+  /** Brings in whatever has just changed at once, and not at the next bar line. */
+  now(): void { this.send({ kind: 'now' }); }
   /** Sounds a lane at once, whether or not the band is playing. Call it from the tap itself. */
-  async tap(number: number, lane: number, length: number): Promise<void> {
+  async tap(number: number, lane: number, length: number, lineup: Lineup): Promise<void> {
     if (!Player.able()) return;
     // The device wakes for this one note, and rests again when it has rung.
     if (!this.on) { clearTimeout(this.timer); this.timer = setTimeout(() => this.rest(), RING) as unknown as number; void this.context?.resume().catch(() => {}); }
-    if (this.node || (await this.open())) this.send({ kind: 'tap', number, lane, length });
+    if (this.node || (await this.open())) this.send({ kind: 'tap', number, lane, length, lineup });
   }
   /** Sets how loud each voice is, from now on and in every track after this one. */
   mix(mix: Mix): void { this.levels = { ...this.levels, ...mix }; this.send({ kind: 'mix', mix: this.levels }); }

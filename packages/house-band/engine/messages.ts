@@ -1,11 +1,12 @@
 /** What the page and the sound thread say to each other. */
 import type { Feel } from '../core/feel.ts';
+import type { Lineup } from '../core/lineup.ts';
 import type { Card, StyleLetter } from '../core/link.ts';
 import type { Mix } from '../core/style.ts';
 import type { Kit } from '../synth/drums.ts';
 
 /** A track, the sixteenth note to start from, and a tempo if it is not to be the track's own. */
-export interface Asked { number: number; bar: number; step: number; card: Card | null; tempo: number | null; feel: Feel }
+export interface Asked { number: number; bar: number; step: number; card: Card | null; tempo: number | null; feel: Feel; lineup: Lineup }
 export type ToThread =
   /** The drum hits, worked out beforehand by a helper so that the sound thread never has to stop for them. */
   | { kind: 'kit'; kit: Kit }
@@ -14,8 +15,12 @@ export type ToThread =
   | { kind: 'card'; card: Card | null }
   /** How dark, deep, busy and warm the visitor wants it. The notes follow from the next bar line. */
   | { kind: 'feel'; feel: Feel }
+  /** Who plays, on what, and which parts, heard from the next bar line. */
+  | { kind: 'lineup'; lineup: Lineup }
+  /** Whatever has changed is heard at once, in the middle of a bar. */
+  | { kind: 'now' }
   /** One lane sounded at once, as they punch it. It is heard while the band rests too. */
-  | { kind: 'tap'; number: number; lane: number; length: number }
+  | { kind: 'tap'; number: number; lane: number; length: number; lineup: Lineup }
   /** Another tempo, heard from the next beat. */
   | { kind: 'tempo'; tempo: number }
   /** How loud the visitor wants each voice. */

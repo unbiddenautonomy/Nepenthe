@@ -2,6 +2,7 @@
  * The band on the browser's sound thread. It asks the composer for each bar as that bar begins, and never waits for
  * the page, so a stutter in the page cannot be heard.
  */
+import type { Lineup } from '../core/lineup.ts';
 import type { Mix } from '../core/style.ts';
 import { trackOf } from '../core/track.ts';
 import { house } from '../styles/house.ts';
@@ -27,9 +28,11 @@ class BandThread extends AudioWorkletProcessor {
     super();
     this.port.onmessage = ({ data }: MessageEvent<ToThread>) => {
       if (data.kind === 'kit') { this.kit = data.kit; return; }
-      if (data.kind === 'tap') { this.tap(data.number, data.lane, data.length); return; }
+      if (data.kind === 'tap') { this.tap(data.number, data.lane, data.length, data.lineup); return; }
       if (data.kind === 'mix') { this.mix = data.mix; this.band?.mix(data.mix); return; }
       if (data.kind === 'feel') { if (this.asked) this.asked = { ...this.asked, feel: data.feel }; if (this.band) this.band.feel = data.feel; return; }
+      if (data.kind === 'lineup') { if (this.asked) this.asked = { ...this.asked, lineup: data.lineup }; if (this.band) this.band.lineup = data.lineup; return; }
+      if (data.kind === 'now') { this.band?.again(); return; }
       if (data.kind === 'tempo') { if (this.asked) this.asked = { ...this.asked, tempo: data.tempo }; if (this.band) this.band.tempo = data.tempo; return; }
       if (data.kind === 'card') { if (this.asked) this.asked = { ...this.asked, card: data.card }; if (this.band) this.band.card = data.card; return; }
       this.resting = data.kind === 'hush';
@@ -41,16 +44,16 @@ class BandThread extends AudioWorkletProcessor {
     };
   }
   private say(message: FromThread): void { this.port.postMessage(message); }
-  private tap(number: number, lane: number, length: number): void {
+  private tap(number: number, lane: number, length: number, lineup: Lineup): void {
     if (this.band && this.level > 0 && !this.resting) { this.band.tap(lane, length); return; }
     if (this.bell?.track.number !== number) this.bell = new Band(trackOf(number, house), sampleRate, { bars: 0, kit: (this.kit ??= makeKit(sampleRate)) });
-    this.bell!.tap(lane, length); this.ringing = RING * sampleRate;
+    this.bell!.lineup = lineup; this.bell!.tap(lane, length); this.ringing = RING * sampleRate;
   }
   /** Puts the band on the track asked for last. It runs while nothing sounds, so the moment it takes cannot be heard. */
   private begin(): void {
     const next = this.asked!, track = trackOf(next.number, house);
     this.asked = null; this.playing = next;
-    this.band = new Band(track, sampleRate, { from: next.bar, step: next.step, card: next.card, tempo: next.tempo, feel: next.feel, mix: this.mix, kit: (this.kit ??= makeKit(sampleRate)) });
+    this.band = new Band(track, sampleRate, { from: next.bar, step: next.step, card: next.card, tempo: next.tempo, feel: next.feel, lineup: next.lineup, mix: this.mix, kit: (this.kit ??= makeKit(sampleRate)) });
     this.band.ease(this.easing.level);
     this.steps = new Steps(this.band.line, next.step);
     this.level = this.to = 1; this.gaps.settle();

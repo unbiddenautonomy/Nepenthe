@@ -15,8 +15,6 @@ export function clockOf(tempo: number, swing: number, rate: number): Clock {
   };
 }
 
-/** The tempos a visitor may ask for, in beats a minute. */
-export const SLOWEST = 90, FASTEST = 150;
 interface Mark { bar: number; step: number; tempo: number; clock: Clock; at: number }
 /** A clock whose tempo can change on any sixteenth note. What came before the change stays where it was. */
 export class Timeline {

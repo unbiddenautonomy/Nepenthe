@@ -37,6 +37,7 @@ export class Bass {
     this.level *= this.body; this.body = 1;
     this.goal = key; this.loud = loud; this.left = samples; this.throw = 0.6 + 0.4 * loud;
   }
+  hush(): void { this.left = 0; }
   render({ left, right }: Stereo, from: number, to: number): void {
     if (this.left <= 0 && this.level < 0.0001) return;
     const { p, rate } = this, attack = 1 - fall(p.attack, rate), leave = fall(p.leaves, rate), fades = fall(p.fades, rate), close = fall(p.close, rate), slide = p.glide ? 1 - fall(p.glide, rate / CONTROL) : 1;

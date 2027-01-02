@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { between, chance, hash, pick } from '../core/dice.ts';
 import { EDITION, LANES, MOST_HOLES, readLink, trackName, TRACKS, writeLink, type Hole, type Link } from '../core/link.ts';
+import { FEELS, type Feel } from '../core/feel.ts';
+import { CHANGERS, MOST_ROLLS, SOUNDS, type Lineup } from '../core/lineup.ts';
+import { PLAYERS, VOICES } from '../core/style.ts';
+import { asWritten, MIXED } from '../core/version.ts';
 import { cosine, exp, exp2, gain, hertz, sine, tangent } from '../core/maths.ts';
 import { checkAll, checkFile } from '../scripts/check-rules.ts';
 
@@ -41,9 +45,14 @@ const someLink = (i: number): Link => {
     if (!taken.has(step * LANES + lane)) { taken.add(step * LANES + lane); holes.push({ step, lane, length: 1 + (hash(i, 'length', k) % 16) }); }
   }
   holes.sort((a, b) => a.step - b.step || a.lane - b.lane);
-  return { style: 'h', number: hash(i, 'number') % TRACKS, side: 1 + (hash(i, 'side') % 40), card: holes.length ? { bars, holes } : null };
+  const some = <T>(list: readonly T[], what: string): T[] => list.filter((_, n) => hash(i, what, n) % 3 === 0), sounds = Object.fromEntries(some(CHANGERS, 'sounds').map((p) => [p, pick<string>(SOUNDS[p], i, p)])) as Lineup['sounds'];
+  const few = (list: readonly string[], what: string, most: number, usual: number) => Object.fromEntries(some(list, what).map((v) => [v, hash(i, what, v) % (most + 1)] as const).filter(([, n]) => n !== usual));
+  return {
+    style: 'h', number: hash(i, 'number') % TRACKS, side: 1 + (hash(i, 'side') % 40), card: holes.length ? { bars, holes } : null, tempo: hash(i, 'tempo') % 2 ? between([90, 150], i, 'bpm') : null,
+    feel: Object.fromEntries(FEELS.map((f) => [f, hash(i, f) % 2 ? between([-20, 20], i, f, 'at') / 20 : 0])) as unknown as Feel, volumes: few(VOICES, 'volumes', 100, MIXED), lineup: { sounds, hands: hash(i, 'hands') % 4 === 0, rolls: few(PLAYERS, 'rolls', MOST_ROLLS, 0) },
+  };
 };
-test('every link reads back to the same track and card', () => {
+test('every link reads back to the same track, notes, faders, volumes, instruments and parts', () => {
   let longest = 0;
   for (let i = 0; i < 5000; i++) {
     const link = someLink(i), text = writeLink(link);
@@ -51,13 +60,14 @@ test('every link reads back to the same track and card', () => {
     assert.deepEqual(readLink(`#${text.toUpperCase()}`), link);
     longest = Math.max(longest, text.length);
   }
-  assert.ok(longest < 250, `the longest link has ${longest} characters`);
+  assert.ok(longest < 300, `the longest link has ${longest} characters`);
   assert.equal(trackName('h', 7 * 32768 + 19 * 1024 + 3 * 32 + 15), 'H-7K3F');
-  assert.equal(writeLink({ style: 'h', number: 7 * 32768 + 19 * 1024 + 3 * 32 + 15, side: 3, card: null }), 'h1-7k3f-s3');
+  assert.equal(writeLink({ ...asWritten(7 * 32768 + 19 * 1024 + 3 * 32 + 15), style: 'h', side: 3 }), 'h1-7k3f-s3');
 });
 test('a number typed with an O or an L is understood, and a damaged link is refused', () => {
   assert.equal(readLink('h1-o1l0')?.number, readLink('h1-0110')?.number);
-  for (const bad of ['', 'hello', 'h1-7k3', 'h1-7k3f-', 'h1-7ku3', `h${EDITION + 1}-7k3f`, 'x1-7k3f', 'h1-7k3f-s0', 'h1-7k3f-c3a0b', 'h1-7k3f-c2a0', 'h1-7k3f-c1zzz', 'h1-7k3f-c2a0ba0b'])
+  for (const bad of ['', 'hello', 'h1-7k3', 'h1-7k3f-', 'h1-7ku3', `h${EDITION + 1}-7k3f`, 'x1-7k3f', 'h1-7k3f-s0', 'h1-7k3f-c3a0b', 'h1-7k3f-c2a0', 'h1-7k3f-c1zzz', 'h1-7k3f-c2a0ba0b',
+    'h1-7k3f-t20', 'h1-7k3f-t999', 'h1-7k3f-fa', 'h1-7k3f-fzz', 'h1-7k3f-f0m', 'h1-7k3f-f0a0b', 'h1-7k3f-i9a', 'h1-7k3f-i01', 'h1-7k3f-i99', 'h1-7k3f-p00', 'h1-7k3f-mzz', 'h1-7k3f-p01-f01', 'h1-7k3f-f01-f02', 'h1-7k3f-x01'])
     assert.equal(readLink(bad), null, bad);
 });
 

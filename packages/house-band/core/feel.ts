@@ -1,6 +1,6 @@
 /**
  * What a visitor can ask of a track without changing which track it is. Each one runs from -1 to 1, and 0 is as the
- * band wrote it. The composer reads the drums and the mood. The mix reads the brightness and the space.
+ * band wrote it. The composer reads the mood and how busy each part is. The mix reads the brightness, the space and the pump.
  */
 import { above, modulo, SEVEN, type Key } from './harmony.ts';
 import type { Loop } from './style.ts';
@@ -14,8 +14,15 @@ export interface Feel {
   drums: number;
   /** Sad to warm. */
   mood: number;
+  /** How far the band dips under each kick, from not at all to all the way. */
+  pump: number;
+  /** Calm to busy, for the three players who play notes. */
+  bassBusy: number; chordsBusy: number; tuneBusy: number;
 }
-export const AS_WRITTEN: Feel = { bright: 0, space: 0, drums: 0, mood: 0 };
+export const FEELS = ['bright', 'space', 'drums', 'mood', 'pump', 'bassBusy', 'chordsBusy', 'tuneBusy'] as const satisfies readonly (keyof Feel)[];
+export const AS_WRITTEN: Feel = { bright: 0, space: 0, drums: 0, mood: 0, pump: 0, bassBusy: 0, chordsBusy: 0, tuneBusy: 0 };
+/** Whether two feels write the same notes. Brightness, space and pump change the sound alone. */
+export const sameNotes = (a: Feel, b: Feel): boolean => (['drums', 'mood', 'bassBusy', 'chordsBusy', 'tuneBusy'] as const).every((f) => a[f] === b[f]);
 
 const MAJOR = 4, THIRD = 2, FIFTH = 4, SEVENTH = 6, FAINTEST = 0.2;
 const third = (key: Key, degree: number): number => above(key, degree + 2) - above(key, degree);

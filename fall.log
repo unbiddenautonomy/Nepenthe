@@ -1,0 +1,15 @@
+fall 673782 numbers
+100 9.747 414
+200 4.343 479
+300 3.503 548
+400 3.365 616
+500 3.224 676
+600 2.896 741
+700 2.367 809
+800 1.846 878
+900 1.507 946
+1000 1.314 1010
+  test {"new words, joined 5+": [26.2, 15], "new words, joined 2-4": [25.9, 18], "new words, print": [14.8, 40], "practised words, joined 5+": [24.7, 18], "practised words, joined 2-4": [21.7, 28], "practised words, print": [13.8, 47], "new words, joined 5+, mouse shake": [30.1, 11], "new words, joined 5+, drawn like a mouse": [34.0, 8], "single letters and digits": [41.3, 60], "words and numbers, messy mouse": [33.8, 9], "words and numbers, very messy": [37.3, 7], "joined-up writing, real words": [17.9, 20], "held-back fonts, drawn like a mouse": [37.7, 11], "held-back fonts, names and made-up words": [42.1, 5]}
+1100 1.19 1081
+1200 1.101 1145
+1300 1.016 1442

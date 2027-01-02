@@ -134,3 +134,22 @@ linked 460806 numbers
 12100 0.386 5812
 12200 0.384 5950
 12300 0.386 5984
+12400 0.378 6018
+12500 0.403 6051
+12600 0.378 6085
+12700 0.367 6122
+12800 0.37 6161
+12900 0.373 6197
+13000 0.371 6230
+  test {"new words, joined 5+": [8.1, 65], "new words, joined 2-4": [11.4, 54], "new words, print": [5.5, 74], "practised words, joined 5+": [7.4, 69], "practised words, joined 2-4": [9.3, 64], "practised words, print": [4.7, 78], "new words, joined 5+, mouse shake": [11.3, 52], "single letters and digits": [14.7, 85], "words and numbers, messy mouse": [10.9, 47], "words and numbers, very messy": [14.5, 42], "joined-up writing, real words": [8.6, 49]}
+13100 0.369 6287
+13200 0.382 6322
+13300 0.373 6454
+13400 0.372 6489
+13500 0.378 6527
+13600 0.365 6562
+13700 0.385 6596
+13800 0.379 6631
+13900 0.382 6666
+14000 0.391 6701
+  test {"new words, joined 5+": [8.0, 65], "new words, joined 2-4": [11.4, 55], "new words, print": [5.3, 75], "practised words, joined 5+": [7.3, 69], "practised words, joined 2-4": [9.1, 64], "practised words, print": [4.7, 78], "new words, joined 5+, mouse shake": [11.3, 53], "single letters and digits": [13.3, 87], "words and numbers, messy mouse": [11.0, 47], "words and numbers, very messy": [14.1, 43], "joined-up writing, real words": [8.7, 49]}

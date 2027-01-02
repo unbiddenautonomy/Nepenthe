@@ -220,3 +220,30 @@ long136 673782 numbers
 20000 0.4 11954
   test {"new words, joined 5+": [9.4, 59], "new words, joined 2-4": [11.8, 56], "new words, print": [5.3, 75], "practised words, joined 5+": [7.5, 67], "practised words, joined 2-4": [9.4, 64], "practised words, print": [4.3, 79], "new words, joined 5+, mouse shake": [12.0, 54], "single letters and digits": [14.7, 85], "words and numbers, messy mouse": [10.5, 51], "words and numbers, very messy": [12.7, 50], "joined-up writing, real words": [8.8, 48]}
 20100 0.398 12008
+20200 0.395 12057
+20300 0.396 12106
+20400 0.388 12156
+20500 0.394 12206
+20600 0.4 12257
+20700 0.395 12308
+20800 0.386 12360
+20900 0.382 12413
+21000 0.399 12578
+  test {"new words, joined 5+": [9.2, 62], "new words, joined 2-4": [11.9, 54], "new words, print": [5.4, 74], "practised words, joined 5+": [7.7, 66], "practised words, joined 2-4": [8.9, 66], "practised words, print": [4.3, 79], "new words, joined 5+, mouse shake": [11.5, 55], "single letters and digits": [12.7, 87], "words and numbers, messy mouse": [10.8, 49], "words and numbers, very messy": [13.3, 51], "joined-up writing, real words": [8.6, 47]}
+21100 0.395 12631
+21200 0.397 12679
+21300 0.382 12731
+21400 0.375 12783
+21500 0.38 12834
+21600 0.387 12884
+21700 0.379 12935
+21800 0.383 12984
+21900 0.371 13032
+22000 0.382 13086
+  test {"new words, joined 5+": [8.4, 64], "new words, joined 2-4": [11.2, 57], "new words, print": [5.4, 74], "practised words, joined 5+": [7.2, 68], "practised words, joined 2-4": [9.1, 67], "practised words, print": [3.9, 82], "new words, joined 5+, mouse shake": [11.6, 56], "single letters and digits": [12.7, 87], "words and numbers, messy mouse": [10.4, 51], "words and numbers, very messy": [13.3, 52], "joined-up writing, real words": [8.4, 47]}
+22100 0.382 13241
+22200 0.375 13311
+22300 0.39 13359
+22400 0.37 13410
+22500 0.386 13456
+22600 0.36 13511

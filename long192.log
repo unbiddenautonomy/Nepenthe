@@ -18,3 +18,25 @@ long192 1327526 numbers
 1600 0.734 1317
 1700 0.74 1384
 1800 0.73 1449
+1900 0.68 1519
+2000 0.689 1585
+  test {"new words, joined 5+": [12.9, 46], "new words, joined 2-4": [15.9, 46], "new words, print": [7.2, 66], "practised words, joined 5+": [11.7, 53], "practised words, joined 2-4": [12.4, 52], "practised words, print": [6.3, 71], "new words, joined 5+, mouse shake": [15.8, 38], "single letters and digits": [16.7, 83], "words and numbers, messy mouse": [14.8, 35], "words and numbers, very messy": [19.1, 31], "joined-up writing, real words": [12.0, 38]}
+2100 0.632 1667
+2200 0.682 1728
+2300 0.633 1886
+2400 0.626 1958
+2500 0.644 2023
+2600 0.658 2089
+2700 0.622 2157
+2800 0.609 2227
+2900 0.617 2293
+3000 0.608 2358
+  test {"new words, joined 5+": [12.3, 48], "new words, joined 2-4": [13.5, 48], "new words, print": [6.9, 68], "practised words, joined 5+": [10.6, 55], "practised words, joined 2-4": [11.4, 55], "practised words, print": [5.6, 73], "new words, joined 5+, mouse shake": [15.9, 40], "single letters and digits": [20.0, 80], "words and numbers, messy mouse": [13.8, 39], "words and numbers, very messy": [17.9, 35], "joined-up writing, real words": [11.2, 42]}
+3100 0.612 2432
+3200 0.612 2500
+3300 0.607 2569
+3400 0.559 2727
+3500 0.642 2786
+3600 0.613 2852
+3700 0.589 2920
+3800 0.589 2988

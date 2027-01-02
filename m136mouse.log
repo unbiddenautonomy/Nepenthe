@@ -116,3 +116,32 @@ m136mouse 673782 numbers
 10500 0.388 5888
 10600 0.423 5929
 10700 0.396 5977
+10800 0.378 6029
+10900 0.401 6075
+11000 0.383 6249
+  test {"new words, joined 5+": [8.8, 62], "new words, joined 2-4": [10.8, 55], "new words, print": [4.8, 76], "practised words, joined 5+": [7.2, 67], "practised words, joined 2-4": [8.8, 66], "practised words, print": [3.5, 83], "new words, joined 5+, mouse shake": [11.2, 55], "new words, joined 5+, drawn like a mouse": [13.0, 52], "single letters and digits": [13.3, 87], "words and numbers, messy mouse": [9.9, 51], "words and numbers, very messy": [13.1, 49], "joined-up writing, real words": [7.7, 52]}
+11100 0.383 6301
+11200 0.405 6345
+11300 0.392 6385
+11400 0.383 6433
+11500 0.4 6475
+11600 0.395 6523
+11700 0.39 6569
+11800 0.393 6613
+11900 0.382 6661
+12000 0.391 6706
+  test {"new words, joined 5+": [8.6, 63], "new words, joined 2-4": [10.7, 56], "new words, print": [4.4, 78], "practised words, joined 5+": [7.0, 68], "practised words, joined 2-4": [8.8, 66], "practised words, print": [3.6, 82], "new words, joined 5+, mouse shake": [10.4, 56], "new words, joined 5+, drawn like a mouse": [13.1, 52], "single letters and digits": [14.7, 85], "words and numbers, messy mouse": [8.7, 55], "words and numbers, very messy": [12.8, 48], "joined-up writing, real words": [8.0, 50]}
+12100 0.387 6758
+12200 0.381 6925
+12300 0.394 6971
+12400 0.39 7018
+12500 0.373 7067
+12600 0.389 7111
+12700 0.389 7155
+12800 0.377 7202
+12900 0.383 7249
+13000 0.378 7298
+  test {"new words, joined 5+": [8.8, 61], "new words, joined 2-4": [10.5, 57], "new words, print": [4.8, 76], "practised words, joined 5+": [7.0, 68], "practised words, joined 2-4": [9.2, 66], "practised words, print": [3.3, 83], "new words, joined 5+, mouse shake": [10.4, 57], "new words, joined 5+, drawn like a mouse": [12.9, 52], "single letters and digits": [12.0, 88], "words and numbers, messy mouse": [8.7, 55], "words and numbers, very messy": [13.0, 48], "joined-up writing, real words": [7.9, 52]}
+13100 0.379 7346
+13200 0.381 7390
+13300 0.378 7438

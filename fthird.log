@@ -117,3 +117,22 @@ fthird 673782 numbers
 10600 0.48 8906
 10700 0.492 8971
 10800 0.484 9037
+10900 0.452 9109
+11000 0.496 9348
+  test {"new words, joined 5+": [9.3, 58], "new words, joined 2-4": [13.9, 48], "new words, print": [6.4, 71], "practised words, joined 5+": [9.7, 60], "practised words, joined 2-4": [11.1, 60], "practised words, print": [5.7, 72], "new words, joined 5+, mouse shake": [12.7, 47], "new words, joined 5+, drawn like a mouse": [16.5, 41], "single letters and digits": [20.7, 81], "words and numbers, messy mouse": [14.0, 41], "words and numbers, very messy": [18.8, 35], "joined-up writing, real words": [10.8, 45], "held-back fonts, drawn like a mouse": [17.2, 42], "held-back fonts, names and made-up words": [18.6, 34]}
+11100 0.465 9420
+11200 0.465 9488
+11300 0.471 9552
+11400 0.437 9623
+11500 0.445 9690
+11600 0.445 9758
+11700 0.456 9829
+11800 0.453 9895
+11900 0.432 9965
+12000 0.429 10038
+  test {"new words, joined 5+": [10.0, 56], "new words, joined 2-4": [13.9, 47], "new words, print": [6.0, 72], "practised words, joined 5+": [10.5, 56], "practised words, joined 2-4": [10.9, 59], "practised words, print": [6.0, 72], "new words, joined 5+, mouse shake": [13.8, 47], "new words, joined 5+, drawn like a mouse": [16.0, 42], "single letters and digits": [19.3, 81], "words and numbers, messy mouse": [14.9, 35], "words and numbers, very messy": [18.3, 32], "joined-up writing, real words": [9.8, 46], "held-back fonts, drawn like a mouse": [16.7, 44], "held-back fonts, names and made-up words": [18.2, 36]}
+12100 0.43 10116
+12200 0.444 10356
+12300 0.419 10429
+12400 0.429 10498
+12500 0.455 10563

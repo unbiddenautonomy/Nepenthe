@@ -1,0 +1,15 @@
+m136 673782 numbers
+100 9.282 431
+200 4.308 493
+300 3.525 561
+400 3.424 623
+500 3.205 690
+600 2.867 757
+700 2.433 822
+800 1.951 885
+900 1.564 951
+1000 1.32 1018
+  test {"new words, joined 5+": [23.0, 19], "new words, joined 2-4": [25.6, 18], "new words, print": [15.8, 36], "practised words, joined 5+": [22.6, 20], "practised words, joined 2-4": [21.4, 28], "practised words, print": [14.4, 43], "new words, joined 5+, mouse shake": [27.6, 15], "new words, joined 5+, drawn like a mouse": [31.7, 11], "single letters and digits": [38.0, 65], "words and numbers, messy mouse": [32.3, 10], "words and numbers, very messy": [37.0, 8], "joined-up writing, real words": [18.4, 24]}
+1100 1.174 1090
+1200 1.095 1159
+1300 1.026 1451

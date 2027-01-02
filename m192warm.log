@@ -110,3 +110,17 @@ m192warm 1327526 numbers
 10000 0.386 11935
   test {"new words, joined 5+": [8.7, 61], "new words, joined 2-4": [11.6, 53], "new words, print": [4.9, 75], "practised words, joined 5+": [7.2, 69], "practised words, joined 2-4": [8.9, 66], "practised words, print": [4.5, 79], "new words, joined 5+, mouse shake": [11.2, 55], "new words, joined 5+, drawn like a mouse": [12.6, 50], "single letters and digits": [12.0, 89], "words and numbers, messy mouse": [10.8, 54], "words and numbers, very messy": [14.3, 46], "joined-up writing, real words": [7.4, 52]}
 10100 0.367 12039
+10200 0.37 12142
+10300 0.387 12237
+10400 0.37 12333
+10500 0.37 12428
+10600 0.365 12524
+10700 0.374 12620
+10800 0.372 12716
+10900 0.386 12808
+11000 0.369 13142
+  test {"new words, joined 5+": [8.5, 62], "new words, joined 2-4": [11.1, 56], "new words, print": [4.6, 77], "practised words, joined 5+": [7.5, 67], "practised words, joined 2-4": [8.7, 66], "practised words, print": [4.3, 79], "new words, joined 5+, mouse shake": [11.1, 56], "new words, joined 5+, drawn like a mouse": [12.8, 49], "single letters and digits": [11.3, 89], "words and numbers, messy mouse": [11.0, 53], "words and numbers, very messy": [14.1, 48], "joined-up writing, real words": [7.7, 51]}
+11100 0.378 13254
+11200 0.361 13345
+11300 0.38 13437
+11400 0.364 13528

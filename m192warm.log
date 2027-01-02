@@ -124,3 +124,10 @@ m192warm 1327526 numbers
 11200 0.361 13345
 11300 0.38 13437
 11400 0.364 13528
+11500 0.362 13630
+11600 0.38 13722
+11700 0.361 13822
+11800 0.377 13915
+11900 0.356 14018
+12000 0.367 14112
+  test {"new words, joined 5+": [8.5, 62], "new words, joined 2-4": [11.0, 56], "new words, print": [4.5, 77], "practised words, joined 5+": [7.4, 68], "practised words, joined 2-4": [8.5, 66], "practised words, print": [4.3, 79], "new words, joined 5+, mouse shake": [10.8, 57], "new words, joined 5+, drawn like a mouse": [12.6, 50], "single letters and digits": [11.3, 89], "words and numbers, messy mouse": [11.1, 53], "words and numbers, very messy": [13.9, 50], "joined-up writing, real words": [7.4, 52]}

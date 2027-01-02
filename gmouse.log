@@ -1,0 +1,23 @@
+gmouse 673782 numbers
+100 0.399 337
+200 0.401 384
+300 0.39 438
+400 0.389 486
+500 0.39 535
+600 0.388 585
+700 0.408 633
+800 0.402 682
+900 0.382 732
+1000 0.392 777
+  test {"new words, joined 5+": [8.9, 64], "new words, joined 2-4": [11.6, 55], "new words, print": [5.1, 75], "practised words, joined 5+": [7.4, 67], "practised words, joined 2-4": [8.9, 68], "practised words, print": [3.1, 85], "new words, joined 5+, mouse shake": [11.1, 55], "new words, joined 5+, drawn like a mouse": [13.4, 51], "single letters and digits": [12.0, 88], "words and numbers, messy mouse": [9.4, 56], "words and numbers, very messy": [14.3, 42], "joined-up writing, real words": [8.4, 52], "held-back fonts, drawn like a mouse": [14.6, 46], "held-back fonts, names and made-up words": [16.8, 42]}
+1100 0.399 829
+1200 0.398 880
+1300 0.402 1103
+1400 0.42 1150
+1500 0.429 1197
+1600 0.399 1252
+1700 0.406 1302
+1800 0.427 1351
+1900 0.428 1400
+2000 0.439 1447
+  test {"new words, joined 5+": [9.4, 60], "new words, joined 2-4": [12.3, 53], "new words, print": [5.2, 76], "practised words, joined 5+": [7.9, 66], "practised words, joined 2-4": [9.2, 67], "practised words, print": [3.9, 81], "new words, joined 5+, mouse shake": [12.3, 52], "new words, joined 5+, drawn like a mouse": [13.6, 48], "single letters and digits": [11.3, 89], "words and numbers, messy mouse": [10.3, 51], "words and numbers, very messy": [13.5, 45], "joined-up writing, real words": [8.8, 47], "held-back fonts, drawn like a mouse": [15.7, 44], "held-back fonts, names and made-up words": [18.4, 35]}

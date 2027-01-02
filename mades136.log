@@ -261,3 +261,41 @@ mades136 673782 numbers
 23700 0.423 10435
 23800 0.418 10471
 23900 0.423 10507
+24000 0.404 10547
+  test {"new words, joined 5+": [8.7, 61], "new words, joined 2-4": [11.4, 55], "new words, print": [5.0, 76], "practised words, joined 5+": [8.5, 64], "practised words, joined 2-4": [9.6, 64], "practised words, print": [5.2, 74], "new words, joined 5+, mouse shake": [11.7, 54], "single letters and digits": [15.3, 85], "words and numbers, messy mouse": [11.0, 51], "words and numbers, very messy": [14.4, 48], "joined-up writing, real words": [9.5, 48]}
+24100 0.398 10649
+24200 0.407 10687
+24300 0.407 10723
+24400 0.418 10760
+24500 0.415 10796
+24600 0.408 10832
+24700 0.392 10871
+24800 0.405 10909
+24900 0.406 10944
+25000 0.404 10982
+  test {"new words, joined 5+": [8.7, 63], "new words, joined 2-4": [11.7, 54], "new words, print": [4.8, 77], "practised words, joined 5+": [8.5, 63], "practised words, joined 2-4": [9.4, 64], "practised words, print": [5.3, 74], "new words, joined 5+, mouse shake": [11.9, 55], "single letters and digits": [14.7, 85], "words and numbers, messy mouse": [11.1, 50], "words and numbers, very messy": [14.3, 47], "joined-up writing, real words": [9.6, 47]}
+25100 0.408 11025
+25200 0.413 11120
+25300 0.397 11158
+25400 0.411 11196
+25500 0.407 11231
+25600 0.408 11270
+25700 0.393 11309
+25800 0.403 11345
+25900 0.405 11381
+26000 0.411 11422
+  test {"new words, joined 5+": [8.6, 61], "new words, joined 2-4": [12.0, 52], "new words, print": [4.6, 78], "practised words, joined 5+": [8.4, 64], "practised words, joined 2-4": [9.5, 65], "practised words, print": [5.1, 75], "new words, joined 5+, mouse shake": [11.6, 55], "single letters and digits": [14.7, 85], "words and numbers, messy mouse": [11.3, 49], "words and numbers, very messy": [14.5, 46], "joined-up writing, real words": [9.4, 46]}
+26100 0.4 11463
+26200 0.404 11504
+26300 0.396 11610
+26400 0.408 11646
+26500 0.385 11686
+26600 0.403 11725
+26700 0.403 11760
+26800 0.389 11800
+26900 0.404 11838
+27000 0.405 11875
+  test {"new words, joined 5+": [8.9, 61], "new words, joined 2-4": [11.8, 53], "new words, print": [4.7, 77], "practised words, joined 5+": [8.5, 63], "practised words, joined 2-4": [9.5, 64], "practised words, print": [5.2, 75], "new words, joined 5+, mouse shake": [11.2, 55], "single letters and digits": [14.0, 86], "words and numbers, messy mouse": [11.6, 48], "words and numbers, very messy": [14.0, 46], "joined-up writing, real words": [9.3, 48]}
+27100 0.397 11918
+27200 0.395 11958
+27300 0.39 12001

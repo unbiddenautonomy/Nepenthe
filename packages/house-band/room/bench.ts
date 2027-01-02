@@ -48,7 +48,11 @@ export class Bench {
     const { line } = this;
     $('facts').textContent = `The model is ${(facts.size / 1e6).toFixed(1)} MB and runs on your device, and nothing you type leaves it. It began as the smallest BERT, a language model Google gives away, and then learnt this one job from about two million requests put together by a program. It can only move what you can move here by hand. It still gets some wrong, such as ${facts.misses.map(quoted).join(', ')}.`;
     // The model is fetched when someone first shows an interest, and never before.
-    line.onfocus = () => void this.ready().then(() => this.typed()).catch(() => {});
+    // Coming back to an answered line keeps the answer, and the next request replaces the words.
+    line.onfocus = () => {
+      if (this.reader) { if ($('heard').childElementCount) requestAnimationFrame(() => line.select()); }
+      else void this.ready().then(() => { if (!$('heard').childElementCount) this.typed(); }).catch(() => {});
+    };
     const typing = () => { if (!line.value && !this.lesson) this.say(''); this.typed(); };
     line.oninput = typing; line.onscroll = () => { $('under').scrollLeft = line.scrollLeft; };
     line.onkeydown = (e) => { if (e.key === 'Escape') { line.value = ''; typing(); } };
@@ -91,7 +95,7 @@ export class Bench {
     try { await this.ready(); } catch { this.say('The model did not arrive just now. Try again in a moment, or move the faders by hand.'); return; }
     const reading = this.read(words), { answer, outcome, found } = reading;
     this.land(null); this.underline(reading); this.explain(reading);
-    if (answer.moves.length || found.length) { this.answer(reading, outcome); this.line.select(); return; }
+    if (answer.moves.length || found.length) { this.answer(reading, outcome); if (document.activeElement === this.line) this.line.select(); return; }
     const [text, guesses] = this.decline(words, answer);
     this.note(words, 'nothing', false);
     this.say(guesses.length ? `${text} ${guesses.length > 1 ? 'Hold one to hear it, and keep the one you meant.' : 'Hold it to hear it.'}` : text, [...guesses.map((g) => this.guess(g, words)), this.wrong()]);

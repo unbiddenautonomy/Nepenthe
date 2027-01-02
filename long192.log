@@ -1,0 +1,20 @@
+long192 1327526 numbers
+100 9.541 208
+200 4.443 271
+300 3.617 339
+400 3.461 402
+500 3.16 476
+600 2.888 545
+700 2.183 615
+800 1.629 683
+900 1.312 746
+1000 1.116 810
+  test {"new words, joined 5+": [23.3, 23], "new words, joined 2-4": [23.8, 24], "new words, print": [12.1, 50], "practised words, joined 5+": [20.8, 24], "practised words, joined 2-4": [19.5, 35], "practised words, print": [10.9, 53], "new words, joined 5+, mouse shake": [26.3, 16], "single letters and digits": [20.7, 80], "words and numbers, messy mouse": [23.8, 23], "words and numbers, very messy": [25.5, 23], "joined-up writing, real words": [16.0, 30]}
+1100 0.931 886
+1200 0.874 1043
+1300 0.846 1112
+1400 0.82 1178
+1500 0.789 1249
+1600 0.734 1317
+1700 0.74 1384
+1800 0.73 1449

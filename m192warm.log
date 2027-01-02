@@ -38,3 +38,17 @@ m192warm 1327526 numbers
 3400 0.444 4108
 3500 0.452 4205
 3600 0.457 4305
+3700 0.441 4633
+3800 0.451 4724
+3900 0.452 4818
+4000 0.459 4914
+  test {"new words, joined 5+": [9.4, 59], "new words, joined 2-4": [12.2, 52], "new words, print": [5.4, 72], "practised words, joined 5+": [8.4, 63], "practised words, joined 2-4": [9.8, 66], "practised words, print": [4.3, 80], "new words, joined 5+, mouse shake": [12.9, 50], "new words, joined 5+, drawn like a mouse": [15.1, 45], "single letters and digits": [13.3, 87], "words and numbers, messy mouse": [10.7, 49], "words and numbers, very messy": [14.8, 42], "joined-up writing, real words": [8.6, 47]}
+4100 0.438 5026
+4200 0.45 5124
+4300 0.46 5217
+4400 0.454 5312
+4500 0.447 5407
+4600 0.45 5501
+4700 0.431 5598
+4800 0.423 5704
+4900 0.432 6032

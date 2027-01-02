@@ -62,6 +62,7 @@ Chess, checkers and backgammon live in this repository and need no server. The p
 | `packages/board-core` | Rules, search, saved backgammon players, seeded dice and the link format. No screen |
 | `packages/board-games` | The page. `themes/README.md` says how to add a look or swap in finished pieces |
 | `tools/train-backgammon` | The programs that trained the backgammon players, and their results |
+| `tools/rangrez` | Plays a real game of Rangrez and films it, for its loop and poster |
 
 ```sh
 npm run dev -w packages/board-games              # the page alone, while working on it

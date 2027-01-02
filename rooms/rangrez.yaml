@@ -1,7 +1,7 @@
 id: rangrez
 title: Rangrez
-plain: A dice-drafting game for one to six
-about: A dice-drafting game for one to six players, with live rooms and timed turns.
+plain: A patch-picking game for one to six
+about: A patch-picking game for one to six players, with live rooms and timed turns.
 room: Atelier
 floor: play
 theme: games
@@ -12,13 +12,13 @@ status: live
 level: 0
 way: demo
 entry: https://plaiground-rangrez.{account}.workers.dev/
-pin: { repo: unbiddenautonomy/Rangrez, commit: 044d177bf666723a40ff7da47241eaac10c1844e }
+pin: { repo: unbiddenautonomy/Rangrez, commit: 7ed87c3959e3af03ae487f31d43369b9acc7ff93 }
 poster: rangrez.webp
 loop: rangrez.mp4
-paint: [violet, amber]   # two of the five Atelier glass colours. Whitewash vanished into the plaster page
+paint: [ruby, mustard]   # the madder red of the cloth's border and the yellow of its bunting
 face: [100, 700]
-also: [dice, die, colour, color, dye, cloth, fabric, textile, glass]
-try: Draft a die and drop it into the window.
+also: [patch, patchwork, stitch, sew, quilt, cloth, fabric, textile, thread, colour, color]
+try: Pick a patch and stitch it on your cloth.
 why: One room per game, live sync, timed turns.
 client_line: Several people act on one shared screen at once, and nobody loses their place when they leave.
 back:

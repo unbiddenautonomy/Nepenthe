@@ -253,14 +253,15 @@ try {
     check('Rangrez: a guest joins inside the frame, reloads, and still holds the seat', {}, async (p) => {
       const open = async () => { await p.goto('/p/rangrez'); await p.locator('[data-power]').focus(); await p.keyboard.press('Enter'); return p.frameLocator('iframe'); };
       let f = await open();
+      await f.getByRole('button', { name: 'Skip', exact: true }).click();   // a first visit opens its walkthrough
       await f.locator('#uname').fill('Asha');
-      await f.locator('#guest').click();
+      await f.locator('[data-do="auth guest"]').click();
       await f.getByRole('button', { name: /create a room/i }).click();
-      const code = (await f.locator('.code').first().innerText()).trim();
+      const code = (await f.locator('.bigcode span').innerText()).replace(/\s/g, '');
       assert.match(code, /^[A-Z]{4}$/);
       f = await open();
       await f.getByText(code).first().waitFor();
-      assert.equal(await f.locator('#guest').count(), 0);
+      assert.equal(await f.locator('[data-do="auth guest"]').count(), 0);
     }),
     check('on a phone the Stage fills the screen and Close brings the page back', phone, async (p) => {
       await p.goto('/p/rangrez');

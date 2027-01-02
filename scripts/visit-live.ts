@@ -56,8 +56,9 @@ const jobs = (['laptop', 'phone'] as const).flatMap((size) => [
     await page.waitForTimeout(4000);
     // The game keeps a guest's seat in a cookie, which some addresses would lose inside the site's window.
     if (p.id === 'rangrez' && size === 'laptop') {
+      await app.getByRole('button', { name: 'Skip', exact: true }).click();   // a first visit opens its walkthrough
       await app.locator('#uname').fill('Visitor');
-      await app.locator('#guest').click();
+      await app.locator('[data-do="auth guest"]').click();
       await app.getByRole('button', { name: /create a room/i }).waitFor();
       await page.reload();
       await (await open(page)).getByRole('button', { name: /create a room/i }).waitFor();

@@ -1,8 +1,8 @@
 /**
  * Plays the band in real browsers and holds it against what was recorded.
- *   node scripts/browsers.ts [chromium] [firefox] [webkit]
+ *   node scripts/browsers.ts [chromium] [firefox] [webkit] [--visit]
  * In each: the notes and the whole sound files of the twenty golden tracks, the sound thread against the band on its
- * own, and the room used the way a visitor would.
+ * own, and the room used the way a visitor would. `--visit` does only the last of these.
  */
 import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -79,46 +79,67 @@ async function visit(name: Name, browser: Browser, url: string): Promise<void> {
   await page.click('#undo'); await page.click('#clear');
   const cleared = await state();
   check(name, 'undoes and clears', cleared.yours === 0 && cleared.hash === '#h1-9f96', cleared.hash);
-  const set = (what: string, to: number) => page.locator(what).evaluate((e, v) => { (e as HTMLInputElement).value = String(v); e.dispatchEvent(new Event('input')); }, to);
+  const set = (what: string, to: number) => page.locator(`[aria-label="${what}"]`).evaluate((e, v) => { (e as HTMLInputElement).value = String(v); e.dispatchEvent(new Event('input')); }, to);
   const pace = () => page.evaluate(() => { const { band } = window as unknown as { band: { listener: { step(s: { bar: number; step: number; at: number }): void } } }, own = band.listener.step, at: number[] = []; return new Promise<number>((done) => { band.listener.step = (s) => { own(s as never); if (s.step % 4) return; at.push(s.at); if (at.length === 5) { band.listener.step = own; done(240 / (at[4]! - at[0]!)); } }; }); });
-  await set('#tempo', 100); await page.waitForTimeout(700);
+  const bpm = () => page.textContent('#dials output'), offs = () => page.evaluate(() => [...document.querySelectorAll('.voice > button:first-child[aria-pressed=true]')].map((b) => b.textContent).join(' ')), text = (what: string) => page.evaluate((w) => (document.querySelector(w) as HTMLElement).innerText.replace(/\s+/g, ' ').trim(), what);
+  await set('Tempo', 100); await page.waitForTimeout(700);
   const slow = await pace();
-  check(name, 'the tempo bar changes the tempo while it plays', Math.abs(slow - 100) < 0.05 && (await page.textContent('#bpm')) === '100 BPM', `${slow.toFixed(2)} beats a minute`);
-  await set('[aria-label="Volume of the hats"]', 0); await page.click('[aria-label="Turn off the bass"]');
-  const offs = await page.evaluate(() => [...document.querySelectorAll('.voice [aria-pressed=true]')].map((b) => b.textContent).join(' '));
+  check(name, 'the tempo fader changes the tempo while it plays', Math.abs(slow - 100) < 0.05 && (await bpm()) === '100 BPM', `${slow.toFixed(2)} beats a minute`);
+  await set('Volume of the hats', 0); await page.click('[aria-label="Turn off the bass"]');
+  const off = await offs();
   await page.click('#reset'); await page.waitForTimeout(700);
-  const back = await pace(), left = await page.evaluate(() => document.querySelectorAll('.voice [aria-pressed=true]').length);
-  check(name, 'a volume at zero and a tapped name both turn a player off, and Reset puts all of it back', offs === 'Bass Hats' && !left && Math.abs(back - 123) < 0.05, `${offs}, then ${back.toFixed(2)} beats a minute`);
-  await set('[aria-label="Drums"]', 100); await set('[aria-label="Mood"]', -100); await page.waitForTimeout(2500);
-  const felt = await page.evaluate(() => { const { band } = window as unknown as { band: Player }; return `${band.state}, ${document.querySelector<HTMLInputElement>('[aria-label="Drums"]')!.ariaValueText}, ${document.querySelector<HTMLInputElement>('[aria-label="Mood"]')!.ariaValueText}`; });
-  check(name, 'the feel can be changed while it plays', felt === 'playing, busy, 100%, sad, 100%', felt);
-  await page.click('#reset');
+  const back = await pace(), left = await offs();
+  check(name, 'a volume at zero and a tapped name both turn a player off, and Reset puts all of it back', off === 'Bass Hats' && !left && Math.abs(back - 123) < 0.05, `${off}, then ${back.toFixed(2)} beats a minute`);
+  // Everything by hand, and all of it in the link.
+  await page.click('[aria-label="New part for the bass"]'); await page.click('[aria-label="Keep the part of the bass"]'); await page.selectOption('[aria-label="Instrument of the chords"]', 'reeds'); await set('How busy the tune is', -60); await set('Pump', 80); await page.click('#parts-new'); await page.waitForTimeout(300);
+  const mine = (await state()).hash;
+  check(name, 'the dice, the pin, the instruments and the pump work, and the link holds them', /^#h1-9f96-f[0-9a-z]{4}-i5-p[0-9a-z]{14}$/.test(mine) && (await state()).state === 'playing', mine);
+  const other = await browser.newPage(); await other.goto(`${url}${mine}`); await other.waitForTimeout(600);
+  check(name, 'the link opens the same version somewhere else', (await other.evaluate(() => `${location.hash} ${document.querySelector<HTMLSelectElement>('[aria-label="Instrument of the chords"]')!.value} ${document.querySelector<HTMLInputElement>('[aria-label=Pump]')!.value}`)) === `${mine} reeds 80`);
+  await other.close();
+  const dots = await page.locator('#dots button').count(); await page.click('#dots button:nth-child(1)');
+  const first2 = (await state()).hash; await page.click('#dots button:last-child');
+  check(name, 'a dot for each change, and a way back to any of them', dots >= 8 && first2 === '#h1-9f96' && (await state()).hash === mine, `${dots} dots`);
+  // What the band is told while a button is held.
+  await page.evaluate(() => { const w = window as unknown as { band: Record<'feel' | 'lineup' | 'now', (x?: unknown) => void>; told: string[] }; w.told = []; for (const k of ['feel', 'lineup', 'now'] as const) { const own = w.band[k].bind(w.band); w.band[k] = (x) => { w.told.push(k + JSON.stringify(x ?? '')); own(x); }; } });
+  const told = () => page.evaluate(() => (window as unknown as { told: string[] }).told.splice(0).join(' '));
+  await page.hover('#written'); await page.mouse.down(); await page.waitForTimeout(150); const down = await told(); await page.mouse.up(); await page.waitForTimeout(50); const up = await told();
+  check(name, 'As written plays at once while it is held, and the visitor’s own comes back', /"pump":0\D.*lineup.*"rolls":\{\}.*now/.test(down) && /"pump":0\.8.*lineup.*reeds.*now/.test(up) && (await state()).hash === mine);
+  await page.click('#reset'); await told();
   // What is typed must not leave the page, and the model must not come before someone types.
-  const early = asked.length;
-  await page.fill('#words', 'turn the hats off and slow it down to 110 bpm'); await page.press('#words', 'Enter'); await page.waitForSelector('#heard button');
-  const told = () => page.evaluate(() => ({ heard: [...document.querySelectorAll('#heard button')].map((b) => b.firstChild!.textContent).sort().join('; '), offs: [...document.querySelectorAll('.voice [aria-pressed=true]')].map((b) => b.textContent).join(' '), bpm: document.getElementById('bpm')!.textContent }));
-  const done = await told();
-  check(name, 'does what is typed, and says what it understood', done.heard === 'Hats off; Tempo, 123 to 110 BPM' && done.offs === 'Hats' && done.bpm === '110 BPM', `${done.heard}`);
+  const early = asked.length, typed = async (words: string) => { await page.fill('#words', words); await page.waitForTimeout(150); }, ask = async (words: string) => { await typed(words); await page.press('#words', 'Enter'); await page.waitForTimeout(300); return text('#heard'); };
+  await page.click('#words'); await page.waitForFunction(() => { const i = document.querySelector<HTMLInputElement>('#words')!; i.value = 'darker'; i.dispatchEvent(new Event('input')); return !!document.querySelector('#under mark'); }, null, { polling: 200 });
+  const marks = () => page.evaluate(() => ({ marks: [...document.querySelectorAll('#under mark')].map((m) => `${m.firstChild!.textContent}=${m.lastChild!.textContent}`).join('; '), rings: [...document.querySelectorAll('.slide i.on')].map((i) => `${(i.previousElementSibling as HTMLInputElement).ariaLabel} ${i.getBoundingClientRect().left + 13 < i.previousElementSibling!.getBoundingClientRect().left + i.previousElementSibling!.getBoundingClientRect().width / 2 ? 'left' : 'right'}`).join('; ') }));
+  await typed('so dark'); const dark = await marks(); await typed('not so dark, no hats'); const turned = await marks();
+  check(name, 'words are underlined as they are typed, and “not” turns the ring round', dark.marks === 'dark=Darker' && dark.rings === 'Brightness left' && turned.marks === 'dark=Brighter; hats=Hats off' && turned.rings === 'Brightness right; Volume of the hats left', `${turned.marks}, ${turned.rings}`);
+  check(name, 'nothing changes until Enter', (await state()).hash === '#h1-9f96' && !(await offs()) && !(await told()));
+  await page.check('#follow'); await typed('a lot darker'); const live = await told(); await page.press('#words', 'Escape'); await page.waitForTimeout(50);
+  check(name, 'with Live on the band follows, and goes back when the line is emptied', /"bright":-1/.test(live) && /"bright":0/.test(await told()) && (await state()).hash === '#h1-9f96'); await page.uncheck('#follow');
+  const done = await ask('turn the hats off and slow it down to 110 bpm');
+  check(name, 'does what is typed, and says what it understood', done === 'Hats off Undo Tempo, 123 to 110 BPM Undo Not what I meant' && (await offs()) === 'Hats' && (await bpm()) === '110 BPM', done);
   await page.click('#heard button:has-text("Hats off")');
-  const taken = await told();
-  check(name, 'takes one change back and leaves the other', taken.offs === '' && taken.bpm === '110 BPM', taken.bpm);
-  await page.fill('#words', 'book me a flight to paris'); await page.press('#words', 'Enter'); await page.waitForTimeout(300);
-  const cannot = await page.textContent('#heard');
-  check(name, 'says so when it cannot do something', /can’t|not sure/.test(cannot ?? '') && (await told()).bpm === '110 BPM', cannot?.slice(0, 40));
-  await page.fill('#words', 'make the bass line walk'); await page.press('#words', 'Enter'); await page.waitForTimeout(300);
-  const walk = await page.textContent('#heard');
-  check(name, 'says what it heard and cannot do, and moves nothing', /^I heard the bass\. I can’t change its notes/.test(walk ?? '') && (await told()).offs === '' && (await told()).bpm === '110 BPM', walk);
+  check(name, 'takes one change back and leaves the other', !(await offs()) && (await bpm()) === '110 BPM');
+  const more = await ask('organ chords'), again = await ask('another one'); await ask('undo');
+  check(name, 'goes on from the last change', more.startsWith('Reed organ') && again.startsWith('Another one') && (await state()).hash === '#h1-9f96-t110-i5', `${more}; ${again}`);
+  const cannot = await ask('book me a flight to paris'), walk = await ask('make the bass line walk');
+  check(name, 'says so when it cannot do something, and moves nothing', /can’t|not sure/.test(cannot) && /^I heard the bass/.test(walk) && (await state()).hash === '#h1-9f96-t110-i5', walk);
+  // Teaching it a word, and finding it again after a reload.
+  await page.click('#reset'); await ask('make it zonky'); await page.click('.quiet'); await set('Drums', 60); await set('Brightness', 40); const means = await text('#means'); await page.click('#meant'); await page.click('#reset');
+  const zonky = await ask('a bit zonky'), hash = (await state()).hash;
+  check(name, 'learns a word from what is done by hand', means === 'So far: brighter, busier drums.' && zonky.startsWith('zonky: brighter, busier drums') && (await text('#mine')).startsWith('zonky brighter, busier drums'), `${means} ${zonky}`);
+  check(name, 'keeps a score, and its misses', (await page.textContent('#yours')) !== 'Nothing yet' && /miss/.test((await page.textContent('#copy')) ?? ''), (await page.textContent('#yours')) ?? '');
   check(name, 'the model comes only when someone types, and the words go nowhere', early === 0 && asked.length === 1 && asked[0]!.endsWith('/band-model.json'), asked.join(' '));
-  await page.click('#reset');
-  await page.click('#next'); await page.waitForTimeout(1500);
+  await page.reload(); await page.waitForTimeout(800);
+  check(name, 'a reload keeps the version and the words', (await state()).hash === hash && (await text('#mine')).startsWith('zonky'), hash);
+  await page.click('#play'); await page.waitForTimeout(1200); await page.click('#next'); await page.waitForTimeout(1500);
   const next = await state();
   check(name, 'New track gives another track', next.name !== first.name && next.state === 'playing', next.name);
-  await page.fill('#words', 'turn up the hand drums'); await page.press('#words', 'Enter'); await page.waitForTimeout(300);
-  const without = await page.textContent('#heard');
+  await page.click('#words'); await page.waitForTimeout(800); const without = await ask('hand drums a bit quieter');
   check(name, 'says so when a track has no such player', next.name === 'H-377S' && without === 'This track has no hand drums.', without);
+  await page.click('#hands'); check(name, 'hand drums can join it', (await page.locator('[aria-label="New part for the hand drums"]').count()) === 1);
   await page.fill('#number', 'nzp1'); await page.press('#number', 'Enter'); await page.waitForTimeout(1500);
-  const typed = await state();
-  check(name, 'a typed number gives its own track', typed.name === 'H-NZP1' && typed.state === 'playing', typed.name);
+  const given = await state();
+  check(name, 'a typed number gives its own track', given.name === 'H-NZP1' && given.state === 'playing', given.name);
   await page.click('#play'); await page.click('#next'); await page.click('#next'); await page.waitForTimeout(800);
   const hasty = await state();
   check(name, 'quick taps end with the last one', hasty.state === 'playing', `${hasty.name}, ${hasty.state}`);
@@ -127,14 +148,14 @@ async function visit(name: Name, browser: Browser, url: string): Promise<void> {
   await page.close();
 }
 
-const names = (process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(ENGINES)) as Name[];
+const wanted = process.argv.slice(2).filter((a) => a !== '--visit'), names = (wanted.length ? wanted : Object.keys(ENGINES)) as Name[];
 await buildPage({ page: 'room/main.ts', 'band-thread': 'engine/thread.ts', 'band-kit': 'engine/kit-maker.ts', golden: 'tests/browser/golden.ts' });
 const { url, close } = await serve();
 for (const name of names) {
   const browser = await ENGINES[name].launch(name === 'chromium' && process.env['CHROMIUM'] ? { executablePath: process.env['CHROMIUM'] } : {});
   console.log(`${name} ${browser.version()}`);
   // The live page goes first and alone, or the files being written would make it skip.
-  for (const [what, seconds, run] of [['the visit', 90, visit], ['the golden tracks', 300, golden]] as const) try { await within(seconds, run(name, browser, url)); } catch (e) { check(name, `${what} finished`, false, e instanceof Error ? e.message : String(e)); }
+  for (const [what, seconds, run] of [['the visit', 120, visit], ['the golden tracks', 300, golden]] as const) if (run === visit || !process.argv.includes('--visit')) try { await within(seconds, run(name, browser, url)); } catch (e) { check(name, `${what} finished`, false, e instanceof Error ? e.message : String(e)); }
   await browser.close();
 }
 close();

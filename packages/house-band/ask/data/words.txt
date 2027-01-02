@@ -1,0 +1,86 @@
+# The word each move hangs on, for the first 84 requests of held-back.txt that ask for something. Written by hand, before looking at what the model points at.
+# After the bar: a control, and the words that may be underlined for it. A control the band may also move is listed with its own words.
+darker, slower, lose the hats | bright darker; tempo slower; hats hats
+can you make it a bit more gloomy | mood gloomy; bright gloomy
+I want this way faster | tempo faster
+turn the bass up please | bass bass
+less echo | space echo
+kill the kick drum | kick kick drum
+bring the kick back | kick kick
+just the bass and nothing else | bass bass
+make it feel like we're in a huge empty church | space huge empty church
+its too bright, hurts my ears | bright bright hurts ears
+slow it down a touch | tempo slow down
+speed up!! | tempo speed
+the hi hats are annoying | hats hi hats
+i cant hear the melody | tune melody
+more bass less treble | bass bass; bright treble
+drums are too busy | drums busy drums
+give the drummer more to do | drums drummer more do
+happier please | mood happier
+something more melancholy | mood melancholy
+set the tempo to 110 | tempo tempo 110
+128 bpm | tempo 128 bpm
+take it to the drop | drop drop
+gimme the drop already | drop drop
+go to the breakdown | break breakdown
+i dont like this one, next | new next
+play me something else | new something else
+undo that | undo undo
+go back to how it was | reset back was how; undo back was how
+start over with the original settings | reset start over original settings
+turn my notes up, they're getting lost | yours my notes
+mute the claps | clap claps
+no more clapping | clap clapping
+strip it back, only drums | beat drums
+no drums at all | beat drums
+add the drums back in | beat drums
+louder drums | beat drums; drums drums
+the drums are too loud | beat drums
+softer chords | chords chords
+the piano bit is too loud | chords piano
+less of that synth in the background | chords synth
+make it muffled like its playing next door | bright muffled next door
+crisper | bright crisper
+i want it to sparkle | bright sparkle
+wetter | space wetter
+dry it out | space dry
+drown it in reverb | space drown reverb
+calm the drums down and make it dreamier | drums calm drums; space dreamier; bright dreamier
+a little warmer and a little slower | mood warmer; tempo slower
+speed it up and make it happy | tempo speed; mood happy
+quicker, brighter, busier | tempo quicker; bright brighter; drums busier
+turn everything off except the melody | tune melody
+solo the chords | chords chords
+can we lose the bongos | hands bongos
+bring down the percussion a little | beat percussion; hands percussion; drums percussion
+kick is way too quiet | kick kick
+boost the kick and the bass | kick kick; bass bass
+cut the bass and the kick | bass bass; kick kick
+take the melody out but keep everything else | tune melody
+less melody more groove | tune melody; drums groove; beat groove
+tone down the hats | hats hats
+simpler beat | drums simpler beat
+make the beat more complicated | drums complicated beat
+fill in the drums some more | drums fill drums more
+its a rainy day kind of mood | mood rainy day mood; bright rainy day; space rainy day; tempo rainy day; drums rainy day
+bit more hopeful | mood hopeful
+sunnier | mood sunnier; bright sunnier
+this is depressing, cheer it up | mood cheer depressing
+go at 100 | tempo 100
+half a notch slower | tempo slower
+not so fast | tempo fast
+faster but not brighter | tempo faster
+turn down the lights | bright lights
+pull the vocals out | tune vocals
+I'd like the voice louder | tune voice
+where did the bass go? | bass bass
+unmute the hats | hats hats
+could you get rid of my notes for a second | yours my notes
+make it sound like its underwater | bright underwater; space underwater
+bring it closer, less roomy | space closer roomy
+harsh. soften it | bright harsh soften
+thats too much reverb now | space reverb
+tempo down | tempo tempo
+drums up, chords down | beat drums; drums drums; chords chords
+make it more exciting before the drop | drums exciting; tempo exciting; bright exciting

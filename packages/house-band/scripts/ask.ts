@@ -8,13 +8,17 @@
  */
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { readKeywords } from '../ask/keywords.ts';
-import { written, type Answer } from '../ask/moves.ts';
+import { written, writtenMove, type Answer, type Move } from '../ask/moves.ts';
 import { Reader } from '../ask/read.ts';
 
 const at = (path: string) => new URL(path, import.meta.url), args = process.argv.slice(2), after = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
 export interface Request { text: string; right: string[] }
-const tidy = (moves: string) => moves.trim().split(/\s+/).sort().join(' ');
-export const requests = (name: string): Request[] => readFileSync(at(`../ask/data/${name}.txt`), 'utf8').split('\n').filter((l) => l && !l.startsWith('#')).map((l) => { const [text, right] = l.split(' | ') as [string, string]; return { text, right: right.split(' / ').map(tidy) }; });
+export const requests = (name: string): Request[] => readFileSync(at(`../ask/data/${name}.txt`), 'utf8').split('\n').filter((l) => l && !l.startsWith('#')).map((l) => { const [text, right] = l.split(' | ') as [string, string]; return { text, right: right.split(' / ').map((r) => r.trim()) }; });
+/** Whether an answer is one of the right ones. A move written with ~ may be there or not, and `?` is no move at all. */
+export function fits(moves: readonly Move[], right: readonly string[]): boolean {
+  const got = moves.filter((m) => m.target !== 'scene').map(writtenMove);
+  return right.some((r) => { const all = r.split(/\s+/).filter((m) => m !== '?' && m !== '~scene'), must = all.filter((m) => m[0] !== '~'), may = new Set(all.map((m) => m.replace('~', ''))); return must.every((m) => got.includes(m)) && got.every((m) => may.has(m)) && (got.length > 0 || !all.length); });
+}
 export const loadReader = (file = after('--model') ?? at('../ask/model/band.bin')): Reader => { const b = readFileSync(file); return new Reader(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer); };
 /** What the page says about the model: its size, its score on the held-back requests, and some that it gets wrong. */
 export function facts(reader: Reader): object {
@@ -22,7 +26,7 @@ export function facts(reader: Reader): object {
   return { size: statSync(at('../ask/model/band.bin')).size, requests: tests.length, right: count(model.right), list: count(list.right), misses: model.misses.slice(0, 3).map((m) => m.slice(0, 64).trim()) };
 }
 export function scoreOf(read: (text: string) => Answer, tests: readonly Request[]): { right: number; misses: string[] } {
-  const misses = tests.flatMap(({ text, right }) => { const got = written(read(text).moves); return right.includes(got) ? [] : [`${text.padEnd(64)} ${got.padEnd(24)} wanted ${right.join(' / ')}`]; });
+  const misses = tests.flatMap(({ text, right }) => { const { moves } = read(text); return fits(moves, right) ? [] : [`${text.padEnd(64)} ${written(moves).padEnd(24)} wanted ${right.join(' / ')}`]; });
   return { right: (tests.length - misses.length) / tests.length, misses };
 }
 

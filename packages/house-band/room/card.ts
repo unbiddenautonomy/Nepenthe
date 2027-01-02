@@ -5,6 +5,7 @@
 import { CARD_BARS, LANES, MOST_HOLES, STEPS, type Card, type Hole } from '../core/link.ts';
 import { FIVE } from '../core/tune.ts';
 import { narrow } from './look.ts';
+import { $, button } from './page.ts';
 
 const TAP = 2, EIGHTH = 2, SHOWN = 4, PARTS = ['', ' and a quarter', ' and a half', ' and three quarters'];
 export interface CardListener {
@@ -15,8 +16,6 @@ export interface CardListener {
 }
 type Bars = Card['bars'];
 interface State { bars: Bars; holes: readonly Hole[] }
-const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const button = (text: string, press: () => void): HTMLButtonElement => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = press; return b; };
 
 export class CardSheet {
   private state: State = { bars: 2, holes: [] }; private before: State[] = []; private all = false; private fine = false; private page = 0; private names: readonly string[] = []; private at = -1;
@@ -33,11 +32,11 @@ export class CardSheet {
     narrow.addEventListener('change', () => this.build());
     $('sheet').onkeydown = (e) => this.move(e);
   }
-  get card(): Card | null { return this.state.holes.length ? { bars: this.state.bars, holes: this.state.holes } : null; }
+  get card(): Card | null { return this.state.holes.length ? this.state : null; }
   /** The names of the track's seven notes, from its key's own note up. */
   name(notes: readonly string[]): void { this.names = notes; this.build(); }
-  /** Lays down a card that came with a link. */
-  load(card: Card | null): void { if (card) { this.state = card; this.before = []; } this.build(); }
+  /** Lays down the card of another version. What was punched before it can still be undone. */
+  lay(card: Card | null): void { this.state = card ?? { bars: this.state.bars, holes: [] }; this.build(); }
   /** Punches a hole, or fills one in. */
   toggle(step: number, lane: number): void {
     const { holes } = this.state, there = holes.find((h) => h.step === step && h.lane === lane);

@@ -4,41 +4,72 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>House band live</title>
-<meta name="claude:search" content="Endless house music made live in the browser, with no recordings. A line takes requests in plain words, such as darker, slower, no hats, and a small model on the visitor's device moves the faders to match. A paper roll moves past with every note punched in it, and a grid under it takes notes of your own, which the band fits its chords and bass to. Faders for tempo, brightness, space, drums, mood and each player's volume. White laboratory panels with blue light. A player piano, step sequencer, music machine or generative radio.">
+<meta name="claude:search" content="Endless house music made live in the browser, with no recordings, and a small AI model on the visitor's device to work on it with. Type in plain words, such as darker, organ chords, no hats, another bassline or a rainy night, and watch the model read each word and move the faders. Teach it your own words, compare it with a plain keyword list, and see its score. A paper roll moves past with every note punched in it, each player has a dice, a pin and a choice of instrument, and a grid takes notes of your own. An AI playground, player piano, step sequencer, music machine or generative radio.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="look.css"><link rel="stylesheet" href="room.css">
 </head>
 <body><main>
-<section class="head">
-  <div><h1 id="name">&nbsp;</h1><p id="what"></p></div>
-  <div class="keys"><button id="play">Play</button><button id="next">New track</button></div>
-  <form id="ask"><label>Track <input id="number" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="H-9F96"></label><button>Go</button></form>
-  <p id="say" role="status"></p>
-</section>
-<section class="feel" aria-label="Change the track">
-  <form id="asking"><label for="words">Ask the band</label><input id="words" maxlength="120" autocomplete="off" enterkeyhint="go" placeholder="darker, a bit slower, no hats"><button>Ask</button></form>
-  <p id="heard" role="status"></p>
-  <div id="dials"><label class="dial"><span><span>Tempo</span><output id="bpm"></output></span><input id="tempo" type="range" aria-label="Tempo"></label></div>
-  <button id="reset" disabled title="Put the tempo, the feel and every volume back">Reset</button>
-  <details id="how">
-    <summary>How the band reads your words</summary>
-    <div>
-      <ul id="seen"></ul>
-      <p id="took">Ask for something, and this shows what the band made of it.</p>
-      <p id="facts"></p>
-    </div>
-  </details>
+<section class="bench" aria-labelledby="ask-it">
+  <form id="asking">
+    <label for="words"><h1 id="ask-it">Ask the band</h1></label>
+    <div class="line"><div id="under" aria-hidden="true"></div><input id="words" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" placeholder="darker, organ chords, no hats"></div>
+    <button class="go">Ask</button>
+    <label class="switch" title="The band follows each word as you type it"><input id="follow" type="checkbox" role="switch">Live</label>
+  </form>
+  <div class="reply">
+    <div id="tries"></div>
+    <div id="heard" role="status"></div>
+    <form id="teach" hidden>
+      <label>Your word <input id="word" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+      <p id="means"></p>
+      <button id="meant">This is what I meant</button><button id="forget" type="button">Cancel</button>
+    </form>
+    <p id="plain"></p>
+  </div>
+  <div class="mind"><p><b>What the model reads</b> <span id="took"></span></p><ul id="seen"></ul></div>
+  <div id="dials"></div>
+  <div class="way">
+    <button id="written" disabled title="Hold to hear the track as the band wrote it">Hold to hear as written</button>
+    <div id="dots" role="group" aria-label="Your changes, and a way back to each"></div>
+    <span id="told"></span>
+    <button id="reset" disabled title="Put everything but your notes back">Reset</button>
+  </div>
 </section>
 <section class="reading">
+  <div class="head">
+    <div><h2 id="name">&nbsp;</h2><p id="what"></p></div>
+    <div class="more"><button id="hands" aria-pressed="false">Hand drums</button><button id="parts-new" title="Write a new part for everyone who is not pinned">New parts</button></div>
+    <div class="keys"><button id="play">Play</button><button id="next">New track</button></div>
+  </div>
+  <p id="say" role="status"></p>
   <div id="parts" role="group" aria-label="Jump to a part of the track"></div>
   <div class="paper">
-    <div id="names" role="group" aria-label="The players and their volumes"></div>
+    <div id="names" role="group" aria-label="The players"></div>
     <canvas id="roll" role="img" aria-label="The band's notes on a moving paper roll"></canvas>
   </div>
-  <p id="why" role="status">Tap a note on the paper to see why the band chose it. Tap a player's name to turn it off.</p>
+  <p id="why" role="status"></p>
 </section>
-<section id="mix" role="group" aria-label="The players and their volumes"></section>
+<section id="mix" role="group" aria-label="The players"></section>
+<section class="learnt">
+  <div>
+    <h2>Words you taught it</h2>
+    <p id="no-words">None yet. Press “Not what I meant” after an answer, and show the band what the word should do. Or type “call this sunday” to keep everything as it stands under a name.</p>
+    <ul id="mine"></ul>
+    <p>They are kept in this browser. This is remembering and not retraining: the model itself never changes here.</p>
+  </div>
+  <div>
+    <h2>How often it is right</h2>
+    <dl>
+      <div><dt>With you</dt><dd id="yours"></dd></div>
+      <div><dt>On test requests it had never seen</dt><dd id="build"></dd></div>
+      <div><dt>A plain list of keywords, on the same ones</dt><dd id="wordlist"></dd></div>
+    </dl>
+    <p>An answer you keep counts as right. One you undo or correct counts as wrong.</p>
+    <button id="copy" hidden></button><textarea id="misses" hidden readonly aria-label="What it got wrong" rows="4"></textarea>
+    <details><summary>About the model</summary><p id="facts"></p></details>
+  </div>
+</section>
 <section class="punch">
   <div><h2>Your notes</h2><p>Tap a few squares. They repeat, and the band changes to fit them.</p></div>
   <div class="tools">
@@ -49,7 +80,11 @@
   <div id="tabs" role="group" aria-label="Bar to show"></div>
   <div id="sheet"></div>
 </section>
-<section class="foot"><p id="work">The band starts working when you press Play.</p><div id="past" role="group" aria-label="Tracks you have played"></div></section>
+<section class="foot">
+  <form id="find"><label>Track or link <input id="number" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="H-9F96"></label><button>Go</button><button id="share" type="button">Copy my version</button></form>
+  <div id="past" role="group" aria-label="Tracks you have played"></div>
+  <p id="work">The band starts working when you press Play.</p>
+</section>
 <p id="live" class="unseen" aria-live="polite"></p>
 </main><script type="module" src="page.js"></script></body>
 </html>

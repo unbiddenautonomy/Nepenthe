@@ -6,7 +6,7 @@ import type { Feel } from '../core/feel.ts';
 import type { Lineup } from '../core/lineup.ts';
 import type { Card } from '../core/link.ts';
 import type { Mix } from '../core/style.ts';
-import { makeKit, type Kit } from '../synth/drums.ts';
+import type { Kit } from '../synth/drums.ts';
 import type { Asked, FromThread, KitMade, KitWanted, ToThread } from './messages.ts';
 
 /** `held` means the device took the sound away, for a call or another app. `unable` means this browser has no sound thread. */
@@ -30,7 +30,7 @@ export class Player {
   private lag: { asked: number; since: number; ahead: number } | null = null;
   /** Whether the sound thread has still to hear of the last track asked for. */
   private owed = false;
-  private helper: Worker | null = null; private readonly kits = new Map<number, Promise<Kit>>();
+  private helper: Worker | null = null; private readonly kits = new Map<number, Promise<Kit | null>>();
 
   constructor(files: Files, listener: Listener = {}) {
     this.files = files; this.listener = listener;
@@ -133,12 +133,13 @@ export class Player {
     node.onprocessorerror = () => { this.on = false; this.node = null; this.be('unable'); };
     node.connect(context.destination);
     this.node = node;
-    this.send({ kind: 'kit', kit });
+    if (kit) this.send({ kind: 'kit', kit });
     this.send({ kind: 'mix', mix: this.levels });
   }
-  private kit(rate: number): Promise<Kit> {
+  /** The drum hits from the helper. Without them the sound thread works them out itself, which takes it a moment. */
+  private kit(rate: number): Promise<Kit | null> {
     let kit = this.kits.get(rate);
-    if (!kit) this.kits.set(rate, kit = this.ask(rate).catch(() => makeKit(rate)));
+    if (!kit) this.kits.set(rate, kit = this.ask(rate).catch(() => null));
     return kit;
   }
   private ask(rate: number): Promise<Kit> {

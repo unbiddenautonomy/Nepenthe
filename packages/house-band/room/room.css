@@ -2,7 +2,6 @@
 body { margin: 0; background: var(--base); color: var(--ink); font: 16px/1.5 var(--font); overflow-x: clip; }
 main { max-width: 1240px; margin: auto; padding: var(--gap); display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); }
 section { background: var(--panel); border-radius: var(--round); padding: clamp(14px, 1.6vw, 20px) clamp(14px, 2.2vw, 28px); }
-h1 { font-size: 48px; line-height: 1; letter-spacing: -0.03em; margin: 0; font-variant-numeric: tabular-nums; }
 h2 { font-size: 20px; line-height: 1.2; margin: 0; }
 p { margin: 0; color: var(--soft); }
 [hidden] { display: none !important; }
@@ -11,66 +10,117 @@ p { margin: 0; color: var(--soft); }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 1px solid var(--line); background: var(--card); border-radius: 12px; min-height: var(--touch); padding: 0 18px; font-weight: 600; }
 button:disabled { color: var(--soft); cursor: default; }
-button:focus-visible, input:focus-visible, canvas:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; z-index: 1; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, canvas:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; z-index: 1; }
 [aria-pressed='true'], [aria-current='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
-.head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px 8px; align-items: end; }
-.feel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 28px; align-items: center; }
-#asking { grid-column: 1 / -1; align-items: center; }
-#asking label { background: none; border: 0; padding: 0 10px 0 0; color: var(--ink); font-size: 20px; font-weight: 600; white-space: nowrap; }
-#words { flex: 1; height: var(--touch); padding: 0 16px; font-size: 18px; text-transform: none; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+/* The bench: a line to ask in, what the model makes of it, and the faders it moves. */
+.bench { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px 36px; align-items: start; }
+#asking { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
+h1 { font-size: 24px; line-height: 1.1; letter-spacing: -0.02em; margin: 0; white-space: nowrap; }
+.line { position: relative; flex: 1; --words: 22px; --inset: 18px; }
+#words, #under { width: 100%; height: 76px; font: 400 var(--words)/1.4 var(--font); padding: 12px var(--inset) 33px; border: 1px solid var(--line); border-radius: 14px; }
+#words { position: relative; background: none; }
 #words::placeholder { color: var(--soft); opacity: 1; }
-#asking button { padding: 0 24px; }
-/* What the band understood, with each change to be taken back on its own. */
-#heard { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--ink); }
-#heard:empty { display: none; }
-#heard button, .did { display: flex; gap: 10px; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 10px; font-size: 15px; font-weight: 600; }
-.did { padding-inline: 0; }
-#heard button span { color: var(--accent); }
-#heard button:disabled { text-decoration: line-through; }
-#heard button:disabled span { visibility: hidden; }
-#how { grid-column: 1 / -1; color: var(--soft); font-size: 15px; }
-#how summary { cursor: pointer; width: fit-content; border-radius: var(--round-small); }
-#how > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 40px; padding-top: 12px; }
-#how p, #how ul { max-width: 65ch; }
-#seen { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; grid-row: span 2; align-content: start; color: var(--ink); }
-#seen:empty { display: none; }
-#seen li { display: grid; grid-template-columns: minmax(0, 1fr) 120px 5ch; gap: 12px; align-items: center; font-variant-numeric: tabular-nums; }
+/* The same words lie under the line, unseen, so that each one can carry its own underline and label. */
+#under { position: absolute; inset: 0; background: var(--card); color: transparent; white-space: pre; overflow: hidden; user-select: none; }
+#under mark { position: relative; display: inline-block; background: none; color: transparent; box-shadow: 0 3px 0 var(--accent); }
+#under mark.unsure { box-shadow: none; background: repeating-linear-gradient(to right, var(--accent) 0 5px, transparent 5px 9px) 0 100% / 100% 3px no-repeat; }
+#under small { position: absolute; top: calc(100% + 6px); left: 0; font-size: 13px; line-height: 1.2; font-weight: 600; white-space: nowrap; color: var(--accent); }
+.go { height: 76px; padding: 0 28px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.switch { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.switch input { appearance: none; width: 46px; height: 28px; margin: 0; border-radius: 14px; background: var(--groove); cursor: pointer; position: relative; transition: background 0.15s; }
+.switch input::after { content: ''; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--card); transition: translate 0.15s; }
+.switch input:checked { background: var(--accent); }
+.switch input:checked::after { translate: 18px; }
+/* This much room is kept, so that the faders stay where they are while someone types. */
+.reply { min-height: 118px; display: grid; gap: 10px; align-content: start; }
+#tries, #heard { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--ink); }
+#tries:empty, #heard:empty, #plain:empty { display: none; }
+.reply button, .did { display: flex; gap: 10px; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 10px; font-size: 15px; font-weight: 600; }
+.did { padding-inline: 4px; }
+.reply button span { color: var(--accent); }
+.reply button:disabled { text-decoration: line-through; }
+.reply button:disabled span { display: none; }
+.reply .quiet { padding-inline: 4px; background: none; border-color: transparent; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
+.guess { display: flex; }
+.guess button { touch-action: none; user-select: none; -webkit-user-select: none; }
+.guess button:first-child:not(:last-child) { border-radius: 10px 0 0 10px; border-inline-end: 0; }
+.guess button + button { border-radius: 0 10px 10px 0; color: var(--accent); }
+#heard p { flex-basis: 100%; color: var(--ink); }
+#plain { font-size: 15px; }
+#teach { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+#teach p { flex: 1 1 260px; color: var(--ink); }
+#teach label { font-weight: 600; }
+#word { width: 150px; height: 40px; margin-inline-start: 8px; padding: 0 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+#meant { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#meant:disabled { background: var(--card); border-color: var(--line); color: var(--soft); text-decoration: none; }
+.mind { font-size: 15px; }
+.mind b { color: var(--ink); }
+.mind p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+#took { font-size: 14px; }
+#seen { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; color: var(--ink); }
+#seen li { display: grid; grid-template-columns: minmax(0, 1fr) 110px 5ch; gap: 12px; align-items: center; min-height: 22px; line-height: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#seen li span { overflow: hidden; text-overflow: ellipsis; }
+#seen li span:last-child { text-align: end; }
 #seen meter { appearance: none; width: 100%; height: 6px; border: 0; border-radius: 3px; background: var(--groove); }
+#seen .none { visibility: hidden; }
 #seen meter::-webkit-meter-bar { height: 6px; border: 0; border-radius: 3px; background: var(--groove); }
 #seen meter::-webkit-meter-optimum-value { border-radius: 3px; background: var(--accent); }
 #seen meter::-moz-meter-bar { border-radius: 3px; background: var(--accent); }
-#dials { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 28px; }
+#dials { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px 28px; }
 .dial { display: grid; gap: 4px; }
-.dial > span { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.ends { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dial input { height: 24px; }
-#bpm { font-variant-numeric: tabular-nums; }
+/* Every change is a dot, and any of them can be gone back to. */
+.way { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px 16px; min-height: 44px; }
+.way > button { min-height: 44px; padding: 0 16px; font-size: 15px; touch-action: none; user-select: none; -webkit-user-select: none; }
+#dots { display: flex; flex-wrap: wrap; }
+#dots button { width: 24px; min-height: 24px; height: 28px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+#dots button::before { content: ''; width: 11px; height: 11px; border-radius: 50%; background: var(--hole); }
+#dots button:hover::before { scale: 1.3; }
+#dots button[aria-current='true']::before { width: 15px; height: 15px; background: var(--accent); }
+#dots .undone::before { background: none; box-shadow: inset 0 0 0 2px var(--hole); }
+#told { flex: 1; color: var(--soft); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slide { position: relative; display: grid; align-items: center; }
+/* Where a fader would land, before it is made real. */
+.slide i { position: absolute; top: 50%; width: 26px; height: 26px; margin: -13px; border-radius: 50%; border: 3px solid var(--accent); opacity: 0; pointer-events: none; transition: left 0.18s ease-out, opacity 0.12s; }
+.slide i.on { opacity: 1; }
+.next { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.head { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; margin-bottom: 14px; }
+.head > div:first-child { margin-inline-end: auto; }
+.head h2 { font-size: 32px; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+#what { font-size: 15px; margin-top: 4px; }
+.keys, .more { display: flex; gap: 8px; }
+.more button { display: flex; gap: 8px; align-items: center; }
+#play { min-width: 104px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#say:not(:empty) { margin-bottom: 12px; }
+.icon { display: inline-grid; }
+.icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
 /* A slider fills from where it rests, which is its middle for a feel that goes both ways. `--from` and `--to` are set as it moves. */
 input[type='range'] { appearance: none; background: none; width: 100%; margin: 0; cursor: pointer; --track: linear-gradient(to right, var(--groove) var(--from, 0%), var(--accent) var(--from, 0%) var(--to, 0%), var(--groove) var(--to, 0%)); }
 input[type='range']::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--track); }
 input[type='range']::-moz-range-track { height: 6px; border-radius: 3px; background: var(--track); }
 input[type='range']::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%; background: var(--accent); border: 3px solid var(--panel); box-sizing: border-box; box-shadow: 0 0 0 1px var(--accent); }
 input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 3px solid var(--panel); box-shadow: 0 0 0 1px var(--accent); }
-#what { margin-top: 6px; }
-.keys { display: flex; flex-wrap: wrap; gap: var(--gap); }
-#play { background: var(--accent); border-color: var(--accent); color: var(--on-accent); min-width: 124px; }
-form { display: flex; gap: var(--gap); }
-form label { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding-inline-start: 14px; color: var(--soft); }
-form input { width: 104px; height: 100%; border: 0; background: none; color: var(--ink); text-transform: uppercase; border-radius: 12px; }
-#say:empty { display: none; }
-#say { grid-column: 1 / -1; }
-
 #parts { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; margin: 0 0 10px var(--names); }
 #parts button { padding: 0 4px; min-height: 40px; border-radius: var(--round-small); font-size: 14px; }
 /* On a laptop the names stand beside the paper, and the lanes of the card stand under them. */
 .paper { display: grid; grid-template-columns: var(--names) minmax(0, 1fr); }
 #names { display: grid; }
-#names > div { display: grid; align-content: center; gap: 12px; padding-inline-end: 12px; }
-.voice { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 6px; align-items: center; }
-.voice button { border: 0; background: none; padding: 0; min-height: 24px; font-size: 14px; white-space: nowrap; text-align: start; color: var(--ink); border-radius: var(--round-small); }
+#names > div { display: grid; align-content: center; gap: 6px; padding-inline-end: 16px; }
+.voice { display: grid; grid-template-columns: 56px minmax(0, 1fr) 28px 28px; gap: 4px; align-items: center; }
+.voice button { border: 0; background: none; padding: 0; min-height: 28px; font-size: 14px; white-space: nowrap; text-align: start; color: var(--ink); border-radius: var(--round-small); }
 .voice button:hover { color: var(--accent); }
-.voice button[aria-pressed='true'] { background: none; color: var(--soft); text-decoration: line-through; }
+.voice > button:first-child[aria-pressed='true'] { background: none; color: var(--soft); text-decoration: line-through; }
+.voice .small { display: grid; place-items: center; min-height: 28px; color: var(--soft); }
+.voice .small[data-rolled]:not([data-rolled='']) { color: var(--accent); }
+.voice .small[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
 .voice input { height: 20px; }
+.how { grid-template-columns: 128px auto minmax(0, 1fr) auto; gap: 6px; }
+.how .ends { font-size: 12px; font-weight: 400; color: var(--soft); }
+select { width: 100%; height: 28px; padding: 0 4px; font-size: 13px; background: var(--card); border: 1px solid var(--line); border-radius: var(--round-small); }
 #mix:empty { display: none; }
 #roll { display: block; width: 100%; height: var(--roll-tall); border-radius: 10px; cursor: pointer; touch-action: pan-y; }
 #why { margin-top: 10px; min-height: 1.5em; }
@@ -97,43 +147,74 @@ form input { width: 104px; height: 100%; border: 0; background: none; color: var
 .bar button[aria-pressed='true']::after { background: var(--yours); opacity: 1; rotate: 45deg; }
 .bar button.now { background: color-mix(in oklab, var(--accent) 24%, var(--card)); }
 
+.learnt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 48px; align-items: start; }
+.learnt > div { display: grid; gap: 10px; justify-items: start; }
+.learnt p { font-size: 15px; max-width: 62ch; }
+#mine { list-style: none; margin: 0; padding: 0; width: 100%; }
+#mine:empty { display: none; }
+#mine li { display: flex; gap: 4px 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+#mine span { flex: 1; color: var(--soft); font-size: 15px; }
+#mine button, #copy { min-height: 40px; padding: 0 12px; font-size: 15px; }
+dl { margin: 0; width: 100%; }
+dl div { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+dt { color: var(--soft); }
+dd { margin: 0; flex-shrink: 0; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#misses { width: 100%; font: inherit; font-size: 14px; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: var(--round-small); padding: 8px; }
+summary { cursor: pointer; width: fit-content; font-size: 15px; color: var(--soft); }
+details p { padding-top: 8px; }
+
 .foot { display: flex; flex-wrap: wrap; gap: 14px 32px; align-items: center; justify-content: space-between; }
-#work { font-variant-numeric: tabular-nums; }
+#find { display: flex; flex-wrap: wrap; gap: var(--gap); }
+#find label { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding-inline-start: 14px; color: var(--soft); }
+#find input { width: 150px; height: 46px; border: 0; background: none; color: var(--ink); text-transform: uppercase; border-radius: 12px; }
+#work { font-variant-numeric: tabular-nums; flex-basis: 100%; }
 #past { display: flex; flex-wrap: wrap; gap: var(--gap); }
+#past:empty { display: none; }
 #past button { min-height: 44px; padding: 0 12px; }
 
+@media (max-width: 1100px) { .bench { grid-template-columns: minmax(0, 1fr) 280px; } #dials { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 860px) {
   /* The end of the roll stays in sight above the card, so that a punched note is seen going by. */
   main { display: flex; flex-direction: column; align-items: stretch; padding-bottom: 84px; }
   .reading { position: sticky; top: var(--stuck, 0px); z-index: 1; }
-  .feel { order: 1; gap: 8px 16px; grid-template-columns: minmax(0, 1fr); }
-  #asking { flex-wrap: wrap; }
-  #asking label { flex-basis: 100%; }
-  #words { font-size: 16px; }
-  /* Clear of the buttons that stay at the foot of the screen. */
-  #heard { scroll-margin-bottom: 92px; }
-  #how > div { grid-template-columns: minmax(0, 1fr); }
-  #seen li { grid-template-columns: minmax(0, 1fr) 72px 5ch; }
-  .punch { order: 2; }
+  #mix, .punch { order: 1; }
+  .learnt { order: 2; grid-template-columns: minmax(0, 1fr); }
   .foot { order: 3; }
-  #mix { order: 1; }
+  .bench { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #asking { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  #asking .switch { grid-area: 1 / 2; }
+  .line { --words: 18px; --inset: 14px; }
+  #words, #under { height: 68px; padding-block: 11px 31px; }
+  .go { height: 68px; padding: 0 18px; }
+  .reply { min-height: 0; }
+  /* The faders stay close to the line, where the rings can be seen above the keyboard. */
+  .mind { order: 1; }
+  #seen .none { display: none; }
+  .reply button, #word { min-height: 44px; }
+  /* Clear of the buttons that stay at the foot of the screen. */
+  #heard, #teach { scroll-margin-bottom: 92px; }
   #dials { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; }
-  .dial:first-child { grid-column: 1 / -1; }
   .dial input { height: 44px; }
-  .head { grid-template-columns: minmax(0, 1fr) auto; }
-  .head .keys { position: fixed; inset: auto 0 0; z-index: 2; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
-  .head .keys button { flex: 1; }
-  form label { padding-inline-start: 10px; }
-  form input { width: 78px; }
-  form button { padding: 0 12px; }
-  h1 { font-size: 34px; }
-  #what { font-size: 15px; margin-top: 4px; }
+  .way { flex-wrap: wrap; }
+  #dots { order: 3; flex-basis: 100%; }
+  #dots button { width: 32px; height: 44px; }
+  #told { order: 4; flex-basis: 100%; white-space: normal; }
+  #reset { margin-inline-start: auto; }
+  .keys { position: fixed; inset: auto 0 0; z-index: 2; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+  .keys button { flex: 1; }
+  .head { gap: 8px; margin-bottom: 10px; }
+  .head h2 { font-size: 26px; }
+  .more button { min-height: 44px; padding: 0 10px; font-size: 14px; }
   #roll { height: min(40vh, 400px); }
   .paper { grid-template-columns: minmax(0, 1fr); }
   #names > div { font-size: 12px; font-weight: 600; min-height: 28px; padding: 0; text-align: center; color: var(--soft); }
-  #mix:not(:empty) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 20px; }
-  .voice button { min-height: 44px; font-size: 15px; }
+  #mix > div { padding: 4px 0; border-bottom: 1px solid var(--line); }
+  #mix > div:last-child { border: 0; }
+  .voice { grid-template-columns: 62px minmax(0, 1fr) 44px 44px; }
+  .voice button, .voice .small { min-height: 44px; font-size: 15px; }
   .voice input { height: 44px; }
+  .how { grid-template-columns: 132px auto minmax(0, 1fr) auto; }
+  select { height: 44px; font-size: 16px; }
   #parts { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 4px; }
   #why { min-height: 3em; margin-top: 8px; font-size: 15px; }
   .punch { grid-template-columns: minmax(0, 1fr); }

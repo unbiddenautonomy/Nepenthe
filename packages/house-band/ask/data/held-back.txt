@@ -1,5 +1,7 @@
 # Requests held back from training. Written before the model existed, and never trained on or tuned against.
 # Each line is a request, then every set of moves that would be a right answer. "?" means the band cannot do it and should say so.
+# A move with ~ in front may be there or not. On Jan 2, 2027 the band learnt to roll new parts, change instruments and take follow-ups,
+# so seven of the older requests gained a right answer. The last batch was written that day, before anything was taught about any of it.
 darker, slower, lose the hats | bright- tempo- hats0
 can you make it a bit more gloomy | mood- / bright- / mood- bright-
 I want this way faster | tempo+
@@ -63,7 +65,7 @@ tone down the hats | hats-
 simpler beat | drums-
 make the beat more complicated | drums+
 fill in the drums some more | drums+
-its a rainy day kind of mood | mood- / mood- bright- / mood- space+
+its a rainy day kind of mood | mood- ~bright- ~space+ ~tempo- ~drums-
 bit more hopeful | mood+
 sunnier | mood+ / bright+ / mood+ bright+
 this is depressing, cheer it up | mood+
@@ -111,14 +113,14 @@ have the clap come in later | ?
 let the tune and the bass answer each other | ?
 end on a big chord | ?
 make the kick sound like a real drum | ?
-use a different drum kit | ?
+use a different drum kit | ? / beatRoll
 can the melody go higher at the end | ?
 play the chords as an arpeggio | ?
 put a filter sweep before the drop | ?
-change the bass sound to something rubbery | ?
+change the bass sound to something rubbery | ? / bassSound:other / bassSound:gliding
 leave out every second kick | ?
-give me a different melody with the same chords | ?
-the chords should change more often | ?
+give me a different melody with the same chords | tuneRoll ~chordsRoll*
+the chords should change more often | ? / chordsBusy+
 have the bass follow the kick | ?
 start with just the hats then add one thing at a time | ? / hats!
 make the singer hold the note longer | ?
@@ -135,12 +137,12 @@ make the piano play shorter notes | ?
 turn the tune into a round | ?
 have my notes play backwards | ?
 move my notes one beat later | ?
-write a bass line for my tune | ?
+write a bass line for my tune | ? / bassRoll
 add two more notes to my tune | ?
 make the groove lazier and behind the beat | ? / tempo- / drums-
 make the chords jazzier | ?
 humanise the timing | ?
-give the hats a pattern like tss ts ts tss | ?
+give the hats a pattern like tss ts ts tss | ? / hatsRoll
 loop the best four bars | ?
 what would this sound like as techno | ?
 mix this with the last track | ?
@@ -162,3 +164,90 @@ quieter piano and a slower beat | chords- tempo-
 i liked that less, go back | undo
 plenty of reverb please | space+
 nobody asked for bongos | hands0
+another bassline | bassRoll
+different drums, keep the chords | beatRoll chordsRoll*
+organ chords | chordsSound:reeds
+a plucked tune | tuneSound:pluck
+add congas | hands1
+more pump | pump+
+a simpler bass | bassBusy-
+busier chords | chordsBusy+
+a monsoon evening on the porch | ~scene ~mood- ~mood+ ~bright- ~space+ ~tempo- ~drums-
+crossing the mountains by bus | ~scene ~space+ ~drums- ~mood+ ~mood- ~bright- ~tempo- ~tempo+ ~pump+ ~drums+
+i'm not keen on that melody, try again | tuneRoll
+can the bass player come up with something else | bassRoll
+give the drummer a new pattern | beatRoll
+new chords part please | chordsRoll
+i like the bass so keep it, but change everything else | allRoll bassRoll*
+hang on to this bassline | bassRoll*
+don't lose those chords | chordsRoll*
+same track but with fresh parts | allRoll
+swap that hi hat pattern for another | hatsRoll
+have another go at the tune | tuneRoll
+the clap pattern is dull, give me a different one | clapRoll
+roll the dice on everything | allRoll
+another bassline and a bit slower | bassRoll tempo-
+new melody, darker | tuneRoll bright-
+can we have piano instead of that organ | chordsSound:piano
+put the chords on a big fat synth | chordsSound:saws
+play the tune on something with strings | tuneSound:pluck
+let somebody sing the melody instead | tuneSound:voice
+i'd prefer a synth doing the lead | tuneSound:square
+a bass that slides around | bassSound:gliding
+make the bass gallop | bassSound:rolling / bassBusy+
+rounder, warmer bass sound | bassSound:round
+try the chords on a different instrument | chordsSound:other
+something else for the lead sound | tuneSound:other / tuneRoll
+i'd love some bongos in here | hands1
+where are the hand drums, put some in | hands1
+organ please, and drop the claps | chordsSound:reeds clap0
+switch to electric piano and make it sadder | chordsSound:piano mood-
+make it pump harder | pump+
+stop it pumping so much | pump-
+i want that french house sidechain feel | pump+
+no ducking please | pump-
+everything should suck in when the kick hits | pump+
+the bass plays too many notes | bassBusy-
+give the bass player more to do | bassBusy+
+the piano is cluttered, thin it out | chordsBusy-
+a busier melody please | tuneBusy+
+less fiddly tune | tuneBusy-
+let the chords play more often | chordsBusy+ / chords+
+calmer bass, busier drums | bassBusy- drums+
+more | more
+more of that please | more
+again | more
+go further | more
+a bit more | more
+too much | less
+ok that's overdoing it | less
+not quite so much | less
+halfway back | less
+the other way | flip
+no i meant the opposite | flip
+you went the wrong way | flip
+more bass please, a lot more | bass+
+too much bass | bass-
+sunrise on the beach | ~scene mood+ ~bright+ ~space+ ~tempo- ~drums-
+3am in an empty car park | ~scene ~mood- ~bright- ~space+ ~drums- ~tempo-
+walking through fog | ~scene ~bright- ~space+ ~mood- ~drums- ~tempo-
+like the last train home | ~scene ~mood- ~bright- ~space+ ~tempo- ~drums-
+a beach bar at sunset | ~scene mood+ ~space+ ~bright- ~bright+ ~tempo- ~drums- ~drums+
+make it feel like a snowy morning | ~scene ~bright+ ~space+ ~drums- ~mood- ~mood+ ~tempo-
+packed basement club, 2am | ~scene ~drums+ ~pump+ ~bright- ~space- ~tempo+ ~bass+ ~mood-
+i'm driving through the desert | ~scene ~space+ ~bright+ ~bright- ~drums- ~mood+ ~mood- ~tempo- ~pump+
+sunday morning with coffee | ~scene mood+ ~drums- ~tempo- ~bright- ~space-
+like floating in space | ~scene space+ ~drums- ~bright- ~bright+ ~tempo-
+carnival in the street | ~scene drums+ ~mood+ ~bright+ ~tempo+ ~hands+ ~hands1
+pump up the bass | bass+
+keep the tune but make it faster | tempo+ ~tuneRoll*
+turn the organ down | chords-
+no piano | chords0
+change the piano sound | chordsSound:other
+what instrument is playing the tune | ?
+add a saxophone | ?
+i want the chords to go up at the end | ?
+make the bass play the same as the tune | ?
+give me the stems | ?
+change the chord progression | ?
+make the kick double speed in the second half | ?

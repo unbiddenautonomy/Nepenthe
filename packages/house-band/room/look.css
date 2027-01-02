@@ -21,11 +21,11 @@
   --gap: 8px;
   --touch: 48px;
   --cell: 25px;
-  --names: 148px;
+  --names: 300px;
   --lane-names: 44px;
   --margin-wide: 44px;
   --margin-narrow: 52px;
-  --roll-tall: 396px;
+  --roll-tall: 440px;
   --bars-wide: 6;
   --bars-narrow: 4;
 }

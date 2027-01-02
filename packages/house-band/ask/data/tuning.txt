@@ -112,8 +112,8 @@ double time | tempo+
 it feels like it is crawling | tempo+
 a nice relaxed tempo | tempo-
 sounds like it's underwater, fix that | bright+
-make it sound like it's underwater | bright- / bright- space+
-like it's playing in the club next door | bright- / bright- space+
+make it sound like a radio at the bottom of a pool | bright- ~space+
+like it's playing in the club next door | bright- ~space+
 too tinny | bright- / bass+
 warmer sound, less harsh | bright- / mood+ bright-
 the high notes hurt | bright-
@@ -127,7 +127,7 @@ like you're playing in my bedroom | space-
 it sounds too far away | space-
 too much wash | space-
 give it some room to breathe | space+ / drums-
-i want to float away | space+
+i want to float away | space+ ~drums- ~bright-
 make it trippy | space+ / ?
 spacier and sadder | mood- space+
 bone dry | space-
@@ -142,24 +142,24 @@ more groove | drums+
 make it hypnotic and minimal | drums- / drums- space+
 strip it back | drums-
 it's a bit empty | drums+
-too repetitive, add some variation | drums+ / ?
-this is for a party | drums+ / bright+ drums+ / drums+ mood+
-music for reading a book | drums- / bright- drums-
-get me hyped | drums+ / bright+ drums+
-gym mode | drums+ / bright+ drums+ / drums+ tempo+
+too repetitive, add some variation | drums+ / ? / allRoll
+this is for a party | drums+ ~bright+ ~mood+ ~tempo+ ~pump+
+music for reading a book | drums- ~bright- ~tempo- ~mood+
+get me hyped | drums+ ~bright+ ~tempo+ ~pump+
+gym mode | drums+ ~bright+ ~tempo+ ~pump+
 tone it all down | drums- / bright- drums-
-i'm trying to sleep | drums- / bright- drums- / drums- tempo-
-something for a dinner party | drums- / mood+ / bright- drums- / drums- mood+
-i just got dumped | mood-
+i'm trying to sleep | drums- ~bright- ~tempo- ~mood- ~space+
+something for a dinner party | ~drums- ~mood+ ~bright- ~tempo-
+i just got dumped | mood- ~bright- ~tempo- ~space+
 play something happier | mood+
 it's too gloomy for a monday | mood+
 more hopeful, less gloomy | mood+
 turn that frown upside down | mood+
-bring some sunshine | mood+ / bright+
+bring some sunshine | ~mood+ ~bright+
 i want goosebumps | mood- / ?
 more melancholy, but not slower | mood-
-like the end credits of a sad film | mood-
-make it feel like a memory | mood- / mood- space+ / space+
+like the end credits of a sad film | mood- ~space+ ~bright- ~tempo- ~drums-
+make it feel like a memory | ~mood- ~space+ ~bright-
 a bit less cheesy | mood-
 happier chords and a faster beat | mood+ tempo+
 make it warm and slow with no drums | mood+ tempo- beat0
@@ -191,7 +191,7 @@ back to factory | reset
 what's the name of this song | ?
 do you take requests | ?
 play wonderwall | ?
-put some guitar on it | ?
+put some guitar on it | ? / tuneSound:pluck
 can you add a violin | ?
 make it sound like daft punk | ?
 turn this into reggae | ?
@@ -221,31 +221,31 @@ darker but only in the break | ?
 slower in two bars | ?
 make it swing | ?
 more acid | ?
-change the chords | ?
+change the chords | ? / chordsRoll
 more cowbell | ?
-make the tune simpler | ?
-change the melody | ?
-a different bass line please | ?
+make the tune simpler | tuneBusy-
+change the melody | tuneRoll
+a different bass line please | bassRoll
 make the hi-hats shuffle | ?
 put the kick on the off beat | ?
-make the piano sound like an organ | ?
+make the piano sound like an organ | chordsSound:reeds
 give the singer some lyrics | ?
 add distortion to the bass | ?
-more notes in the melody | ?
-fewer notes in the bass line | ?
+more notes in the melody | tuneBusy+
+fewer notes in the bass line | bassBusy-
 make the drop hit at bar 32 | ?
 bring the chords in after four bars | ?
 turn the bass up when the drop comes | ?
 have the drums stop for one bar | ?
 pan the hats left | ?
-can the chords be in a different order | ?
-make the tune repeat less | ?
+can the chords be in a different order | ? / chordsRoll
+make the tune repeat less | ? / tuneRoll / tuneBusy+
 let the kick skip a beat now and then | ?
 change the kick for an 808 | ?
 longer notes in the bass | ?
 add a second singer | ?
 make the ending softer | ?
-bass up and change the chords | bass+ / ?
+bass up and change the chords | bass+ / ? / bass+ chordsRoll
 make the bass sound bigger | bass+
 make the drums sound further away | space+ / beat- / drums-
 bring the drums back in | beat1
@@ -254,12 +254,69 @@ let the chords come through more | chords+
 sad chords | mood-
 i want more from the bass | bass+
 less of that clap | clap-
-different drums | ?
-chords like an organ | ?
+different drums | beatRoll
+chords like an organ | chordsSound:reeds
 slowly get faster | ? / tempo+
 no kick for 4 bars | ?
 finish my tune | ?
 darker and make the chords jazzier | bright-
 spicy | ?
 make it crunchy | ?
-the bass should be more playful | ? / mood+
+the bass should be more playful | ? / mood+ / bassBusy+ / bassRoll
+a new bassline | bassRoll
+i don't like that tune, give me another | tuneRoll
+change up the drums but leave the bass | beatRoll ~bassRoll*
+try a different chord part | chordsRoll
+another kick pattern | kickRoll
+reroll the hats | hatsRoll
+new bongo pattern | handsRoll
+give me new parts for everything | allRoll
+keep the bass, change the tune | tuneRoll bassRoll*
+lock the drums | beatRoll*
+i love this melody, keep it | tuneRoll*
+something else from the bass | bassRoll
+use an organ | chordsSound:reeds
+wide synth chords | chordsSound:saws
+rhodes please | chordsSound:piano
+go back to the piano for the chords | chordsSound:piano / chords1
+let a voice sing the tune | tuneSound:voice
+plucky lead | tuneSound:pluck
+synth lead | tuneSound:square
+sliding bass | bassSound:gliding
+rolling bassline | bassSound:rolling
+change the sound of the melody | tuneSound:other
+can the bass have another sound | bassSound:other
+throw in some congas | hands1
+can we have hand drums | hands1
+pumping | pump+
+less pump | pump-
+more sidechain | pump+
+it pumps too much | pump-
+make the bass busier | bassBusy+
+the melody is too busy | tuneBusy-
+sparse chords | chordsBusy-
+the chords are too simple | chordsBusy+
+simple bassline please | bassBusy-
+even more | more
+keep going | more
+do that again | more
+once more | more
+too far | less
+less | less
+a bit less | less
+ease off a little | less
+opposite | flip
+other direction | flip
+wrong way round | flip
+a summer evening | ~scene mood+ ~space+ ~bright- ~bright+ ~tempo- ~drums-
+midnight in the city | ~scene ~bright- ~space+ ~mood- ~pump+ ~drums- ~drums+
+deep in a forest | ~scene ~space+ ~bright- ~drums- ~mood- ~mood+ ~tempo-
+like a storm is coming | ~scene ~mood- ~bright- ~space+ ~drums+ ~drums- ~tempo+ ~bass+
+driving home at night | ~scene ~bright- ~space+ ~mood- ~drums- ~tempo- ~pump+
+a big sweaty warehouse | ~scene ~space+ ~drums+ ~pump+ ~bright- ~tempo+ ~bass+
+breakfast in the garden | ~scene mood+ ~bright+ ~drums- ~tempo- ~space-
+organ louder | chords+
+piano off | chords0
+different chords on a piano | chordsRoll chordsSound:piano
+new bass and darker | bassRoll bright-
+make the singer stop | tune0

@@ -3,7 +3,7 @@
  * says what each piece is for. It reads one request in a few thousandths of a second and needs nothing but this file
  * and the numbers.
  */
-import { ACTIONS, ASKED_VOICES, DIALS, DIAL_WAYS, SIZES, tempoIn, VOICE_WAYS, wordsOf, type Answer, type Move, type Target, type Way } from './moves.ts';
+import { ACTIONS, ASKED_ROLLS, ASKED_SOUNDS, ASKED_VOICES, DIALS, DIAL_WAYS, ROLL_WAYS, SIZES, SOUND_WAYS, tempoIn, tidy, VOICE_WAYS, wordsOf, type Answer, type Move, type Target, type Way } from './moves.ts';
 
 type Numbers = Float32Array<ArrayBuffer>;
 interface Table { shape: number[]; at: Numbers }
@@ -78,49 +78,45 @@ export class Reader {
     });
   }
 
-  read(text: string): Answer { return this.judge(wordsOf(text), tempoIn(text)); }
-  /** Finds the word each move hangs on: the one without which the model would be least sure of it. */
-  point(text: string, { seen, moves }: Answer): void {
-    const words = wordsOf(text), all = [...new Set([...seen, ...moves])];
-    if (words.length < 2) { for (const m of all) m.word = words[0]!; return; }
-    const without = words.map((_, i) => this.chances(words.filter((__, j) => j !== i)));
-    for (const m of all) { const left = without.map((c) => c.get(m.target + m.way) ?? 0); m.word = words[left.indexOf(Math.min(...left))]!; }
-  }
-  private judge(words: string[], to: number | undefined): Answer {
-    const { all, outside } = this.think(words), said = all.flatMap((m) => (m.way !== 'to' ? [m] : to === undefined ? [] : [{ ...m, to }])).sort((a, b) => b.sure - a.sure);
-    const back = said.find((m) => m.target === 'undo' || m.target === 'reset');
+  read(text: string): Answer {
+    const to = tempoIn(text), { all, outside } = this.think(wordsOf(text)), said = all.flatMap((m) => (m.way !== 'to' ? [m] : to === undefined ? [] : [{ ...m, to }])).sort((a, b) => b.sure - a.sure);
+    const scene = said.some((m) => m.target === 'scene' && m.sure > SURE), moved = said.filter((m) => m.target !== 'scene'), back = moved.find((m) => m.target === 'undo' || m.target === 'reset');
     // Taking back the last change and taking back all of them are never both meant.
-    const moves = said.filter((m) => m.sure > (outside ? CLEAR : SURE) && (m === back || (m.target !== 'undo' && m.target !== 'reset')));
-    return { moves, guesses: moves.length ? [] : said.filter((m) => m.sure > MAYBE).slice(0, 2), outside, seen: said.slice(0, 4) };
+    const moves = tidy(moved.filter((m) => m.sure > (outside ? CLEAR : SURE) && (m === back || (m.target !== 'undo' && m.target !== 'reset'))));
+    return { moves, guesses: moves.length ? [] : moved.filter((m) => m.sure > MAYBE).slice(0, 2), outside, scene: scene && moves.length > 1, seen: moved.slice(0, 4) };
   }
-  /** How sure the model is of every move it could make, each under its target and its way. */
-  private chances(words: string[]): Map<string, number> { return new Map(this.think(words).every); }
 
-  private think(words: string[]): { all: Move[]; every: [string, number][]; outside: boolean } {
-    const cut = words.flatMap((w) => this.cut(w)).slice(0, this.longest - 2);
-    if (!cut.length) return { all: [], every: [], outside: false };
+  private think(words: string[]): { all: Move[]; outside: boolean } {
+    const from: number[] = [], cut = words.flatMap((w, i) => { const pieces = this.cut(w); for (const _ of pieces) from.push(i); return pieces; }).slice(0, this.longest - 2);
+    if (!cut.length) return { all: [], outside: false };
     let xs = [START, ...cut, END].map((p, i) => { const place = this.row('place', i); return this.level('n', this.row('words.weight', p).map((v, k) => v + place[k]!)); });
     for (let l = 0; l < this.layers; l++) xs = this.look(`layers.${l}`, xs);
     const keys = xs.map((x) => this.weigh('key', x)), values = xs.map((x) => this.weigh('value', x));
     // Each fader, voice and action asks the whole sentence its own question.
-    const answer = (q: number): Numbers => {
+    const looks: Numbers[] = [], answer = (q: number): Numbers => {
       const question = this.row('questions', q), near = softmax(new Float32Array(keys.map((k) => k.reduce((s, v, i) => s + v * question[i]!, 0) / Math.sqrt(this.wide)))), out = new Float32Array(this.wide);
-      values.forEach((v, j) => v.forEach((n, i) => { out[i]! += near[j]! * n; }));
+      values.forEach((v, j) => { const much = near[j]!; for (let i = 0; i < v.length; i++) out[i]! += much * v[i]!; });
+      looks[q] = near;
       return out;
     };
     const own = (name: string, which: number, v: Numbers): Numbers => {
       const { shape: [, ways, size], at } = this.table(name), from = which * ways! * size!;
       return softmax(new Float32Array(Array.from({ length: ways! }, (_, c) => { let s = at[from + c * size! + size! - 1]!; for (let i = 0; i < size! - 1; i++) s += at[from + c * size! + i]! * v[i]!; return s; })));
     };
-    const all: Move[] = [], every: [string, number][] = [], add = (target: Target, chances: Numbers, ways: readonly string[], v: Numbers) => {
+    let question = 0;
+    const all: Move[] = [], ask = (targets: readonly Target[], ways: readonly string[], judge: (which: number, v: Numbers) => Numbers) => targets.forEach((target, i) => {
       // The first way is to leave it alone.
-      const best = 1 + chances.slice(1).indexOf(Math.max(...chances.slice(1))), sizes = this.weigh('sizes', v);
-      all.push({ target, way: ways[best] as Way, size: SIZES[sizes.indexOf(Math.max(...sizes))]!, sure: chances[best]! });
-      ways.forEach((way, i) => { if (i) every.push([target + way, chances[i]!]); });
-    };
-    DIALS.forEach((t, i) => { const v = answer(i); add(t, own('dials', i, v), DIAL_WAYS, v); });
-    ASKED_VOICES.forEach((t, i) => { const v = answer(DIALS.length + i); add(t, softmax(this.weigh('voices', v)), VOICE_WAYS, v); });
-    ACTIONS.forEach((t, i) => { const v = answer(DIALS.length + ASKED_VOICES.length + i); add(t, own('actions', i, v), ['none', 'do'], v); });
-    return { all, every, outside: this.weigh('outside', answer(DIALS.length + ASKED_VOICES.length + ACTIONS.length))[0]! > 0 };
+      const q = question++, v = answer(q), chances = judge(i, v), best = 1 + chances.slice(1).indexOf(Math.max(...chances.slice(1))), sizes = this.weigh('sizes', v);
+      // Each question was taught to look at the words that carry its move. The word it looks at hardest is the one the move hangs on.
+      const seen = new Float32Array(words.length); from.slice(0, cut.length).forEach((w, j) => { seen[w]! += looks[q]![j + 1]!; });
+      const at = seen.indexOf(Math.max(...seen));
+      all.push({ target, way: ways[best] as Way, size: SIZES[sizes.indexOf(Math.max(...sizes))]!, sure: chances[best]!, word: words[at]!, at });
+    });
+    ask(DIALS, DIAL_WAYS, (i, v) => own('dials', i, v));
+    ask(ASKED_VOICES, VOICE_WAYS, (_, v) => softmax(this.weigh('voices', v)));
+    ask(ASKED_SOUNDS, SOUND_WAYS, (i, v) => own('sounds', i, v));
+    ask(ASKED_ROLLS, ROLL_WAYS, (_, v) => softmax(this.weigh('rolls', v)));
+    ask(ACTIONS, ['none', 'do'], (i, v) => own('actions', i, v));
+    return { all, outside: this.weigh('outside', answer(question))[0]! > 0 };
   }
 }

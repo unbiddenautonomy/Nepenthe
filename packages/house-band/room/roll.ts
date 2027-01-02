@@ -13,7 +13,7 @@ import { laneKey } from '../core/tune.ts';
 import { colours, narrow, size, still, type Colour } from './look.ts';
 
 /** How much room each player has across the paper, on a laptop and on a phone, and the order they sit in on a phone. */
-const TRACKS: Record<Player, [wide: number, narrow: number]> = { kick: [24, 34], clap: [25, 36], hats: [34, 38], hands: [34, 44], bass: [52, 42], chords: [66, 52], tune: [104, 96] };
+const TRACKS: Record<Player, [wide: number, narrow: number]> = { kick: [34, 34], clap: [34, 36], hats: [34, 38], hands: [34, 44], bass: [68, 42], chords: [70, 52], tune: [106, 96] };
 /** Where in its track each drum sits, from the low side to the high side. */
 const SPOTS: Partial<Record<Sound, number>> = { kick: 0.5, clap: 0.32, rim: 0.76, shaker: 0.16, closed: 0.42, open: 0.72, crash: 0.5, rise: 0.5, low: 0.16, high: 0.4, slap: 0.64, touch: 0.86 };
 const LOWEST_CHORD = 53, HIGHEST_CHORD = 76, BASS_SPAN = 26, LONG = 3, RISE_BARS = 4, REACH = 18, FAINT = 0.28, STILL_BARS = 8, FONT = 'Inter, system-ui, sans-serif';
@@ -30,6 +30,9 @@ export class Roll {
 
   constructor(canvas: HTMLCanvasElement, barOf: (bar: number) => Bar) { this.canvas = canvas; this.pen = canvas.getContext('2d')!; this.barOf = barOf; }
   show(track: Track): void { this.track = track; this.picked = null; this.lookAgain(); }
+  /** Whether the hand drums have a lane. */
+  set hands(on: boolean) { this.handed = on; this.lookAgain(); }
+  private handed = false;
   /** These voices are turned off, and their notes are drawn faint. */
   quieten(voices: readonly Voice[]): void { if (String(voices) !== String([...this.off])) { this.off = new Set(voices); this.forget(-Infinity); } }
   private off: ReadonlySet<Voice> = new Set();
@@ -47,7 +50,7 @@ export class Roll {
     if (w === this.width && h === this.height && d === this.dense && this.ink) return true;
     this.ink = colours(); this.width = w; this.height = h; this.dense = d; this.sideways = !narrow.matches;
     this.canvas.width = Math.round(w * d); this.canvas.height = Math.round(h * d);
-    const { sideways } = this, which = sideways ? 0 : 1, order = Object.keys(TRACKS) as Player[], players = (sideways ? order.reverse() : order).filter((p) => p !== 'hands' || this.track.flavour.hands), all = players.reduce((n, p) => n + TRACKS[p][which], 0);
+    const { sideways } = this, which = sideways ? 0 : 1, order = Object.keys(TRACKS) as Player[], players = (sideways ? order.reverse() : order).filter((p) => p !== 'hands' || this.handed), all = players.reduce((n, p) => n + TRACKS[p][which], 0);
     this.margin = size(sideways ? 'margin-wide' : 'margin-narrow');
     const room = (sideways ? h : w) - this.margin;
     let start = this.margin;

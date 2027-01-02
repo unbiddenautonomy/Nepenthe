@@ -1,0 +1,23 @@
+# Three requests in a row, and where a person would expect the faders to stand after them. Written before follow-ups were taught.
+# After the bar: a control, and the least and the most it may stand at. Faders run from -100 to 100, volumes from 0 to 100 with 70 as mixed,
+# and the tempo is counted from the track's own. `rolled bass 2` is how often a dice was rolled, and `sound chords reeds` an instrument.
+darker > more > too much | bright -95 -55
+brighter > more > more | bright 80 100
+slower > too much > a bit more | tempo -9 -4
+faster > again > again | tempo 20 30
+more bass > a lot more > that's too much | bass 76 99
+quieter hats > more > more | hats 0 35
+deeper > the other way > more | space -100 -60
+happier > no, the opposite > a bit more | mood -100 -55
+no claps > undo > quieter claps | clap 35 60
+another bassline > again > again | rolled bass 3
+a new tune > another one > undo | rolled tune 1
+organ chords > too loud > more | sound chords reeds; chords 15 40
+more pump > even more > less | pump 50 90
+busier drums > less > less | drums 5 30
+calmer bass > more > the other way | bassBusy 20 100
+a bit darker > more > more | bright -80 -60
+different drums > keep the chords > new parts for everyone | rolled beat 2; rolled chords 0; rolled bass 1
+much slower > too much > too much | tempo -12 -3
+dry it out > more > reset | space 0 0
+louder kick and no hats > again > undo | kick 80 90; hats 0 0

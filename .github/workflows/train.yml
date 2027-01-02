@@ -1,7 +1,7 @@
 # Trains the handwriting reader, several versions side by side. It runs on a push to this branch only, and deploys nothing.
 # Every half hour each run puts its log and its network on the branch claude/cursive-results.
 name: Handwriting reader training
-on: { push: { branches: [claude/cursive-training, claude/cursive-training-2] } }
+on: { push: { branches: [claude/cursive-training-3] } }
 concurrency: { group: "${{ github.ref_name }}", cancel-in-progress: true }
 permissions: { contents: write }
 jobs:
@@ -28,10 +28,11 @@ jobs:
           mkdir -p ps p6 fontpk && cd ps
           for f in dataset.npz excluded.json meta.json v2_extra.json v2_extra.npz words_plucoll.json words_plucoll.npz; do curl -sSfL --retry 4 -o $f https://huggingface.co/datasets/forbesjon2/penstroke/resolve/main/$f & done; wait
           cd ../fontpk && npm init -y > /dev/null && npm i --no-audit --no-fund hersheytext wordlist-english
-          cd .. && python testset.py
+          git clone -q https://gitlab.com/oskay/svg-fonts.git && git -C svg-fonts checkout -q 8c71f2d9e1a5292047bb88e5595a766241b82cc6
+          cd .. && python fonts.py && python testset.py
           for f in ${{ matrix.job.args }}; do case $f in *.pt) curl -sSfL -o $f https://raw.githubusercontent.com/$GITHUB_REPOSITORY/claude/cursive-results/$f;; esac; done
       - name: Train
-        env: { LIMIT: "19200", NAME: "${{ matrix.job.name }}", ARGS: "${{ matrix.job.args }}", MOUSE: "${{ matrix.job.mouse }}", TOKEN: "${{ github.token }}" }
+        env: { LIMIT: "19200", NAME: "${{ matrix.job.name }}", ARGS: "${{ matrix.job.args }}", MOUSE: "${{ matrix.job.mouse }}", CAPS: "${{ matrix.job.caps }}", HARD: "${{ matrix.job.hard }}", TOKEN: "${{ github.token }}" }
         run: |
           put() {
             rm -rf /tmp/out; git clone -q --depth 1 -b claude/cursive-results "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" /tmp/out || return 0

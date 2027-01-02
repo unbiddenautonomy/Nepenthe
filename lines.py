@@ -3,10 +3,9 @@ usage: lines.py <out.npz> <how many> <seed> <mix>     mix: real:stitched:cut:pri
 import json, os, random, re, sys
 import numpy as np
 from multiprocessing import Pool
-import cur, gen5 as g5
+import cur, fonts, gen5 as g5
 from gen5 import shape, hand, dense, steady, box, AB
-HW = '/home/user/hw/'; NMAX = 900; LONG = 600; MOUSE = float(os.environ.get('MOUSE') or .5)
-G = {}
+HW = '/home/user/hw/'; NMAX = 900; LONG = 600; MOUSE, CAPS, HARD = [float(os.environ.get(k) or v) for k, v in (('MOUSE', .5), ('CAPS', 0), ('HARD', 0))]; G = {}
 
 
 def load(part):
@@ -17,32 +16,47 @@ def load(part):
     G['cw'] = [w for w in G['C'] if len(G['C'][w]) >= 20]; G['dw'] = [w for w in G['C'] if '7' in G['C'][w]]; G['ww'] = list(G['W'])
     G['ix'] = {w: cur.index(v) for w, v in G['W'].items()}
     G['J'] = [w for w, v in G['W'].items() if sum(o['most'] >= 3 for o in v) > 40]           # people with enough joins to make words from
-    import gen; G['S'] = [script_font(f) for f in ('EMSAllure', 'HersheyScript1') if part != 'test']; G['L'] = [w for w in gen.words() if w not in new]; g5.G['L'] = G['L']
+    import gen; G['S'] = pens(); G['L'] = [w for w in gen.words() if w not in new]; g5.G['L'] = G['L']
 
 
-def script_font(name):
-    """a script font made of pen lines: {letter: (strokes, width)}. The long stroke of a letter runs from left to right"""
-    import gen
-    F = gen.strokes()[name]; o = {}; k = 700 / max(-min(q[1] for s in F['h'][0] for q in s), 1)
-    for c, (S, a) in F.items():
-        S = [np.array(s, np.float32) * k for s in S if len(s) > 1]
-        if not S or not c.islower(): continue
-        m = max(range(len(S)), key=lambda i: len(dense(S[i], 30)))
-        if S[m][0, 0] > S[m][-1, 0] and c not in 'bfgjpqsyxo': S[m] = S[m][::-1].copy()
-        o[c] = ([S[m]] + S[:m] + S[m + 1:], a * k)
+def pens():
+    """the script fonts as pen strokes (fonts.py), every one as tall in its small letters as the next: {font: {letter: (strokes in one go, dots and crosses, width)}}"""
+    F = json.load(open(HW + 'fontpk/pen.json')); o = {}
+    for n, g in F.items():
+        k = 330 / np.ptp(np.concatenate([np.array(q) for q in g['u']['b']])[:, 1]); k = (k + 2) / 3                     # halfway to one height: some hands do have tall loops
+        o[n] = {c: ([np.array(q, np.float32) * k for q in v['b']], [np.array(q, np.float32) * k for q in v['l']], v['w'] * k) for c, v in g.items()}
     return o
 
 
-def script(t, r, rng, hard):
+def script(t, r, rng, hard, font=None):
     """a word in a script font, the pen down from letter to letter"""
-    F = r.choice(G['S']); Z = []; late = []; X = 0.; t = ''.join(c for c in t if c in F); wide = r.uniform(.85, 1.35)
+    n = font or r.choice(fonts.JOINED * 2 + fonts.LOOSE); F = G['S'][n]; E = G['S'][r.choice(fonts.JOINED)] if not font and r.random() < .3 else F; Z = []; late = []; X = 0.; t = ''.join(c for c in t if c in F)
+    wide = r.uniform(.9, 1.3); join = .95 if n in fonts.JOINED + fonts.HELD else r.choice((.4, .9, 1)); wait = r.choice((.05, .25, 1))
     for i, c in enumerate(t):
-        S, a = F[c]; S = shape([q.copy() for q in S], r, rng, hard * .5); m = S[0] + [X, 0]; X += a * wide
-        if Z and r.random() < .93 and np.hypot(*(m[0] - Z[-1][-1])) < 420: Z = Z[:-1] + linked([Z[-1:], [m]], r)
-        else: Z.append(m)
-        late += [q + [X - a * wide, 0] for q in S[1:]]
-        if r.random() < .25: Z += late; late = []
+        b, l, a = (E if r.random() < .25 else F)[c]; S = shape([q + [X, 0] for q in b + l], r, rng, hard * .5); X += a * wide; m, l = S[:len(b)], S[len(b):]; q = m[0]
+        if Z and r.random() < (join if t[i - 1].islower() else join * .6):
+            e = Z[-1][-1]
+            if e[1] < -210 and q[0, 1] > e[1] + 90 and r.random() < .8:                                              # o, b, v and w end high: the next letter starts there and leaves out its lead-in
+                up = np.flatnonzero(q[:len(q) * 2 // 5, 1] < e[1] + 60)
+                if len(up): q = q[up[0]:]
+            Z = Z[:-1] + linked([Z[-1:], [q]], r) if np.hypot(*(q[0] - e)) < 420 else Z + [q]
+        else: Z.append(q)
+        Z += m[1:]; late += l
+        if r.random() < wait: Z += late; late = []
     return t, Z + late
+
+
+TRICKY = re.compile('r[iunmver]|[mnuw][mnuw]|[vbklz]|ir|ur|ar|tb|lt|ci|cl|vv|rz')
+
+
+def pick(r):
+    """a word to write. HARD of the time it is the one of three with the most letters that look alike"""
+    L = G['L']; return max(r.sample(L, 3), key=lambda w: len(TRICKY.findall(w)) / len(w)) if r.random() < HARD else r.choice(L)
+
+
+def tricky(r, n):
+    """letters that make no word, the ones that look alike twice as often"""
+    return ''.join(r.choice('rrimmnnuwwvvbbkllzzte') if r.random() < HARD * .6 else r.choice(AB[10:]) for _ in range(n))
 
 
 def rdp(q, e):
@@ -107,6 +121,16 @@ def word_print(t, w, r, rng, hard, g0, link=0.):
     return got, Z + late, big
 
 
+def capital(t, S, r):
+    """somebody's capital in front of a joined word, which then starts with its second letter's neighbour"""
+    for _ in range(20):
+        C = G['C'][r.choice(G['cw'])]; c = r.choice(AB[10:]).upper()
+        if c in C: break
+    else: return t, S
+    K = [q.copy() for q in r.choice(C[c])]; a, b = box(K); lo, _ = box(S); d = [lo[0] - b[0] - r.uniform(0, 90), 0]; K = [q + d for q in K]
+    return c + t, linked([K, S], r) if r.random() < .4 and np.hypot(*(S[0][0] - K[-1][-1])) < 420 else K + S
+
+
 def slips(S, r, p):
     """the button lets go for a moment in the middle of a long stroke"""
     o = []
@@ -125,13 +149,16 @@ def line(r, rng, mix, hard=None, only=None):
         if kind in ('real', 'cut'):
             o = r.choice(G['W'][ww]); t = o['t']; S = shape(o['S' if kind == 'real' else 'cut'], r, rng, hard * .6); z = r.uniform(.85, 1.15); S = [q * z for q in S]
         elif kind == 'made':
-            t = None if r.random() < .5 else r.choice(G['L'])[:11]; m = cur.stitch(G['W'][jw], G['ix'][jw], r, t)
+            t = None if r.random() < .5 else pick(r)[:11]; m = cur.stitch(G['W'][jw], G['ix'][jw], r, t)
             if m is None: return None
-            t, S = m; S = shape(S, r, rng, hard * .6); z = r.uniform(.85, 1.15); S = [q * z for q in S]
+            t, S = m
+            if r.random() < CAPS: t, S = capital(t, S, r)
+            S = shape(S, r, rng, hard * .6); z = r.uniform(.85, 1.15); S = [q * z for q in S]
         elif kind == 'script':
-            t, S = script(r.choice(G['L'])[:10] if r.random() < .8 else ''.join(r.choice(AB[10:]) for _ in range(r.randint(2, 6))), r, rng, hard); z = r.uniform(.8, 1.15); S = [q * z for q in shape(S, r, rng, hard * .6)]
+            t = pick(r)[:10] if r.random() < .8 else tricky(r, r.randint(2, 6)); t, S = script(t.capitalize() if r.random() < CAPS else t, r, rng, hard); z = r.uniform(.8, 1.15); S = [q * z for q in shape(S, r, rng, hard * .6)]
         else:
-            t, S, gap = word_print(r.choice(G['L'])[:8] if kind == 'linked' and r.random() < .5 else g5.text(r), cw, r, rng, hard, g0, r.choice((.5, .9, 1)) if kind == 'linked' else 0.)
+            t = pick(r)[:8] if kind == 'linked' and r.random() < .5 else g5.text(r)
+            t, S, gap = word_print(t.capitalize() if kind == 'linked' and r.random() < CAPS else t, cw, r, rng, hard, g0, r.choice((.5, .9, 1)) if kind == 'linked' else 0.)
             if not t: return None
         if mus: S = mouse(S, r, rng)
         if kind in ('real', 'made', 'linked', 'script'): joined = True; S = slips(S, r, .04 + .08 * hard)

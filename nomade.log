@@ -115,3 +115,32 @@ nomade 460806 numbers
 10400 0.25 5931
 10500 0.252 5977
 10600 0.243 6023
+10700 0.235 6071
+10800 0.238 6115
+10900 0.24 6159
+11000 0.228 6202
+  test {"new words, joined 5+": [11.7, 49], "new words, joined 2-4": [13.1, 50], "new words, print": [5.9, 72], "practised words, joined 5+": [5.7, 73], "practised words, joined 2-4": [8.2, 68], "practised words, print": [4.1, 81], "new words, joined 5+, mouse shake": [14.7, 39], "single letters and digits": [14.7, 85], "words and numbers, messy mouse": [10.4, 52], "words and numbers, very messy": [14.0, 48], "joined-up writing, real words": [7.7, 54]}
+11100 0.242 6270
+11200 0.231 6419
+11300 0.235 6462
+11400 0.237 6506
+11500 0.217 6550
+11600 0.239 6591
+11700 0.237 6632
+11800 0.231 6672
+11900 0.224 6715
+12000 0.229 6758
+  test {"new words, joined 5+": [11.0, 50], "new words, joined 2-4": [13.2, 49], "new words, print": [5.8, 72], "practised words, joined 5+": [5.6, 73], "practised words, joined 2-4": [8.0, 69], "practised words, print": [3.9, 82], "new words, joined 5+, mouse shake": [15.3, 37], "single letters and digits": [13.3, 87], "words and numbers, messy mouse": [10.0, 55], "words and numbers, very messy": [14.1, 49], "joined-up writing, real words": [7.2, 52]}
+12100 0.229 6830
+12200 0.237 6872
+12300 0.24 7027
+12400 0.236 7070
+12500 0.223 7118
+12600 0.225 7169
+12700 0.211 7225
+12800 0.235 7277
+12900 0.221 7328
+13000 0.219 7381
+  test {"new words, joined 5+": [11.2, 49], "new words, joined 2-4": [13.2, 49], "new words, print": [6.1, 72], "practised words, joined 5+": [5.3, 75], "practised words, joined 2-4": [7.9, 69], "practised words, print": [3.8, 82], "new words, joined 5+, mouse shake": [14.7, 40], "single letters and digits": [14.0, 86], "words and numbers, messy mouse": [9.6, 54], "words and numbers, very messy": [14.0, 49], "joined-up writing, real words": [7.2, 53]}
+13100 0.228 7459
+13200 0.239 7509

@@ -111,3 +111,23 @@ fall 673782 numbers
   test {"new words, joined 5+": [10.4, 57], "new words, joined 2-4": [13.1, 51], "new words, print": [5.5, 72], "practised words, joined 5+": [10.2, 57], "practised words, joined 2-4": [10.9, 60], "practised words, print": [5.0, 78], "new words, joined 5+, mouse shake": [13.8, 49], "new words, joined 5+, drawn like a mouse": [15.3, 44], "single letters and digits": [17.3, 83], "words and numbers, messy mouse": [13.6, 40], "words and numbers, very messy": [17.2, 39], "joined-up writing, real words": [10.3, 42], "held-back fonts, drawn like a mouse": [17.0, 41], "held-back fonts, names and made-up words": [18.1, 36]}
 10100 0.55 8975
 10200 0.549 9046
+10300 0.553 9114
+10400 0.545 9184
+10500 0.552 9249
+10600 0.544 9319
+10700 0.553 9388
+10800 0.551 9452
+10900 0.54 9751
+11000 0.538 9819
+  test {"new words, joined 5+": [9.6, 57], "new words, joined 2-4": [12.5, 52], "new words, print": [5.5, 74], "practised words, joined 5+": [9.2, 61], "practised words, joined 2-4": [10.5, 60], "practised words, print": [5.2, 76], "new words, joined 5+, mouse shake": [13.1, 47], "new words, joined 5+, drawn like a mouse": [13.9, 45], "single letters and digits": [13.3, 87], "words and numbers, messy mouse": [12.4, 46], "words and numbers, very messy": [17.5, 38], "joined-up writing, real words": [9.1, 46], "held-back fonts, drawn like a mouse": [17.3, 39], "held-back fonts, names and made-up words": [20.4, 29]}
+11100 0.518 9899
+11200 0.534 9970
+11300 0.52 10042
+11400 0.515 10111
+11500 0.529 10178
+11600 0.527 10250
+11700 0.537 10318
+11800 0.514 10390
+11900 0.499 10457
+12000 0.501 10526
+  test {"new words, joined 5+": [9.9, 58], "new words, joined 2-4": [12.4, 52], "new words, print": [5.7, 74], "practised words, joined 5+": [9.4, 59], "practised words, joined 2-4": [10.3, 62], "practised words, print": [4.7, 77], "new words, joined 5+, mouse shake": [12.3, 52], "new words, joined 5+, drawn like a mouse": [14.2, 48], "single letters and digits": [15.3, 85], "words and numbers, messy mouse": [11.9, 45], "words and numbers, very messy": [16.3, 40], "joined-up writing, real words": [9.0, 50], "held-back fonts, drawn like a mouse": [16.1, 42], "held-back fonts, names and made-up words": [17.8, 38]}

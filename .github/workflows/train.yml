@@ -29,8 +29,9 @@ jobs:
           for f in dataset.npz excluded.json meta.json v2_extra.json v2_extra.npz words_plucoll.json words_plucoll.npz; do curl -sSfL --retry 4 -o $f https://huggingface.co/datasets/forbesjon2/penstroke/resolve/main/$f & done; wait
           cd ../fontpk && npm init -y > /dev/null && npm i --no-audit --no-fund hersheytext wordlist-english
           cd .. && python testset.py
+          for f in ${{ matrix.job.args }}; do case $f in *.pt) curl -sSfL -o $f https://raw.githubusercontent.com/$GITHUB_REPOSITORY/claude/cursive-results/$f;; esac; done
       - name: Train
-        env: { LIMIT: "19200", NAME: "${{ matrix.job.name }}", ARGS: "${{ matrix.job.args }}", TOKEN: "${{ github.token }}" }
+        env: { LIMIT: "19200", NAME: "${{ matrix.job.name }}", ARGS: "${{ matrix.job.args }}", MOUSE: "${{ matrix.job.mouse }}", TOKEN: "${{ github.token }}" }
         run: |
           put() {
             rm -rf /tmp/out; git clone -q --depth 1 -b claude/cursive-results "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" /tmp/out || return 0

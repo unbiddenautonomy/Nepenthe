@@ -1,11 +1,11 @@
 """Practice lines for the reader that reads joined writing. A line is what the page has: strokes in the order they were drawn.
-usage: lines.py <out.npz> <how many> <seed> <mix>     mix: real:stitched:cut:print:linked, such as 2:2:1:5:0"""
+usage: lines.py <out.npz> <how many> <seed> <mix>     mix: real:stitched:cut:print:linked:script, such as 2:2:1:4:1:.5"""
 import json, os, random, re, sys
 import numpy as np
 from multiprocessing import Pool
 import cur, gen5 as g5
 from gen5 import shape, hand, dense, steady, box, AB
-HW = '/home/user/hw/'; NMAX = 900; LONG = 600
+HW = '/home/user/hw/'; NMAX = 900; LONG = 600; MOUSE = float(os.environ.get('MOUSE') or .5)
 G = {}
 
 
@@ -17,7 +17,64 @@ def load(part):
     G['cw'] = [w for w in G['C'] if len(G['C'][w]) >= 20]; G['dw'] = [w for w in G['C'] if '7' in G['C'][w]]; G['ww'] = list(G['W'])
     G['ix'] = {w: cur.index(v) for w, v in G['W'].items()}
     G['J'] = [w for w, v in G['W'].items() if sum(o['most'] >= 3 for o in v) > 40]           # people with enough joins to make words from
-    import gen; G['L'] = [w for w in gen.words() if w not in new]; g5.G['L'] = G['L']
+    import gen; G['S'] = [script_font(f) for f in ('EMSAllure', 'HersheyScript1') if part != 'test']; G['L'] = [w for w in gen.words() if w not in new]; g5.G['L'] = G['L']
+
+
+def script_font(name):
+    """a script font made of pen lines: {letter: (strokes, width)}. The long stroke of a letter runs from left to right"""
+    import gen
+    F = gen.strokes()[name]; o = {}; k = 700 / max(-min(q[1] for s in F['h'][0] for q in s), 1)
+    for c, (S, a) in F.items():
+        S = [np.array(s, np.float32) * k for s in S if len(s) > 1]
+        if not S or not c.islower(): continue
+        m = max(range(len(S)), key=lambda i: len(dense(S[i], 30)))
+        if S[m][0, 0] > S[m][-1, 0] and c not in 'bfgjpqsyxo': S[m] = S[m][::-1].copy()
+        o[c] = ([S[m]] + S[:m] + S[m + 1:], a * k)
+    return o
+
+
+def script(t, r, rng, hard):
+    """a word in a script font, the pen down from letter to letter"""
+    F = r.choice(G['S']); Z = []; late = []; X = 0.; t = ''.join(c for c in t if c in F); wide = r.uniform(.85, 1.35)
+    for i, c in enumerate(t):
+        S, a = F[c]; S = shape([q.copy() for q in S], r, rng, hard * .5); m = S[0] + [X, 0]; X += a * wide
+        if Z and r.random() < .93 and np.hypot(*(m[0] - Z[-1][-1])) < 420: Z = Z[:-1] + linked([Z[-1:], [m]], r)
+        else: Z.append(m)
+        late += [q + [X - a * wide, 0] for q in S[1:]]
+        if r.random() < .25: Z += late; late = []
+    return t, Z + late
+
+
+def rdp(q, e):
+    """the corner points of a line: what is left when everything nearer than e to a straight run is dropped"""
+    keep = np.zeros(len(q), bool); keep[[0, -1]] = True; todo = [(0, len(q) - 1)]
+    while todo:
+        a, b = todo.pop()
+        if b - a < 2: continue
+        d = q[b] - q[a]; n = float(np.hypot(*d)); v = q[a + 1:b] - q[a]; h = np.abs(v[:, 0] * d[1] - v[:, 1] * d[0]) / n if n > 1e-3 else np.hypot(v[:, 0], v[:, 1]); i = int(h.argmax())
+        if h[i] > e: i += a + 1; keep[i] = True; todo += [(a, i), (i, b)]
+    return q[keep]
+
+
+def mouse(S, r, rng):
+    """the ways of a mouse: straight runs between corners, dots drawn as little circles or dashes beside the letter, crosses too long"""
+    o = []; sq = r.random() < .6; e = r.uniform(10, 42); ring = r.random()
+    for q in S:
+        lo, hi = q.min(0), q.max(0); w, h = hi - lo
+        if w < 130 and h < 130 and len(S) > 1:                                  # a dot
+            k = r.random(); c = (lo + hi) / 2 + [r.gauss(0, 45), r.gauss(-5, 35)]
+            if k < (.75 if ring < .5 else .1):
+                n = r.randint(7, 14); a = np.linspace(0, r.choice((-1, 1)) * r.uniform(5, 8.5), n) + r.uniform(0, 6.3); R = r.uniform(16, 62)
+                q = c + np.stack([np.cos(a) * R * r.uniform(.7, 1.5), np.sin(a) * R * r.uniform(.5, 1.1)], 1)
+            elif k < .9: a = r.uniform(-.6, 2.2); d = np.array([np.cos(a), np.sin(a)]) * r.uniform(8, 60); q = np.stack([c - d, c, c + d])
+            o.append(q.astype(np.float32)); continue
+        if w > 120 and h < w * .3 and len(S) > 1: c = (lo + hi) / 2; q = (q - c) * [r.uniform(.8, 1.9), 1] + c + [r.gauss(0, 30), r.gauss(0, 20)]   # a cross
+        if sq and len(q) > 4:
+            k = rdp(dense(np.asarray(q, np.float32), 20), e); k = k + rng.standard_normal(k.shape) * e * .35
+            q = dense(k.astype(np.float32), 24)
+            if r.random() < .6 and len(q) > 4: q = np.concatenate([q[:1], (q[:-2] + 2 * q[1:-1] + q[2:]) / 4, q[-1:]])
+        o.append(np.asarray(q, np.float32))
+    return o
 
 
 def linked(S, r):
@@ -60,21 +117,24 @@ def slips(S, r, p):
 
 
 def line(r, rng, mix, hard=None, only=None):
-    hard = r.choice((0, .35, .7, 1, 1.3)) if hard is None else hard; nw = r.choices((1, 2, 3), (.50, .34, .16))[0]; T = []; Z = []; X = 0.
+    hard = r.choice((0, .35, .7, 1, 1.3)) if hard is None else hard; nw = r.choices((1, 2, 3, 4), (.46, .28, .15, .11))[0]; mus = r.random() < MOUSE; T = []; Z = []; X = 0.
     dr = r.gauss(0, .03 + .03 * hard); g0 = r.choice((r.uniform(-60, 90), r.uniform(-20, 180), r.uniform(60, 260))); big = 60.
     cw = r.choice(G['cw']); ww = r.choice(G['ww']); jw = r.choice(G['J']); joined = False
     for k in range(nw):
-        kind = only or r.choices(('real', 'made', 'cut', 'print', 'linked'), mix)[0]; gap = 0.
+        kind = only or r.choices(('real', 'made', 'cut', 'print', 'linked', 'script')[:len(mix)], mix)[0]; gap = 0.
         if kind in ('real', 'cut'):
             o = r.choice(G['W'][ww]); t = o['t']; S = shape(o['S' if kind == 'real' else 'cut'], r, rng, hard * .6); z = r.uniform(.85, 1.15); S = [q * z for q in S]
         elif kind == 'made':
             t = None if r.random() < .5 else r.choice(G['L'])[:11]; m = cur.stitch(G['W'][jw], G['ix'][jw], r, t)
             if m is None: return None
             t, S = m; S = shape(S, r, rng, hard * .6); z = r.uniform(.85, 1.15); S = [q * z for q in S]
+        elif kind == 'script':
+            t, S = script(r.choice(G['L'])[:10] if r.random() < .8 else ''.join(r.choice(AB[10:]) for _ in range(r.randint(2, 6))), r, rng, hard); z = r.uniform(.8, 1.15); S = [q * z for q in shape(S, r, rng, hard * .6)]
         else:
             t, S, gap = word_print(r.choice(G['L'])[:8] if kind == 'linked' and r.random() < .5 else g5.text(r), cw, r, rng, hard, g0, r.choice((.5, .9, 1)) if kind == 'linked' else 0.)
             if not t: return None
-        if kind in ('real', 'made', 'linked'): joined = True; S = slips(S, r, .04 + .08 * hard)
+        if mus: S = mouse(S, r, rng)
+        if kind in ('real', 'made', 'linked', 'script'): joined = True; S = slips(S, r, .04 + .08 * hard)
         lo, hi = box(S); big = max(big, gap)
         if k: X += max(big * 1.35 + r.uniform(70, 380), r.uniform(230, 1000))
         Z += [q + [X - lo[0], 0] for q in S]; X += hi[0] - lo[0]; T.append(t)

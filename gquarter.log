@@ -1,0 +1,15 @@
+gquarter 673782 numbers
+100 0.367 423
+200 0.384 487
+300 0.368 556
+400 0.381 618
+500 0.386 682
+600 0.393 745
+700 0.374 816
+800 0.375 886
+900 0.377 950
+1000 0.391 1018
+  test {"new words, joined 5+": [8.6, 64], "new words, joined 2-4": [11.6, 55], "new words, print": [5.1, 75], "practised words, joined 5+": [7.3, 68], "practised words, joined 2-4": [8.9, 68], "practised words, print": [4.0, 80], "new words, joined 5+, mouse shake": [11.8, 53], "new words, joined 5+, drawn like a mouse": [13.0, 52], "single letters and digits": [10.7, 89], "words and numbers, messy mouse": [10.9, 51], "words and numbers, very messy": [13.9, 45], "joined-up writing, real words": [8.7, 48], "held-back fonts, drawn like a mouse": [15.7, 44], "held-back fonts, names and made-up words": [16.2, 41]}
+1100 0.392 1094
+1200 0.389 1164
+1300 0.4 1460

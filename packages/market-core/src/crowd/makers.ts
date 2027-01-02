@@ -25,6 +25,8 @@ export class Makers {
   /** In paise, as are `half` and the lean. */
   private middle = 0;
   private flow = 0;
+  /** How far the last rush has pushed the quotes beyond where they will settle, in paise. */
+  private push = 0;
   /** What they expect the next tick to bring, from what came lately. */
   private expected = 0;
   /** How much of a stir there is, from 0 to 1. */
@@ -33,6 +35,8 @@ export class Makers {
   private readonly s: CrowdSettings['makers'];
   /** Shares that a paisa of movement absorbs. */
   private readonly depth: number;
+  /** How much of that they hold at this hour. */
+  private hour = 1;
   private readonly half: number;
   /** Ticks between one maker's prices, so that each has ticks of its own. */
   private readonly step: number;
@@ -60,7 +64,7 @@ export class Makers {
   follow(by: number): void { this.middle += by; }
 
   /** Trading starts, at the auction's price. */
-  open(): void { this.middle = this.desk.book.last; this.flow = 0; this.expected = 0; }
+  open(): void { this.middle = this.desk.book.last; this.flow = 0; this.expected = 0; this.push = 0; }
 
   /** News lands. Every quote comes down at once, and goes back wider and smaller until the makers have calmed. */
   startle(stir: number): void { this.alarm = Math.max(this.alarm, stir); this.withdraw(); }
@@ -80,24 +84,36 @@ export class Makers {
   act(tick: Tick): void {
     const s = this.s, surprise = this.flow - s.expects * this.expected;
     this.expected += (this.flow - this.expected) / s.recalls;
-    const most = s.expectsMost * this.desk.size;
-    this.expected = Math.max(-most, Math.min(most, this.expected));
-    // A resting order that soaks up trades holds the price where it is, so the makers also drift toward the price they see.
-    this.middle += (this.desk.middle() - this.middle) * s.heed + surprise / this.depth;
+    const limit = s.expectsMost * this.desk.size;
+    this.expected = Math.max(-limit, Math.min(limit, this.expected));
+    const { desk } = this, { tick: step } = desk.book, minute = minuteOf(tick), most = s.learns * desk.unit, moved = Math.max(-most, Math.min(most, surprise / (this.depth * (this.hour = desk.hours.depth[minute]!))));
+    // Their own reading leads, until it stands so far from the book that they must be wrong.
+    const apart = this.middle + this.push - desk.middle(), doubt = s.doubts * desk.unit;
+    this.middle += (1 - s.springs) * moved - (Math.abs(apart) > doubt ? (apart - Math.sign(apart) * doubt) / 4 : 0);
+    this.push += s.springs * moved - this.push / s.settles;
     this.flow = 0;
-    const { desk } = this, { tick: step } = desk.book, wary = Math.max(1, 1 + s.wary * (desk.hours.moves[minuteOf(tick)]! - 1)), half = this.half * wary * (1 + NEWS.makers.widen * this.alarm);
+    const wary = Math.max(1, 1 + s.wary * (desk.hours.moves[minute]! - 1)), half = this.half * wary * (1 + NEWS.makers.widen * this.alarm);
     // Every maker takes down old quotes before any puts up new ones, so they do not trade with each other's stale prices.
     for (const m of this.makers) {
-      const centre = this.middle - Math.max(-s.leanLimit, Math.min(s.leanLimit, desk.holding(m.owner) / (s.lean * desk.size))) * desk.unit;
+      const centre = this.middle + this.push - Math.max(-s.leanLimit, Math.min(s.leanLimit, desk.holding(m.owner) / (s.lean * desk.size))) * desk.unit;
       this.pull(m.bids, 1, Math.floor((centre - half) / step));
       this.pull(m.asks, -1, Math.ceil((centre + half) / step));
     }
+    this.sweep(tick);
     for (let i = 0; i < this.makers.length; i++) {
       const m = this.makers[i]!;
       this.post(m.owner, i, m.bids, 1);
       this.post(m.owner, i, m.asks, -1);
     }
     this.alarm = Math.max(0, this.alarm - 1 / NEWS.makers.ease);
+  }
+
+  /** The whole market has moved, and an order that did not move with it is a bargain. One of them takes it, and that tells them nothing new. */
+  private sweep(tick: Tick): void {
+    const { desk, flow } = this, { book } = desk, centre = this.middle + this.push, off = this.s.takes * desk.unit, { owner } = this.makers[tick % this.makers.length]!, ask = book.best(-1), bid = book.best(1);
+    if (ask && ask < centre - off) desk.limit(owner, 1, desk.shares(this.s.takesMost), centre - off, { now: true });
+    else if (bid && bid > centre + off) desk.limit(owner, -1, desk.shares(this.s.takesMost), centre + off, { now: true });
+    this.flow = flow;
   }
 
   private pull(side: Side, way: Way, from: number): void {
@@ -143,6 +159,6 @@ export class Makers {
     let h = Math.imul(at ^ this.salt, 0x9e3779b1) ^ Math.imul(index + 1, 0x85ebca6b);
     h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
     const spread = 0.6 + 0.8 * (((h ^ (h >>> 13)) >>> 0) / 4294967296);
-    return spread * this.depth * ticks * this.desk.book.tick / this.s.count;
+    return spread * this.hour * this.depth * ticks * this.desk.book.tick / this.s.count;
   }
 }

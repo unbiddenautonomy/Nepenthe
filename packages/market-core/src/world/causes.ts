@@ -49,7 +49,7 @@ export function spreadOf(loads: readonly number[]): { night: number; day: number
 export const MARKET_LOADS: readonly number[] = CAUSE_SETTINGS.map((c) => c.market);
 /** What is left of the market's own, in the night and in the day, once the causes have had their part. */
 export const MARKET_OWN = (() => {
-  const of = spreadOf(MARKET_LOADS), night = WORLD.overnight - of.night, day = 1 - WORLD.overnight - of.day;
+  const of = spreadOf(MARKET_LOADS), night = WORLD.overnight.market - of.night, day = 1 - WORLD.overnight.market - of.day;
   if (night < 0 || day < 0) throw new RangeError('The causes move the market more than it moves');
   return { night: Math.sqrt(night), day: Math.sqrt(day) };
 })();

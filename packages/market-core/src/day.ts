@@ -25,7 +25,7 @@ import { Tides } from './world/tides.ts';
 import { resultsAround, worldOf } from './world/world.ts';
 
 /** Raised by any change to what a seed produces. A link from another ruleset is refused, never replayed as something else. */
-export const RULESET = 7;
+export const RULESET = 8;
 /** A copy of the whole day is kept this often. */
 export const CHECKPOINT_EVERY: Tick = 1800;
 const VISITOR = 0;

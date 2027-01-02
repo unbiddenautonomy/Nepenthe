@@ -9,13 +9,14 @@ import { companyHours, marketHours, type Hours } from './hours.ts';
 import { INDUSTRIES, LOADS } from './loads.ts';
 import { WORLD } from './settings.ts';
 
-const DAY = Math.sqrt(1 - WORLD.overnight);
+const DAY = Math.sqrt(1 - WORLD.overnight.rest);
 
 /** What a day's prices follow, as the world settled it. The moves run from the open to the close, in usual days of each. */
 export interface Plan {
   /** Names the day's random streams. */
   readonly seed: string;
-  readonly storm: number;
+  /** How rough the day is, against a usual one of 1: for the market and the causes, and for what the industries do. */
+  readonly storm: number; readonly mild: number;
   /** How closely shares follow the market. */
   readonly tight: number;
   /** The part of the market's move that no cause explains, and the causes' own. */
@@ -24,20 +25,20 @@ export interface Plan {
   /** Where a cause jumps at the hour of an event. What that does to companies reaches them as news. */
   readonly jumps: readonly { readonly at: number; readonly by: number; readonly tick: Tick; readonly wild: boolean }[];
   readonly industries: readonly number[];
-  /** Each listed company: its place among the fifty, what it is worth at the open in paise, and its own move. */
-  readonly companies: readonly { readonly at: number; readonly opens: number; readonly own: number }[];
+  /** Each listed company: its place among the fifty, what it is worth at the open in paise, its own move, and how rough that is. */
+  readonly companies: readonly { readonly at: number; readonly opens: number; readonly own: number; readonly stir: number }[];
 }
 
 /** What a path is called, and how far it usually goes in a day, in its own usual days. */
 export interface Path { readonly name: string; readonly goes: number }
-export const MARKET_PATH: Path = { name: 'market', goes: MARKET_OWN.day };
-export const CAUSE_PATHS: readonly Path[] = CUES.map((c, k) => ({ name: `cause ${c.id}`, goes: CAUSE_DAY[k]! }));
+export const MARKET_PATH: Path = { name: 'market', goes: WORLD.path * MARKET_OWN.day };
+export const CAUSE_PATHS: readonly Path[] = CUES.map((c, k) => ({ name: `cause ${c.id}`, goes: WORLD.path * CAUSE_DAY[k]! }));
 export const INDUSTRY_PATHS: readonly Path[] = INDUSTRIES.map((name) => ({ name, goes: DAY }));
 export const ownPath = (company: number): Path => ({ name: `company ${company}`, goes: DAY });
 
 /** A path through the minutes of a day, each as lively as its hour. The live day and every chart of it draw the same one. */
-export function minutesOf(plan: Pick<Plan, 'seed' | 'storm'>, { name, goes }: Path, move: number, { moves }: Hours): Bridge {
-  const path = new Bridge(stream(plan.seed, 'minutes', name), goes * plan.storm / Math.sqrt(MINUTES));
+export function minutesOf(seed: string, { name, goes }: Path, move: number, { moves }: Hours, rough: number): Bridge {
+  const path = new Bridge(stream(seed, 'minutes', name), goes * rough / Math.sqrt(MINUTES));
   path.aimThrough(move, moves);
   return path;
 }
@@ -47,10 +48,10 @@ class Tide {
   private readonly minutes: Bridge;
   private readonly seconds: Bridge;
   private readonly hours: Hours;
-  constructor(plan: Plan, path: Path, move: number, hours: Hours) {
+  constructor(seed: string, path: Path, move: number, hours: Hours, rough: number) {
     this.hours = hours;
-    this.minutes = minutesOf(plan, path, move, hours);
-    this.seconds = new Bridge(stream(plan.seed, 'seconds', path.name), path.goes * plan.storm / Math.sqrt(MINUTES * MINUTE));
+    this.minutes = minutesOf(seed, path, move, hours, rough);
+    this.seconds = new Bridge(stream(seed, 'seconds', path.name), path.goes * rough / Math.sqrt(MINUTES * MINUTE));
   }
   get at(): number { return this.seconds.at; }
   /** `minute` is the one that starts now, or -1 in the middle of one. */
@@ -74,13 +75,13 @@ export class Tides {
   private readonly common: number[];
 
   constructor(plan: Plan) {
-    const all = marketHours(plan.seed);
+    const { seed, storm, mild } = plan, all = marketHours(seed);
     this.plan = plan;
-    this.market = new Tide(plan, MARKET_PATH, plan.market, all);
+    this.market = new Tide(seed, MARKET_PATH, plan.market, all, storm);
     // US shares trade while India sleeps, and stand still all day.
-    this.causes = CAUSE_PATHS.map((path, k) => (path.goes > 0 ? new Tide(plan, path, plan.causes[k]!, all) : undefined));
-    this.industries = plan.industries.map((move, i) => new Tide(plan, INDUSTRY_PATHS[i]!, move, all));
-    this.own = plan.companies.map(({ at, own }) => new Tide(plan, ownPath(at), own, companyHours(plan.seed, at)));
+    this.causes = CAUSE_PATHS.map((path, k) => (path.goes > 0 ? new Tide(seed, path, plan.causes[k]!, all, storm) : undefined));
+    this.industries = plan.industries.map((move, i) => new Tide(seed, INDUSTRY_PATHS[i]!, move, all, mild));
+    this.own = plan.companies.map(({ at, own, stir }) => new Tide(seed, ownPath(at), own, companyHours(seed, at), stir));
     this.worth = plan.companies.map((c) => c.opens);
     this.seen = plan.companies.map(() => 0);
     this.common = plan.companies.map(() => 0);
@@ -92,11 +93,13 @@ export class Tides {
     const market = this.market.act(starts) + tight * causes.reduce((sum, c, k) => sum + MARKET_LOADS[k]! * c, 0);
     this.plan.companies.forEach(({ at, opens }, i) => {
       const load = LOADS[at]!;
-      let sum = load.market * market + load.shared * industries[load.industry]!;
+      const industry = load.shared * industries[load.industry]!;
+      let sum = load.market * market;
       for (let k = 0; k < causes.length; k++) sum += load.causes[k]! * causes[k]!;
-      this.seen[i] = sum - this.common[i]!;
-      this.common[i] = sum;
-      this.worth[i] = opens * exp(sum + load.own * this.own[i]!.act(starts));
+      const own = load.own * this.own[i]!.act(starts), seen = sum + WORLD.seen.industry * industry + WORLD.seen.own * own;
+      this.seen[i] = seen - this.common[i]!;
+      this.common[i] = seen;
+      this.worth[i] = opens * exp(sum + industry + own);
     });
   }
 

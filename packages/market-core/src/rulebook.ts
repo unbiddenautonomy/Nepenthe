@@ -53,7 +53,7 @@ export interface Company {
   readonly level: Paise;
   /** One day's movement, as a fraction. */
   readonly volatility: number;
-  /** As published. Some are noise, and `world/settings.ts` says how far they are trusted. */
+  /** How far it goes for one percent of the whole market. Part is noise, and `world/settings.ts` says how far it is trusted. */
   readonly beta: number;
   /** Rupees that change hands in a usual day. */
   readonly turnover: number;
@@ -64,6 +64,9 @@ export interface Company {
 /** The session at whose close every company stood at its `level`. */
 export const LEVELS_ON: Day = universe.levelsOn;
 export const COMPANIES: readonly Company[] = universe.companies.map((c) => ({ ...c, level: paise(c.level), turnover: c.turnover * 1e7 }));
+
+/** How closely the companies of an industry move once the whole market is left out. */
+export const TOGETHER: Readonly<Record<string, number>> = universe.together;
 
 export type CueId = 'us' | 'crude' | 'rupee' | 'rates' | 'metals' | 'rural' | 'flows';
 /** Something outside the market that moves it. */

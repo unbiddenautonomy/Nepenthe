@@ -12,23 +12,27 @@ export const CROWD = {
   makers: {
     count: 3,
     /** Shares a one-unit move absorbs. The quotes hold this much a unit, so an order pays for the move it causes. */
-    depth: 380,
-    /** Share of the distance to the visible price that the makers close each tick. */
-    heed: 0.15,
+    depth: 540,
     levels: 10,
     /** Units between one maker's prices. The makers sit on different prices, so together they fill the ladder. */
     step: 7,
     /** Units from the middle to the first quote. */
-    halfSpread: 0.65,
+    halfSpread: 0.7,
     /** Shares held that shift a maker's quotes by one unit against them. */
     lean: 12_000,
     leanLimit: 3,
     /** They come to expect more of what has been coming, so only the rest of it moves their prices: how much of it they expect, and how far back they look. */
-    expects: 0.62, recalls: 130 as Tick,
+    expects: 0.3, recalls: 130 as Tick,
     /** The most of it that they come to expect, in shares a tick. A rush is always a surprise. */
     expectsMost: 240,
     /** How much of what the market and its industry do to a company they put into its price at once. They watch the index like everyone else. */
-    sees: 0.9,
+    sees: 1,
+    /** Part of what a surprise moves their prices by goes away again: how much of it, and how many ticks that takes. */
+    springs: 0.55, settles: 12 as Tick,
+    /** The most units one tick teaches them, and how far their middle may stand from what the book shows before they doubt themselves. */
+    learns: 30, doubts: 12,
+    /** They take an order that somebody left behind when it stands this many units on the wrong side of their middle. */
+    takes: 3, takesMost: 5000,
     /** How much wider they quote when prices move more than usual. */
     wary: 0.6,
   },
@@ -39,7 +43,9 @@ export const CROWD = {
     limitShare: 0.3,
     /** Average shares in an order. */
     size: 720,
-    sizeLimit: 5000,
+    /** Most orders are small and a few are very large: how far their sizes spread beyond that, as a logarithm. */
+    tail: 1.1,
+    sizeLimit: 25_000,
     /** How long an unfilled limit order waits. */
     patience: 100 as Tick,
     /** Furthest a limit order sits behind the best price, in units. */
@@ -97,7 +103,7 @@ export const CROWD = {
   intraday: {
     count: 12, every: 15 as Tick,
     /** Chance at each look that somebody who holds nothing goes in, and the shares they bring. Each stands for many small accounts. */
-    chance: 0.012, size: 4000,
+    chance: 0.012, size: 2000,
     /** How strongly they run after the price, the looks back they compare it with, and the units it has to move for the whole of that. */
     herd: 0.25, looks: 20, stretch: 60,
     /** Units from the price to a stop, and how often it goes past the day's edge when that is near enough. */
@@ -110,7 +116,7 @@ export const CROWD = {
   /** One trader for each pair. How far apart is in usual days of each. */
   pairs: { every: 5 as Tick, size: 3000, apart: 0.07, steps: 3, memory: 1500, leaves: 900 },
   /** How much of a leader's move the others' makers follow, and how many ticks that takes them. */
-  followers: { share: 0.3, lasts: 12 },
+  followers: { share: 0.15, lasts: 12 },
   spoofer: {
     /** How many days they come on, the companies they look at, and how often they stack orders. */
     days: 0.4, companies: 2, acts: between(5, 11),
@@ -123,6 +129,6 @@ export const CROWD = {
   /** Trading desks and their failed breaks. */
   breaks: { every: 10 as Tick, range: 1800, past: 8, back: 6, fails: 900, room: 15, size: 24_000, clip: 3000, leaves: 1500 },
   /** How many times their usual size traders bring to the two auctions, where a whole crowd meets at one price. */
-  auctions: { opening: { noise: 2, believers: 60 }, closing: { noise: 8, believers: 200 } },
+  auctions: { opening: { noise: 0.3, believers: 130 }, closing: { noise: 8, believers: 200 } },
 };
 export type CrowdSettings = typeof CROWD;

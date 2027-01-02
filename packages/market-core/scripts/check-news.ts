@@ -52,19 +52,21 @@ function storyDay(n: number) {
   return { truths: reports.map((r) => r.story!.true), count: lines.length, closest: Math.min(...lines.slice(1).map((x, i) => x.tick - lines[i]!.tick)), effect };
 }
 
-/** A visitor printing as fast as the press resets, all day. Gives the share of seconds on which some book lost a side. */
+/** A visitor printing as fast as the press resets, all day. Gives the share of seconds on which some book lost a side. A halt has no quotes, and a price at the edge of its band has one side by rule, so neither counts. */
 function pressedDay(n: number): number {
   const companies = group(n, 2), id = companies[0]!, m = makeDay(settings('pressed', n), { companies, checkpoints: false }), sent: { tick: number; way: number; ticker: string }[] = [];
   m.step(HOURS.opens + 1);
   let bare = 0, seconds = 0;
-  for (; m.view.tick < HOURS.closes; seconds++) {
-    if (seconds % PRESS.reset === 0) {
+  for (let second = 0; m.view.tick < HOURS.closes; second++) {
+    if (second % PRESS.reset === 0) {
       const { tick } = m.view, way = n % 3 === 0 ? 1 : n % 3 === 1 ? -1 : sent.length % 2 ? 1 : -1;
       m.submit({ type: 'rumour', ticker: id, score: 100 * way, confidence: 100, credibility: credibility(sent, tick, id, way), novelty: 100 });
       sent.push({ tick, way, ticker: id });
     }
     m.step(1);
-    if (m.view.tick < HOURS.closes && companies.some((t) => { const q = m.view.quote(t); return !q.bid || !q.ask; })) bare++;
+    if (m.view.tick >= HOURS.closes || m.view.phase !== 'trading') continue;
+    seconds++;
+    if (companies.some((t) => { const { bid, ask, last, bandLow, bandHigh } = m.view.quote(t), near = last * 0.0025; return (!bid && last > bandLow + near) || (!ask && last < bandHigh - near); })) bare++;
   }
   return bare / seconds;
 }

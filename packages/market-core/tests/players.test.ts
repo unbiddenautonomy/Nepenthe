@@ -139,7 +139,9 @@ test('each rare event moves the market its own way', () => {
   }
   for (const nth of [0, 1]) {
     const mistake = dealt('mistake', nth);
-    assert.ok(apart(mistake, 10) > 0.2, `a mistake pushed ${apart(mistake, 11)}`);
+    // The price jumps for a second, comes most of the way back at once, and the rest of it over the next hour.
+    const jumped = apart(mistake, 1), after = apart(mistake, 11);
+    assert.ok(jumped > 0.2 && after > 0.04 && after < jumped, `a mistake pushed ${jumped} and then ${after}`);
     assert.ok(Math.abs(apart(mistake, 3600)) < 0.6);
     const hoax = dealt('hoax', nth), told = apart(hoax, 600), denied = apart(hoax, 1800);
     assert.ok(told > 0.25 && denied < told / 2, `a hoax went to ${told} and then ${denied}`);

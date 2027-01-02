@@ -85,11 +85,11 @@ export class TickerCrowd implements Hearer {
       this.intraday.act(tick);
       this.breaks.act(tick);
     } else if (taking !== 'nothing') {
-      const { noise, believers } = phase === 'closing' ? this.auctions.closing : this.auctions.opening;
-      if (phase === 'closing' && taking === 'all') { this.trend.leaveAll(); this.intraday.leaveAll(); this.breaks.leaveAll(); }
+      const closing = phase === 'closing', { noise, believers } = closing ? this.auctions.closing : this.auctions.opening, eager = closing ? 1 : this.desk.hours.opening;
+      if (closing && taking === 'all') { this.trend.leaveAll(); this.intraday.leaveAll(); this.breaks.leaveAll(); }
       this.hands.act(tick, phase, taking);
-      this.noise.gather(tick, noise, taking === 'limits');
-      this.believers.act(tick, believers);
+      this.noise.gather(tick, noise * eager, taking === 'limits');
+      this.believers.act(tick, believers * eager);
     }
   }
 }

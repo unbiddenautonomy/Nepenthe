@@ -24,7 +24,7 @@
     }
   ],
   "takes": [
-    {"seed": "rumour 0", "date": "2026-11-02", "wire": "calm", "names": ["TRENT", "TATASTEEL", "SUNPHARMA"], "medals": [2000, 15000, 30000], "reveal": ["The stake in {A} was never real. Whoever spread it had bought before the line and sold to those who came after.", "The delay at {B} was true, and so was the contract at {C}."], "lines": [
+    {"seed": "rumour 0", "date": "2026-11-02", "wire": "calm", "names": ["TRENT", "TATASTEEL", "SUNPHARMA"], "medals": [2000, 14000, 25000], "reveal": ["The stake in {A} was never real. Whoever spread it had bought before the line and sold to those who came after.", "The delay at {B} was true, and so was the contract at {C}."], "lines": [
       {"at": "10:02:00", "on": "A", "kind": "report", "source": "talk", "way": "up", "size": 2, "true": false, "story": 1, "text": "Big talk in {A}. A global group is said to want a large stake. Nobody will say who.", "early": {"from": "09:54:00", "leaves": "10:03:30", "times": 4}},
       {"at": "10:07:00", "on": "B", "kind": "report", "source": "wire", "way": "down", "size": 1, "true": true, "story": 2, "text": "{B} is likely to put its expansion back, people close to the plan say."},
       {"at": "10:11:00", "on": "A", "kind": "deny", "source": "talk", "way": "up", "size": 2, "true": false, "story": 1, "text": "{A} says it is in talks with nobody about a stake."},
@@ -32,7 +32,7 @@
       {"at": "10:17:00", "on": "B", "kind": "confirm", "source": "wire", "way": "down", "size": 1, "true": true, "story": 2, "text": "{B} says its expansion moves back by two quarters."},
       {"at": "10:21:00", "on": "C", "kind": "confirm", "source": "talk", "way": "up", "size": 0.5, "true": true, "story": 3, "text": "{C} confirms a supply contract that begins next year."}
     ]},
-    {"seed": "rumour 0", "date": "2026-10-27", "wire": "calm", "names": ["TECHM", "BHARTIARTL", "M&M"], "medals": [2000, 15000, 28000], "reveal": ["The contract at {A} was true. Somebody knew, and was buying before the line.", "The account {B} was said to have lost was made up, and whoever spread it had sold first. The new shares in {C} were nothing but talk."], "lines": [
+    {"seed": "rumour 0", "date": "2026-10-27", "wire": "calm", "names": ["TECHM", "BHARTIARTL", "M&M"], "medals": [2000, 10000, 17000], "reveal": ["The contract at {A} was true. Somebody knew, and was buying before the line.", "The account {B} was said to have lost was made up, and whoever spread it had sold first. The new shares in {C} were nothing but talk."], "lines": [
       {"at": "10:02:00", "on": "A", "kind": "report", "source": "wire", "way": "up", "size": 1, "true": true, "story": 1, "text": "{A} is close to a large contract overseas, sources say.", "early": {"from": "09:50:00", "leaves": "10:12:00", "times": 3}},
       {"at": "10:06:00", "on": "B", "kind": "report", "source": "talk", "way": "down", "size": 2, "true": false, "story": 2, "text": "{B} has lost a very large account. Nobody there will say so.", "early": {"from": "09:58:00", "leaves": "10:07:30", "times": 4}},
       {"at": "10:11:00", "on": "A", "kind": "confirm", "source": "wire", "way": "up", "size": 1, "true": true, "story": 1, "text": "{A} wins a contract overseas that runs for several years."},
@@ -40,7 +40,7 @@
       {"at": "10:16:00", "on": "B", "kind": "deny", "source": "talk", "way": "down", "size": 2, "true": false, "story": 2, "text": "{B} says it has lost no large customer."},
       {"at": "10:21:30", "on": "C", "kind": "deny", "source": "talk", "way": "down", "size": 1, "true": false, "story": 3, "text": "{C} says it has no plan to raise money."}
     ]},
-    {"seed": "rumour 0", "date": "2026-11-03", "wire": "calm", "names": ["LT", "ITC", "AXISBANK"], "medals": [8000, 13000, 18000], "reveal": ["The fund buying {A} was real, though it reached the desk as talk.", "The split of {B} was made up. The buyback at {C} came from the newswire, which is wrong about one time in ten. This was that time."], "lines": [
+    {"seed": "rumour 0", "date": "2026-11-17", "wire": "calm", "names": ["LT", "ITC", "AXISBANK"], "medals": [2000, 12000, 24000], "reveal": ["The fund buying {A} was real, though it reached the desk as talk.", "The split of {B} was made up. The buyback at {C} came from the newswire, which is wrong about one time in ten. This was that time."], "lines": [
       {"at": "10:02:00", "on": "A", "kind": "report", "source": "talk", "way": "up", "size": 1, "true": true, "story": 1, "text": "Someone large has been buying {A} all week. It is a pension fund, I am told.", "early": {"from": "09:50:00", "leaves": "10:14:00", "times": 4}},
       {"at": "10:06:00", "on": "B", "kind": "report", "source": "talk", "way": "up", "size": 2, "true": false, "story": 2, "text": "{B} will split in two, and the board has already said yes. You heard it here.", "early": {"from": "09:59:00", "leaves": "10:07:00", "times": 4}},
       {"at": "10:10:30", "on": "C", "kind": "report", "source": "wire", "way": "up", "size": 1, "true": false, "story": 3, "text": "{C} is weighing a share buyback, sources say."},

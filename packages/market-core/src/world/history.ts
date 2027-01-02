@@ -55,7 +55,7 @@ class Told {
 }
 
 /** One usual minute of a company in a session, as a logarithm. */
-const minuteIn = (storm: number, company: number): number => COMPANIES[company]!.volatility * storm * Math.sqrt(LOADS[company]!.day / MINUTES);
+const minuteIn = ({ storms }: Session, company: number): number => COMPANIES[company]!.volatility * storms[company]! * Math.sqrt(LOADS[company]!.day / MINUTES);
 const rounded = (px: number, tick: Paise): Paise => Math.max(1, Math.round(px / tick)) * tick;
 
 /** How far past the higher of its two ends a price gets that wanders between them, or below the lower. The first three are logarithms, and `luck` runs from 0 to 1. */
@@ -65,24 +65,27 @@ const twoWays = (draws: Stream): [number, number] => { const up = draws.next(), 
 
 /** Where a session's first auction opened a company, as a logarithm. */
 const openIn = (world: World, place: number, company: number): number => {
-  const { date, storm } = world.session(place);
-  return ln(world.worth(company, place, 'opens')) + SKETCH.open * minuteIn(storm, company) * stream(`${world.seed} ${date}`, 'open', COMPANIES[company]!.id).normal();
+  const session = world.session(place);
+  return ln(world.worth(company, place, 'opens')) + SKETCH.open * minuteIn(session, company) * stream(`${world.seed} ${session.date}`, 'open', COMPANIES[company]!.id).normal();
 };
 /** Where a session closed. It needs no more than the day's end, so every company's is ready at once. */
 export function closeOf(world: World, place: number, company: number): Paise {
-  const session = world.session(place), { date, storm, tight } = session, moved = moveOf(company, session, tight);
+  const session = world.session(place), { date, tight } = session, moved = moveOf(company, session, tight);
   const stray = SKETCH.close * stream(`${world.seed} ${date}`, 'close', COMPANIES[company]!.id).normal();
-  return rounded(new Told(world, place, company).belief(moved, HOURS.closes) * exp(stray * minuteIn(storm, company)), tickOn(world, place, company));
+  return rounded(new Told(world, place, company).belief(moved, HOURS.closes) * exp(stray * minuteIn(session, company)), tickOn(world, place, company));
 }
 /** Shares that usually change hands in a session. */
 const sharesIn = (world: World, place: number, company: number): number => COMPANIES[company]!.turnover * 100 / world.worth(company, place, 'opens') * world.session(place).busy[company]!;
 
+/** What one trades in the end. No two days with the same news and the same mood trade quite the same. */
+const volumeOf = (world: World, place: number, company: number): number => sharesIn(world, place, company) * SKETCH.day.volume * exp(SKETCH.day.differs * stream(`${world.seed} ${world.session(place).date}`, 'volume', COMPANIES[company]!.id).normal());
+
 /** A session as one bar. It opens and closes where its minutes do, and its high and low are drawn at once. */
 export function dayIn(world: World, place: number, company: number): Bar {
-  const { date, storm } = world.session(place), { day } = SKETCH, tick = tickOn(world, place, company), draws = stream(`${world.seed} ${date}`, 'day', COMPANIES[company]!.id);
-  const from = openIn(world, place, company), close = closeOf(world, place, company), to = ln(close), wander = day.wander * minuteIn(storm, company) * Math.sqrt(MINUTES), move = to - from, [up, down] = twoWays(draws);
+  const session = world.session(place), { date } = session, { day } = SKETCH, tick = tickOn(world, place, company), draws = stream(`${world.seed} ${date}`, 'day', COMPANIES[company]!.id);
+  const from = openIn(world, place, company), close = closeOf(world, place, company), to = ln(close), wander = day.wander * minuteIn(session, company) * Math.sqrt(MINUTES), move = to - from, [up, down] = twoWays(draws);
   const high = rounded(exp(Math.max(from, to) + past(move, wander, up)), tick), low = rounded(exp(Math.min(from, to) - past(move, wander, down)), tick);
-  return { date, tick: HOURS.opens, open: rounded(exp(from), tick), high, low, close, volume: Math.round(sharesIn(world, place, company) * day.volume * exp(day.differs * draws.normal())) };
+  return { date, tick: HOURS.opens, open: rounded(exp(from), tick), high, low, close, volume: Math.round(volumeOf(world, place, company)) };
 }
 
 /** The paths through a session's minutes that many companies share, as every one of them would draw them. They are kept, because a chart asks for thirty sessions of one company after another. */
@@ -91,20 +94,20 @@ const shared = new WeakMap<Session, Shared>();
 function sharedIn(world: World, session: Session): Shared {
   let found = shared.get(session);
   if (!found) {
-    const plan = { seed: `${world.seed} ${session.date}`, storm: session.storm }, all = (path: Path, move: number) => { const minutes = minutesOf(plan, path, move, marketHours(plan.seed)); return Float64Array.from({ length: MINUTES }, () => minutes.next()); };
+    const seed = `${world.seed} ${session.date}`, { storm, mild } = session, all = (path: Path, move: number, rough = storm) => { const minutes = minutesOf(seed, path, move, marketHours(seed), rough); return Float64Array.from({ length: MINUTES }, () => minutes.next()); };
     const causes = CAUSE_PATHS.map((path, k) => (path.goes > 0 ? all(path, session.causes[k]!) : new Float64Array(MINUTES))), market = all(MARKET_PATH, session.market);
     // What the causes do to the market goes into its path, so that a company adds only what they do to it beyond that.
     causes.forEach((c, k) => c.forEach((x, i) => { market[i]! += session.tight * MARKET_LOADS[k]! * x; }));
-    shared.set(session, found = { market, causes, industries: INDUSTRY_PATHS.map((path, i) => all(path, session.industries[i]!)) });
+    shared.set(session, found = { market, causes, industries: INDUSTRY_PATHS.map((path, i) => all(path, session.industries[i]!, mild)) });
   }
   return found;
 }
 
 /** A session's minutes as they would look on a chart. The path is the one the live day follows, and the trading around it is sketched. */
 export function minutesIn(world: World, place: number, company: number): Bar[] {
-  const session = world.session(place), { date, storm } = session, { id } = COMPANIES[company]!, load = LOADS[company]!, s = SKETCH, plan = { seed: `${world.seed} ${date}`, storm };
-  const { market, causes, industries } = sharedIn(world, session), industry = industries[load.industry]!, hours = companyHours(plan.seed, company), own = minutesOf(plan, ownPath(company), session.own[company]!, hours), follows = load.causes.flatMap((much, k) => (much === 0 ? [] : [{ much, path: causes[k]! }]));
-  const crowd = new Told(world, place, company), draws = stream(plan.seed, 'sketch', id), minute = minuteIn(storm, company), tick = tickOn(world, place, company), wide = tick / crowd.opens / minute;
+  const session = world.session(place), { date } = session, { id } = COMPANIES[company]!, load = LOADS[company]!, s = SKETCH, seed = `${world.seed} ${date}`;
+  const { market, causes, industries } = sharedIn(world, session), industry = industries[load.industry]!, hours = companyHours(seed, company), own = minutesOf(seed, ownPath(company), session.own[company]!, hours, session.stirs[company]!), follows = load.causes.flatMap((much, k) => (much === 0 ? [] : [{ much, path: causes[k]! }]));
+  const crowd = new Told(world, place, company), draws = stream(seed, 'sketch', id), minute = minuteIn(session, company), tick = tickOn(world, place, company), wide = tick / crowd.opens / minute;
   const day = sharesIn(world, place, company), auction = (share: number) => day * share * exp(s.auctions.differs * draws.normal()), px = (at: number) => rounded(exp(at), tick), bars: Bar[] = [];
   const gap = minute * Math.sqrt(s.gap * s.gap + s.gapTick * s.gapTick * wide * wide), wander = (move: number, lively: number, luck: number) => past(s.heeds * move, s.wander * (1 + s.wanderTick * wide) * lively * exp(s.wanders * draws.normal()), luck);
   let quiet = 0, before = s.usualRange, belief = ln(crowd.opens), last = openIn(world, place, company), stray = last - belief;
@@ -115,7 +118,7 @@ export function minutesIn(world: World, place: number, company: number): Bar[] {
     stray = s.keeps * stray - s.lags * (moved - quiet) - (1 - s.catchesNews * left) * news + s.strays * lurch * lively(s.lively.strays, s.hours.strays) * draws.normal();
     quiet = moved;
     belief = now;
-    const from = i === 0 ? last : last + gap * draws.normal(), to = belief + stray, wild = lively(s.lively.wanders, s.hours.wanders) * (1 + s.stir.wander * stir + disputed), [up, down] = twoWays(draws);
+    const from = i === 0 ? last : last + gap * draws.normal(), to = belief + stray + s.pushes * lively(s.lively.strays, s.hours.strays) * draws.normal(), wild = lively(s.lively.wanders, s.hours.wanders) * (1 + s.stir.wander * stir + disputed), [up, down] = twoWays(draws);
     const high = Math.max(from, to) + wander(to - from, wild, up), low = Math.min(from, to) - wander(to - from, wild, down);
     before = Math.min(s.volume.rangeLimit, (high - low) / minute);
     const volume = day / MINUTES * exp(s.volume.still + s.hours.volume * ln(hours.trade[i]!) + s.volume.range * before + s.volume.stray * Math.min(s.volume.rangeLimit, Math.abs(stray) / minute) + s.volume.stir * stir + disputed + s.volume.differs * draws.normal());
@@ -125,6 +128,9 @@ export function minutesIn(world: World, place: number, company: number): Bar[] {
   const first = bars[0]!, end = bars[MINUTES - 1]!;
   first.volume += Math.round(auction(s.auctions.open));
   end.volume += Math.round(auction(s.auctions.close));
+  // The minutes share out what the day trades.
+  const share = volumeOf(world, place, company) / bars.reduce((sum, b) => sum + b.volume, 0);
+  for (const b of bars) b.volume = Math.max(1, Math.round(b.volume * share));
   end.close = closeOf(world, place, company);
   end.high = Math.max(end.high, end.close);
   end.low = Math.min(end.low, end.close);

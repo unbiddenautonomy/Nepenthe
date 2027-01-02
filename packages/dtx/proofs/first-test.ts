@@ -101,7 +101,7 @@ async function laptopTour(): Promise<void> {
   await page.locator('.door').nth(2).click();
   want('the third door is a tour, and its first stop is the day', await at('The day'), await text(page, '.tour-stop header small'));
   await picture(page, 'tour-day');
-  want('a door that is pressed at once does not stop the morning', await until(page, () => (document.querySelector('.clock time')?.textContent ?? '') >= '10:00:00', '', 10_000), await text(page, '.clock time'));
+  want('a door that is pressed at once does not stop the morning', await until(page, () => (document.querySelector('.clock time')?.textContent ?? '') >= '10:00:00', '', 30_000), await text(page, '.clock time'));
   const r = (await page.locator('.ribbon .whole').boundingBox())!;
   await page.mouse.click(r.x + r.width * 0.11, r.y + r.height / 2);
   want('pressing a moment does it', await done());

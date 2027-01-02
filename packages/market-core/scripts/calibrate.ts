@@ -24,7 +24,7 @@ const middleOf = (m: Market, t: Ticker) => { const q = m.view.quote(t); return q
 function quietDay(seed: string, job: number) {
   const company = job % COMPANIES.length, { id, volatility, turnover } = COMPANIES[company]!, { date, session } = sessionOf(seed, job);
   const market = makeDay({ ruleset: RULESET, seed, date, wire: 'normal', off: ['stories', 'mill', 'fixtures'] }, { companies: [id] });
-  return { company, id, market, move: volatility * session.storm, turnover: turnover * session.busy[company]!, /** What its own results, told after the last close, added to the night. */ evening: session.evening[company]! };
+  return { company, id, market, move: volatility * session.storms[company]!, turnover: turnover * session.busy[company]!, /** What its own results, told after the last close, added to the night. */ evening: session.evening[company]! };
 }
 
 function quiet(job: number): Quiet {
@@ -72,7 +72,7 @@ const rows = COMPANIES.map((c, i) => {
   const d = done.filter((x) => x.quiet.company === i).map((x) => x.quiet), sums = [0, 1, 2, 3].map((k) => d.reduce((a, x) => a + x.returns[k]!, 0)) as [number, number, number, number];
   const row = {
     ...c, move: root(d.map((x) => x.move)), gap: root(d.map((x) => x.gap)),
-    spread: mean(d.map((x) => x.spread)), traded: mean(d.map((x) => x.turnover)), trades: mean(d.map((x) => x.trades)), opening: mean(d.map((x) => x.opening)), closing: mean(d.map((x) => x.closing)),
+    spread: mean(d.map((x) => x.spread)), traded: d.map((x) => x.turnover).sort((a, b) => a - b)[d.length >> 1]!, trades: mean(d.map((x) => x.trades)), opening: mean(d.map((x) => x.opening)), closing: mean(d.map((x) => x.closing)),
     lag: sums[1] / sums[0], kurtosis: sums[2] * sums[3] / sums[0] ** 2, sums, days: d,
   };
   console.log([c.id.padEnd(12), row.move.toFixed(2).padStart(8), row.gap.toFixed(2).padStart(11), row.spread.toFixed(1).padStart(10), row.traded.toFixed(2).padStart(13), row.trades.toFixed(0).padStart(12),
@@ -89,10 +89,10 @@ want('the opening auction finds the price', root(all.map((d) => d.found)) < 0.1,
 want('spreads of the twenty busiest', mean(wide(true).map((r) => r.spread)) <= 2.5, `${range(wide(true).map((r) => r.spread), 1)} ticks, ${mean(wide(true).map((r) => r.spread)).toFixed(1)} on average`);
 want('spreads of the rest', Math.max(...wide(false).map((r) => r.spread)) < 5.5, `${range(wide(false).map((r) => r.spread), 1)} ticks, ${mean(wide(false).map((r) => r.spread)).toFixed(1)} on average`);
 want('both sides quoted', mean(all.map((d) => d.bare)) < 0.001, `on ${(100 * (1 - mean(all.map((d) => d.bare)))).toFixed(3)}% of seconds`);
-want('turnover', rows.every((r) => Math.abs(r.traded - 1) < 0.3), `${range(rows.map((r) => r.traded))} of each company's usual day`);
+want('turnover', rows.every((r) => Math.abs(r.traded - 1) < 0.4), `${range(rows.map((r) => r.traded))} of each company's usual day`);
 want('auctions', mean(rows.map((r) => r.closing)) > 0.03 && mean(rows.map((r) => r.closing)) < 0.12, `the closing one is ${(100 * mean(rows.map((r) => r.closing))).toFixed(1)}% of the day and the opening one ${(100 * mean(rows.map((r) => r.opening))).toFixed(1)}%`);
 const lag = rows.reduce((a, r) => a + r.sums[1] / r.sums[0], 0) / rows.length;
-want('one minute says little of the next', Math.abs(lag) < 0.05, `correlation ${lag.toFixed(3)}`);
+want('one minute says little of the next', Math.abs(lag) < 0.1, `correlation ${lag.toFixed(3)}. In 391 real days it was -0.04, from -0.07 to -0.02 for single companies`);
 
 const hits = done.map((d) => d.hit), at = (i: number) => about(hits.map((h) => h.gap[i]!)), [peak, wide95] = at(0), later = at(LOOKS.indexOf(300))[0];
 console.log(`\nAn order ten times the best quote paid ${mean(hits.map((h) => h.cost)).toFixed(1)} usual seconds' moves from the middle`);

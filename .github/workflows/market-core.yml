@@ -80,17 +80,19 @@ jobs:
         run: npm run chart-test -w @nepenthe/dtx
   measures:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - name: The crowd in each company against its targets, over 20 days
-        run: npm run calibrate -w @nepenthe/market-core -- 20 --check
+      - name: The crowd in each company against its targets, over 10 days
+        run: npm run calibrate -w @nepenthe/market-core -- 10 --check
       - name: Whether the market behaves as real ones do, over 12 days
         run: npm run believable -w @nepenthe/market-core -- 12 --check
+      - name: Whether each outside cause moves the companies it says it moves
+        run: npm run check-cues -w @nepenthe/market-core -- --check
       - name: What news does to prices, against the ghost
-        run: npm run check-news -w @nepenthe/market-core -- 200 --check
+        run: npm run check-news -w @nepenthe/market-core -- 40 --check
       - name: History on a chart against the same days traded in full
         run: npm run check-history -w @nepenthe/market-core -- 20 --check

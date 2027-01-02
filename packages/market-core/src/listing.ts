@@ -34,19 +34,19 @@ export const onTick = (px: number, tick: Paise, round: (x: number) => number = M
 
 /** What trades on a day of a world, and what its prices will follow. Naming some companies lists only those, which the tests and the tuning tools do. */
 export function listFor(world: World, date: Day, only?: readonly Ticker[]): { listed: readonly Listed[]; events: readonly Event[]; plan: Plan; /** The institutions' orders, each with its company's place in this list. */ programs: readonly Program[]; /** The rare event of the day, by its company's place in this list. */ wild?: Wild } {
-  const place = world.placeOf(date), session = world.session(place), { storm, tight, market, causes, industries, own, busy } = session;
+  const place = world.placeOf(date), session = world.session(place), { storm, mild, stirs, storms, tight, market, causes, industries, own, busy } = session;
   if (place === 0) throw new RangeError(`There is no session before ${date}`);
   const at = only ? only.map((id) => { const i = COMPANIES.findIndex((c) => c.id === id); if (i < 0) throw new RangeError(`There is no company ${id}`); return i; }) : COMPANIES.map((_, i) => i);
   return freeze({
     listed: at.map((i) => {
       const { id, name, industry, weight, level, volatility, turnover } = COMPANIES[i]!, close = closeOf(world, place - 1, i);
-      return { id, name, industry, weight, share: weight * close / level, volatility: volatility * storm, dayMove: volatility * storm * Math.sqrt(LOADS[i]!.day), turnover: turnover * busy[i]!, close, tick: tickOn(world, place, i) };
+      return { id, name, industry, weight, share: weight * close / level, volatility: volatility * storm, dayMove: volatility * storms[i]! * Math.sqrt(LOADS[i]!.day), turnover: turnover * busy[i]!, close, tick: tickOn(world, place, i) };
     }),
     // The calendar's events name companies by their place in this list, and those that are not on it fall away.
     events: session.events.flatMap((e): Event[] => { const company = at.indexOf(e.company); return e.company >= 0 && company < 0 ? [] : [{ ...e, company, moves: e.moves.flatMap((m) => { const to = at.indexOf(m.company); return to < 0 ? [] : [{ ...m, company: to }]; }) }]; }),
     programs: world.institutions.on(place).flatMap((p) => { const company = at.indexOf(p.company); return company < 0 ? [] : [{ ...p, company }]; }),
     ...(session.wild && (session.wild.company < 0 || at.includes(session.wild.company)) ? { wild: { ...session.wild, company: at.indexOf(session.wild.company) } } : {}),
-    plan: { seed: `${world.seed} ${date}`, storm, tight, market, causes, jumps: session.events.flatMap(({ cause, tick, wild = false }) => (cause ? [{ ...cause, tick, wild }] : [])), industries, companies: at.map((i) => ({ at: i, opens: world.worth(i, place, 'opens'), own: own[i]! })) },
+    plan: { seed: `${world.seed} ${date}`, storm, mild, tight, market, causes, jumps: session.events.flatMap(({ cause, tick, wild = false }) => (cause ? [{ ...cause, tick, wild }] : [])), industries, companies: at.map((i) => ({ at: i, opens: world.worth(i, place, 'opens'), own: own[i]!, stir: stirs[i]! })) },
   });
 }
 

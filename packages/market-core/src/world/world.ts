@@ -9,7 +9,7 @@ import type { Tick, Way } from '../units.ts';
 import { CAUSE_SETTINGS, causeAt, drawCauses, MARKET_OWN } from './causes.ts';
 import { eventsOf, PEERS, reportsOf, type Event, type Report } from './fixtures.ts';
 import { Institutions } from './institutions.ts';
-import { INDUSTRIES, LOADS, moveOf, type Moves } from './loads.ts';
+import { INDUSTRIES, LOADS, moveOf, roughnessOf, type Moves } from './loads.ts';
 import { clearOf, wildEvent, wildOn, type Wild } from './wildcards.ts';
 import { pick, seasonOf, spellAt, type Spell } from './season.ts';
 import { DAYS, REGIMES, RESULTS, SHOCK, WORLD, type DayKind, type Regime } from './settings.ts';
@@ -26,6 +26,8 @@ export interface Session extends Moves {
   readonly shock?: number;
   /** How rough the day is, against a usual one of 1, and how closely shares follow the market. */
   readonly storm: number; readonly tight: number;
+  /** The same for what an industry does, for each company's own moves, and for all that moves a company. */
+  readonly mild: number; readonly stirs: readonly number[]; readonly storms: readonly number[];
   /** What the same things did overnight. */
   readonly night: Moves;
   /** How far each company moved because of what it told after the last close, or others did, as a logarithm. */
@@ -43,7 +45,7 @@ export interface Session extends Moves {
   readonly wild?: Wild;
 }
 
-const NIGHT = Math.sqrt(WORLD.overnight), DAY = Math.sqrt(1 - WORLD.overnight), HALF_NORMAL = Math.sqrt(2 / Math.PI), FLOWS = causeAt('flows');
+const NIGHT = Math.sqrt(WORLD.overnight.rest), DAY = Math.sqrt(1 - WORLD.overnight.rest), HALF_NORMAL = Math.sqrt(2 / Math.PI), FLOWS = causeAt('flows');
 /** How far the roughness of days spreads, as the variance of its logarithm. */
 const SPREAD = (() => { const { lasts, surprise, fall } = WORLD.storm; return (surprise * surprise * (1 - 2 / Math.PI) + fall * fall) / (1 - lasts * lasts); })();
 /** Forty years of sessions. Dates arrive from links, and one far away would keep a browser busy for a long time. */
@@ -80,6 +82,8 @@ export class World {
   private readonly sessions: Session[] = [];
   /** The roughness of the next day, as a logarithm around its middle. */
   private rough = 0;
+  /** The mood each company is in, which makes its days rough and busy. */
+  private readonly moods: number[] = COMPANIES.map(() => 0);
   /** What is still to come out of each company's last results, in its usual days. */
   private readonly slow: number[] = COMPANIES.map(() => 0);
   private season: { quarter: Day; spells: Spell[]; begins: number; reports: Report[] } | undefined;
@@ -139,21 +143,26 @@ export class World {
   }
 
   private next(): Session {
-    const before = this.sessions[this.sessions.length - 1], date = dates[this.sessions.length]!, seed = `${this.seed} ${date}`, { storm: s, busy } = WORLD;
+    const before = this.sessions[this.sessions.length - 1], date = dates[this.sessions.length]!, seed = `${this.seed} ${date}`, { storm: s, busy, moods, overnight } = WORLD;
     const { spells, begins, reports } = this.seasonAt(date), { spell, day: held } = spellAt(spells, this.sessions.length - begins), weather = REGIMES[spell.regime], told = reports.filter((r) => r.date === date), tonight = told.filter((r) => !r.inHours);
     const shocked = held === 0 && spell.shock !== undefined ? SHOCK.causes[spell.shock]! : undefined, shock = shocked && causeAt(shocked[0]);
 
     // What kind of day it is. The calendar settles it when it has something to say, and the weather sets the odds of the rest.
     const draws = stream(seed, 'kind'), kinds = Object.keys(weather.days) as Exclude<DayKind, 'event'>[], drawn = kinds[pick(draws, kinds, (k) => weather.days[k])]!, push = (by: readonly number[]) => by[0]! + by[1]! * Math.abs(draws.normal());
     const calls = fixturesOn(date).some((f) => f === 'policy' || f === 'budget') || told.length >= DAYS.manyResults, kind: DayKind = calls ? 'event' : shocked ? 'gap' : drawn, shape = DAYS[kind];
-    const storm = Math.max(s.limits[0]!, Math.min(s.limits[1]!, s.scale * weather.storm * ('storm' in shape ? shape.storm : 1) * exp(this.rough - SPREAD))), { tight, loose } = weather, lean = (k: keyof typeof weather.leans) => weather.leans[k] ?? 0;
+    const storm = Math.max(s.limits[0]!, Math.min(s.limits[1]!, s.scale * weather.storm * ('storm' in shape ? shape.storm : 1) * exp(this.rough - SPREAD + s.daily * draws.normal()))), { tight, loose } = weather, lean = (k: keyof typeof weather.leans) => weather.leans[k] ?? 0;
+
+    // Every company has moods of its own, and its own moves follow only part of the market's roughness.
+    const mood = stream(seed, 'moods'), keeps = moods.lasts, mild = exp(moods.follows * ln(storm)), busier = busy.all * mood.normal();
+    this.moods.forEach((x, i) => { this.moods[i] = keeps * x + Math.sqrt(1 - keeps * keeps) * mood.normal(); });
+    const stirs = this.moods.map((x) => mild * exp(moods.rough * (x - moods.rough))), storms = stirs.map((x, i) => roughnessOf(i, storm, mild, x));
 
     const market = stream(seed, 'market'), shared = stream(seed, 'industries'), own = stream(seed, 'companies'), all = drawCauses(stream(seed, 'causes'));
     const night = { market: market.normal() * MARKET_OWN.night, causes: all.night, industries: INDUSTRIES.map(() => shared.normal() * NIGHT), own: COMPANIES.map(() => own.normal() * NIGHT) };
     const day = { market: market.normal() * MARKET_OWN.day, causes: all.day, industries: INDUSTRIES.map(() => shared.normal() * DAY), own: COMPANIES.map(() => own.normal() * DAY) };
     CUES.forEach((c, k) => { const part = CAUSE_SETTINGS[k]!.night; night.causes[k]! += lean(c.id) * part; day.causes[k]! += lean(c.id) * (1 - part); });
-    night.market += lean('market') * WORLD.overnight;
-    day.market += lean('market') * (1 - WORLD.overnight);
+    night.market += lean('market') * overnight.market;
+    day.market += lean('market') * (1 - overnight.market);
     if ('night' in shape) { night.market *= shape.night; night.causes = night.causes.map((c) => c * shape.night); }
     else {
       // A gap has one way, and everything overnight leans it.
@@ -169,7 +178,7 @@ export class World {
     }
     if (shocked) { const at = shock!, by = shocked[2] * push(SHOCK.push); if (CAUSE_SETTINGS[at]!.night > 0) night.causes[at] = by; else day.causes[at] = by; night.market += SHOCK.fear; }
 
-    const rough = (of: typeof day): Moves => ({ market: storm * tight * of.market, causes: of.causes.map((x) => storm * x), industries: of.industries.map((x) => storm * loose * x), own: of.own.map((x) => storm * loose * x) });
+    const rough = (of: typeof day): Moves => ({ market: storm * tight * of.market, causes: of.causes.map((x) => storm * x), industries: of.industries.map((x) => mild * loose * x), own: of.own.map((x, i) => stirs[i]! * loose * x) });
     const byNight = rough(night), byDay = rough(day), known = eventsOf(this.seed, date, told, storm, tight), wild = clearOf(wildOn(this.seed, date, calls), known), line = wild && wildEvent(this.seed, date, wild, storm, tight), events = [...known, ...(line ? [line] : [])].sort((a, b) => a.tick - b.tick), news = newsOf(this.seed, date, events, wild);
     // Part of what a company told comes out slowly, and it goes into the company's own moves.
     (byDay.own as number[]).forEach((x, i) => { const now = (1 - RESULTS.slowKeeps) * this.slow[i]!; this.slow[i]! -= now; (byDay.own as number[])[i] = x + now * COMPANIES[i]!.volatility / LOADS[i]!.own; });
@@ -184,8 +193,8 @@ export class World {
     const z = (night.market + day.market + 0.4 * (night.causes[causeAt('us')]! + day.causes[FLOWS]!)) / s.moves, telling = new Set([...told.filter((r) => r.inHours), ...(before?.tonight ?? [])].map((r) => r.company));
     this.rough = s.lasts * this.rough + s.surprise * (Math.abs(z) - HALF_NORMAL) - s.fall * z;
     return {
-      date, regime: spell.regime, held, kind, ...(shock === undefined ? {} : { shock }), storm, tight, ...byDay, night: byNight, evening,
-      busy: COMPANIES.map((_, i) => storm * exp(busy * own.normal() - busy * busy / 2) * (telling.has(i) ? RESULTS.busier : 1)), opens, closes,
+      date, regime: spell.regime, held, kind, ...(shock === undefined ? {} : { shock }), storm, tight, mild, stirs, storms, ...byDay, night: byNight, evening,
+      busy: storms.map((x, i) => x * exp(busier + busy.mood * this.moods[i]! + busy.own * own.normal() - (busy.all * busy.all + busy.mood * busy.mood + busy.own * busy.own) / 2) * (telling.has(i) ? RESULTS.busier : 1)), opens, closes,
       stands: { opens: stand, closes: stand.map((x, k) => x + byDay.causes[k]! + jumps[k]!) }, events, tonight, news, ...(wild ? { wild } : {}),
     };
   }

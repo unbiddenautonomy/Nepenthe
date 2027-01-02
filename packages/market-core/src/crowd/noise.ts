@@ -1,5 +1,6 @@
 import { minuteOf } from '../bars.ts';
 import type { Order } from '../book.ts';
+import { exp } from '../maths.ts';
 import { NEWS } from '../news/settings.ts';
 import { stream, type Stream } from '../random.ts';
 import type { Tick, Way } from '../units.ts';
@@ -62,7 +63,7 @@ export class Noise {
     const { s, desk } = this;
     const comes = draws.next() < rate, way = draws.next() < buying ? 1 : -1, resting = draws.next() < s.limitShare;
     const owner = this.owners[draws.below(this.owners.length)]!, behind = draws.next() * s.behind * desk.unit;
-    const qty = desk.shares(Math.min(s.sizeLimit, draws.exponential() * s.size) * times);
+    const qty = desk.shares(Math.min(s.sizeLimit, draws.exponential() * s.size * exp(s.tail * draws.normal() - s.tail * s.tail / 2) * times));
     if (!comes) return;
     if (!resting) { desk.market(owner, way, qty); return; }
     const best = desk.book.best(way);

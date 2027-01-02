@@ -29,7 +29,7 @@
     }
   ],
   "takes": [
-    {"seed": "drive 0", "date": "2026-10-21", "wire": "calm", "names": ["ICICIBANK", "SBIN", "MARUTI", "LT", "ITC"], "medals": [2000, 8000, 15000], "reveal": ["{D} was being bought, in twelve rounds between 09:16 and 09:26.", "The early rise in {B} was word of mouth that turned out to be wrong. It was gone by 09:23."], "lines": [
+    {"seed": "drive 0", "date": "2026-10-27", "wire": "calm", "names": ["ICICIBANK", "SBIN", "MARUTI", "LT", "ITC"], "medals": [2000, 8000, 15000], "reveal": ["{D} was being bought, in twelve rounds between 09:16 and 09:26.", "The early rise in {B} was word of mouth that turned out to be wrong. It was gone by 09:23."], "lines": [
       {"at": "09:15:35", "on": "B", "kind": "report", "source": "wire", "way": "up", "size": 0.5, "true": false, "story": 90},
       {"at": "09:16:40", "on": "D", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 1},
       {"at": "09:17:30", "on": "D", "kind": "report", "source": "notices", "way": "up", "size": 0.2, "true": true, "story": 2},

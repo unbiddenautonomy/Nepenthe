@@ -41,7 +41,7 @@ openHistory('k3f9q1', '2026-12-24').minutes('RELIANCE', 30); // the sessions bef
 - A day's state holds data and no functions, so all of it can be copied. That is what checkpoints, forks and ghosts are.
 - `src/hidden.ts` holds what traders may not know. Only tests, tools, the ghost and the day writer import it.
 - Every random draw comes from a named stream, and a trader spends the same draws whether or not it trades. That keeps two copies of a day comparable.
-- The crowd's settings are in `src/crowd/settings.ts` and the news's in `src/news/settings.ts`. Change them, then run `calibrate`, `believable` and `check-news`.
+- The crowd's settings are in `src/crowd/settings.ts` and the news's in `src/news/settings.ts`. Change them, then run `calibrate`, `believable`, `check-news` and `check-history`.
 - Twenty-four institutions hold the market. `src/world/institutions.ts` settles what each of them wants on every session, from the world's seed alone, and `src/crowd/hands.ts` works it in small parts over days. Nothing anybody trades changes what they want. They are kinds of fund, and no real firm is meant by any.
 - `src/orders.ts` writes down every order of an institution, a day trader, a pairs trader, a trading desk and the spoofer, and how it ended. `tests/players.test.ts` checks that an institution's orders add up to its plan, and that what the spoofer pulled is written down as pulled.
 - `src/world/wildcards.ts` deals about one session in four something rare. `off: ['wildcards']` leaves it out of a day.
@@ -51,4 +51,7 @@ openHistory('k3f9q1', '2026-12-24').minutes('RELIANCE', 30); // the sessions bef
 - A company tells its results once a quarter, in hours or after the close, and what it was expected to tell is known ahead. Percentages only: no line states revenue or profit in rupees.
 - `src/xray.ts` says what moved each share's worth, as logarithms that add up, and the weather a day was drawn in. Nothing else may.
 - A day is played order by order, and always ends worth what the world says, so the next one starts from there. Earlier days are drawn from the same path with the marks that trading leaves, set in `src/world/settings.ts`. Change the crowd, then run `check-history`.
-- A small classifier still tells a drawn day from a played one about four times in five. The goal is under 60%.
+- A small classifier still tells a drawn day from a played one nearly nine times in ten, because played days are now much more alive than drawn ones. The goal is under 60%, and playing the last thirty sessions for real is what will reach it.
+- How far each company moves, how closely it follows the market and how much it trades come from one real year, and so does how closely an industry holds together. The shape of a day was measured on the minutes of 391 real sessions, and its last half hour on the 70 since the closing auction began, moved to where the close is now. `rulebook/sources.json` names the collection. Only totals and averages were taken, and no real price is in this repository.
+- `check-cues` reads 500 daily closes off a chart in four worlds, and shows that each outside cause moves the companies its card names.
+- `believable` can run in parts: `--part=3/20 --into=folder` works out one of twenty, and `--from=folder` reads them all. Every figure comes with an interval, taken from ten separate tenths of the days.

@@ -81,7 +81,7 @@ test('what an order did to the price is the live price less the price without it
 function untouchedAt(tick: number) { const { market } = deskOf('push'); market.step(tick); return market; }
 
 test('the parts of a result add up to it', () => {
-  const desk = traded(), { met, against, worth, cost, names, lines } = xrayOf(desk), { fills, funds } = desk.broker.account(), gross = funds.realised + funds.open;
+  const desk = traded('xray2'), { met, against, worth, cost, names, lines } = xrayOf(desk), { fills, funds } = desk.broker.account(), gross = funds.realised + funds.open;
   assert.equal(met.length, fills.length);
   assert.equal(sum(against.map((a) => a.result)), gross);
   assert.equal(worth.moved + worth.price, gross);

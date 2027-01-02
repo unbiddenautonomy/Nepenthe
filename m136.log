@@ -91,3 +91,23 @@ m136 673782 numbers
 8200 0.555 7231
 8300 0.561 7293
 8400 0.538 7357
+8500 0.541 7655
+8600 0.553 7720
+8700 0.556 7783
+8800 0.55 7847
+8900 0.557 7909
+9000 0.536 7980
+  test {"new words, joined 5+": [9.5, 57], "new words, joined 2-4": [13.0, 51], "new words, print": [5.8, 71], "practised words, joined 5+": [8.9, 64], "practised words, joined 2-4": [10.2, 60], "practised words, print": [4.8, 76], "new words, joined 5+, mouse shake": [12.4, 50], "new words, joined 5+, drawn like a mouse": [14.9, 45], "single letters and digits": [19.3, 81], "words and numbers, messy mouse": [13.5, 44], "words and numbers, very messy": [17.1, 36], "joined-up writing, real words": [9.3, 48]}
+9100 0.552 8050
+9200 0.565 8117
+9300 0.549 8187
+9400 0.536 8253
+9500 0.552 8314
+9600 0.524 8385
+9700 0.523 8641
+9800 0.545 8749
+9900 0.53 8813
+10000 0.534 8880
+  test {"new words, joined 5+": [8.7, 61], "new words, joined 2-4": [12.1, 54], "new words, print": [6.0, 70], "practised words, joined 5+": [8.1, 65], "practised words, joined 2-4": [10.2, 62], "practised words, print": [4.5, 78], "new words, joined 5+, mouse shake": [11.8, 52], "new words, joined 5+, drawn like a mouse": [14.3, 47], "single letters and digits": [16.0, 84], "words and numbers, messy mouse": [11.5, 47], "words and numbers, very messy": [15.4, 34], "joined-up writing, real words": [9.2, 47]}
+10100 0.509 8961
+10200 0.514 9032

@@ -101,3 +101,37 @@ m136warm 673782 numbers
 9100 0.407 4408
 9200 0.385 4448
 9300 0.383 4487
+9400 0.392 4528
+9500 0.39 4567
+9600 0.385 4609
+9700 0.377 4744
+9800 0.39 4781
+9900 0.377 4824
+10000 0.376 4867
+  test {"new words, joined 5+": [7.7, 66], "new words, joined 2-4": [11.3, 54], "new words, print": [4.8, 75], "practised words, joined 5+": [7.0, 68], "practised words, joined 2-4": [8.4, 68], "practised words, print": [3.5, 82], "new words, joined 5+, mouse shake": [10.9, 57], "new words, joined 5+, drawn like a mouse": [14.4, 50], "single letters and digits": [12.0, 88], "words and numbers, messy mouse": [9.0, 53], "words and numbers, very messy": [13.5, 51], "joined-up writing, real words": [8.7, 47]}
+10100 0.376 4914
+10200 0.379 4951
+10300 0.376 4991
+10400 0.393 5030
+10500 0.392 5066
+10600 0.391 5105
+10700 0.375 5144
+10800 0.393 5182
+10900 0.392 5284
+11000 0.377 5361
+  test {"new words, joined 5+": [8.3, 65], "new words, joined 2-4": [11.7, 54], "new words, print": [4.3, 78], "practised words, joined 5+": [7.0, 69], "practised words, joined 2-4": [8.3, 68], "practised words, print": [3.4, 84], "new words, joined 5+, mouse shake": [11.1, 57], "new words, joined 5+, drawn like a mouse": [14.2, 51], "single letters and digits": [12.7, 87], "words and numbers, messy mouse": [9.1, 52], "words and numbers, very messy": [13.3, 51], "joined-up writing, real words": [8.3, 52]}
+11100 0.382 5404
+11200 0.367 5445
+11300 0.382 5485
+11400 0.382 5523
+11500 0.375 5562
+11600 0.386 5599
+11700 0.373 5635
+11800 0.372 5673
+11900 0.352 5714
+12000 0.376 5754
+  test {"new words, joined 5+": [8.3, 66], "new words, joined 2-4": [11.6, 54], "new words, print": [4.4, 77], "practised words, joined 5+": [7.2, 68], "practised words, joined 2-4": [8.3, 69], "practised words, print": [3.5, 84], "new words, joined 5+, mouse shake": [11.3, 60], "new words, joined 5+, drawn like a mouse": [14.5, 50], "single letters and digits": [13.3, 87], "words and numbers, messy mouse": [8.7, 54], "words and numbers, very messy": [13.4, 52], "joined-up writing, real words": [8.2, 48]}
+12100 0.36 5799
+12200 0.368 5936
+12300 0.366 5977
+12400 0.367 6015

@@ -84,7 +84,8 @@ async function ladder(): Promise<void> {
   want('a hand moves it to another price', await comes(page, async () => (await lad.locator('.row:has(.chip) .price').textContent())!.replaceAll(',', '') === lower), `${px} to ${await lad.locator('.row:has(.chip) .price').textContent()}`);
   await lad.locator('.list').focus(); await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); const cursor = await lad.locator('.row[data-at] .price').textContent(); await page.keyboard.press('s'); await beat(page);
   want('the arrow keys and S do the same', (await sends(page).textContent())!.includes(`Sell 100 at ${cursor}`), `${await sends(page).textContent()}`);
-  await rows.nth(1).locator('.bid').click({ modifiers: ['Shift'] }); await beat(page);
+  // The rows at the ends may stand half out of view, and scrolling to one turns it into another.
+  await rows.nth(Math.max(2, await rows.evaluateAll((all) => all.findIndex((r) => r.hasAttribute('data-last'))) - 3)).locator('.bid').click({ modifiers: ['Shift'] }); await beat(page);
   want('with Shift it is a stop', (await sends(page).textContent())!.startsWith('Buy 100 past'), `${await sends(page).textContent()}`);
   // The price may have carried it out of view.
   await lad.locator('.list').hover(); for (let i = 0; i < 12 && !await lad.locator('.chip').count(); i++) { await page.mouse.wheel(0, 100); await beat(page, 60); }
@@ -103,7 +104,7 @@ async function chart(): Promise<void> {
   const page = await open('the chart'); await page.keyboard.press('Space');
   const plot = body(page, 'GP').locator('.canvas'), b = (await plot.boundingBox())!;
   await page.mouse.move(b.x + 200, b.y + 120); await page.mouse.move(b.x + 220, b.y + 130); await page.locator('.at-this').click(); await beat(page);
-  const choices = await page.locator('.listmenu .pick').allTextContents(); want('a plus sign beside the scale offers an order at that price', choices.length === 2 && choices[0]!.startsWith('Buy') && choices[1]!.startsWith('Sell'), choices.join(', '));
+  const choices = await page.locator('.listmenu .pick').allTextContents(); want('a plus sign beside the scale offers an order at that price', choices.length === 3 && choices[0]!.startsWith('Buy') && choices[1]!.startsWith('Sell') && choices[2]!.startsWith('Tell me'), choices.join(', '));
   await page.locator('.listmenu .pick').nth(1).click(); await beat(page);
   want('and writes it', /Sell 100 (at|past)/.test((await sends(page).textContent())!), `${await sends(page).textContent()}`);
   // A trade with both of its exits, from the command line, and then moved by hand.

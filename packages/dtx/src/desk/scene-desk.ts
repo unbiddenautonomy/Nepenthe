@@ -9,7 +9,7 @@ export interface Shelf { read(): string | null; write(text: string): void }
 export const SCENE_LIST = 'This scene';
 const MANY = 3;
 
-/** A scene is played at the visitor's own desk, with their layouts, studies, keys and rules. The names it is on, its lines and its pace belong to its own day, and are gone with it. */
+/** A scene is played at the visitor's own desk, with their layouts, studies, keys and rules. The names it is on, its lines, its alerts and its pace belong to its own day, and are gone with it. */
 export function sceneShelf(shelf: Shelf, { names }: Pick<SceneNow, 'names'>): Shelf {
   const first = names[0]!, kept = (): Saved => read(shelf.read(), first);
   return {
@@ -20,11 +20,11 @@ export function sceneShelf(shelf: Shelf, { names }: Pick<SceneNow, 'names'>): Sh
       // Where the task is to find the name, a phone begins at the list of them.
       lists['pocket-tab'] = { choice: names.length > MANY ? 'Markets' : 'Chart' };
       lists['pocket-page'] = { choice: 'Chart' };
-      const now: Saved = { ...mine, space: 1, content: lists, groups: asMade(first).groups, arranged: { ...arranged, drawings: {}, lists: [{ name: SCENE_LIST, ids: [...names] }, ...arranged.lists.filter((l) => l.name !== SCENE_LIST)] } };
+      const now: Saved = { ...mine, space: 1, content: lists, groups: asMade(first).groups, arranged: { ...arranged, drawings: {}, alerts: [], lists: [{ name: SCENE_LIST, ids: [...names] }, ...arranged.lists.filter((l) => l.name !== SCENE_LIST)] } };
       return JSON.stringify(now);
     },
     write(text) {
-      const now = read(text, first), mine = kept(), after: Saved = { ...mine, won: now.won, calls: now.calls, seen: now.seen, arranged: { ...now.arranged, drawings: mine.arranged.drawings, lists: now.arranged.lists.filter((l) => l.name !== SCENE_LIST) } };
+      const now = read(text, first), mine = kept(), after: Saved = { ...mine, won: now.won, calls: now.calls, seen: now.seen, arranged: { ...now.arranged, drawings: mine.arranged.drawings, alerts: mine.arranged.alerts, lists: now.arranged.lists.filter((l) => l.name !== SCENE_LIST) } };
       shelf.write(JSON.stringify(after));
     },
   };

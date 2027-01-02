@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, type JSX } from 'solid-js';
 import type { Level } from '../contract/feed.ts';
-import { listAt, pressedHead } from '../desk/lists.ts';
+import { pressedHead } from '../desk/lists.ts';
 import type { Rows } from '../desk/table.ts';
 import { KeyFor } from '../shell/keys.tsx';
 import { useShell, type PaneUse } from '../shell/state.ts';
@@ -10,13 +10,14 @@ import { named, withMark } from '../ui/mark.ts';
 import { Panel } from '../ui/menu.tsx';
 import { Spark } from '../ui/spark.tsx';
 import { FIVE } from './book.ts';
-import { createList, ListMenu, listTitle } from './lists.tsx';
+import { createList, ListMenu, listOn, listTitle } from './lists.tsx';
 import { Depth } from './quote.tsx';
+import { nobody } from './screener.tsx';
 
 export function ListChoice(p: { at: PaneUse }): JSX.Element {
-  const [open, setOpen] = createSignal(false);
+  const at = useShell(), [open, setOpen] = createSignal(false);
   let from!: HTMLButtonElement;
-  return <><button ref={from} class="tool words which" aria-haspopup="menu" aria-expanded={open()} onClick={() => setOpen(!open())}>{listTitle(listAt(p.at.choice()))}<Icon of="down" /></button><Show when={open()}><Panel from={from} label="Lists" menu close={() => setOpen(false)}><ListMenu at={p.at} name={p.at.name} done={() => setOpen(false)} /></Panel></Show></>;
+  return <><button ref={from} class="tool words which" aria-haspopup="menu" aria-expanded={open()} onClick={() => setOpen(!open())}>{listTitle(listOn(at, p.at.choice()))}<Icon of="down" /></button><Show when={open()}><Panel from={from} label="Lists" menu close={() => setOpen(false)}><ListMenu at={p.at} name={p.at.name} done={() => setOpen(false)} /></Panel></Show></>;
 }
 
 /** What a row says, and the width from which a pane has room for it. A name, its price and its change are always there. */
@@ -53,7 +54,7 @@ export function Watchlist(p: { at: PaneUse }): JSX.Element {
     <div class="table" role="grid" aria-label={`${listTitle(list.on())}, a list of names`} aria-rowcount={list.ids().length} ref={table} style={{ '--columns': sizes() }}>
       <div class="heads" role="row"><For each={cols()}>{head}</For></div>
       <div class="scroll" ref={scroll} tabindex="0" onKeyDown={keyed} aria-activedescendant={`${p.at.id}-${p.at.name()}`}>
-        <For each={list.ids()} fallback={<p class="empty"><Show when={list.on().of === 'mine'} fallback={<>You hold nothing yet. Pick a name and press <KeyFor of="buy" /> to buy it.</>}>No names on this list. Pick one, and put it on from the list’s menu.</Show></p>}>{(id) => <>
+        <For each={list.ids()} fallback={<p class="empty"><Show when={list.on().of === 'scan'}>{nobody(list.scan(), list.fitting.unread(), list.fitting.coming())}</Show><Show when={list.on().of === 'mine'} fallback={<Show when={list.on().of !== 'scan'}>You hold nothing yet. Pick a name and press <KeyFor of="buy" /> to buy it.</Show>}>No names on this list. Pick one, and put it on from the list’s menu.</Show></p>}>{(id) => <>
           <Line id={id} pane={p.at} list={list} has={has} open={opened().has(id)} unfold={() => unfold(id)} />
           <Show when={opened().has(id)}><InRow id={id} shown={p.at.shown} /></Show>
         </>}</For>

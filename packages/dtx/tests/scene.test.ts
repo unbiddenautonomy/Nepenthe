@@ -159,10 +159,11 @@ test('a line by word of mouth moves the price and is never printed', async () =>
 test('a scene is played at the visitor’s own desk, and leaves only its medals and their settings there', () => {
   let text: string | null = null;
   const shelf: Shelf = { read: () => text, write: (t) => { text = t; } }, mine: Saved = { ...asMade('ITC'), space: 4, pace: 60, content: { 'w1-1': { choice: '#Metals & Mining' }, own: { name: 'LT', lens: 'Trend' } } };
-  mine.arranged = { ...mine.arranged, drawings: { INFY: [{ id: 'a', of: 'level', at: [{ time: 1, price: 100 }] }] }, lists: [{ name: 'Banks', ids: ['SBIN'] }] };
+  mine.arranged = { ...mine.arranged, drawings: { INFY: [{ id: 'a', of: 'level', at: [{ time: 1, price: 100 }] }] }, lists: [{ name: 'Banks', ids: ['SBIN'] }], scans: [{ name: 'Mine', all: [{ left: { fact: 'busy' }, is: 'above', right: 2 }] }], alerts: [{ key: 'a1', on: { of: 'price', id: 'INFY', px: 150_000, way: 'up' } }] };
   shelf.write(JSON.stringify(mine));
   const kept = read(text, 'ITC'), on = sceneShelf(shelf, { names: ['INFY', 'TCS'] } as SceneNow), now = read(on.read(), 'INFY');
   assert.deepEqual([now.space, now.pace, now.groups[1].name, now.arranged.drawings], [1, undefined, 'INFY', {}]);
+  assert.deepEqual([now.arranged.scans, now.arranged.alerts], [mine.arranged.scans, []], 'scans come along, and alerts wait at home');
   assert.deepEqual(now.arranged.lists, [{ name: SCENE_LIST, ids: ['INFY', 'TCS'] }, { name: 'Banks', ids: ['SBIN'] }]);
   assert.equal(now.content['w1-1']!.choice, `+${SCENE_LIST}`);
   assert.deepEqual(now.content['own'], { lens: 'Trend' });

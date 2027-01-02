@@ -18,7 +18,7 @@ import { LookPanel } from './look.tsx';
 import { Peek } from './peek.tsx';
 import { Ribbon, SquawkLine } from './ribbon.tsx';
 import { StageCard } from './debrief.tsx';
-import { Flash } from './stage.tsx';
+import { Calls } from './stage.tsx';
 import { createShell, ShellContext, useShell, type Shelf, type Stage } from './state.ts';
 import { Strip } from './strip.tsx';
 
@@ -72,7 +72,7 @@ function Wall(): JSX.Element {
   });
   return (
     <div class="desk" data-zoomed={at.zoomed() ? '' : undefined}>
-      <Strip /><Rail keys={() => setListing(!listing())} /><Floor steps={(s) => { steps = s; }} /><SquawkLine /><Ribbon /><Peek /><Flash /><StageCard /><FirstMinute />
+      <Strip /><Rail keys={() => setListing(!listing())} /><Floor steps={(s) => { steps = s; }} /><SquawkLine /><Ribbon /><Peek /><Calls /><StageCard /><FirstMinute />
       <Show when={listing()}><aside class="allkeys" aria-label="Keys"><header><h2>Keys</h2><span class="quiet">{PANES[at.here()?.kind ?? 'SOON']!.title} has the keyboard</span><button class="tool words" onClick={() => { setListing(false); at.open('KEYS'); }}>Move a key</button><button class="tool" aria-label="Close" onClick={() => setListing(false)}><Icon of="close" /></button></header><KeyList fixed /></aside></Show>
     </div>
   );

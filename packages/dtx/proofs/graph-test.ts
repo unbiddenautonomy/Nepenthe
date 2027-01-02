@@ -121,8 +121,9 @@ async function shapes(): Promise<void> {
   const many: string[] = [];
   for (const interval of INTERVALS) {
     await page.evaluate(([pane, interval]) => { (globalThis as unknown as G).proof.chartAt(pane!).setMenu('interval'); void interval; }, [pane, interval]);
-    await page.locator('.panel .pick').nth(INTERVALS.indexOf(interval)).click(); await page.waitForTimeout(250);
-    const { bars, last } = await stands(page); many.push(`${interval} ${bars}`);
+    await page.locator('.panel .pick').nth(INTERVALS.indexOf(interval)).click();
+    await comes(async () => !many.length || ` ${(await stands(page)).bars}` !== many.at(-1)!.slice(many.at(-1)!.indexOf(' ')));
+    const { bars, last } = await still(page); many.push(`${interval} ${bars}`);
     if (bars < 5 || last < 0) want(`${interval} has bars`, false, `${bars} bars, the last at ${last}`);
   }
   want('ten intervals each show their own bars', many.length === 10 && new Set(many.map((m) => m.split(' ')[1])).size === 10, many.join(', '));
@@ -144,8 +145,8 @@ async function drawn(): Promise<void> {
   const all = await drawings(page);
   want('eight tools each draw', made.join() === '1,2,3,4,5,6,7,8' && all.map((d) => d.of).join() === TOOLS.join() && all.at(-1)!.words === 'Look here' && all[2]!.at.length === 3, all.map((d) => d.of).join(', '));
   const text = JSON.stringify(all), places = () => page.evaluate((pane) => { const { view } = (globalThis as unknown as G).proof.chartAt(pane); return view!.moments.place(JSON.parse(localStorage.getItem('graph')!).arranged.drawings.RELIANCE[0].at[0].time); }, pane), pane = await id(page), at = await places();
-  for (const i of ['15m', '1h', '1m']) { await page.locator('.choice [role=radio]', { hasText: new RegExp(`^${i}$`) }).first().click(); await page.waitForTimeout(200); }
-  want('they keep their moments and prices through other intervals', JSON.stringify(await drawings(page)) === text && Math.abs(await places() - at) < 1e-6);
+  for (const i of ['15m', '1h', '1m']) { await page.locator('.choice [role=radio]', { hasText: new RegExp(`^${i}$`) }).first().click(); await page.waitForTimeout(200); await still(page); }
+  want('they keep their moments and prices through other intervals', await comes(async () => JSON.stringify(await drawings(page)) === text && Math.abs(await places() - at) < 1e-6));
   await page.reload(); await ready(page);
   want('and are there on the next visit, on this name alone', JSON.stringify(await drawings(page)) === text);
   const box = await plot(page);
@@ -186,22 +187,25 @@ async function orders(): Promise<void> {
   const box = await plot(page), draft = page.locator('.level[data-kind=draft]');
   want('the order on the ticket stands on the chart before it is sent', (await draft.textContent())?.startsWith('Buy 100Limit') === true && (await account()).orders.length === 0, await draft.textContent() ?? '');
   const down = async (from: number, by: number) => { const top = await y(from); await page.mouse.move(box.x + 60, box.y + top); await page.mouse.down(); await page.mouse.move(box.x + 60, box.y + top + by, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(80); };
-  const still = await stands(page);
+  // The chart makes room for the new line first, which a slow browser does a few frames later.
+  const before = await still(page);
   await down(price, 24);
   const typed = Number((await page.getByLabel('Price', { exact: true }).inputValue()).replaceAll(',', ''));
-  want('its line moves the ticket’s price, a tick at a time, and not the chart', typed < price && Math.abs(typed * 10 - Math.round(typed * 10)) < 1e-6 && apart(still, await stands(page)) < 0.01, `${price} to ${typed}`);
-  await page.getByRole('button', { name: /^Buy 100 at/ }).click(); await page.waitForTimeout(80); await step(2); await page.waitForTimeout(150);
+  want('its line moves the ticket’s price, a tick at a time, and not the chart', typed < price && Math.abs(typed * 10 - Math.round(typed * 10)) < 1e-6 && apart(before, await still(page)) < 0.01, `${price} to ${typed}, and the chart by ${apart(before, await still(page))}`);
+  await page.getByRole('button', { name: /^Buy 100 at/ }).click(); 
+  /** An order is on its way for as long as the machine takes to carry it, so the market goes on a second at a time until it is there. */
+  const arrives = (so: () => Promise<boolean>) => comes(async () => await so() || (await step(1), false));
   const working = page.locator('.level[data-kind=working]');
-  want('once sent it stands there as a working order, and the draft is gone', await working.count() === 1 && await draft.count() === 0, await working.textContent().catch(() => '') ?? '');
-  await down(typed, 18); await step(2); await page.waitForTimeout(150);
+  want('once sent it stands there as a working order, and the draft is gone', await arrives(async () => await working.count() === 1 && await draft.count() === 0), await working.textContent().catch(() => '') ?? '');
+  await still(page); await down(typed, 18); await arrives(async () => (await account()).orders[0]!.request.price !== Math.round(typed * 100));
   const [order] = (await account()).orders;
   want('a drag changes the price of the order itself', order!.request.price! < Math.round(typed * 100) && order!.request.price! % 10 === 0 && ['open', 'sent'].includes(order!.state), `${typed} to ${order!.request.price! / 100}, ${order!.state}`);
-  await working.focus(); await page.keyboard.press('ArrowUp'); await page.waitForTimeout(80); await step(2); await page.waitForTimeout(120);
-  want('an arrow key moves it one tick', (await account()).orders[0]!.request.price === order!.request.price! + 10);
-  await working.getByRole('button').click(); await step(2);
-  want('and its cross cancels it', await comes(async () => (await account()).orders[0]!.state === 'cancelled' && await working.count() === 0), `${(await account()).orders[0]!.state}, ${await working.count()} on the chart`);
-  await page.keyboard.press('/'); await page.keyboard.type('B RELIANCE 200'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await page.waitForTimeout(80); await step(3); await page.waitForTimeout(200);
-  want('what is held stands at its average, with what it has made', (await page.locator('.level[data-kind=held]').textContent())?.startsWith('Long 200') === true, await page.locator('.level[data-kind=held]').textContent().catch(() => '') ?? '');
+  await working.focus(); await page.keyboard.press('ArrowUp');
+  want('an arrow key moves it one tick', await arrives(async () => (await account()).orders[0]!.request.price === order!.request.price! + 10));
+  await working.getByRole('button').click();
+  want('and its cross cancels it', await arrives(async () => (await account()).orders[0]!.state === 'cancelled' && await working.count() === 0), `${(await account()).orders[0]!.state}, ${await working.count()} on the chart`);
+  await page.keyboard.press('/'); await page.keyboard.type('B RELIANCE 200'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+  want('what is held stands at its average, with what it has made', await arrives(async () => await page.locator('.level[data-kind=held]').count() === 1 && (await page.locator('.level[data-kind=held]').textContent())?.startsWith('Long 200') === true), await page.locator('.level[data-kind=held]').textContent().catch(() => '') ?? '');
   await draw(page, 'Plan a trade', [[300, 260], [360, 300]]); await page.getByRole('button', { name: 'Write the order' }).click(); await page.waitForTimeout(100);
   const send = await page.locator('.send').textContent() ?? '';
   want('a plan writes its entry on the ticket and sends nothing', /^Buy .* at \d/.test(send) && (await account()).orders.length === 2, send);

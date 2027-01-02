@@ -2,6 +2,7 @@ import type { OrderRequest, OrderType, Product, Side } from '../contract/broker.
 import { INTERVALS, type Instrument, type Interval, type Paise } from '../contract/feed.ts';
 import { STUDIES } from '../study/studies.ts';
 import { LENSES } from './charts.ts';
+import { keepScan, SCANS } from './screen.ts';
 import { FUNCTIONS, functionOf, type DeskFunction } from './functions.ts';
 
 /**
@@ -16,8 +17,12 @@ export type Hit =
   | { do: 'space'; at: number }
   /** A study for the chart, with its inputs when they were typed. */
   | { do: 'study'; key: string; with?: number[] }
-  | { do: 'lens'; name: string };
-export interface Known { instruments: readonly Instrument[]; /** The name an order is for when it gives none. */ now?: string; spaces: readonly string[]; /** Lenses of the visitor's own. Without this, studies and lenses are not looked for. */ lenses?: readonly string[] }
+  | { do: 'lens'; name: string }
+  /** An alert at a price, which is set at once and harms nobody. */
+  | { do: 'alert'; id: string; px: Paise }
+  /** A scan, as the one word that a pane keeps it by. */
+  | { do: 'scan'; scan: string; name: string };
+export interface Known { instruments: readonly Instrument[]; /** The name an order is for when it gives none. */ now?: string; spaces: readonly string[]; /** Lenses of the visitor's own. Without this, studies and lenses are not looked for. */ lenses?: readonly string[]; /** And their own scans. */ scans?: readonly string[] }
 
 const SIDES: Record<string, Side> = { B: 'buy', BUY: 'buy', S: 'sell', SELL: 'sell' };
 const PRODUCTS: Record<string, Product> = { INTRADAY: 'intraday', MIS: 'intraday', DELIVERY: 'delivery', CNC: 'delivery' };
@@ -98,6 +103,9 @@ export function hits(text: string, known: Known, most = 8): Hit[] {
     const of = functionOf(code), name = of && nameFor(others.join(' '), known);
     if (of && name && of.code !== 'B') { found.push([150, { do: 'function', of, id: name.id, ...extra }]); break; }
   }
+  // `ALERT RELIANCE 1450`, and `ALERT 1450` for the name in hand.
+  const px = words[0] === 'ALERT' ? paise(last) : undefined, on = px && (words.length > 2 ? nameFor(words.slice(1, -1).join(' '), known)?.id : known.now);
+  if (px && on) found.push([180, { do: 'alert', id: on, px }]);
   for (const i of known.instruments) { const fit = fits(whole, i.id, i.name, i.industry); if (fit) found.push([fit + (i.weight ?? 0) / 100 + (i.kind === 'share' ? 1 : 0), { do: 'name', id: i.id, ...extra }, fit === SLIP]); }
   if (!interval) for (const of of FUNCTIONS) { const fit = fits(asked, of.code, of.name, of.words); if (fit) found.push([fit - (of.later ? 20 : 0), { do: 'function', of }, fit === SLIP]); }
   known.spaces.forEach((name, i) => { const fit = fits(asked, name.toUpperCase(), name); if (fit > 60) found.push([fit - 6, { do: 'space', at: i + 1 }]); });
@@ -107,6 +115,10 @@ export function hits(text: string, known: Known, most = 8): Hit[] {
     for (const s of STUDIES) { const fit = fits(what, s.key, s.short, `${s.name} ${s.words ?? ''}`), own = typed ? given.slice(0, s.inputs.length) : []; if (fit && (!typed || (fit > 70 && own.length))) found.push([fit - 7, { do: 'study', key: s.key, ...(own.length ? { with: s.inputs.map((i, n) => Math.max(i.least, Math.min(i.most, own[n] ?? i.at))) } : {}) }, fit === SLIP]); }
     const asks = words[0] === 'LENS' && words.length > 1, after = asks ? words.slice(1).join(' ') : asked;
     for (const name of [...LENSES.map((l) => l.name), ...known.lenses]) { const fit = fits(after, name.toUpperCase(), name); if (fit > SLIP) found.push([asks ? 160 : fit - 5, { do: 'lens', name }]); }
+  }
+  if (known.scans) {
+    const asks = (words[0] === 'SCAN' || words[0] === 'SCANS') && words.length > 1, after = asks ? words.slice(1).join(' ') : asked;
+    for (const s of [...SCANS.map(({ name }) => ({ of: 'ready' as const, name })), ...known.scans.map((name) => ({ of: 'mine' as const, name }))]) { const fit = fits(after, s.name.toUpperCase(), s.name); if (fit > SLIP) found.push([asks ? 160 : fit - 8, { do: 'scan', scan: keepScan(s), name: s.name }]); }
   }
   // What was typed is taken as it stands when something starts with it, and as a slip only when nothing does.
   const meant = found.some(([fit, , slip]) => !slip && fit > 70);

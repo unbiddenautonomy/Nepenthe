@@ -20,6 +20,7 @@
     "thumb-test": "node proofs/thumb-test.ts",
     "night-test": "node proofs/night-test.ts",
     "market-test": "node proofs/market-test.ts",
+    "screen-test": "node proofs/screen-test.ts",
     "pace": "node scripts/pace.ts",
     "scenes": "node scripts/scenes.ts",
     "one-file": "node proofs/one-file.ts"

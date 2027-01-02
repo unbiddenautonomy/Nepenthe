@@ -1,14 +1,16 @@
 import { INTERVALS, type Interval } from '../contract/feed.ts';
 import { AIDS, lensName, readDrawings, readLenses, readSets, readStudies, TYPES, type Drawing, type MyLens, type StudyAt } from './charts.ts';
+import { readAlerts, type Alert } from './alerts.ts';
 import { ACTION_NAMES, type Keys } from './keys.ts';
 import { stacksOf, type Group, type Node, type PaneAt, type Part } from './layout.ts';
 import { listName, type MyList } from './lists.ts';
 import { MOST_RISK, RULES, type Rules } from './plan.ts';
 import { SEEN, type Seen } from './first.ts';
+import { readScans, type Scan } from './screen.ts';
 import { KINDS, SPACES, type Content, type Density, type Space } from './spaces.ts';
 
 export const ACCENTS = ['blue', 'cyan', 'violet', 'mint', 'amber', 'coral', 'lime'] as const;
-export interface Look { theme: 'system' | 'day' | 'night'; accent: (typeof ACCENTS)[number]; density: Density; /** Grouped in lakh and crore, or in millions. */ grouping: 'lakh' | 'million'; /** How an order leaves a phone. A slide cannot happen by accident. */ send: 'slide' | 'tap' }
+export interface Look { theme: 'system' | 'day' | 'night'; accent: (typeof ACCENTS)[number]; density: Density; /** Grouped in lakh and crore, or in millions. */ grouping: 'lakh' | 'million'; /** How an order leaves a phone. A slide cannot happen by accident. */ send: 'slide' | 'tap'; /** Whether the desk may make a sound. It is silent until somebody asks for it. */ sound: boolean }
 /** Market seconds a second that a visitor may hold. */
 export const SPEEDS = [1, 5, 20, 60, 120] as const;
 export type Speed = (typeof SPEEDS)[number];
@@ -17,7 +19,7 @@ export interface Carries { interval: boolean; crosshair: boolean; range: boolean
 export interface Kept { name: string; space: Space }
 
 /** All that undo covers. A workspace that nobody has touched is left out, and comes as it was made. */
-export interface Arranged { look: Look; keys: Keys; carries: Record<Exclude<Group, 0>, Carries>; spaces: Record<number, Node | null>; mine: Kept[]; /** The visitor's own lists of names. */ lists: MyList[]; /** Studies a visitor changed, by chart and lens, their own lenses, and what they drew on each name. */ studies: Record<string, StudyAt[]>; lenses: MyLens[]; drawings: Record<string, Drawing[]>; /** The visitor's own rules for trading. */ rules: Rules }
+export interface Arranged { look: Look; keys: Keys; carries: Record<Exclude<Group, 0>, Carries>; spaces: Record<number, Node | null>; mine: Kept[]; /** The visitor's own lists of names. */ lists: MyList[]; /** Studies a visitor changed, by chart and lens, their own lenses, and what they drew on each name. */ studies: Record<string, StudyAt[]>; lenses: MyLens[]; drawings: Record<string, Drawing[]>; /** The visitor's own rules for trading. */ rules: Rules; /** Their own scans, and what they want to be told of. */ scans: Scan[]; alerts: Alert[] }
 /** What a visitor has won in a scene: its best medal, its best score in paise, and how often it was played to an end. */
 export interface Won { medal: 0 | 1 | 2 | 3; score: number; times: number }
 /** How often guesses were right, out of how many, when the visitor said they were sure and when they did not. */
@@ -26,10 +28,10 @@ export interface Calls { sure: [right: number, of: number]; guess: [right: numbe
 export interface Saved { v: 1; arranged: Arranged; won: Record<string, Won>; calls: Calls; /** What the visitor has met already and is not shown again. */ seen: readonly Seen[]; /** What each pane holds, and what each group is on. Picking a name is no change to the desk, so undo leaves these alone. */ content: Record<string, Content>; groups: Record<Exclude<Group, 0>, { name: string; interval: Interval }>; space: number; /** The speed the visitor holds. Without one the director sets the pace. */ pace?: Speed }
 
 const only: Carries = { interval: false, crosshair: false, range: false };
-export const LOOK: Look = { theme: 'system', accent: 'blue', density: 'comfortable', grouping: 'lakh', send: 'slide' };
+export const LOOK: Look = { theme: 'system', accent: 'blue', density: 'comfortable', grouping: 'lakh', send: 'slide', sound: false };
 /** The second group comes with its crosshair linked, because the Charts workspace shows one name four ways. */
 export const asMade = (name: string): Saved => ({
-  v: 1, arranged: { look: LOOK, keys: {}, carries: { 1: only, 2: { ...only, crosshair: true }, 3: only, 4: only }, spaces: {}, mine: [], lists: [], studies: {}, lenses: [], drawings: {}, rules: RULES },
+  v: 1, arranged: { look: LOOK, keys: {}, carries: { 1: only, 2: { ...only, crosshair: true }, 3: only, 4: only }, spaces: {}, mine: [], lists: [], studies: {}, lenses: [], drawings: {}, rules: RULES, scans: [], alerts: [] },
   won: {}, calls: { sure: [0, 0], guess: [0, 0] }, seen: [], content: {}, groups: { 1: { name, interval: '1m' }, 2: { name, interval: '5m' }, 3: { name, interval: '15m' }, 4: { name, interval: '1d' } }, space: 1,
 });
 
@@ -70,7 +72,7 @@ function readCalls(x: unknown): Calls {
 }
 function readContent(x: unknown): Record<string, Content> {
   return Object.fromEntries(Object.entries(thing(x)).filter(([id]) => ID.test(id)).slice(0, 400).map(([id, c]) => {
-    const o = thing(c), name = text(o['name'], NAME), interval = oneOf(o['interval'], INTERVALS), choice = text(o['choice'], /^[+#]?[\p{L}\p{N}_][\p{L}\p{M}\p{N}_ ,&'’().-]{0,47}$/u), sort = text(o['sort'], /^-?[a-z]{1,12}$/);
+    const o = thing(c), name = text(o['name'], NAME), interval = oneOf(o['interval'], INTERVALS), choice = text(o['choice'], /^(!?\+?|#)[\p{L}\p{N}_][\p{L}\p{M}\p{N}_ ,&'’().-]{0,47}$/u), sort = text(o['sort'], /^-?[a-z]{1,12}$/);
     const type = oneOf(o['type'], TYPES), lens = typeof o['lens'] === 'string' ? lensName(o['lens']) : undefined, versus = list(o['versus']).flatMap((n) => text(n, NAME) ?? []).slice(0, LIMITS.versus), aids = AIDS.filter((a) => list(o['aids']).includes(a));
     const sets = Object.fromEntries(Object.entries(thing(o['sets'])).slice(0, 40).flatMap(([l, s]) => (lensName(l) === l ? [[l, readStudies(s)]] : [])));
     return [id, { ...(Object.keys(sets).length ? { sets } : {}), ...(typeof o['tools'] === 'boolean' ? { tools: o['tools'] } : {}), ...(typeof o['signs'] === 'boolean' ? { signs: o['signs'] } : {}), ...(type ? { type } : {}), ...(lens ? { lens } : {}), ...(versus.length ? { versus } : {}), ...(aids.length ? { aids } : {}), ...(name ? { name } : {}), ...(interval ? { interval } : {}), ...(choice ? { choice } : {}), ...(sort ? { sort } : {}) }];
@@ -92,14 +94,14 @@ export function read(written: string | null | undefined, name: string): Saved {
     arranged: {
       look: {
         theme: oneOf(look['theme'], ['system', 'day', 'night'] as const) ?? LOOK.theme, accent: oneOf(look['accent'], ACCENTS) ?? LOOK.accent,
-        density: oneOf(look['density'], ['comfortable', 'compact', 'pro'] as const) ?? LOOK.density, grouping: oneOf(look['grouping'], ['lakh', 'million'] as const) ?? LOOK.grouping, send: oneOf(look['send'], ['slide', 'tap'] as const) ?? LOOK.send,
+        density: oneOf(look['density'], ['comfortable', 'compact', 'pro'] as const) ?? LOOK.density, grouping: oneOf(look['grouping'], ['lakh', 'million'] as const) ?? LOOK.grouping, send: oneOf(look['send'], ['slide', 'tap'] as const) ?? LOOK.send, sound: look['sound'] === true,
       },
       keys: Object.fromEntries(ACTION_NAMES.flatMap((k) => { const key = text(keys[k], /^(Mod\+)?(Shift\+)?(\S|[A-Z][A-Za-z0-9]{1,12})$/); return key ? [[k, key]] : []; })),
       carries: each((g) => { const l = thing(carries[g]), was = made.arranged.carries[g]; return { interval: l['interval'] === true, crosshair: typeof l['crosshair'] === 'boolean' ? l['crosshair'] : was.crosshair, range: l['range'] === true }; }),
       spaces: Object.fromEntries(SPACES.flatMap((_, i): [number, Node | null][] => { const at = i + 1, was = spaces[at]; if (was === null) return [[at, null]]; const root = readNode(was, new Set()); return root ? [[at, root]] : []; })),
       mine: list(a['mine']).slice(0, LIMITS.kept).flatMap((m) => { const l = thing(m), called = text(l['name'], /^.{1,40}$/), space = readSpace(l['space']); return called && space ? [{ name: called, space }] : []; }),
       lists: list(a['lists']).slice(0, LIMITS.lists).flatMap((m) => { const l = thing(m), called = typeof l['name'] === 'string' ? listName(l['name']) : undefined; return called ? [{ name: called, ids: [...new Set(list(l['ids']).flatMap((i) => text(i, NAME) ?? []))].slice(0, LIMITS.names) }] : []; }),
-      studies: readSets(a['studies']), lenses: readLenses(a['lenses']), drawings: readDrawings(a['drawings']),
+      studies: readSets(a['studies']), lenses: readLenses(a['lenses']), drawings: readDrawings(a['drawings']), scans: readScans(a['scans']), alerts: readAlerts(a['alerts']),
       rules: { risk: typeof risk === 'number' && Number.isInteger(risk) && risk > 0 && risk <= MOST_RISK ? risk : RULES.risk, click: rules['click'] === true },
     },
   };

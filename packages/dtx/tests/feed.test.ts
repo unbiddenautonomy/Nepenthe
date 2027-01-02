@@ -147,6 +147,12 @@ test('charts join history to the live day without a seam, on every interval', ()
   assert.deepEqual(feed.candles(id, '1m', from, to), today.slice(3, 9));
 });
 
+test('a few days of minutes are the same whether they are asked for alone or with all the others', () => {
+  const { feed } = trading('few days'), id = 'ITC', from = feed.about.day[0]!.from - 6 * 86_400;
+  const few = feed.candles(id, '5m', from, Infinity), all = feed.candles(id, '5m', ...ALL).filter((c) => c.time >= from);
+  assert.ok(few.length > 250 && few.length < 450, String(few.length)); assert.deepEqual(few, all);
+});
+
 test('for all fifty companies, the feed’s last bar of history closes at today’s previous close', () => {
   const { feed } = deskOf('fifty', undefined, COMPANIES.map((c) => c.id)), history = openHistory('fifty', DATE);
   const shares = feed.about.instruments.filter((i) => i.kind === 'share');

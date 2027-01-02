@@ -13,8 +13,8 @@ export interface DeskFunction {
   /** What may be typed beside it. Anything that calls a function, a person or later the assistant, gives it these and nothing else. */
   takes?: readonly Input[];
 }
-export type Input = 'name' | 'interval' | 'study' | 'lens' | 'order';
-const TAKES: Record<string, readonly Input[]> = { WL: [], Q: ['name'], GP: ['name', 'interval'], IND: ['name', 'study'], DRAW: ['name'], CMP: ['name'], LENS: ['name', 'lens'], VITAL: ['name'], TICKET: ['name'], B: ['order'], LAD: ['name'], CHG: [], SIZE: ['name'], ORD: [], POS: [], TRD: [], FUNDS: [], TAPE: ['name'], LAY: [], KEYS: [], HELP: [], TOUR: [], FEED: [], DATA: [], SCENE: [], XRAY: ['name'], SCORE: [], GLOB: [], BRD: ['name'], IDX: [], DES: ['name'], HEAT: [], SECT: [], MOV: [], FLOW: [] };
+export type Input = 'name' | 'interval' | 'study' | 'lens' | 'order' | 'scan' | 'price';
+const TAKES: Record<string, readonly Input[]> = { WL: [], Q: ['name'], GP: ['name', 'interval'], IND: ['name', 'study'], DRAW: ['name'], CMP: ['name'], LENS: ['name', 'lens'], VITAL: ['name'], TICKET: ['name'], B: ['order'], LAD: ['name'], CHG: [], SIZE: ['name'], ORD: [], POS: [], TRD: [], FUNDS: [], TAPE: ['name'], LAY: [], KEYS: [], HELP: [], TOUR: [], FEED: [], DATA: [], SCENE: [], XRAY: ['name'], SCORE: [], GLOB: [], BRD: ['name'], IDX: [], DES: ['name'], HEAT: [], SECT: [], SCAN: ['scan'], ALERT: ['name', 'price'], MOV: [], FLOW: [] };
 
 const lines: Record<FunctionGroup, string> = {
   'Market': `WL|Watchlist|names list
@@ -24,7 +24,7 @@ HEAT|Heat map|map heatmap treemap all companies
 SECT|Sector board|industries rotation leading lagging
 MOV|Movers|gainers losers active busy breakouts volume shocks
 BRD|Breadth|advances declines market signs pull contribution points
-SCAN|Screener|market|scan filter find
+SCAN|Screener|scan scans filter find conditions
 IDX|Indices|nifty index sectors vix
 GLOB|Global cues|crude oil dollar rupee rates results outside causes
 VITAL|Vital signs|normal day activity cost state move range`,
@@ -85,7 +85,7 @@ ANALOG|Analogs|assistant|similar days
 LEVELS|Levels|assistant|support resistance
 REGIME|Regime|assistant|weather
 COACH|Trade review|assistant|debrief
-ALERT|Alerts|market|notify
+ALERT|Alerts|notify tell bell ring sound
 ASK|Ask the assistant|assistant|help question
 WHY|Explain a move|assistant|reason cause
 SQUAWK|Squawk|assistant|voice

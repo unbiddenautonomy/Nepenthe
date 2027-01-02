@@ -69,6 +69,9 @@ jobs:
       - name: The market as a whole
         if: ${{ !cancelled() }}
         run: npm run market-test -w @nepenthe/dtx -- ${{ matrix.engine }}
+      - name: The screener, and alerts that ring
+        if: ${{ !cancelled() }}
+        run: npm run screen-test -w @nepenthe/dtx -- ${{ matrix.engine }}
       - name: The first minute, with a first trade against the clock
         if: ${{ !cancelled() }}
         run: npm run first-test -w @nepenthe/dtx -- ${{ matrix.engine }}

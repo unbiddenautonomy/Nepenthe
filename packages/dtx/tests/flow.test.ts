@@ -63,7 +63,8 @@ const among = { instruments: all, held: new Set(['A']), mine: [{ name: 'Mine', i
 test('every kind of list holds its names, and one that is gone shows none', () => {
   const on = (kept: string | undefined) => namesOn(listAt(kept), among).join('');
   assert.deepEqual([on(undefined), on('Moving'), on('Held'), on('Indices'), on('#Banks'), on('+Mine'), on('+Gone'), on('nonsense')], ['BCA', 'BCA', 'A', 'N', 'CA', 'CN', '', 'BCA']);
-  for (const l of [{ of: 'ready', name: 'Held' }, { of: 'mine', name: 'Held' }, { of: 'sector', name: 'Held' }] as ListAt[]) assert.deepEqual(listAt(keepList(l)), l);
+  assert.deepEqual([namesOn(listAt('!Busy'), { ...among, fits: ['C', 'A'] }), namesOn(listAt('!Busy'), among)], [['C', 'A'], []], 'a list that follows a scan has the names that fit it, in its order');
+  for (const l of [{ of: 'ready', name: 'Held' }, { of: 'mine', name: 'Held' }, { of: 'sector', name: 'Held' }, { of: 'scan', name: 'Held' }, { of: 'scan', name: '+Held' }] as ListAt[]) assert.deepEqual(listAt(keepList(l)), l);
   assert.deepEqual(sectorsOf(all), [{ name: 'Banks', many: 2 }, { name: 'Metals', many: 1 }]); assert.ok(MOVING < 50);
   assert.deepEqual(['  My   list ', '+#x', '<b>', '   ', 'दिन', 'y'.repeat(99)].map(listName), ['My list', 'x', 'b', undefined, 'दिन', 'y'.repeat(40)]);
 });

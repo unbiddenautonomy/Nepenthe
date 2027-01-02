@@ -5,7 +5,9 @@ import { EndButton, NewAccount } from '../after/parts.tsx';
 import { Scorecard } from '../after/scorecard.tsx';
 import { createScored } from '../after/scored.ts';
 import { heatAt, HEATS } from '../desk/market.ts';
+import { listAt } from '../desk/lists.ts';
 import { RANGES } from '../desk/plan.ts';
+import { scanAt, scanOn } from '../desk/screen.ts';
 import { today } from '../desk/happened.ts';
 import { timeText } from '../desk/table.ts';
 import { addTo, ContractNote, convert, exitAll, held, PRODUCT, protect, reverse } from '../panes/blotter.tsx';
@@ -14,7 +16,9 @@ import { legField, Thoughts } from '../panes/ticket.tsx';
 import { createMarket, createPulls, MarketList, Pulls, Risers } from '../panes/crowd.tsx';
 import { CuesView } from '../panes/cues.tsx';
 import { CompareMenu, LensMenu, StudiesMenu, TypeMenu } from '../panes/chart-menus.tsx';
+import { AlertBoard, SoundButton } from '../panes/alerts.tsx';
 import { ListMenu } from '../panes/lists.tsx';
+import { createScans, ScanBell, ScanRules } from '../panes/screener.tsx';
 import { createFlows, createSectors, createStands, Flows, HeatMap, Sectors } from '../panes/market.tsx';
 import { LookRows } from '../shell/look.tsx';
 import { Lanes, paceText, Recent } from '../shell/ribbon.tsx';
@@ -83,6 +87,14 @@ export function Day(): JSX.Element {
 /** Every list, and what is on the visitor's own. The name it speaks of is the one the phone is on. */
 export const Lists = (p: { use: PaneUse }): JSX.Element => { const pocket = usePocket(), close = () => pocket.setSheet(undefined); return <Sheet title="Lists" class="lists-sheet" close={close}><div class="list"><ListMenu at={p.use} name={pocket.name} done={close} /></div></Sheet>; };
 
+/** What to be told of. It speaks of the name the phone is on. */
+export function AlertsSheet(): JSX.Element { const pocket = usePocket(); return <Sheet title="Alerts" class="tall alerting" about={<SoundButton />} close={() => pocket.setSheet(undefined)}><AlertBoard phone name={pocket.name} pick={(name) => pocket.shell.open('GP', { name })} /></Sheet>; }
+/** What the scan that Markets is on asks, and the way to change it. */
+export function ScanSheet(p: { use: PaneUse }): JSX.Element {
+  const at = useShell(), pocket = usePocket(), close = () => pocket.setSheet(undefined), scans = createScans(at, (kept) => { const { of } = scanAt(kept); if (of === 'ready') close(); p.use.choose(`!${kept}`); }), on = createMemo(() => { const l = listAt(p.use.choice()); return scanAt(l.of === 'scan' ? l.name : undefined); }), [open, setOpen] = createSignal(on().of === 'mine');
+  return <Show when={scanOn(on(), scans.mine())}>{(s) => <Sheet title={s().name} class="tall scanning" about={<ScanBell scan={on()} />} close={close}><div class="list"><ScanRules at={on()} scan={s()} scans={scans} open={open()} setOpen={(to) => { if (to) setOpen(true); else close(); }} /></div></Sheet>}</Show>;
+}
+
 const SENDS = { 'A slide': 'slide', 'A tap': 'tap' } as const;
 /** The money, and how this phone looks and behaves. */
 export function Account(): JSX.Element {
@@ -94,6 +106,7 @@ export function Account(): JSX.Element {
         <dl class="facts-list">{line('Worth now', () => f().worth)}{line('Free', () => f().free)}{line('Held back', () => f().used)}{line('Profit taken', () => f().realised, true)}{line('Profit still open', () => f().open, true)}{line('Charges', () => f().charges.total)}</dl>
         <button class="onward" onClick={() => pocket.setSheet('note')}><span>Contract note</span><small>Every trade and charge</small><Icon of="right" /></button>
         <button class="onward to-score" onClick={() => pocket.setSheet('score')}><span>Scorecard</span><small>How you trade</small><Icon of="right" /></button>
+        <button class="onward" onClick={() => pocket.setSheet('alerts')}><span>Alerts</span><small>{at.arranged().alerts.filter((a) => !a.rests).length || 'None set'}</small><Icon of="right" /></button>
         <h4>This phone</h4>
         <LookRows /><div class="setting"><span>To send an order</span><Choice label="To send an order" of={keysOf(SENDS)} at={keyOf(SENDS, at.look().send)} pick={(k) => at.dress('changed how an order is sent', { send: SENDS[k] })} /></div>
         <p class="afresh"><NewAccount /></p>

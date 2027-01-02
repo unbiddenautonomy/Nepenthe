@@ -5,11 +5,13 @@ import { hits, type Hit } from '../desk/command.ts';
 import { functionOf } from '../desk/functions.ts';
 import { studyOf } from '../study/studies.ts';
 import { LENSES } from '../desk/charts.ts';
+import { SCANS } from '../desk/screen.ts';
 import { SPACES } from '../desk/spaces.ts';
 import { Change, count, Name, Price, Real, rupees } from '../ui/figures.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { named } from '../ui/mark.ts';
 import { KeyFor } from './keys.tsx';
+import { alertAt } from '../panes/alerts.tsx';
 import { openFunction, openLens, openStudy } from './open.ts';
 import { useShell } from './state.ts';
 
@@ -25,7 +27,7 @@ export function CommandLine(): JSX.Element {
   const at = useShell(), [text, setText] = createSignal(''), [open, setOpen] = createSignal(false), [on, setOn] = createSignal(0);
   let input!: HTMLInputElement, before: Element | null = null;
   const name = () => at.nameIn(at.here()), starts = (): Hit[] => ['GP', 'Q', 'TICKET', 'POS', 'KEYS'].map((code) => ({ do: 'function', of: functionOf(code)!, ...(code === 'POS' || code === 'KEYS' ? {} : { id: name() }) }));
-  const found = createMemo((): Hit[] => (!open() ? [] : text().trim() ? hits(text(), { instruments: at.about.instruments, now: name(), spaces: SPACES, lenses: at.arranged().lenses.map((l) => l.name) }) : starts()));
+  const found = createMemo((): Hit[] => (!open() ? [] : text().trim() ? hits(text(), { instruments: at.about.instruments, now: name(), spaces: SPACES, lenses: at.arranged().lenses.map((l) => l.name), scans: at.arranged().scans.map((s) => s.name) }) : starts()));
   const close = (back = true) => { setOpen(false); setText(''); setOn(0); if (back) { input.blur(); if (before instanceof HTMLElement && before !== document.body && before.isConnected) before.focus({ preventScroll: true }); } };
   onMount(() => {
     const call = () => { if (document.activeElement !== input) before = document.activeElement; input.focus(); };
@@ -42,6 +44,8 @@ export function CommandLine(): JSX.Element {
     else if (hit.do === 'order') at.write(hit.order);
     else if (hit.do === 'study') openStudy(at, hit.key, hit.with);
     else if (hit.do === 'lens') openLens(at, hit.name);
+    else if (hit.do === 'alert') void alertAt(at, hit.id, hit.px);
+    else if (hit.do === 'scan') at.hold(at.open('SCAN'), { choice: hit.scan });
     else openFunction(at, hit.of.code, { apart, ...(hit.id ? { name: hit.id } : {}), ...(hit.interval ? { interval: hit.interval } : {}) });
   }
   const keyed = (e: KeyboardEvent) => {
@@ -59,6 +63,8 @@ export function CommandLine(): JSX.Element {
       case 'space': return <><b>{SPACES[hit.at - 1]}</b><span>Workspace</span><kbd>{hit.at}</kbd></>;
       case 'study': { const s = studyOf(hit.key)!; return <><b>{s.short}{hit.with ? ` ${hit.with.join(' ')}` : ''}</b><span>{s.name}</span><small>Goes on the chart</small></>; }
       case 'lens': return <><b>{hit.name}</b><span>{LENSES.find((l) => l.name === hit.name)?.asks ?? 'A lens of your own'}</span><small>Lens</small></>;
+      case 'alert': return <><b>Alert <Name of={hit.id} /></b><span>when it trades at <span class="num">{rupees(hit.px / 100)}</span></span><small>Tells you</small></>;
+      case 'scan': return <><b>{hit.name}</b><span>{SCANS.find((s) => s.name === hit.scan)?.about ?? 'A scan of your own'}</span><small>Scan</small></>;
       default: return <><b>{hit.id ? <Name of={hit.id} /> : null} {hit.of.name}</b><span class="code">{hit.of.code}</span><Show when={hit.of.later}><small>{hit.of.later}</small></Show></>;
     }
   };

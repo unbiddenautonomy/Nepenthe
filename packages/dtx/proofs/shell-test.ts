@@ -85,7 +85,7 @@ async function names(): Promise<void> {
   const seen: string[] = [];
   for (const key of '23456781') { await page.keyboard.press(key); await page.waitForTimeout(250); seen.push(await page.locator('.rail [aria-current]').textContent() ?? ''); await look(`workspace ${key}`); }
   want('the keys 1 to 8 turn to the eight workspaces', seen.join() === '2Charts,3Options,4Flow,5Markets,6News,7Study,8Play,1Trade', seen.join(', '));
-  for (const code of ['HELP', 'GLOB', 'BRD', 'IDX', 'HEAT', 'SECT', 'MOV', 'FLOW', 'DES', 'LAY', 'KEYS', 'FEED', 'ORD', 'TRD', 'FUNDS', 'TAPE', 'Q']) { await ask(page, code); await page.waitForTimeout(120); await look(code); await page.keyboard.press('f'); await page.waitForTimeout(60); await look(`${code} as a table`); await page.keyboard.press('f'); }
+  for (const code of ['HELP', 'GLOB', 'BRD', 'IDX', 'HEAT', 'SECT', 'MOV', 'FLOW', 'DES', 'LAY', 'KEYS', 'FEED', 'ORD', 'TRD', 'FUNDS', 'TAPE', 'Q', 'SCAN', 'ALERT']) { await ask(page, code); await page.waitForTimeout(120); await look(code); await page.keyboard.press('f'); await page.waitForTimeout(60); await look(`${code} as a table`); await page.keyboard.press('f'); }
   await page.keyboard.press('?'); await look('the keys'); await page.keyboard.press('Escape');
   await ask(page, 'NIFTY'); await page.waitForTimeout(200); await look('an index');
   want('every name, company, index and sector wears the mark, on the page and on the canvas', !bad.length, bad.slice(0, 5).join(' | '));

@@ -9,6 +9,7 @@ import '../look/panes.css';
 import '../look/chart.css';
 import '../look/market.css';
 import '../look/board.css';
+import '../look/screen.css';
 import '../look/play.css';
 import '../look/after.css';
 import '../look/pocket.css';

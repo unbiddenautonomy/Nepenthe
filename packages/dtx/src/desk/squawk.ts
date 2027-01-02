@@ -2,8 +2,8 @@ import type { Happening } from './happened.ts';
 
 /** One line of the squawk. `by` marks a line that a model wrote, once there is one. */
 export interface Line extends Pick<Happening, 'key' | 'time' | 'text' | 'of' | 'id'> { by?: 'model' }
-/** What a line gives way to. A visitor's own trades come before the news, and the news before what is only close. */
-const RANK: Record<Line['of'], number> = { trade: 3, news: 2, session: 2, watch: 1 };
+/** What a line gives way to. A visitor's own trades come before their alerts, those before the news, and the news before what is only close. */
+const RANK: Record<Line['of'], number> = { trade: 4, alert: 3, news: 2, session: 2, watch: 1 };
 /** Real milliseconds: the least a line stands, the least before a weightier one may take its place, and the longest one may wait before it is old. */
 const STANDS = 3200, YIELDS = 900, OLD = 15_000;
 /** Market seconds after which a line about prices or news is old, because the day may be run fast or skipped through. */

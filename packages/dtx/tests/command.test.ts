@@ -51,6 +51,16 @@ test('an order can be typed whole', () => {
   assert.equal(first('B INFY 50 MKT'), '{"instrument":"INFY","side":"buy","type":"market","qty":50}');
 });
 
+test('an alert and a scan can be asked for by typing', () => {
+  const at = (text: string) => { const [h] = hits(text, { ...known, scans: ['Quiet banks'] }); return h?.do === 'alert' ? `${h.id} at ${h.px}` : h?.do === 'scan' ? h.scan : says(h); };
+  assert.equal(at('ALERT INFY 1500'), 'INFY at 150000');
+  assert.equal(at('alert hdfc bank 901.05'), 'HDFCBANK at 90105');
+  assert.equal(at('alert 1450'), 'RELIANCE at 145000', 'the name in hand, when none is typed');
+  assert.equal(at('alert'), 'ALERT'); assert.equal(at('alerts'), 'ALERT'); assert.equal(at('alert infy'), 'ALERT of INFY');
+  assert.equal(at('scan breaking out'), 'Breaking out'); assert.equal(at('breaking out'), 'Breaking out'); assert.equal(at('scan quiet'), '+Quiet banks'); assert.equal(at('scan'), 'SCAN');
+  assert.ok(!hits('breaking out', known).some((h) => h.do === 'scan'), 'scans are looked for only where they can be opened');
+});
+
 test('a key does one thing, and its name on the screen follows the computer', () => {
   assert.equal(new Set(ACTION_NAMES.map((a) => ACTIONS[a][0])).size, ACTION_NAMES.length);
   const e = (key: string, more = {}) => ({ key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...more });

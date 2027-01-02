@@ -3,6 +3,7 @@ import { batch, createContext, createEffect, createMemo, createSignal, getOwner,
 import type { Account, Exits, Order, Product } from '../contract/broker.ts';
 import type { Desk } from '../contract/connect.ts';
 import type { Cares, Cause, Clock, Headline, Instrument, Interval, Level, Print, Quote, Time } from '../contract/feed.ts';
+import { alike, MOST_ALERTS, type Alert, type Awaits, type Ring } from '../desk/alerts.ts';
 import { SEEN, type Seen } from '../desk/first.ts';
 import { lensNames, studiesOf, type Drawing, type StudyAt } from '../desk/charts.ts';
 import type { Draft } from '../desk/command.ts';
@@ -18,12 +19,16 @@ import { callsAfter } from '../desk/calls.ts';
 import { wonAfter, type Shelf } from '../desk/scene-desk.ts';
 import { ACCOUNT, ACCOUNT_TALL, SPACES, spaceAsMade, type Content, type Space } from '../desk/spaces.ts';
 import type { Rules } from '../desk/plan.ts';
+import type { Scan } from '../desk/screen.ts';
 import { Queues } from '../desk/queue.ts';
 import { Ran } from '../desk/ran.ts';
 import { Squawk, type Line } from '../desk/squawk.ts';
 import type { Rows } from '../desk/table.ts';
 import { count, groupBy, rupees } from '../ui/figures.tsx';
 import { named } from '../ui/mark.ts';
+import { createAlerts } from './alerts.ts';
+import { chime } from './chime.ts';
+import { createReadings } from './readings.ts';
 
 type Linked = Exclude<Group, 0>;
 /** Where the crosshair is and which dates are in view, passed along a link. `by` is the pane it came from. */
@@ -47,17 +52,17 @@ const IN_HAND = 12_000;
 /** From this width, and below this height, the ladder and the ticket each get a column. */
 const SIDE_BY_SIDE = { wide: 1400, tall: 1080 };
 /** Panes that need a chart's room. */
-const LARGE = new Set(['HELP', 'XRAY', 'SCORE']);
+const LARGE = new Set(['HELP', 'XRAY', 'SCORE', 'SCAN']);
 /** Levels of each side in which an order's place is followed. */
 const QUEUED = 20;
 
 /** What a desk remembers of a market, for when the visitor comes back to it from a scene. */
-interface Memory { ran: Ran; causes: readonly Cause[]; told: Set<string>; review?: Review }
+interface Memory { ran: Ran; causes: readonly Cause[]; told: Set<string>; rings: readonly Ring[]; review?: Review }
 const memories = new WeakMap<Desk['feed'], Memory>();
 
 /** `from` is when the visit begins. What the day brought before it is on the timeline, and is not called out. */
 export function createShell({ feed, broker, controls, play }: Desk, { shelf, link, from = 0, stage, door = false }: { shelf?: Shelf | undefined; link?: Space | undefined; from?: Time | undefined; stage?: Stage | undefined; /** This is the page a visitor arrives at, so it greets a new one. */ door?: boolean | undefined } = {}) {
-  const memory: Memory = memories.get(feed) ?? { ran: new Ran(from), causes: [], told: new Set<string>() };
+  const memory: Memory = memories.get(feed) ?? { ran: new Ran(from), causes: [], told: new Set<string>(), rings: [] };
   memories.set(feed, memory);
   const owner = getOwner(), { about } = feed, instruments = new Map(about.instruments.map((i) => [i.id, i])), exists = (id: string) => (instruments.has(id) ? id : FIRST);
   const saved = read(shelf?.read(), instruments.has(FIRST) ? FIRST : about.instruments[0]!.id);
@@ -197,6 +202,28 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
     return q.at;
   }
 
+  const words = { named, count, rupees }, [news, setNews] = createSignal<readonly Headline[]>(feed.news());
+  onCleanup(feed.onNews(setNews));
+  const readings = createReadings({ feed, instruments: about.instruments, clock, quoteOf }), alerts = createMemo(() => arranged().alerts), scans = createMemo(() => arranged().scans);
+  /** One that has rung is at rest until it is wanted again. That is the market's doing, and undo has no part in it. */
+  const ringing = createAlerts({ feed, instruments: about.instruments, clock, news, readings, words, alerts, scans, rung: memory.rings, rang: (now, all) => {
+    const last = new Map(now.map((r) => [r.key, r.time]));
+    memory.rings = all;
+    setArranged((a) => ({ ...a, alerts: a.alerts.map((x): Alert => { const rang = last.get(x.key); return rang === undefined ? x : { ...x, rang, ...(x.again ? {} : { rests: true as const }) }; }) }));
+    if (untrack(look).sound) chime();
+  } });
+  /** Sets an alert, or wakes the one that waits for the same thing. */
+  function alertOn(on: Awaits, again = on.of === 'news' || on.of === 'scan'): boolean {
+    const all = arranged().alerts, had = all.find((x) => alike(x.on, on));
+    if (had && !had.rests) { say('That alert is set already'); return false; }
+    if (!had && all.length >= MOST_ALERTS) { say(`${MOST_ALERTS} alerts is as many as the desk keeps`); return false; }
+    alter('set an alert', { alerts: [{ key: had?.key ?? freshId(), on, ...(again ? { again: true as const } : {}) }, ...all.filter((x) => x !== had)] });
+    return true;
+  }
+
+  /** Where a name trades now. When nobody is following it, the feed is asked once. */
+  const lastOf = (id: string): Promise<number> => { const known = untrack(() => quotes.get(id)?.at()); return known ? Promise.resolve(known.last) : new Promise((done) => { let stop = () => {}; stop = feed.subscribe({ ids: [id], quote: true }, (updates) => { for (const u of updates) if (u.kind === 'quote') { queueMicrotask(() => stop()); done(u.quote.last); } }); }); };
+
   // Every order that waits at a price is followed from its first moment, or nobody could say what stands before it.
   const lines = new Map<string, Queues>(), [moved, setMoved] = createSignal(0), resting = createMemo(() => [...new Set(account().orders.filter((o) => (o.state === 'open' || o.state === 'part filled') && o.request.price !== undefined).map((o) => o.request.instrument))], [], { equals: (a, b) => a.join() === b.join() });
   createEffect(() => {
@@ -220,15 +247,15 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
   /** Whoever fills in a ticket wants the price to hold still, so time slows until the hand has been off it for a while. */
   const touch = (name: string | undefined): void => { clearTimeout(letGo); setHand(name); if (name) letGo = setTimeout(() => setHand(undefined), IN_HAND); };
   onCleanup(() => { clearTimeout(letGo); });
+  const drawnOn = (id: string) => drawingsOn(id).filter((d) => d.of === 'level').map((d) => ({ id, px: Math.round(d.at[0]!.price) })), awaited = createMemo(() => ringing.awake().flatMap(({ on }) => (on.of === 'price' ? [{ id: on.id, px: on.px }] : [])));
   const cares = createMemo((): Cares => {
     const names = [...new Set([groups()[1].name, ...panesOf(root()).filter((p) => WATCHING.has(p.kind)).map(nameIn), ...arranged().lists.flatMap((l) => l.ids)])].filter((id) => instruments.has(id));
-    return { names, levels: names.flatMap((id) => drawingsOn(id).filter((d) => d.of === 'level').map((d) => ({ id, px: Math.round(d.at[0]!.price) }))), ...(hand() ? { writing: hand()! } : {}), ...(most() ? { most: most()! } : {}) };
+    return { names, levels: [...names.flatMap(drawnOn), ...awaited()], ...(hand() ? { writing: hand()! } : {}), ...(most() ? { most: most()! } : {}) };
   }, undefined, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
   createEffect(() => { controls?.care(cares()); });
 
   // What the day has brought, in sentences. Each new one is called out on the squawk line, one at a time.
-  const words = { named, count, rupees }, squawk = new Squawk(), toldKeys = memory.told, [news, setNews] = createSignal<readonly Headline[]>(feed.news()), [causes, setCauses] = createSignal(memory.causes), [line, setLine] = createSignal<Line>();
-  onCleanup(feed.onNews(setNews));
+  const squawk = new Squawk(), toldKeys = memory.told, [causes, setCauses] = createSignal(memory.causes), [line, setLine] = createSignal<Line>();
   // What reaches the market from outside it, and how far each cause has gone today.
   const [world, setWorld] = createSignal(feed.world()), moves = createMemo(() => movesOf(about.cues, world()));
   onCleanup(feed.onWorld(setWorld));
@@ -237,8 +264,8 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
   const orders = createMemo(() => account().orders, undefined, { equals: (a, b) => a.length === b.length && a.every((o, i) => { const x = b[i]!; return o.state === x.state && o.filled === x.filled && o.request.price === x.request.price && o.request.trigger === x.request.trigger; }) });
   const watched = createMemo(() => new Set([...cares().names, ...orders().map((o) => o.request.instrument)]), undefined, { equals: (a, b) => a.size === b.size && [...a].every((x) => b.has(x)) });
   // A sentence that says what it said before is the same one, so that its row is not made again under a finger.
-  const sentences = new Map<string, Happening>(), same = (h: Happening): Happening => { const was = sentences.get(h.key); if (was && was.text === h.text && was.time === h.time) return was; sentences.set(h.key, h); return h; };
-  const story = createMemo((): readonly Happening[] => { phase(); return happened(feed.clock().time, { day: about.day, account: { orders: orders(), fills: broker.account().fills }, news: news().filter((h) => !h.instrument || watched().has(h.instrument)), causes: causes(), lines: new Set(cares().levels.map((l) => `${l.id} ${l.px}`)) }, words).map(same); });
+  const keyOf = (l: { id: string; px: number }) => `${l.id} ${l.px}`, sentences = new Map<string, Happening>(), same = (h: Happening): Happening => { const was = sentences.get(h.key); if (was && was.text === h.text && was.time === h.time) return was; sentences.set(h.key, h); return h; };
+  const story = createMemo((): readonly Happening[] => { phase(); return happened(feed.clock().time, { day: about.day, account: { orders: orders(), fills: broker.account().fills }, news: news().filter((h) => !h.instrument || watched().has(h.instrument)), causes: causes(), lines: new Set(cares().names.flatMap(drawnOn).map(keyOf)), rings: ringing.rings(), awaited: new Set(awaited().map(keyOf)) }, words).map(same); });
   const ahead = createMemo((): readonly Coming[] => { phase(); return coming(feed.clock().time, about.day, broker.squareOff, about.due, words); });
   let turning: ReturnType<typeof setTimeout> | undefined;
   const callOut = () => { const now = performance.now(); setLine(squawk.at(now)); clearTimeout(turning); const wait = squawk.next(now); if (wait !== undefined) turning = setTimeout(callOut, wait + 10); };
@@ -302,7 +329,7 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
     door, met, see, greeting, /** The morning before the visit is still being played. */ early: () => clock().time < from, greet: (up: boolean) => { if (!up) see('start'); else if (stood() !== 'on') return; batch(() => { setTouring(undefined); setReturned(false); setGreeting(up); }); }, /** Whether the card is the one for a visitor whose account goes on from an earlier session. */ returned, touring, tour: setTouring, begun,
     /** Starts the scene, now or as soon as it is ready. */
     begin: () => setEager(true), eager, simulated: about.simulated, instrument: (id: string): Instrument => instruments.get(id)!, has: (id: string) => instruments.has(id),
-    arranged, look, night, root, space, visited, rootOf, focused, zoomed, flipped, said, clock, account, draft, groups, holds, hold, say, alter, list, arrange, front, open, shut, pick, paneOf, here, nameIn, intervalOf, setIntervalOf, fill, write, turnTo, strike, aheadOf, writing, setWriting, qty, setQty, product, setProduct, lit, setLit, lensOf, studiesOn, restudy, keepLens, dropLens, drawingsOn, draw, quoteOf, sparkOf, setFocused, freshId, dressed, touch, story, ahead, watched, news, line, words, past, lookBack, held, setMost,
+    arranged, look, night, root, space, visited, rootOf, focused, zoomed, flipped, said, clock, account, draft, groups, holds, hold, say, alter, list, arrange, front, open, shut, pick, paneOf, here, nameIn, intervalOf, setIntervalOf, fill, write, turnTo, strike, aheadOf, writing, setWriting, qty, setQty, product, setProduct, lit, setLit, lensOf, studiesOn, restudy, keepLens, dropLens, drawingsOn, draw, quoteOf, lastOf, sparkOf, setFocused, freshId, dressed, touch, story, ahead, watched, readings, ringing: ringing.calls, hush: ringing.hush, alertOn, news, line, words, past, lookBack, held, setMost,
     ran: () => { drawn(); return ran; },
     /** Said once the page has its new colours, so that a canvas can read them. */
     dressedNow: () => setDressed((n) => n + 1),
@@ -311,6 +338,12 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
     rule: (what: string, to: Partial<Rules>) => alter(what, { rules: { ...arranged().rules, ...to } }),
     dress: (what: string, to: Partial<Look>) => alter(what, { look: { ...look(), ...to } }),
     rekey: (what: string, keys: Keys) => alter(what, { keys }),
+    /** Changes one alert, or without anything to change it to, takes it away. */
+    realert: (what: string, key: string, to: Partial<Alert> | undefined, run = false) => alter(what, { alerts: arranged().alerts.flatMap((a) => (a.key !== key ? [a] : to ? [Object.fromEntries(Object.entries({ ...a, ...to }).filter(([, v]) => v !== undefined)) as unknown as Alert] : [])) }, run),
+    /** Changes the visitor's own scans. */
+    rescan: (what: string, to: Scan[], run = false) => alter(what, { scans: to }, run),
+    /** Panes that were on one thing go to what it is called now. */
+    follow: (was: string, now: string) => setContent((all) => Object.fromEntries(Object.entries(all).map(([id, c]) => [id, c.choice === was ? { ...c, choice: now } : c]))),
     link: (id: string, link: Group) => { const now = root(); if (!now) return; const name = nameIn(paneOf(id)); batch(() => { arrange(link ? 'changed a link' : 'let a pane go its own way', change(now, id, { link })); if (!link) hold(id, { name }); }); },
     carry: (group: Linked, to: Partial<Carries>) => alter('changed what a link carries', { carries: { ...arranged().carries, [group]: { ...arranged().carries[group], ...to } } }),
     undo: () => turn(back, 'Undo'), redo: () => turn(again, 'Redo'),

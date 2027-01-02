@@ -22,6 +22,14 @@ test('the day is told from the clock and the account, in order, and every name w
   assert.ok(told().some((h) => /^Intraday trading ended, and the broker sold your 100 RELIANCE™ at /.test(h.text)));
 });
 
+test('an alert that rang is told once, in the place of the line or the level that rang it', async () => {
+  const { feed, broker } = await windowOn(trading('rang')), day = feed.about.day, account = broker.account(), time = day[0]!.from + 2000, line = (id: number, text: string) => ({ id, time: time + id, source: 'wire' as const, text, instrument: 'ITC' });
+  const news = [line(1, '{ITC} opens a plant.'), line(2, '{ITC} wins an order.')], causes = [{ of: 'level' as const, time, id: 'ITC', px: 30_500 }], lines = new Set(['ITC 30500']), rings = [{ key: 'a', time: time + 2, text: '{ITC} wins an order.', id: 'ITC', line: 2 }, { key: 'b', time, text: '{ITC} rose to your alert at ₹305.00.', id: 'ITC' }];
+  const told = (more: object) => happened(time + 60, { day: [], account, news, causes, lines, ...more }, WORDS).map((h) => `${h.of}: ${h.text}`);
+  const before = told({}); assert.equal(before.length, 3, before.join('\n'));
+  assert.deepEqual(told({ rings, awaited: new Set(['ITC 30500']) }), ['alert: ITC™ rose to your alert at ₹305.00.', 'news: ITC™ opens a plant.', 'alert: ITC™ wins an order.']);
+});
+
 test('what is coming leaves the list as it comes', async () => {
   const { feed, broker, controls } = await windowOn(trading('coming')), next = () => coming(feed.clock().time, feed.about.day, broker.squareOff).map((h) => h.text);
   assert.deepEqual(next(), ['The broker closes what is left of intraday positions', 'Trading ends, and the closing auction begins', 'The closing auction sets the day’s last prices']);

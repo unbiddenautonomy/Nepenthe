@@ -1,0 +1,80 @@
+/* The screener, its conditions, and the alerts. The laptop's panes and the phone's sheets share these. */
+.screener{height:100%;display:grid;grid-template-columns:184px minmax(0,1fr)}
+.scans{display:flex;flex-direction:column;padding:6px 0 8px;border-right:1px solid var(--line)}
+.scans button{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;height:25px;padding:0 10px 0 9px;border-left:2px solid transparent;text-align:left;font-size:12.5px;color:var(--soft);white-space:nowrap}
+.scans button span{overflow:hidden;text-overflow:ellipsis}.scans small{color:var(--mute);font-size:12px}
+.scans button:hover{background:color-mix(in srgb,var(--acc) 6%,transparent);color:var(--fg)}
+.scans button[aria-checked=true]{border-left-color:var(--acc);background:color-mix(in srgb,var(--acc) 11%,transparent);color:var(--fg);font-weight:500}.scans button[aria-checked=true] small{color:var(--fg)}
+.scans h4{margin:0;padding:10px 11px 3px;font-size:11.5px;font-weight:500;color:var(--mute)}
+.scans .make{justify-content:flex-start;gap:6px;margin-top:4px;color:var(--acc)}.scans .make .icon{width:12px;height:12px}
+.fits{display:grid;grid-template-rows:auto auto minmax(0,1fr);min-width:0;min-height:0}
+.fits>header{display:flex;align-items:baseline;gap:10px;padding:9px 8px 0 12px}.fits h3{margin:0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fits>header small{color:var(--mute);font-size:12px;white-space:nowrap}
+.bell{display:inline-flex;align-items:center;gap:6px;margin-left:auto;align-self:center;white-space:nowrap}.bell .icon{width:14px;height:14px}.bell[aria-pressed=true]{color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}.bell[aria-pressed=true] .icon path{fill:color-mix(in srgb,var(--acc) 35%,transparent)}
+.rules{padding:2px 12px 8px;border-bottom:1px solid var(--line)}.rules p{margin:0 0 6px;font-size:12.5px;line-height:1.45;color:var(--soft)}
+.rules[data-open]{max-height:60cqh;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--dim) transparent}
+.terms{display:flex;flex-wrap:wrap;gap:4px 5px;margin:0;padding:0;list-style:none;font-size:12px}
+.terms li:not(.alter,.quiet){padding:2px 8px;border-radius:5px;background:var(--pan2);box-shadow:inset 0 0 0 1px var(--line);color:var(--fg);line-height:17px}
+.terms .tool{height:21px;color:var(--acc);font-weight:500}
+.renames{display:flex;align-items:center;gap:4px;margin:2px 0 8px}.renames input{flex:1;min-width:0;height:28px;padding:0 9px;border-radius:6px;font-weight:600;background:var(--pan2);box-shadow:inset 0 0 0 1px var(--line);outline:0}.renames input:focus{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.renames .ready,.rules>.adds{color:var(--acc);font-weight:500}.rules>.adds{height:26px;margin-top:2px}
+.asks{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:3px 0}
+.asks+.asks{border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.asks>.tool{margin-left:auto}.asks>.tool .icon{width:12px;height:12px}
+.picker{position:relative;display:inline-flex;min-width:0}
+.picker select{appearance:none;height:26px;max-width:100%;margin:0;padding:0 24px 0 9px;border:0;border-radius:6px;font:inherit;font-size:12.5px;color:var(--fg);background:var(--pan2);box-shadow:inset 0 0 0 1px var(--line);text-overflow:ellipsis;cursor:pointer}
+.picker select:hover{box-shadow:inset 0 0 0 1px var(--tick)}.picker select:focus-visible{outline:0;box-shadow:inset 0 0 0 1.5px var(--acc)}
+.picker .icon{position:absolute;right:7px;top:50%;width:11px;height:11px;margin-top:-5.5px;color:var(--mute);pointer-events:none}
+.picker option,.picker optgroup{color:var(--fg);background:var(--pan)}
+.picker.asked{flex:0 1 auto}.picker.asked select{max-width:206px}.picker.which-way select{color:var(--acc);font-weight:500}
+.asked-number{display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 8px;border-radius:6px;font-size:12.5px;color:var(--mute);background:var(--pan2);box-shadow:inset 0 0 0 1px var(--line)}
+.asked-number:focus-within{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.asked-number input{width:62px;text-align:center;font:500 12.5px var(--mono);font-variant-numeric:tabular-nums;color:var(--fg);outline:0}.asked-number.brief{padding:0 4px}.asked-number.brief input{width:32px}
+.matches{--columns:0;font-size:12.5px}
+.matches p.heads,.match{display:grid;grid-template-columns:minmax(96px,1.3fr) repeat(calc(2 + var(--columns)),minmax(64px,1fr));align-items:center;gap:8px;width:100%;padding:0 12px 0 10px;border-left:2px solid transparent;text-align:right;white-space:nowrap}
+.matches[style*="--columns: 0"] p.heads,.matches[style*="--columns: 0"] .match{grid-template-columns:minmax(96px,1.3fr) repeat(2,minmax(64px,1fr))}
+.matches p.heads{position:sticky;top:0;z-index:1;height:24px;margin:0;border-bottom:0;background:var(--pan);font-size:11.5px;color:var(--mute)}.matches p.heads span{overflow:hidden;text-overflow:ellipsis}
+:is(.matches p.heads,.match)>:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis}
+.match{height:27px}.match:hover{background:color-mix(in srgb,var(--acc) 6%,transparent)}.match[aria-pressed=true]{border-left-color:var(--acc);background:color-mix(in srgb,var(--acc) 11%,transparent)}
+@container (max-width:560px){
+  .screener{grid-template-columns:none;grid-template-rows:auto minmax(0,1fr)}
+  .scans{flex-direction:row;gap:4px;padding:7px 10px;border-right:0;border-bottom:1px solid var(--line);overflow:auto hidden;scrollbar-width:none}.scans h4{display:none}
+  .scans button,.scans button[aria-checked=true]{height:24px;padding:0 9px;border-left:0;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line)}.scans .make{margin:0}
+  .match>:nth-child(n+5),.matches p.heads>:nth-child(n+5){display:none}
+  :is(.matches p.heads,.match){grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(56px,1fr))!important}
+}
+
+.alert-board{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.alert-board ul{margin:0;padding:0 0 4px;list-style:none}
+.set-alert{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:12.5px}
+.set-alert .asks{padding:0}.set-alert .asked-number input{width:74px}.set-alert .asked-number.brief input{width:32px}
+.set-alert .levels{display:flex;gap:3px}.set-alert .levels button{height:22px;padding:0 8px;border-radius:11px;font-size:11.5px;color:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}.set-alert .levels button:hover{color:var(--fg)}.set-alert .levels [aria-pressed=true]{color:var(--acc);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 40%,transparent)}
+.put{height:26px;margin-left:auto;padding:0 13px;border-radius:7px;font-size:12.5px;font-weight:600;color:var(--acc-ink);background:var(--acc)}
+.alert{display:grid;grid-template-columns:22px 104px minmax(0,1fr) auto 76px 22px;align-items:center;gap:8px;min-height:28px;padding:0 8px 0 7px;font-size:12.5px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.alert>.tool .icon{width:14px;height:14px}.alert>.tool[aria-pressed=true]:first-child{color:var(--acc)}
+.alert .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.alert .who b{font-weight:600}.alert .who button{max-width:100%;overflow:hidden;text-overflow:ellipsis;text-align:left}.alert .who button:hover .name{color:var(--acc)}
+.alert .awaits{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.alert .stands{display:flex;gap:10px;font-size:12px;color:var(--mute);white-space:nowrap}.alert .stands b{font-weight:500;color:var(--acc)}
+.alert .often{font-size:11.5px;color:var(--mute)}.alert .often[aria-pressed=true]{color:var(--fg)}
+.alert.rests :is(.who,.awaits){opacity:.6}
+.sound{display:inline-flex;align-items:center;gap:5px}.sound .icon{width:14px;height:14px}.sound[aria-pressed=true]{color:var(--acc)}
+.chip.alerts{--way:var(--acc);--on:var(--acc-ink)}.chip.alerts .icon{width:12px;height:12px;align-self:center;margin-left:5px;color:var(--acc)}.chip.alerts>span{padding-left:5px}
+
+/* On a phone every row has room for a thumb, and a field is large enough that the browser does not zoom in on it. */
+.phone .listmenu h4{margin:0;padding:14px var(--gap) 4px;font-size:13px;font-weight:500;color:var(--mute)}.listmenu h4{margin:0;padding:6px 9px 3px;font-size:11.5px;font-weight:500;color:var(--mute)}
+.phone .title .ring{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-9px -12px -7px -4px;color:var(--mute)}.phone .title .ring .icon{width:19px;height:19px}.phone .title .ring[data-set]{color:var(--acc)}.phone .title .tally{margin-left:auto}
+.of-scan{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;text-align:left}.of-scan span{display:grid;gap:1px;flex:1;min-width:0}.of-scan b{font-size:15px;font-weight:600;color:var(--fg)}.of-scan span small{overflow:hidden;font-size:13px;color:var(--mute);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.of-scan .num{font-size:15px;color:var(--fg)}.of-scan .icon{width:16px;height:16px;color:var(--mute)}
+.phone :is(.scanning,.alerting)>header :is(.bell,.sound){height:44px;padding:0 12px;border-radius:10px;font-size:14px;margin-left:auto}.phone :is(.scanning,.alerting)>header .icon{width:17px;height:17px}
+.phone .scanning .list{padding-bottom:24px}
+.phone .rules{padding:2px var(--gap) 12px;border:0}.phone .rules p{font-size:14.5px;margin-bottom:10px}.phone .rules[data-open]{max-height:none}
+.phone .terms{display:grid;gap:8px;font-size:14.5px}.phone .terms li:not(.alter,.quiet){padding:9px 12px;border-radius:10px;line-height:20px}
+.phone .terms .tool{width:100%;height:44px;border-radius:10px;font-size:15px;box-shadow:inset 0 0 0 1px var(--line)}
+.phone .renames{flex-wrap:wrap;gap:8px}.phone .renames input{flex:1 1 100%;height:44px;border-radius:10px;font-size:16px;user-select:text;-webkit-user-select:text}.phone .renames .tool{flex:1;height:44px;border-radius:10px;font-size:15px;box-shadow:inset 0 0 0 1px var(--line)}
+.phone .asks{gap:8px;padding:12px 0}.phone .rules>.adds{width:100%;height:44px;border-radius:10px;font-size:15px;box-shadow:inset 0 0 0 1px var(--line)}
+.phone .picker select{height:44px;padding:0 32px 0 12px;border-radius:10px;font-size:16px}.phone .picker .icon{right:12px;width:13px;height:13px;margin-top:-6.5px}.phone .picker.asked{flex:1 1 100%}.phone .picker.asked select{width:100%;max-width:none}
+.phone .asked-number{height:44px;padding:0 12px;border-radius:10px;font-size:15px}.phone .asked-number input{width:84px;height:44px;font-size:16px;user-select:text;-webkit-user-select:text}.phone .asked-number.brief{padding:0 6px}.phone .asked-number.brief input{width:42px}
+.phone .asks>.tool{width:44px;height:44px}.phone .asks>.tool .icon{width:15px;height:15px}
+.phone .set-alert{gap:10px;padding:4px var(--gap) 14px;font-size:15px}.phone .set-alert>.choice{flex:1 1 100%;height:44px;border-radius:11px}.phone .set-alert>.choice button{font-size:14px;border-radius:9px}
+.phone .set-alert>.name{font-size:15px}.phone .set-alert .levels{flex:1 1 100%;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.phone .set-alert .levels button{height:44px;padding:0 2px;border-radius:10px;font-size:13px}
+.phone .set-alert .asks{flex:1 1 100%}.phone .put{flex:1 1 100%;height:48px;border-radius:12px;font-size:16px}
+.phone .alert{grid-template:"bell who stands cross" auto "bell for often cross" auto/44px minmax(0,1fr) auto 44px;gap:0 6px;min-height:64px;padding:6px 4px 6px 2px;font-size:15px}
+.phone .alert>.tool{grid-area:bell;width:44px;height:44px}.phone .alert>.tool .icon{width:18px;height:18px}.phone .alert>.tool:last-child{grid-area:cross}.phone .alert>.tool:last-child .icon{width:14px;height:14px}
+.phone .alert .who{grid-area:who}.phone .alert .awaits{grid-area:for;font-size:13.5px;color:var(--soft)}.phone .alert .stands{grid-area:stands;justify-content:flex-end;font-size:13px}.phone .alert .often{grid-area:often;height:44px;margin:-8px 0;font-size:13px}

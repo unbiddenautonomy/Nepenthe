@@ -23,7 +23,7 @@ const clockText = (t: Time) => timeText(t, 'clock').slice(0, 5);
 export function Lanes(p: { bare?: boolean }): JSX.Element {
   let el!: HTMLDivElement;
   const at = useShell(), { day } = at.about, { scene } = at, first = scene?.from ?? day[0]!.from, last = day.at(-1)!.from, end = scene?.to ?? last + (last - day.at(-2)!.from) / 2, now = () => Math.max(first, Math.min(end, at.clock().time)), within = (t: Time) => t >= first && t <= end, step = scene ? FIVE : HALF, place = (t: Time) => (t - first) / (end - first) * 100, left = (t: Time) => ({ left: `${place(t)}%` });
-  const marks = createMemo(() => at.story().filter((h) => (h.of === 'news' || h.of === 'watch') && within(h.time))), dots = createMemo(() => { const seen = new Set<string>(); return at.account().fills.filter((f) => { const key = `${Math.floor(f.time / MINUTE)} ${f.side}`; return !seen.has(key) && !!seen.add(key); }); }, undefined, { equals: (a, b) => a.length === b.length });
+  const marks = createMemo(() => at.story().filter((h) => (h.of === 'news' || h.of === 'watch' || h.of === 'alert') && within(h.time))), dots = createMemo(() => { const seen = new Set<string>(); return at.account().fills.filter((f) => { const key = `${Math.floor(f.time / MINUTE)} ${f.side}`; return !seen.has(key) && !!seen.add(key); }); }, undefined, { equals: (a, b) => a.length === b.length });
   const begins = scene?.from ?? day.find((s) => s.phase === 'trading')!.from, halves = Array.from({ length: Math.floor(((scene?.to ?? day.find((s) => s.phase === 'closing')!.from) - begins) / step) + 1 }, (_, i) => Math.ceil(begins / step) * step + i * step).filter((t) => !scene || t < end);
   const bands = day.slice(0, -1).map((s, i) => ({ phase: s.phase, from: Math.max(first, s.from), to: Math.min(end, day[i + 1]!.from) })).filter((b) => b.to > b.from);
   const profit = createMemo(() => {
@@ -93,7 +93,7 @@ export function Ribbon(): JSX.Element {
   );
 }
 
-const RECENT = 40, KINDS: Record<Happening['of'], string> = { trade: 'Your trading', news: 'News', session: 'The session', watch: 'Prices you watch' };
+const RECENT = 40, KINDS: Record<Happening['of'], string> = { trade: 'Your trading', alert: 'Your alerts', news: 'News', session: 'The session', watch: 'Prices you watch' };
 /** The latest first. Pressing one looks back at its moment. */
 export function Recent(p: { done?: () => void }): JSX.Element {
   const at = useShell(), all = () => at.story().slice(-RECENT).reverse();

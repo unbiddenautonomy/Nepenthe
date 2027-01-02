@@ -1,14 +1,15 @@
 import type { Account, Order, OrderRequest } from '../contract/broker.ts';
 import type { CalendarEvent, Cause, Due, Fixture, Headline, Phase, Stage, Time } from '../contract/feed.ts';
+import type { Ring } from './alerts.ts';
 
 /**
  * The day in sentences: what has come about, and what is known to be coming. It is read from the clock, the account, the wire and
  * what the director slowed for. `key` changes when there is something new to say of the same thing.
  */
-export interface Happening { key: string; time: Time; text: string; of: 'session' | 'trade' | 'news' | 'watch'; /** The visitor's own doing. */ mine?: true; /** The name it is about. */ id?: string }
+export interface Happening { key: string; time: Time; text: string; of: 'session' | 'trade' | 'news' | 'watch' | 'alert'; /** The visitor's own doing. */ mine?: true; /** The name it is about. */ id?: string }
 /** How names and numbers are written, which the screens decide. */
 export interface Words { named(id: string): string; count(n: number): string; rupees(n: number): string }
-export interface Told { day: readonly Stage[]; account: Pick<Account, 'orders' | 'fills'>; /** Only the lines that are worth telling this visitor. */ news?: readonly Headline[]; causes?: readonly Cause[]; /** Prices the visitor drew a line at, as a name and a price. */ lines?: ReadonlySet<string> }
+export interface Told { day: readonly Stage[]; account: Pick<Account, 'orders' | 'fills'>; /** Only the lines that are worth telling this visitor. */ news?: readonly Headline[]; causes?: readonly Cause[]; /** Prices the visitor drew a line at, as a name and a price. */ lines?: ReadonlySet<string>; /** Alerts that have rung, and the prices of those that wait, which speak for themselves. */ rings?: readonly Ring[]; awaited?: ReadonlySet<string> }
 
 const STAGES: Record<Exclude<Phase, 'halt'>, [came: string, comes: string, mark: string]> = {
   'pre-open': ['The pre-open auction began.', 'The pre-open auction begins', 'Pre-open'], 'trading': ['Trading opened.', 'Trading opens', 'Open'],
@@ -34,24 +35,26 @@ function told(o: Order, w: Words): string | undefined {
   }
 }
 /** Only these causes need a sentence. The others are told by the order, the headline or the hour that made them. */
-function slowed(c: Cause, w: Words, lines: ReadonlySet<string>): string | undefined {
+function slowed(c: Cause, w: Words, lines: ReadonlySet<string>, awaited: ReadonlySet<string>): string | undefined {
   if (c.of === 'halt') return 'The exchange halted trading.';
-  if (!c.id || c.px === undefined) return undefined;
+  if (!c.id || c.px === undefined || (c.of === 'level' && awaited.has(`${c.id} ${c.px}`))) return undefined;
   const at = w.rupees(c.px / 100), up = c.way === 'up';
   if (c.of === 'order') return `${w.named(c.id)} is close to your price, ${at}.`;
   return c.of === 'level' ? `${w.named(c.id)} went ${up ? 'above' : 'below'} ${lines.has(`${c.id} ${c.px}`) ? 'your line at' : up ? 'yesterday’s high,' : 'yesterday’s low,'} ${at}.` : undefined;
 }
 /** A line of the wire with its names written out. */
-export const written = (h: Headline, w: Pick<Words, 'named'>): string => h.text.replaceAll(/\{([^}]+)\}/g, (_, id: string) => w.named(id));
+export const written = (h: Pick<Headline, 'text'>, w: Pick<Words, 'named'>): string => h.text.replaceAll(/\{([^}]+)\}/g, (_, id: string) => w.named(id));
 
 /** Everything up to now, the oldest first. */
-export function happened(now: Time, { day, account: { orders, fills }, news = [], causes = [], lines = new Set() }: Told, w: Words): Happening[] {
-  const last = new Map(fills.map((f) => [f.order, f.time]));
+export function happened(now: Time, { day, account: { orders, fills }, news = [], causes = [], lines = new Set(), rings = [], awaited = new Set() }: Told, w: Words): Happening[] {
+  const last = new Map(fills.map((f) => [f.order, f.time])), rung = new Set(rings.map((r) => r.line));
   return [
     ...day.filter((s) => s.from <= now).map((s): Happening => ({ key: `stage ${s.phase}`, time: s.from, text: STAGES[s.phase][0], of: 'session' })),
     ...orders.flatMap((o): Happening[] => { const text = told(o, w); return text ? [{ key: `order ${o.id} ${o.state === 'sent' || o.state === 'waiting' || o.state === 'held' ? 'open' : o.state}`, time: last.get(o.id) ?? o.time, text, of: 'trade', mine: true, id: o.request.instrument }] : []; }),
-    ...news.map((h): Happening => ({ key: `line ${h.id}`, time: h.time, text: written(h, w), of: 'news', ...(h.instrument ? { id: h.instrument } : {}) })),
-    ...causes.flatMap((c): Happening[] => { const text = slowed(c, w, lines); return text ? [{ key: `cause ${c.of} ${c.time} ${c.id ?? ''}`, time: c.time, text, of: 'watch', ...(c.id ? { id: c.id } : {}) }] : []; }),
+    // A line that rang an alert is told by the alert.
+    ...news.filter((h) => !rung.has(h.id)).map((h): Happening => ({ key: `line ${h.id}`, time: h.time, text: written(h, w), of: 'news', ...(h.instrument ? { id: h.instrument } : {}) })),
+    ...causes.flatMap((c): Happening[] => { const text = slowed(c, w, lines, awaited); return text ? [{ key: `cause ${c.of} ${c.time} ${c.id ?? ''}`, time: c.time, text, of: 'watch', ...(c.id ? { id: c.id } : {}) }] : []; }),
+    ...rings.map((r): Happening => ({ key: `alert ${r.key} ${r.time}`, time: r.time, text: written(r, w), of: 'alert', mine: true, ...(r.id ? { id: r.id } : {}) })),
   ].sort((a, b) => a.time - b.time);
 }
 

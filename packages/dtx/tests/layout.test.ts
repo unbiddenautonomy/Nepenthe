@@ -59,9 +59,9 @@ test('five hundred moves at random lose no pane, and leave a tidy tree', () => {
 });
 
 test('tabs move along their own stack and come to the front', () => {
-  const root = trade(), s = stackWith(root, kindIn(root, 'ORD').id)!, [pos, ord, trd, funds] = s.panes.map((p) => p.id) as [string, string, string, string];
-  assert.deepEqual(ids(move(root, pos, s.id, 'middle', 3)).filter((id) => s.panes.some((p) => p.id === id)), [ord, trd, pos, funds]);
-  assert.deepEqual(ids(move(root, funds, s.id, 'middle', 0)).filter((id) => s.panes.some((p) => p.id === id)), [funds, pos, ord, trd]);
+  const root = trade(), s = stackWith(root, kindIn(root, 'ORD').id)!, [pos, ord, trd, funds, ...rest] = s.panes.map((p) => p.id) as [string, string, string, string, ...string[]];
+  assert.deepEqual(ids(move(root, pos, s.id, 'middle', 3)).filter((id) => s.panes.some((p) => p.id === id)), [ord, trd, pos, funds, ...rest]);
+  assert.deepEqual(ids(move(root, funds, s.id, 'middle', 0)).filter((id) => s.panes.some((p) => p.id === id)), [funds, pos, ord, trd, ...rest]);
   assert.equal(stackWith(show(root, trd), trd)!.at, 2);
   assert.equal(stackWith(close(show(root, trd), pos), trd)!.at, 1, 'the front tab stays in front when one before it closes');
   assert.equal(show(root, pos), root);

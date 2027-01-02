@@ -191,8 +191,10 @@ export class SimFeed {
   fetch(id: string, interval: Interval, from: Time): Promise<unknown> | undefined {
     if (!this.archive || this.minutes.has(id) || from >= dayStart(this.at(0)) || interval === '1d' || interval === '1w' || interval === '100t') return undefined;
     const series = this.about.instruments.some((i) => i.id === id) ? SERIES.findIndex((c) => c.id === id) : -1;
-    return series < 0 ? undefined : this.archive.fetch(series, this.market.view.date, PAST.minutes);
+    return series < 0 ? undefined : this.archive.fetch(series, this.market.view.date, this.back(from));
   }
+  /** Sessions before today that a time reaches back over, as far as minutes are kept. */
+  private back(from: Time): number { let n = 0; for (let day = tradingDay(this.market.view.date, -1); n < PAST.minutes && dayStart(timeOf(day)(0)) + 86_400 > from; day = tradingDay(day, -1)) n++; return n; }
 
   private standOf(id: string): number { return STANDS.findIndex((x) => x.id === id); }
   /** What a share last traded at, or where an index stands. */
@@ -227,9 +229,12 @@ export class SimFeed {
     // Whoever asks for no more than today is not kept waiting while the past is drawn.
     const today = this.live(id), past = from < dayStart(this.at(0)), long = interval === '1d' || interval === '1w', bars = long
       ? [...this.kept(this.days, id, () => this.history.days(id, PAST.days)), ...(today.length ? [join(today)] : [])]
-      : [...(past ? this.kept(this.minutes, id, () => this.history.minutes(id, PAST.minutes)) : []), ...today];
+      : [...(past ? this.minutesFrom(id, from) : []), ...today];
     return grouped(bars, interval).map((g) => this.candle(g, id, long)).filter((c) => c.time >= from && c.time < to);
   }
+
+  /** Minutes of the days before. Whoever asks for a few of them, as a scan of every name does, has them drawn and not kept, so that the charts' own stay. */
+  private minutesFrom(id: string, from: Time): Bar[] { const n = this.back(from); return n < PAST.minutes && !this.minutes.has(id) ? this.history.minutes(id, n) : this.kept(this.minutes, id, () => this.history.minutes(id, PAST.minutes)); }
 
   /** The bar that is forming now, or the day's last one. With a time, it is every bar of today from the one that starts then. */
   forming(id: string, interval: Interval, since?: Time): Candle[] {

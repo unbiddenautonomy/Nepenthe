@@ -1,4 +1,5 @@
 import type { Component } from 'solid-js';
+import { AlertsPane, SoundButton } from './alerts.tsx';
 import type { PaneUse, Shell } from '../shell/state.ts';
 import { AccountCount, ContractNote, ExitAllButton, Funds, Orders, Positions, Trades } from './blotter.tsx';
 import { Chart, ChartAbout, chartKeys, ChartTools } from './chart.tsx';
@@ -12,6 +13,7 @@ import { LevelChoice, Quote } from './quote.tsx';
 import { NameAbout } from './parts.tsx';
 import { Score, Xray } from './after.tsx';
 import { Scenes } from './scenes.tsx';
+import { Screener } from './screener.tsx';
 import { Tape } from './tape.tsx';
 import { Ticket } from './ticket.tsx';
 import { ListChoice, Watchlist } from './watchlist.tsx';
@@ -39,12 +41,13 @@ export const PANES: Record<string, PaneKind> = {
   TAPE: { title: 'Tape', class: 'tape', body: Tape, about: NameAbout },
   TICKET: { title: 'Order ticket', short: 'Ticket', class: 'ticket', body: Ticket, about: NameAbout },
   LAD: { title: 'Ladder', class: 'ladder', body: Ladder, about: NameAbout, tools: LadderTools },
-  HEAT: { title: 'Heat map', wide: true, short: 'Map', body: HeatPane, tools: HeatTools }, SECT: { title: 'Sectors', wide: true, body: SectorsPane }, MOV: { title: 'Movers', body: MoversPane }, FLOW: { title: 'Flows', body: FlowsPane }, DES: { title: 'Company', body: CompanyPane, about: NameAbout },
+  HEAT: { title: 'Heat map', wide: true, short: 'Map', body: HeatPane, tools: HeatTools }, SECT: { title: 'Sectors', wide: true, body: SectorsPane }, SCAN: { title: 'Screener', wide: true, short: 'Scans', body: Screener }, MOV: { title: 'Movers', body: MoversPane }, FLOW: { title: 'Flows', body: FlowsPane }, DES: { title: 'Company', body: CompanyPane, about: NameAbout },
   BRD: { title: 'Breadth', body: BreadthPane }, IDX: { title: 'Indices', body: IndicesPane },
   GLOB: { title: 'Global cues', short: 'Cues', body: Cues },
   POS: { title: 'Positions', class: 'blotter', body: Positions, tools: ExitAllButton, count: AccountCount.positions },
   ORD: { title: 'Orders', class: 'blotter', body: Orders, count: AccountCount.orders },
   TRD: { title: 'Trades', class: 'blotter', body: Trades, count: AccountCount.trades },
+  ALERT: { title: 'Alerts', class: 'blotter', body: AlertsPane, tools: SoundButton, count: (at) => at.arranged().alerts.filter((a) => !a.rests).length },
   FUNDS: { title: 'Funds', class: 'blotter', body: Funds }, CHG: { title: 'Contract note', short: 'Note', class: 'blotter', body: ContractNote },
   LAY: { title: 'Layouts', body: Layouts }, KEYS: { title: 'Keys', body: Keys }, HELP: { title: 'Help', body: Help }, FEED: { title: 'Feed', body: FeedStatus }, SCENE: { title: 'Scenes', body: Scenes, main: true }, XRAY: { title: 'X-ray', class: 'after', body: Xray, main: true }, SCORE: { title: 'Scorecard', short: 'Score', class: 'after', body: Score, main: true }, SOON: { title: 'Soon', class: 'soon', body: Soon, main: true },
 };

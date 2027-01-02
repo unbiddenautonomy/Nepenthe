@@ -66,7 +66,7 @@ export function Brief(p: { of: SceneNow }): JSX.Element {
 const FLASH = 20_000;
 export const SOURCES: Record<Source, string> = { filing: 'Exchange notice', wire: 'Newswire', talk: 'Talk' };
 /** A line about one of the scene's names, where nobody can miss it, with who says so. Pressing it turns the desk to that name. */
-export function Flash(): JSX.Element {
+function Flash(): JSX.Element {
   const at = useShell(), { scene } = at, [gone, setGone] = createSignal<number>();
   const latest = createMemo(() => scene && at.news().findLast((h) => h.instrument !== undefined && scene.names.includes(h.instrument) && h.time >= scene.from), undefined, { equals: (a, b) => a?.id === b?.id }), shown = () => { const h = latest(); return h && h.id !== gone() && at.stood() === 'on' ? h : undefined; };
   createEffect(() => { const h = latest(); if (h) { const timer = setTimeout(() => setGone(h.id), FLASH); onCleanup(() => clearTimeout(timer)); } });
@@ -75,6 +75,17 @@ export function Flash(): JSX.Element {
       <button class="tells" title={`Turn to ${named(h.instrument!)}`} onClick={() => at.pick(h.instrument!)}><small>{SOURCES[h.source]}<time class="num">{timeText(h.time, 'clock')}</time></small><span><Told text={h.text} /></span></button>
       <button class="tool" aria-label="Put this line away" onClick={() => setGone(h.id)}><Icon of="close" /></button>
     </div>}</Show>
+  );
+}
+
+/** What rang, where nobody can miss it, below a headline of the scene when there is one. Pressing it turns the desk to the name it is about. */
+export function Calls(p: { turn?: (name: string) => void }): JSX.Element {
+  const at = useShell();
+  return (
+    <div class="calls"><Flash /><For each={at.ringing()}>{(r) => <div class="flash rang" role="alert">
+      <button class="tells" title={r.id ? `Turn to ${named(r.id)}` : 'An alert of yours'} onClick={() => { at.hush(r); if (r.id) (p.turn ?? at.pick)(r.id); }}><small><Icon of="bell" />Your alert<time class="num">{timeText(r.time, 'clock')}</time></small><span><Told text={r.text} /></span></button>
+      <button class="tool" aria-label="Put this alert’s card away" onClick={() => at.hush(r)}><Icon of="close" /></button>
+    </div>}</For></div>
   );
 }
 

@@ -4,6 +4,7 @@ import type { Order, Position } from '../contract/broker.ts';
 import type { Quote } from '../contract/feed.ts';
 import { hits } from '../desk/command.ts';
 import { loudest } from '../desk/cues.ts';
+import { headOf, isStudy, said, SCANS, type Reading } from '../desk/screen.ts';
 import { timeText } from '../desk/table.ts';
 import { brieflyOf, held, LIVE, profit, stateText, working } from '../panes/blotter.tsx';
 import { Chart, Intervals, LensChips } from '../panes/chart.tsx';
@@ -13,6 +14,8 @@ import { CueName, Went } from '../panes/cues.tsx';
 import { SceneCards } from '../panes/scenes.tsx';
 import { Ladder } from '../panes/ladder.tsx';
 import { createList, listTitle } from '../panes/lists.tsx';
+import { WORDS } from '../panes/asks.tsx';
+import { Figure, nobody } from '../panes/screener.tsx';
 import { LastOf } from '../panes/parts.tsx';
 import { Quote as Depth } from '../panes/quote.tsx';
 import { useShell, type PaneUse } from '../shell/state.ts';
@@ -31,12 +34,14 @@ export function Markets(p: { use: PaneUse }): JSX.Element {
   const at = useShell(), pocket = usePocket(), list = createList(p.use), other = () => !AT_HAND.some((l) => l === list.on().name) || list.on().of !== 'ready';
   const { signs } = createMarket(() => p.use.shown() && !other());
   const [typed, setTyped] = createSignal<string>(), found = createMemo(() => hits(typed() ?? '', { instruments: at.about.instruments, spaces: [] }, 24).flatMap((h) => (h.do === 'name' ? [h.id] : []))), rows = () => (typed()?.trim() ? found() : list.ids());
-  const nothing = () => (typed()?.trim() ? 'No name fits that.' : list.on().of === 'mine' ? 'No names on this list. Open a name, and put it on from the sheet of lists.' : 'Nothing held yet. Pick a name, and Trade writes an order for it.');
+  /** The first thing a scan asks that the row does not say already. */
+  const first = (): Reading | undefined => list.scan()?.all.map((c) => c.left).find((r) => isStudy(r) || (r.fact !== 'price' && r.fact !== 'change'));
+  const nothing = () => (typed()?.trim() ? 'No name fits that.' : list.on().of === 'scan' ? nobody(list.scan(), list.fitting.unread(), list.fitting.coming()) : list.on().of === 'mine' ? 'No names on this list. Open a name, and put it on from the sheet of lists.' : 'Nothing held yet. Pick a name, and Trade writes an order for it.');
   return (
     <section class="screen markets" aria-label="Markets">
       <div class="top"><Show when={typed() === undefined} fallback={<div class="finder"><Icon of="search" /><input type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck={false} aria-label="Find a name" placeholder="A name or a sector" ref={(el) => { queueMicrotask(() => { el.focus(); }); }} onInput={(e) => setTyped(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Escape') setTyped(undefined); if (e.key === 'Enter') { const [first] = found(); e.currentTarget.blur(); if (first) at.open('GP', { name: first }); } }} /><button onClick={() => setTyped(undefined)}>Cancel</button></div>}><div class="lists"><Choice label="List" of={AT_HAND} at={other() ? '' : list.on().name} pick={(l) => p.use.choose(l)} /><button class="more" classList={{ on: other() }} aria-haspopup="dialog" aria-label="More lists" onClick={() => pocket.setSheet('lists')}><Icon of="markets" /></button><button class="more" aria-label="Find a name" onClick={() => setTyped('')}><Icon of="search" /></button></div></Show>
-        <Show when={other()}><p class="which-list">{listTitle(list.on())}</p></Show></div>
-      <div class="list"><Show when={typed() === undefined && !other()}><MarketSigns of={signs()} open={() => pocket.setSheet('crowd')} /><Outside /></Show><For each={rows()} fallback={<p class="empty">{nothing()}</p>}>{(id) => <Row id={id} quote={list.quotes.get(id)!} />}</For></div>
+        <Show when={other()}><Show when={list.scan()} fallback={<p class="which-list">{listTitle(list.on())}</p>}>{(s) => <button class="which-list of-scan" onClick={() => pocket.setSheet('scan')}><span><b>{s().name}</b><small>{SCANS.find((x) => x === s())?.about ?? s().all.map((c) => said(c, WORDS)).join(', ')}</small></span><small class="num">{list.fitting.coming() ? '…' : list.ids().length}</small><Icon of="right" /></button>}</Show></Show></div>
+      <div class="list"><Show when={typed() === undefined && !other()}><MarketSigns of={signs()} open={() => pocket.setSheet('crowd')} /><Outside /></Show><For each={rows()} fallback={<p class="empty">{nothing()}</p>}>{(id) => <Row id={id} quote={list.quotes.get(id)!} tells={typed()?.trim() ? undefined : first()} />}</For></div>
     </section>
   );
 }
@@ -45,11 +50,11 @@ function Outside(): JSX.Element {
   const at = useShell(), pocket = usePocket(), most = createMemo(() => loudest(at.moves())), telling = () => at.world().results.filter((r) => r.when !== 'this evening').length;
   return <Show when={most()}>{(m) => <button class="onward outside" onClick={() => pocket.setSheet('cues')}><span class="who"><CueName of={m().cue} /><small>{telling() && !at.scene ? `Six more causes, ${telling()} ${telling() === 1 ? 'result' : 'results'}` : 'And six more causes'}</small></span><Went of={m()} /><Icon of="right" /></button>}</Show>;
 }
-function Row(p: { id: string; quote: () => Quote | undefined }): JSX.Element {
+function Row(p: { id: string; quote: () => Quote | undefined; /** What a scan asks first, in the place of the company's name. */ tells?: Reading | undefined }): JSX.Element {
   const at = useShell(), i = at.instrument(p.id), last = () => p.quote()?.last ?? i.previousClose, change = () => (last() / i.previousClose - 1) * 100;
   return (
     <button class="name-row" data-row={p.id} onClick={() => at.open('GP', { name: p.id })}>
-      <span class="who"><Name of={p.id} /><small><Show when={i.kind === 'share'} fallback="Index"><Real name={i.name} /></Show></small></span>
+      <span class="who"><Name of={p.id} /><small><Show when={p.tells} fallback={<Show when={i.kind === 'share'} fallback="Index"><Real name={i.name} /></Show>}>{(r) => <>{headOf(r())} <Figure of={p.id} is={r()} /></>}</Show></small></span>
       <Spark of={at.sparkOf(p.id)()} way={change()} w={56} h={22} />
       <span class="tally"><Live of={last()}><Price of={last() / 100} /></Live><Change of={change()} after="%" /></span>
     </button>
@@ -64,7 +69,7 @@ const LATER: Partial<Record<Page, string>> = {
 const SWIPE = 56;
 /** One name, and a deck of pages for it. The name stays and the view changes. */
 export function Deck(p: { shown: () => boolean }): JSX.Element {
-  const pocket = usePocket(), on = (page: Page) => () => p.shown() && pocket.page() === page, chart = pocket.use('pocket-chart', 'GP', on('Chart')), depth = pocket.use('pocket-depth', 'Q', on('Depth')), ladder = pocket.use('pocket-ladder', 'LAD', on('Ladder')), writing = () => pocket.sheet() === 'ticket';
+  const pocket = usePocket(), on = (page: Page) => () => p.shown() && pocket.page() === page, chart = pocket.use('pocket-chart', 'GP', on('Chart')), depth = pocket.use('pocket-depth', 'Q', on('Depth')), ladder = pocket.use('pocket-ladder', 'LAD', on('Ladder')), writing = () => pocket.sheet() === 'ticket', shell = useShell(), waiting = () => shell.arranged().alerts.filter(({ on, rests }) => !rests && on.of !== 'scan' && on.id === pocket.name()).length;
   let from: { x: number; y: number } | undefined, tabs!: HTMLDivElement;
   const turn = (by: number) => { const next = PAGES[PAGES.indexOf(pocket.page()) + by]; if (next) pocket.setPage(next); };
   const key = (e: KeyboardEvent) => { const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!by) return; e.preventDefault(); turn(by); queueMicrotask(() => tabs.querySelector<HTMLElement>('[aria-selected=true]')?.focus()); };
@@ -72,7 +77,7 @@ export function Deck(p: { shown: () => boolean }): JSX.Element {
     <section class="screen deck" classList={{ writing: writing() }} aria-label="One name"
       onPointerDown={(e) => { from = (e.target as Element).closest('.plot,.rungs') ? undefined : { x: e.clientX, y: e.clientY }; }} onPointerCancel={() => { from = undefined; }}
       onPointerUp={(e) => { if (!from) return; const x = e.clientX - from.x, y = e.clientY - from.y; from = undefined; if (Math.abs(x) > SWIPE && Math.abs(x) > 2 * Math.abs(y)) turn(x < 0 ? 1 : -1); }}>
-      <header class="title"><Name of={pocket.name()} /><span class="tally"><LastOf id={pocket.name()} /></span></header>
+      <header class="title"><Name of={pocket.name()} /><span class="tally"><LastOf id={pocket.name()} /></span><button class="ring" aria-label={`Alerts${waiting() ? `, ${waiting()} waiting on ${named(pocket.name())}` : ''}`} aria-haspopup="dialog" data-set={waiting() ? '' : undefined} onClick={() => pocket.setSheet('alerts')}><Icon of="bell" /></button></header>
       <div class="pages" role="tablist" aria-label="Pages for this name" ref={tabs} onKeyDown={key}><For each={PAGES}>{(n) => <button role="tab" aria-selected={pocket.page() === n} tabindex={pocket.page() === n ? 0 : -1} onClick={() => pocket.setPage(n)}>{n}</button>}</For></div>
       <div class="page chart-page" hidden={pocket.page() !== 'Chart'}><LensChips at={chart} more={() => pocket.setSheet('lens')} /><div class="chart"><Chart at={chart} phone /><Intervals at={chart} phone /></div></div>
       <Show when={pocket.page() === 'Depth'}><div class="page quote"><Depth at={depth} phone /></div></Show>

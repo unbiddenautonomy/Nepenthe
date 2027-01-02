@@ -63,10 +63,12 @@
 .goalpanel footer{margin-top:12px}.goalpanel :is(.main,.plain){height:32px;font-size:13px}
 
 /* A headline of the scene. It hangs over the floor, and on a phone it stands on the squawk line. */
-.flash{grid-area:floor;align-self:start;justify-self:center;z-index:30;display:flex;align-items:start;gap:6px;max-width:min(640px,80%);margin-top:34px;padding:10px 10px 11px 0;border-radius:11px;background:var(--card);box-shadow:inset 0 0 0 1px var(--eh),0 0 0 1px color-mix(in srgb,var(--acc) 38%,transparent),0 18px 44px -14px var(--shade)}
+.calls{grid-area:floor;align-self:start;justify-self:center;z-index:30;display:grid;justify-items:center;gap:8px;max-width:min(640px,80%);margin-top:34px;pointer-events:none}
+.flash{pointer-events:auto;display:flex;align-items:start;gap:6px;padding:10px 10px 11px 0;border-radius:11px;background:var(--card);box-shadow:inset 0 0 0 1px var(--eh),0 0 0 1px color-mix(in srgb,var(--acc) 38%,transparent),0 18px 44px -14px var(--shade)}
 .flash .tells{display:grid;gap:2px;padding:0 4px 0 18px;text-align:left;white-space:normal;font-size:14.5px;font-weight:550;line-height:1.4;color:var(--fg);position:relative}
 .flash .tells::before{content:"";position:absolute;left:0;top:-2px;bottom:-3px;width:4px;border-radius:0 3px 3px 0;background:linear-gradient(180deg,var(--l1),var(--l2));box-shadow:0 0 12px 1px var(--lg)}
 .flash small{display:flex;gap:8px;font-size:12px;font-weight:500;color:var(--acc)}.flash small .num{font-size:12px;color:var(--mute)}
+.flash small .icon{width:13px;height:13px;align-self:center}
 .flash[data-source=talk] .tells::before{background:repeating-linear-gradient(180deg,var(--acc2) 0 5px,transparent 5px 9px);box-shadow:none}
 .flash[data-source=talk] small{color:var(--mute)}
 
@@ -96,7 +98,9 @@
 .phone .meter{width:100%;height:auto;min-height:44px;gap:10px;padding:0 14px;border-radius:0;border-bottom:1px solid var(--line);background:var(--pan)}
 .phone .meter .num{font-size:13px}.phone .meter .gauge{flex:1;width:auto}
 .phone .goalpanel{font-size:14px}
-.phone .foot{position:relative}.phone .flash{position:absolute;left:8px;right:8px;bottom:calc(100% + 8px);max-width:none;margin:0;padding-block:8px}
+.phone .foot{position:relative}.phone .calls{position:absolute;left:8px;right:8px;bottom:calc(100% + 8px);max-width:none;margin:0;justify-items:stretch}.phone .flash{padding-block:8px}
+/* Over a sheet they stand at the top of the screen, where nothing is being pressed. */
+.phone:has(.rising) .foot{position:static}.phone:has(.rising) .calls{inset:calc(8px + env(safe-area-inset-top)) 8px auto}
 .phone .flash .tells{flex:1;font-size:15px;min-height:44px}.phone .flash small,.phone .flash small .num{font-size:12px}.phone .flash .tool{width:44px;height:44px}
 .phone .scenes{gap:12px;padding:0 0 24px;font-size:14px}.phone .scenes>:is(.lead,.note,.back){margin:0 var(--gap)}.phone .scenes .lead{font-size:14px}
 .phone .scenes ul{gap:0;border-block:1px solid var(--line)}

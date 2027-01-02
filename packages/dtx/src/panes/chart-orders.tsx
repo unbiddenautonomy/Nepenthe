@@ -6,15 +6,18 @@ import type { Inks } from '../chart/theme.ts';
 import type { ChartView } from '../chart/view.ts';
 import type { Order, Position } from '../contract/broker.ts';
 import type { Paise } from '../contract/feed.ts';
+import { wayTo } from '../desk/alerts.ts';
 import { useShell } from '../shell/state.ts';
 import { Change, count, rupees } from '../ui/figures.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Panel } from '../ui/menu.tsx';
+import { named } from '../ui/mark.ts';
+import { alertAt } from './alerts.tsx';
 import { LIVE } from './blotter.tsx';
 import { LiveChip, moveOrder, placeOf } from './parts.tsx';
 
 /** `price` is in rupees, as the chart has it. */
-interface Mark { key: string; kind: 'held' | 'working' | 'draft'; side: 'buy' | 'sell'; price: number; tag: () => JSX.Element; label: string; move?: (price: number, done: boolean) => void }
+interface Mark { key: string; kind: 'held' | 'working' | 'draft' | 'alert'; side: 'buy' | 'sell'; price: number; tag: () => JSX.Element; label: string; move?: (price: number, done: boolean) => void }
 const DRAFTS = { trigger: 'Trigger', price: 'Limit', stop: 'Stop', target: 'Target' } as const;
 
 export function rideOn(view: ChartView, inks: Accessor<Inks>, name: Accessor<string>, here: Accessor<boolean>): void {
@@ -40,6 +43,18 @@ export function rideOn(view: ChartView, inks: Accessor<Inks>, name: Accessor<str
       const now = () => at.writing()?.order ?? draft.order, put = (o: typeof draft.order) => (which === 'stop' || which === 'target' ? o.exits?.[which] : o[which]), px = put(draft.order), begins = which === 'trigger' || which === 'price';
       if (px) out.push({ key: `draft ${which}`, kind: 'draft', side: draft.order.side, price: px / 100, label: `The ${which} of the order you are writing`, move: (price) => { at.writing()?.move({ [which]: paise(price) }); }, tag: () => <span class="chip draft" data-side={now().side === 'buy' ? 'B' : 'S'}><Show when={begins} fallback={<b>{DRAFTS[which]}</b>}><b>{now().side === 'buy' ? 'Buy' : 'Sell'} {count(now().qty ?? 0)}</b></Show><span>{begins ? `${DRAFTS[which]} ` : ''}{rupees((put(now()) ?? px) / 100)}</span><em>not sent</em></span> });
     }
+    for (const a of at.arranged().alerts) {
+      const { on, key } = a;
+      if (on.of !== 'price' || on.id !== id || a.rests) continue;
+      const mark = `alert ${key}`, now = () => { const a = at.arranged().alerts.find((x) => x.key === key); return moved()[mark] ?? (a?.on.of === 'price' ? a.on.px : on.px) / 100; };
+      out.push({ key: mark, kind: 'alert', side: 'buy', price: hand[mark] ?? on.px / 100, label: 'An alert’s price', tag: () => <span class="chip alerts"><Icon of="bell" /><span>{rupees(now())}</span><button aria-label="Take this alert away" onClick={() => at.realert('took an alert away', key, undefined)}>×</button></span>,
+        move: (price, done) => {
+          setMoved((all) => ({ ...all, [mark]: price }));
+          if (!done) return;
+          const px = paise(price);
+          void at.lastOf(id).then((last) => { const way = wayTo(px, last); if (way) at.realert('moved an alert', key, { on: { of: 'price', id, px, way } }); else at.say(`${named(id)} trades there now, so the alert stays where it was`); forget(mark); });
+        } });
+    }
     return out;
   });
 
@@ -48,7 +63,7 @@ export function rideOn(view: ChartView, inks: Accessor<Inks>, name: Accessor<str
     const all = marks(), i = inks(), tick = at.instrument(name()).tick / 100;
     for (const key of [...drawn.keys()]) if (!all.some((m) => m.key === key)) drop(key);
     for (const m of all) {
-      const look: LevelLook = m.kind === 'held' ? { colour: i.soft, onColour: i.panel } : { colour: m.kind === 'draft' ? i.accent : m.side === 'buy' ? i.up : i.down, onColour: m.kind === 'draft' ? i.onAccent : i.panel, dash: m.kind === 'draft' ? [2, 3] : [5, 4] }, known = drawn.get(m.key);
+      const look: LevelLook = m.kind === 'held' ? { colour: i.soft, onColour: i.panel } : m.kind === 'alert' ? { colour: i.accent, onColour: i.onAccent, dash: [1, 4] } : { colour: m.kind === 'draft' ? i.accent : m.side === 'buy' ? i.up : i.down, onColour: m.kind === 'draft' ? i.onAccent : i.panel, dash: m.kind === 'draft' ? [2, 3] : [5, 4] }, known = drawn.get(m.key);
       if (known) { known.level.set(m.price, look); continue; }
       const el = document.createElement('div'), { key } = m;
       el.className = 'level';
@@ -76,9 +91,10 @@ export function AtPrice(p: { name: string; aim: { y: number; price: Paise } | un
   const way = (side: 'buy' | 'sell') => ((on()!.price - last()) * (side === 'buy' ? 1 : -1) > 0 ? 'stop' : 'limit');
   return (
     <Show when={on() ?? p.aim}>{(a) => <>
-      <button ref={from} class="at-this" style={{ top: `${a().y}px` }} tabindex="-1" aria-label={`Orders at ${rupees(a().price / 100)}`} aria-haspopup="menu" aria-expanded={!!on()} onClick={() => show(on() ? undefined : { ...a() })}><Icon of="plus" /></button>
+      <button ref={from} class="at-this" style={{ top: `${a().y}px` }} tabindex="-1" aria-label={`Orders and alerts at ${rupees(a().price / 100)}`} aria-haspopup="menu" aria-expanded={!!on()} onClick={() => show(on() ? undefined : { ...a() })}><Icon of="plus" /></button>
       <Show when={on()}><Panel from={from} label={`At ${px()}`} menu close={close}><div class="listmenu">
         <For each={['buy', 'sell'] as const}>{(side) => <button class="pick" role="menuitem" onClick={() => write(side)}><span class={side === 'buy' ? 'up' : 'down'}>{side === 'buy' ? 'Buy' : 'Sell'}</span> {way(side)}<small class="num">{px()}</small></button>}</For>
+        <button class="pick" role="menuitem" onClick={() => { const { price } = on()!; close(); void alertAt(at, p.name, price); }}>Tell me when it trades here<small class="num">{px()}</small></button>
         <For each={held()}>{(x) => <button class="pick" role="menuitem" onClick={() => void protect(x)}>{(on()!.price - last()) * x.qty > 0 ? 'Take the profit here' : 'Put the stop here'}<small>{x.product === 'intraday' ? 'Intraday' : 'Delivery'}</small></button>}</For>
       </div></Panel></Show>
     </>}</Show>

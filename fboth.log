@@ -168,3 +168,26 @@ fboth 673782 numbers
 15200 0.495 10449
 15300 0.482 10508
 15400 0.494 10560
+15500 0.495 10619
+15600 0.48 10676
+15700 0.484 10735
+15800 0.477 10934
+15900 0.507 10988
+16000 0.484 11043
+  test {"new words, joined 5+": [9.2, 60], "new words, joined 2-4": [12.4, 53], "new words, print": [4.8, 76], "practised words, joined 5+": [7.8, 64], "practised words, joined 2-4": [10.7, 61], "practised words, print": [5.0, 76], "new words, joined 5+, mouse shake": [13.0, 54], "new words, joined 5+, drawn like a mouse": [14.0, 48], "single letters and digits": [16.0, 85], "words and numbers, messy mouse": [13.8, 41], "words and numbers, very messy": [16.6, 40], "joined-up writing, real words": [8.7, 44], "held-back fonts, drawn like a mouse": [17.7, 40], "held-back fonts, names and made-up words": [20.4, 30]}
+16100 0.484 11103
+16200 0.481 11156
+16300 0.477 11214
+16400 0.467 11272
+16500 0.462 11328
+16600 0.481 11385
+16700 0.481 11439
+16800 0.482 11495
+16900 0.487 11550
+17000 0.467 11747
+  test {"new words, joined 5+": [9.6, 57], "new words, joined 2-4": [12.2, 54], "new words, print": [4.5, 78], "practised words, joined 5+": [7.8, 64], "practised words, joined 2-4": [10.4, 60], "practised words, print": [4.8, 76], "new words, joined 5+, mouse shake": [12.5, 51], "new words, joined 5+, drawn like a mouse": [13.6, 48], "single letters and digits": [16.7, 84], "words and numbers, messy mouse": [12.6, 47], "words and numbers, very messy": [17.4, 34], "joined-up writing, real words": [9.2, 42], "held-back fonts, drawn like a mouse": [16.9, 40], "held-back fonts, names and made-up words": [20.5, 32]}
+17100 0.487 11810
+17200 0.459 11864
+17300 0.449 11924
+17400 0.47 11983
+17500 0.448 12047

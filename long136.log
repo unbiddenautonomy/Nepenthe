@@ -247,3 +247,31 @@ long136 673782 numbers
 22400 0.37 13410
 22500 0.386 13456
 22600 0.36 13511
+22700 0.353 13566
+22800 0.372 13613
+22900 0.371 13663
+23000 0.368 13712
+  test {"new words, joined 5+": [8.2, 66], "new words, joined 2-4": [11.3, 58], "new words, print": [5.2, 75], "practised words, joined 5+": [7.9, 64], "practised words, joined 2-4": [8.8, 67], "practised words, print": [3.7, 83], "new words, joined 5+, mouse shake": [11.8, 56], "single letters and digits": [12.7, 87], "words and numbers, messy mouse": [10.5, 50], "words and numbers, very messy": [13.8, 48], "joined-up writing, real words": [8.2, 48]}
+23100 0.363 13769
+23200 0.373 13837
+23300 0.365 13985
+23400 0.366 14034
+23500 0.365 14086
+23600 0.365 14134
+23700 0.363 14185
+23800 0.364 14238
+23900 0.363 14291
+24000 0.38 14337
+  test {"new words, joined 5+": [8.2, 64], "new words, joined 2-4": [11.1, 57], "new words, print": [5.0, 76], "practised words, joined 5+": [7.5, 66], "practised words, joined 2-4": [9.0, 65], "practised words, print": [3.6, 83], "new words, joined 5+, mouse shake": [11.3, 57], "single letters and digits": [11.3, 89], "words and numbers, messy mouse": [10.2, 53], "words and numbers, very messy": [13.7, 49], "joined-up writing, real words": [7.9, 50]}
+24100 0.364 14394
+24200 0.347 14444
+24300 0.353 14498
+24400 0.342 14667
+24500 0.351 14721
+24600 0.357 14768
+24700 0.359 14816
+24800 0.35 14867
+24900 0.349 14917
+25000 0.374 14966
+  test {"new words, joined 5+": [8.3, 66], "new words, joined 2-4": [11.6, 55], "new words, print": [4.7, 77], "practised words, joined 5+": [6.9, 69], "practised words, joined 2-4": [8.7, 66], "practised words, print": [3.8, 82], "new words, joined 5+, mouse shake": [11.1, 58], "single letters and digits": [12.0, 88], "words and numbers, messy mouse": [10.4, 53], "words and numbers, very messy": [13.7, 49], "joined-up writing, real words": [8.9, 49]}
+25100 0.356 15026

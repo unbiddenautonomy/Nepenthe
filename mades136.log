@@ -1,0 +1,36 @@
+mades136 673782 numbers
+100 10.63 134
+200 4.473 171
+300 3.677 207
+400 3.543 246
+500 3.525 283
+600 3.528 319
+700 3.412 359
+800 3.218 398
+900 2.951 437
+1000 2.476 475
+  test {"new words, joined 5+": [77.1, 0], "new words, joined 2-4": [68.2, 0], "new words, print": [53.6, 1], "practised words, joined 5+": [73.8, 0], "practised words, joined 2-4": [61.0, 0], "practised words, print": [48.6, 3], "new words, joined 5+, mouse shake": [79.7, 0], "single letters and digits": [82.0, 19], "words and numbers, messy mouse": [64.6, 1], "words and numbers, very messy": [67.9, 1], "joined-up writing, real words": [51.9, 0]}
+1100 1.975 578
+1200 1.682 615
+1300 1.438 654
+1400 1.301 693
+1500 1.215 729
+1600 1.097 766
+1700 1.016 802
+1800 0.97 838
+1900 0.984 871
+2000 0.934 906
+  test {"new words, joined 5+": [16.2, 39], "new words, joined 2-4": [19.1, 34], "new words, print": [10.7, 56], "practised words, joined 5+": [16.9, 36], "practised words, joined 2-4": [15.8, 43], "practised words, print": [10.2, 54], "new words, joined 5+, mouse shake": [19.7, 29], "single letters and digits": [28.0, 74], "words and numbers, messy mouse": [20.9, 26], "words and numbers, very messy": [23.9, 22], "joined-up writing, real words": [14.8, 28]}
+2100 0.879 950
+2200 0.826 1050
+2300 0.788 1093
+2400 0.844 1132
+2500 0.804 1170
+2600 0.792 1210
+2700 0.768 1248
+2800 0.746 1287
+2900 0.741 1326
+3000 0.721 1364
+  test {"new words, joined 5+": [13.0, 47], "new words, joined 2-4": [15.9, 44], "new words, print": [7.3, 65], "practised words, joined 5+": [12.0, 51], "practised words, joined 2-4": [12.4, 54], "practised words, print": [7.6, 66], "new words, joined 5+, mouse shake": [16.3, 40], "single letters and digits": [20.0, 81], "words and numbers, messy mouse": [15.8, 37], "words and numbers, very messy": [18.8, 34], "joined-up writing, real words": [12.7, 35]}
+3100 0.79 1404
+3200 0.74 1443

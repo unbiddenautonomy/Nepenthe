@@ -30,7 +30,7 @@ export interface Cross { time: Time; price: number; by: string }
 export interface Range { from: Time; to: Time; by: string }
 export type { Shelf } from '../desk/scene-desk.ts';
 /** What the page can put in front of the desk. A scene has a market of its own, and free play waits meanwhile. */
-export interface Stage { /** Deals the next day of a scene, or the one that is named. */ open(scene: string, take?: number): void; /** Goes back to free play. */ leave(): void; /** Begins another day of free play, on a market of its own. */ again(): void }
+export interface Stage { /** A market is being set, and the desk behind the word for it waits. */ setting(): boolean; /** Deals the next day of a scene, or the one that is named. */ open(scene: string, take?: number): void; /** Goes back to free play. */ leave(): void; /** Begins another day of free play, on a market of its own. */ again(): void }
 
 const FIRST = 'RELIANCE';
 /** Above this pace nobody can follow each change, so panes draw a few times a second, the tape gives a summary, and no click sends an order. */

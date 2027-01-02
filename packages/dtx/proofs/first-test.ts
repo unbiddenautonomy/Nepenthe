@@ -4,6 +4,7 @@
  * Usage: node proofs/first-test.ts [chromium|firefox|webkit] [folder for pictures] [one part]
  */
 import { chromium, firefox, webkit, devices, type BrowserContextOptions, type Page } from 'playwright-core';
+import { onTheDay } from './been.ts';
 import { serve } from './serve.ts';
 
 const [engine = 'chromium', pictures, only] = process.argv.slice(2), path = process.env[`${engine.toUpperCase()}_PATH`], { url, close } = serve();
@@ -18,6 +19,7 @@ async function arrive(name: string, more: BrowserContextOptions): Promise<{ page
   const page = await (await browser.newContext(more)).newPage(), since = Date.now();
   page.setDefaultTimeout(engine === 'webkit' ? 25_000 : 12_000);
   page.on('pageerror', (e) => { want(`${name} runs without an error`, false, e.message); });
+  await onTheDay(page);
   await page.goto(`${url}/index.html`);
   return { page, since };
 }

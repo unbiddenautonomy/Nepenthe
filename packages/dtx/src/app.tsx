@@ -40,6 +40,7 @@ export function App(p: { market: Opened; shelf: Shelf; from: Time; link?: Space 
         before.market.close();
       }, () => { if (now === last) setSetting(undefined); });
     },
+    setting: () => setting() !== undefined,
     leave() { last++; setSetting(undefined); const was = on(); setOn(undefined); was?.close(); },
   };
   /** A layout that came with a link is laid once, on the first desk. */

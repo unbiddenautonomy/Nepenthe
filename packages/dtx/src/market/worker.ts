@@ -9,14 +9,11 @@ import { SimDesk, type Opening } from './desk.ts';
 const FRAME = 16;
 let desk: SimDesk | undefined;
 
-/** Today where the exchange is, five and a half hours ahead of Greenwich. */
-const today = (): string => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
-
-/** The latest trading day is opened when none is named. */
-type Asked = Extract<Opening, { scene: string }> | (Omit<Extract<Opening, { date: string }>, 'date'> & { date?: string });
+/** The latest trading day is opened when none is named. The page says what today is. */
+type Asked = Extract<Opening, { scene: string }> | (Omit<Extract<Opening, { date: string }>, 'date'> & { date?: string; today: string });
 
 self.onmessage = ({ data, ports }: MessageEvent<Asked>) => {
-  desk ??= start(new SimDesk('scene' in data ? data : { ...data, date: data.date ?? tradingDay(tradingDay(today(), 1), -1) }));
+  desk ??= start(new SimDesk('scene' in data ? data : { ...data, date: data.date ?? tradingDay(tradingDay(data.today, 1), -1) }));
   for (const port of ports) desk.serve({ post: (m: FromMarket) => { port.postMessage(m); }, listen: (on) => { port.onmessage = (e: MessageEvent<ToMarket>) => { on(e.data); }; } });
 };
 

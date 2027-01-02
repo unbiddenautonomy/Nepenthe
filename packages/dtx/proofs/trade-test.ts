@@ -3,6 +3,7 @@
  * position's own row. Build first. Usage: node proofs/trade-test.ts [chromium|firefox|webkit] [folder for pictures]
  */
 import { chromium, firefox, webkit, type Locator, type Page } from 'playwright-core';
+import { beenHere } from './been.ts';
 import { serve } from './serve.ts';
 
 const [engine = 'chromium', pictures] = process.argv.slice(2), { url, close } = serve(), path = process.env[`${engine.toUpperCase()}_PATH`], browser = await ({ chromium, firefox, webkit }[engine]!).launch(path ? { executablePath: path } : {});
@@ -14,7 +15,7 @@ async function open(name: string, dense = false): Promise<Page> {
   page.setDefaultTimeout(engine === 'webkit' ? 25_000 : 8000);
   page.on('pageerror', (e) => { want(`${name} runs without an error`, false, e.message); });
   // One speed, so that the desk stands where the test expects it. The director has a test of its own.
-  await page.addInitScript((density) => { if (!sessionStorage['set']) { sessionStorage['set'] = '1'; localStorage.setItem('dtx', JSON.stringify({ v: 1, seen: ['start', 'sent', 'keys', 'send', 'manage', 'slow', 'truth', 'lens', 'find'], pace: 5, arranged: { look: { density } } })); } }, dense ? 'compact' : 'comfortable');
+  await beenHere(page, { pace: 5, arranged: { look: { density: dense ? 'compact' : 'comfortable' } } });
   await page.goto(`${url}/index.html`);
   await page.locator('.frame').first().waitFor();
   await page.waitForFunction(() => (document.querySelector('.clock time')?.textContent ?? '') >= '10:00:00', undefined, { timeout: 30_000 });
@@ -39,8 +40,9 @@ async function ticket(): Promise<void> {
   want('a size from the rupees to risk puts a stop there too', await comes(page, async () => (await thinks(page))!.includes('would lose')) && number(await value(field(page, 'Stop'))) > 0, `${await thinks(page)}`);
   const risk = number(/₹([\d,.]+)/.exec((await thinks(page))!)?.[1]); want('and it is no more than the rule', risk > 1000 && risk <= 2000, `₹${risk}`);
   await page.getByRole('button', { name: 'More, target' }).click(); await beat(page);
+  // The market moves on while this is read, so the three are held against where the price was: a third of the way from the stop to the target.
   const last = number(await body(page, 'TICKET').locator('.pair.legs small').nth(1).textContent()), away = number(await body(page, 'TICKET').locator('.pair.legs small').first().textContent());
-  want('a target begins twice as far as the stop', last > 0 && away < 0 && Math.abs(last / away + 2) < 0.35, `${away}%, ${last}%`);
+  want('a target begins twice as far as the stop', last > 0 && away < 0 && Math.abs(away + (last - away) / 3) < 0.15, `${away}%, ${last}%`);
   await page.getByRole('radio', { name: 'In percent' }).click(); await beat(page); await field(page, 'Stop').fill('0.8'); await beat(page);
   want('the stop may be a percent', Math.abs(number(await body(page, 'TICKET').locator('.pair.legs small').first().textContent()) / number(await body(page, 'GP').locator('.legend .num').first().textContent().then(() => page.locator('.frame[data-kind=GP] .about .num').first().textContent())) - 0.992) < 0.002);
   want('and a size that breaks the rule is told of', (await thinks(page))!.includes('your rule is'), `${await thinks(page)}`);

@@ -78,7 +78,7 @@ export function HintNotes(p: { says: Says; ticket: () => boolean }): JSX.Element
   const doing = (): Doing => { const { orders, positions, fills } = at.account(), c = at.clock(); return { first: !at.met('sent'), ticket: p.ticket(), sent: orders.length, filled: fills.length, holds: positions.some((x) => x.qty !== 0), slowed: c.tempo === 'moment' && c.cause?.of === 'headline' }; };
   const look = () => {
     const now = performance.now(), known = new Set(SEEN.filter((s) => at.met(s) || (s !== 'start' && s !== 'sent' && s !== 'tour' && !p.says[s])));
-    if (at.covered() || at.touring() !== undefined) { calm = now; hints.close(now); setOn(undefined); return; }
+    if (at.covered() || at.touring() !== undefined || at.stage?.setting()) { calm = now; hints.close(now); setOn(undefined); return; }
     if (now - calm < SETTLES) return;
     const hint = hints.at(now, doing(), known);
     if (hint && !at.met(hint)) at.see(hint);

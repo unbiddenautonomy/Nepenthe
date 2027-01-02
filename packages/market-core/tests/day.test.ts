@@ -155,7 +155,7 @@ test('the view hands out copies, and says nothing of what a share is worth', () 
   const before = JSON.stringify([m.view.orders(), m.view.fills(0), m.inputs(), m.view.depth('ITC', 'bids', 5)]);
   (m.view.fills(0) as unknown[]).length = 0; m.view.orders()[0]!.input.qty = 5; (m.inputs()[0]!.input as { qty: number }).qty = 5; m.view.depth('ITC', 'bids', 5)[0]!.qty = 1;
   assert.equal(JSON.stringify([m.view.orders(), m.view.fills(0), m.inputs(), m.view.depth('ITC', 'bids', 5)]), before);
-  assert.deepEqual(Object.keys(m.view).sort(), ['date', 'depth', 'fills', 'flags', 'headlines', 'indexMove', 'instruments', 'orders', 'phase', 'quote', 'taking', 'tick', 'trades', 'trust']);
+  assert.deepEqual(Object.keys(m.view).sort(), ['date', 'depth', 'fills', 'flags', 'headlines', 'indexMove', 'instruments', 'orders', 'phase', 'quote', 'taking', 'tick', 'traders', 'trades', 'trust']);
   assert.deepEqual(Object.keys(m.view.instruments[0]!).sort(), ['id', 'industry', 'name', 'previousClose', 'tick']);
 });
 

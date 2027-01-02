@@ -5,6 +5,7 @@
  * Usage: node proofs/thumb-test.ts [chromium|webkit] [folder for pictures]
  */
 import { chromium, devices, webkit, type CDPSession, type Locator, type Page } from 'playwright-core';
+import { onTheDay } from './been.ts';
 import { faults } from './faults.ts';
 import { serve } from './serve.ts';
 
@@ -49,6 +50,7 @@ async function across(): Promise<void> { const knob = (await page.locator('.slid
 const cramped = new Set<string>(), fits = async () => { for (const f of await faults(page)) cramped.add(f); };
 
 const t = Date.now();
+await onTheDay(page);
 await page.goto(`${url}/index.html`);
 await there('.greeting');
 want('it arrives at a card that leads with the scene', /^Play a scene/.test(await text('.greeting .door')), await text('.greeting .door'));

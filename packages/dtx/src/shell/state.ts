@@ -3,6 +3,7 @@ import { batch, createContext, createEffect, createMemo, createSignal, getOwner,
 import type { Account, Exits, Order, Product } from '../contract/broker.ts';
 import type { Desk } from '../contract/connect.ts';
 import type { Cares, Cause, Clock, Headline, Instrument, Interval, Level, Print, Quote, Time } from '../contract/feed.ts';
+import { SEEN, type Seen } from '../desk/first.ts';
 import { lensNames, studiesOf, type Drawing, type StudyAt } from '../desk/charts.ts';
 import type { Draft } from '../desk/command.ts';
 import { functionOf } from '../desk/functions.ts';
@@ -36,6 +37,8 @@ const FIRST = 'RELIANCE';
 export const TOO_FAST = 10;
 /** A scene is never run faster than this, so a visitor may only slow it. */
 const SCENE_FASTEST = 5;
+/** How fast the market runs behind the card at the door. It is alive, and it waits for the visitor. */
+const GREETING: Speed = 5;
 /** Panes whose name the visitor is watching for as long as they are open. */
 const WATCHING = new Set(['GP', 'LAD', 'Q', 'TAPE', 'TICKET']);
 /** Real milliseconds after the last touch for which a ticket still counts as in hand. */
@@ -52,7 +55,7 @@ interface Memory { ran: Ran; causes: readonly Cause[]; told: Set<string>; review
 const memories = new WeakMap<Desk['feed'], Memory>();
 
 /** `from` is when the visit begins. What the day brought before it is on the timeline, and is not called out. */
-export function createShell({ feed, broker, controls, play }: Desk, { shelf, link, from = 0, stage }: { shelf?: Shelf | undefined; link?: Space | undefined; from?: Time | undefined; stage?: Stage | undefined } = {}) {
+export function createShell({ feed, broker, controls, play }: Desk, { shelf, link, from = 0, stage, door = false }: { shelf?: Shelf | undefined; link?: Space | undefined; from?: Time | undefined; stage?: Stage | undefined; /** This is the page a visitor arrives at, so it greets a new one. */ door?: boolean | undefined } = {}) {
   const memory: Memory = memories.get(feed) ?? { ran: new Ran(from), causes: [], told: new Set<string>() };
   memories.set(feed, memory);
   const owner = getOwner(), { about } = feed, instruments = new Map(about.instruments.map((i) => [i.id, i])), exists = (id: string) => (instruments.has(id) ? id : FIRST);
@@ -68,6 +71,9 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
   /** The speed the visitor holds, or nothing while the director drives. */
   const [held, setHeld] = createSignal(saved.pace);
   const scene = play?.scene, [standing, setStanding] = createSignal(play?.standing()), [won, setWon] = createSignal(saved.won), [calls, setCalls] = createSignal(saved.calls), review = play && (memory.review ??= createReview(play));
+  // A new visitor meets a card at the door, with the market running slowly behind it. What they have met is remembered, and undo has no part in it.
+  const [seen, setSeen] = createSignal<readonly Seen[]>(saved.seen), met = (what: Seen) => seen().includes(what), see = (what: Seen) => { if (!untrack(seen).includes(what)) setSeen(SEEN.filter((s) => s === what || untrack(seen).includes(s))); };
+  const [greeting, setGreeting] = createSignal(door && !saved.seen.includes('start')), [touring, setTouring] = createSignal<number>();
   onCleanup(feed.onClock(setClock));
   onCleanup(broker.onAccount(setAccount));
 
@@ -80,7 +86,7 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
 
   createEffect(() => { groupBy(look().grouping); });
   // Only panes that some layout still has are remembered, along with any that undo could bring back in this visit.
-  createEffect(() => { const now: Saved = { v: 1, arranged: arranged(), won: won(), calls: calls(), content: content(), groups: groups(), space: space(), ...(held() ? { pace: held()! } : {}) }; shelf?.write(JSON.stringify(now)); });
+  createEffect(() => { const now: Saved = { v: 1, arranged: arranged(), won: won(), calls: calls(), seen: seen(), content: content(), groups: groups(), space: space(), ...(held() ? { pace: held()! } : {}) }; shelf?.write(JSON.stringify(now)); });
 
   /** Every change that undo covers comes through here. `run` joins the steps of one drag. */
   function alter(what: string, to: Partial<Arranged>, run = false): void { const was = arranged(); history = note(history, was, what, run); setArranged({ ...was, ...to }); }
@@ -265,6 +271,7 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
   const stood = createMemo(() => standing()?.state ?? 'on'), [covered, setCovered] = createSignal(stood() !== 'on'), [eager, setEager] = createSignal(false);
   if (play) onCleanup(play.onStanding(setStanding));
   createEffect(() => { if (stood() === 'ready' && eager()) play!.begin(); });
+  createEffect(() => { if (account().orders.length) see('sent'); });
   createEffect(on(stood, (now) => { setCovered(now !== 'on'); if (now === 'over' && scene) { const { medal, score } = untrack(standing)!; setWon((all) => ({ ...all, [scene.id]: wonAfter(all[scene.id], medal, score) })); } }, { defer: true }));
 
   // One session's guesses are counted once, whichever window or desk comes to hear the truth first.
@@ -274,12 +281,19 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
   const turns = (does: (c: NonNullable<typeof controls>) => void) => { if (stood() === 'over') say(over); else if (stood() !== 'on') say('The scene has not begun'); else if (controls) does(controls); else say('This feed runs on its own clock'); };
   /** Holds one speed. */
   const run = (to: Speed) => turns((c) => { setHeld(to); c.speed(to); }), direct = () => turns((c) => { setHeld(undefined); c.direct(); }), goOn = () => { const to = held(); if (to === undefined) controls?.direct(); else controls?.speed(to); };
+  // A market that was held still stays so behind the card, and after it.
+  let calmed = greeting();
+  createEffect(on(greeting, (up) => { if (up && clock().speed === 0) return; if (up) controls?.speed(GREETING); else if (calmed) goOn(); calmed = up; }, { defer: true }));
+  /** What a key or a button for an order begins with. A visitor's first one is sized from what their own rule lets it lose, with its stop already in place. */
+  const begun = (order: Draft): Draft => (door && !met('sent') ? { instrument: order.instrument, side: order.side, type: 'market', risk: arranged().rules.risk } : order);
   return {
     feed, broker, controls, play, stage, scene, standing, stood, won, calls, review, about,
     /** What to say of a session that has ended. */
     over,
     /** Whether a card stands over the desk: a scene's beginning, or its end. */
-    covered, uncover: (off: boolean) => setCovered(!off),
+    covered: () => covered() || greeting(), uncover: (off: boolean) => setCovered(!off),
+    /** What a visitor has met already, the card at the door, and the stop of the tour they are at. */
+    door, met, see, greeting, /** The morning before the visit is still being played. */ early: () => clock().time < from, greet: (up: boolean) => { if (!up) see('start'); else if (stood() !== 'on') return; batch(() => { setTouring(undefined); setGreeting(up); }); }, touring, tour: setTouring, begun,
     /** Starts the scene, now or as soon as it is ready. */
     begin: () => setEager(true), eager, simulated: about.simulated, instrument: (id: string): Instrument => instruments.get(id)!, has: (id: string) => instruments.has(id),
     arranged, look, night, root, space, visited, rootOf, focused, zoomed, flipped, said, clock, account, draft, groups, holds, hold, say, alter, list, arrange, front, open, shut, pick, paneOf, here, nameIn, intervalOf, setIntervalOf, fill, write, turnTo, strike, aheadOf, writing, setWriting, qty, setQty, product, setProduct, lit, setLit, lensOf, studiesOn, restudy, keepLens, dropLens, drawingsOn, draw, quoteOf, sparkOf, setFocused, freshId, dressed, touch, story, ahead, watched, news, line, words, past, lookBack, held, setMost,
@@ -311,7 +325,7 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
     point: (id: string, at: { time: Time; price: number } | undefined) => { const link = untrack(() => paneOf(id)?.link); if (link) setCross((all) => ({ ...all, [link]: at && { ...at, by: id } })); },
     range: (id: string): Range | undefined => { const p = paneOf(id), r = p?.link ? range()[p.link] : undefined; return p?.link && arranged().carries[p.link].range && r?.by !== id ? r : undefined; },
     rangeTo: (id: string, from: Time, to: Time) => { const link = untrack(() => paneOf(id)?.link); if (link) setRange((all) => ({ ...all, [link]: { from, to, by: id } })); },
-    start: () => { if (link) { const mine = renamed(link, freshId()); batch(() => { arrange('opened a layout from a link', mine.root); unpack(mine); }); say('This layout came with the link. Undo gives yours back'); } setFocused(panesOf(root()).find((p) => p.kind === 'WL')?.id ?? panesOf(root())[0]?.id ?? ''); if (controls) goOn(); },
+    start: () => { if (link) { const mine = renamed(link, freshId()); batch(() => { arrange('opened a layout from a link', mine.root); unpack(mine); }); say('This layout came with the link. Undo gives yours back'); } setFocused(panesOf(root()).find((p) => p.kind === 'WL')?.id ?? panesOf(root())[0]?.id ?? ''); if (greeting()) controls?.speed(GREETING); else if (controls) goOn(); },
   };
 }
 export type Shell = ReturnType<typeof createShell>;

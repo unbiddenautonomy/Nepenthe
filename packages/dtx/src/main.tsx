@@ -10,6 +10,7 @@ import '../look/chart.css';
 import '../look/play.css';
 import '../look/after.css';
 import '../look/pocket.css';
+import '../look/first.css';
 import { render } from 'solid-js/web';
 import { fromLink } from './desk/saved.ts';
 import { playMorning } from './morning.ts';

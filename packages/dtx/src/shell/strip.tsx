@@ -1,5 +1,6 @@
 /** The bar that never leaves the screen: the mode, the market's clock and pace, two indices, the command line, the account and the feed. */
 import { createSignal, For, Show, type JSX } from 'solid-js';
+import { Dynamic } from 'solid-js/web';
 import type { Phase } from '../contract/feed.ts';
 import { timeText } from '../desk/table.ts';
 import { Change, Name, Price, rupees } from '../ui/figures.tsx';
@@ -57,7 +58,7 @@ export function Strip(): JSX.Element {
   const at = useShell(), day = () => { const { worth, start } = at.account().funds; return (worth - start) / 100; };
   return (
     <header class="strip">
-      <div class="glass brand"><strong>DTX</strong><Show when={at.scene} fallback={<span class="mode" title="Free play: every product is open and nothing is scored">Free</span>}>{(s) => <span class="mode staged" title={`A scene: ${s().title}. Free play waits meanwhile`}>Scene</span>}</Show></div>
+      <Dynamic component={at.door ? 'button' : 'div'} class="glass brand" {...(at.door ? { title: 'What this desk is, and the tour', onClick: () => at.greet(true) } : {})}><strong>DTX</strong><Show when={at.scene} fallback={<span class="mode" title="Free play: every product is open and nothing is scored">Free</span>}>{(s) => <span class="mode staged" title={`A scene: ${s().title}. Free play waits meanwhile`}>Scene</span>}</Show></Dynamic>
       <div class="glass clock"><time class="num">{timeText(at.clock().time, 'clock')}</time><span>{dateText(at.clock().date)}<br /><b>{PHASES[at.clock().phase]}</b></span></div>
       <Show when={at.controls}><Pace /></Show>
       <div class="glass indices"><For each={['NIFTY', 'BANKNIFTY'].filter(at.has)}>{(id) => <Index id={id} />}</For></div>

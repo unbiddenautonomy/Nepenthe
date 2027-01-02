@@ -9,8 +9,9 @@ import { Flash, Meter, plainly, stillWord } from '../shell/stage.tsx';
 import { ShellContext, useShell, type Shell } from '../shell/state.ts';
 import { Change, count, Name } from '../ui/figures.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
+import { FirstMinute } from './first.tsx';
 import { Deck, Markets, Play, Positions } from './screens.tsx';
-import { Account, Compare, Day, Holding, Lens, Lists, Note, Studies, Ticket } from './sheets.tsx';
+import { Account, Compare, Day, Holding, Lens, Lists, Note, Score, Studies, Ticket } from './sheets.tsx';
 import { createPocket, PocketContext, usePocket, type Tab } from './state.ts';
 
 const ICONS: Record<Tab, IconName> = { Markets: 'markets', Chart: 'chart', Positions: 'positions', Play: 'play' }, INDEX = 'NIFTY';
@@ -37,22 +38,22 @@ function TimeBar(): JSX.Element {
 
 function Foot(): JSX.Element {
   const at = useShell(), pocket = usePocket(), latest = () => at.line()?.text ?? (at.scene ? plainly(at.scene.goal) : at.story().at(-1)?.text ?? '');
-  const tab = (name: Tab) => <button role="tab" aria-selected={pocket.tab() === name} onClick={() => pocket.to(name)}><Icon of={ICONS[name]} />{name}</button>;
+  const tab = (name: Tab) => <button role="tab" data-tab={name} aria-selected={pocket.tab() === name} onClick={() => pocket.to(name)}><Icon of={ICONS[name]} />{name}</button>;
   return (
     <div class="foot">
       <Flash />
       <Show when={at.past()}>{(t) => <button class="squawk then" onClick={() => at.lookBack(undefined)}><span>Looking at {timeText(t(), 'clock').slice(0, 5)}</span><b>Back to now</b></button>}</Show>
       <button class="squawk" hidden={at.past() !== undefined} onClick={() => pocket.setSheet('day')}><i class="light" aria-hidden="true" /><span role="status">{at.said() || latest()}</span></button>
-      <nav class="dock" role="tablist" aria-label="Screens">{tab('Markets')}{tab('Chart')}<button class="trade" onClick={() => at.write({ instrument: pocket.name(), side: 'buy', type: 'limit' })}><Icon of="trade" />Trade</button>{tab('Positions')}{tab('Play')}</nav>
+      <nav class="dock" role="tablist" aria-label="Screens">{tab('Markets')}{tab('Chart')}<button class="trade" onClick={() => at.write(at.begun({ instrument: pocket.name(), side: 'buy', type: 'limit' }))}><Icon of="trade" />Trade</button>{tab('Positions')}{tab('Play')}</nav>
     </div>
   );
 }
 
 function Frame(): JSX.Element {
-  const at = useShell(), pocket = usePocket(), [met, setMet] = createSignal(false), chart = () => pocket.tab() === 'Chart', close = () => pocket.setSheet(undefined), markets = pocket.use('pocket-markets', 'WL', () => pocket.tab() === 'Markets'), graph = pocket.use('pocket-chart', 'GP', chart), SHEETS = { day: Day, account: Account, note: Note, holding: Holding, lists: () => <Lists use={markets} />, lens: () => <Lens use={graph} />, studies: () => <Studies use={graph} />, compare: () => <Compare use={graph} /> };
+  const at = useShell(), pocket = usePocket(), [met, setMet] = createSignal(false), chart = () => pocket.tab() === 'Chart', close = () => pocket.setSheet(undefined), markets = pocket.use('pocket-markets', 'WL', () => pocket.tab() === 'Markets'), graph = pocket.use('pocket-chart', 'GP', chart), SHEETS = { day: Day, account: Account, note: Note, score: Score, holding: Holding, lists: () => <Lists use={markets} />, lens: () => <Lens use={graph} />, studies: () => <Studies use={graph} />, compare: () => <Compare use={graph} /> };
   onMount(() => {
     // Some phones have keys. These few work without a field to type in.
-    const does: Record<string, () => void> = { Space: at.pause, Escape: close, b: () => at.write({ instrument: pocket.name(), side: 'buy', type: 'limit' }), s: () => at.write({ instrument: pocket.name(), side: 'sell', type: 'limit' }), 'Mod+z': at.undo, 'Mod+Shift+z': at.redo };
+    const does: Record<string, () => void> = { Space: at.pause, Escape: close, b: () => at.write(at.begun({ instrument: pocket.name(), side: 'buy', type: 'limit' })), s: () => at.write(at.begun({ instrument: pocket.name(), side: 'sell', type: 'limit' })), 'Mod+z': at.undo, 'Mod+Shift+z': at.redo };
     const press = (e: KeyboardEvent) => { const act = does[pressed(e) ?? '']; if (!act || e.defaultPrevented || at.covered() || (e.target as Element).matches('input,button')) return; e.preventDefault(); act(); };
     addEventListener('keydown', press);
     onCleanup(() => removeEventListener('keydown', press));
@@ -70,6 +71,7 @@ function Frame(): JSX.Element {
       <Show when={over()} keyed>{(name) => <><div class="behind" onClick={close} /><Dynamic component={SHEETS[name]} /></>}</Show>
       <Peek />
       <StageCard phone />
+      <FirstMinute />
     </div>
   );
 }

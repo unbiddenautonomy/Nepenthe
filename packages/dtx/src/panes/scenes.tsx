@@ -36,6 +36,7 @@ export function SceneCards(p: { phone?: boolean }): JSX.Element {
       </li>}</For></ul>
       <Show when={!p.phone}><WayIn /></Show>
       <Show when={at.scene}><button class="back" onClick={() => at.stage?.leave()}>Back to the market</button></Show>
+      <Show when={p.phone && at.door}><button class="back" onClick={() => at.greet(true)}>About this desk, and the tour</button></Show>
       <p class="note">Roles, drills, today’s market and Career come later.</p>
     </div>
   );

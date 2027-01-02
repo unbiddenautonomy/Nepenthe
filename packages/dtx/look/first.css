@@ -1,0 +1,50 @@
+/* The first minute: the card at the door, the notes beside things, and the ring of the tour. */
+
+/* The market shows behind this card, so its veil is thin. */
+.veil:has(>.greeting){background:color-mix(in srgb,var(--base) 30%,transparent);backdrop-filter:none}
+.greeting{width:min(540px,100%);gap:14px}
+.greeting h3{font-size:22px;text-wrap:balance}
+.greeting .running{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:9px 12px;border-radius:9px;font-size:13px;background:var(--pan2);box-shadow:inset 0 0 0 1px var(--line)}
+.greeting .running .light{width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 8px var(--lg)}
+.greeting .running time{margin-left:-6px;min-width:62px;color:var(--fg)}
+.greeting .running>span{display:inline-flex;align-items:baseline;gap:7px;color:var(--fg)}
+.doors,.made{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.door{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;width:100%;min-height:58px;padding:9px 14px;text-align:left;border-radius:11px;color:var(--soft);background:var(--pan);box-shadow:inset 0 0 0 1px var(--line);transition:background .12s,box-shadow .12s}
+.door:hover{background:var(--pan2);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 45%,transparent)}
+.door>.icon:first-child{width:20px;height:20px;color:var(--acc)}.door>.icon:last-child{color:var(--mute)}
+.door b,.made b{display:block;font-size:15px;font-weight:620;letter-spacing:-.01em;color:var(--fg)}
+.stagecard .door small{white-space:normal;font-size:13px;font-weight:400;color:var(--soft)}
+.door[data-first]{background:linear-gradient(100deg,color-mix(in srgb,var(--acc) 20%,var(--pan)),var(--pan) 78%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 55%,transparent)}
+.door[data-first]:hover{background:linear-gradient(100deg,color-mix(in srgb,var(--acc) 28%,var(--pan)),var(--pan) 82%)}
+.made{gap:14px}.made li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:12px}.made .icon{width:18px;height:18px;margin-top:2px;color:var(--acc)}
+.stagecard .made small{margin-top:2px;font-size:13.5px;font-weight:400;line-height:1.5;color:var(--soft)}
+.greeting footer{padding-top:0}.greeting footer .plain{margin-left:-14px}
+
+/* A note stands beside what it is about, and points at it. */
+.note-by{position:fixed;z-index:45;width:max-content;max-width:min(300px,calc(100vw - 16px));padding:10px 12px;border-radius:11px;font-size:13px;line-height:1.5;color:var(--fg);background:var(--card);box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 50%,transparent),0 14px 36px -12px var(--shade)}
+.note-by::before{content:"";position:absolute;width:9px;height:9px;background:inherit;transform:rotate(45deg)}
+.note-by[data-side=right]::before{left:-5px;top:calc(var(--tip) - 5px);box-shadow:-1px 1px 0 color-mix(in srgb,var(--acc) 50%,transparent)}
+.note-by[data-side=left]::before{right:-5px;top:calc(var(--tip) - 5px);box-shadow:1px -1px 0 color-mix(in srgb,var(--acc) 50%,transparent)}
+.note-by[data-side=below]::before{top:-5px;left:calc(var(--tip) - 5px);box-shadow:-1px -1px 0 color-mix(in srgb,var(--acc) 50%,transparent)}
+.note-by[data-side=above]::before{bottom:-5px;left:calc(var(--tip) - 5px);box-shadow:1px 1px 0 color-mix(in srgb,var(--acc) 50%,transparent)}
+.note-by[data-side=over]::before{display:none}
+.note-by p{margin:0;text-wrap:pretty}
+.note-by kbd{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:5px;font:600 11px var(--mono);color:var(--fg);background:var(--pan2);box-shadow:inset 0 0 0 1px var(--line)}
+.nudge{display:flex;align-items:start;gap:8px}.nudge .tool{flex:none;width:24px;height:24px;margin:-3px -5px 0 0;color:var(--mute)}
+.tour-stop{width:min(320px,calc(100vw - 16px));max-width:none;padding:12px 14px}
+.tour-stop header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;margin-bottom:5px}
+.tour-stop header small{grid-column:1;font-size:11.5px;color:var(--mute)}.tour-stop header b{grid-column:1;font-size:15px;font-weight:640;letter-spacing:-.01em}
+.tour-stop header .tool{grid-column:2;grid-row:1/3;width:28px;height:28px;color:var(--mute)}
+.tour-stop p{color:var(--soft)}
+.tour-stop footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+.tour-stop footer :is(.main,.plain){height:30px;font-size:13px}.tour-stop footer .plain:first-child{margin-left:-12px}.tour-stop footer .plain:last-child{margin-right:-10px;color:var(--mute)}
+.tour-stop .did{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--up)}
+.tour-ring{position:fixed;z-index:44;pointer-events:none;border-radius:9px;box-shadow:0 0 0 2px var(--acc),0 0 22px 2px var(--lg)}
+.strip button.brand{cursor:pointer}
+
+.phone .greeting{gap:12px}.phone .greeting h3{font-size:22px}
+.phone .door{min-height:62px;background:var(--pan2)}.phone .door b{font-size:16px}
+.phone .greeting footer .plain{flex:0 0 auto;margin-left:-10px}
+.phone .note-by{font-size:14px}.phone .nudge .tool,.phone .tour-stop header .tool{width:44px;height:44px;margin:-10px -12px -10px 0}
+.phone .tour-stop footer :is(.main,.plain){flex:0 0 auto;height:44px;font-size:14px;padding:0 16px}
+@media (prefers-reduced-motion:no-preference){.note-by{animation:noted .18s var(--ease)}@keyframes noted{from{opacity:0;transform:scale(.97)}}.greeting .light{animation:breathe 2s ease-in-out infinite}@keyframes breathe{50%{opacity:.35}}}

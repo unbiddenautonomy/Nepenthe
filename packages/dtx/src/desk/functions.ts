@@ -14,7 +14,7 @@ export interface DeskFunction {
   takes?: readonly Input[];
 }
 export type Input = 'name' | 'interval' | 'study' | 'lens' | 'order';
-const TAKES: Record<string, readonly Input[]> = { WL: [], Q: ['name'], GP: ['name', 'interval'], IND: ['name', 'study'], DRAW: ['name'], CMP: ['name'], LENS: ['name', 'lens'], VITAL: ['name'], TICKET: ['name'], B: ['order'], LAD: ['name'], CHG: [], SIZE: ['name'], ORD: [], POS: [], TRD: [], FUNDS: [], TAPE: ['name'], LAY: [], KEYS: [], HELP: [], FEED: [], DATA: [], SCENE: [], XRAY: ['name'], SCORE: [] };
+const TAKES: Record<string, readonly Input[]> = { WL: [], Q: ['name'], GP: ['name', 'interval'], IND: ['name', 'study'], DRAW: ['name'], CMP: ['name'], LENS: ['name', 'lens'], VITAL: ['name'], TICKET: ['name'], B: ['order'], LAD: ['name'], CHG: [], SIZE: ['name'], ORD: [], POS: [], TRD: [], FUNDS: [], TAPE: ['name'], LAY: [], KEYS: [], HELP: [], TOUR: [], FEED: [], DATA: [], SCENE: [], XRAY: ['name'], SCORE: [] };
 
 const lines: Record<FunctionGroup, string> = {
   'Market': `WL|Watchlist|names list
@@ -106,7 +106,7 @@ HELP|Help|functions all commands
 FEED|Feed status|connection data
 BOT|Bots|deep|automatic
 ARENA|Arena|deep|competition
-TOUR|Tour|next|learn start
+TOUR|Tour|learn start begin how
 DATA|Any pane as a table|flip numbers copy csv
 WIN|Windows|deep|second screen monitor
 SCORE|Scorecard|results kpi win rate

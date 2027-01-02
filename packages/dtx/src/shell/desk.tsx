@@ -11,6 +11,7 @@ import { PANES } from '../panes/index.tsx';
 import { Pocket } from '../pocket/pocket.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { nameFrom } from '../ui/mark.ts';
+import { FirstMinute } from './first-laptop.tsx';
 import { Floor, type Steps } from './floor.tsx';
 import { KeyFor, KeyList } from './keys.tsx';
 import { LookPanel } from './look.tsx';
@@ -39,7 +40,7 @@ function Wall(): JSX.Element {
   const at = useShell(), [listing, setListing] = createSignal(false);
   let steps!: Steps;
 
-  const trade = (side: 'buy' | 'sell') => at.here()?.kind === 'TICKET' ? at.turnTo(side) : at.write({ instrument: at.nameIn(at.here()), side, type: 'market' });
+  const trade = (side: 'buy' | 'sell') => at.here()?.kind === 'TICKET' ? at.turnTo(side) : at.write(at.begun({ instrument: at.nameIn(at.here()), side, type: 'market' }));
   /** The chart that has the keyboard, or else the first there is. */
   const onChart = (act: (id: string) => void) => () => { const here = at.here(), id = (here?.kind === 'GP' ? here : panesOf(at.root()).find((p) => p.kind === 'GP'))?.id; if (id) act(id); };
   const does: Record<Action, () => void> = {
@@ -71,7 +72,7 @@ function Wall(): JSX.Element {
   });
   return (
     <div class="desk" data-zoomed={at.zoomed() ? '' : undefined}>
-      <Strip /><Rail keys={() => setListing(!listing())} /><Floor steps={(s) => { steps = s; }} /><SquawkLine /><Ribbon /><Peek /><Flash /><StageCard />
+      <Strip /><Rail keys={() => setListing(!listing())} /><Floor steps={(s) => { steps = s; }} /><SquawkLine /><Ribbon /><Peek /><Flash /><StageCard /><FirstMinute />
       <Show when={listing()}><aside class="allkeys" aria-label="Keys"><header><h2>Keys</h2><span class="quiet">{PANES[at.here()?.kind ?? 'SOON']!.title} has the keyboard</span><button class="tool words" onClick={() => { setListing(false); at.open('KEYS'); }}>Move a key</button><button class="tool" aria-label="Close" onClick={() => setListing(false)}><Icon of="close" /></button></header><KeyList fixed /></aside></Show>
     </div>
   );
@@ -91,7 +92,7 @@ function Frame(): JSX.Element {
 }
 
 /** `from` is the time at which the visit begins, when the day has already run for a while. */
-export function Desk(p: { market: Market; shelf?: Shelf; link?: Space; from?: Time; stage?: Stage }): JSX.Element {
+export function Desk(p: { market: Market; shelf?: Shelf; link?: Space; from?: Time; stage?: Stage; door?: boolean }): JSX.Element {
   nameFrom(p.market.feed.about);
-  return <ShellContext.Provider value={createShell(p.market, { shelf: p.shelf, link: p.link, from: p.from, stage: p.stage })}><Frame /></ShellContext.Provider>;
+  return <ShellContext.Provider value={createShell(p.market, { shelf: p.shelf, link: p.link, from: p.from, stage: p.stage, door: p.door })}><Frame /></ShellContext.Provider>;
 }

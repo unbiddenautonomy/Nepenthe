@@ -4,6 +4,7 @@ import { ACTION_NAMES, type Keys } from './keys.ts';
 import { stacksOf, type Group, type Node, type PaneAt, type Part } from './layout.ts';
 import { listName, type MyList } from './lists.ts';
 import { MOST_RISK, RULES, type Rules } from './plan.ts';
+import { SEEN, type Seen } from './first.ts';
 import { KINDS, SPACES, type Content, type Density, type Space } from './spaces.ts';
 
 export const ACCENTS = ['blue', 'cyan', 'violet', 'mint', 'amber', 'coral', 'lime'] as const;
@@ -22,14 +23,14 @@ export interface Won { medal: 0 | 1 | 2 | 3; score: number; times: number }
 /** How often guesses were right, out of how many, when the visitor said they were sure and when they did not. */
 export interface Calls { sure: [right: number, of: number]; guess: [right: number, of: number] }
 /** All that is kept on the device. */
-export interface Saved { v: 1; arranged: Arranged; won: Record<string, Won>; calls: Calls; /** What each pane holds, and what each group is on. Picking a name is no change to the desk, so undo leaves these alone. */ content: Record<string, Content>; groups: Record<Exclude<Group, 0>, { name: string; interval: Interval }>; space: number; /** The speed the visitor holds. Without one the director sets the pace. */ pace?: Speed }
+export interface Saved { v: 1; arranged: Arranged; won: Record<string, Won>; calls: Calls; /** What the visitor has met already and is not shown again. */ seen: readonly Seen[]; /** What each pane holds, and what each group is on. Picking a name is no change to the desk, so undo leaves these alone. */ content: Record<string, Content>; groups: Record<Exclude<Group, 0>, { name: string; interval: Interval }>; space: number; /** The speed the visitor holds. Without one the director sets the pace. */ pace?: Speed }
 
 const only: Carries = { interval: false, crosshair: false, range: false };
 export const LOOK: Look = { theme: 'system', accent: 'blue', density: 'comfortable', grouping: 'lakh', send: 'slide' };
 /** The second group comes with its crosshair linked, because the Charts workspace shows one name four ways. */
 export const asMade = (name: string): Saved => ({
   v: 1, arranged: { look: LOOK, keys: {}, carries: { 1: only, 2: { ...only, crosshair: true }, 3: only, 4: only }, spaces: {}, mine: [], lists: [], studies: {}, lenses: [], drawings: {}, rules: RULES },
-  won: {}, calls: { sure: [0, 0], guess: [0, 0] }, content: {}, groups: { 1: { name, interval: '1m' }, 2: { name, interval: '5m' }, 3: { name, interval: '15m' }, 4: { name, interval: '1d' } }, space: 1,
+  won: {}, calls: { sure: [0, 0], guess: [0, 0] }, seen: [], content: {}, groups: { 1: { name, interval: '1m' }, 2: { name, interval: '5m' }, 3: { name, interval: '15m' }, 4: { name, interval: '1d' } }, space: 1,
 });
 
 // What comes back from a device or a link may be anything, so it is read field by field, and what does not fit is left out.
@@ -86,7 +87,7 @@ export function read(written: string | null | undefined, name: string): Saved {
   const each = <T>(f: (g: 1 | 2 | 3 | 4) => T) => ({ 1: f(1), 2: f(2), 3: f(3), 4: f(4) });
   const pace = oneOf(o['pace'], SPEEDS);
   return {
-    v: 1, ...(pace ? { pace } : {}), space: oneOf(o['space'], SPACES.map((_, i) => i + 1)) ?? 1, content: readContent(o['content']), won: readWon(o['won']), calls: readCalls(o['calls']),
+    v: 1, ...(pace ? { pace } : {}), space: oneOf(o['space'], SPACES.map((_, i) => i + 1)) ?? 1, content: readContent(o['content']), won: readWon(o['won']), calls: readCalls(o['calls']), seen: SEEN.filter((s) => list(o['seen']).includes(s)),
     groups: each((g) => { const l = thing(groups[g]); return { name: text(l['name'], NAME) ?? name, interval: oneOf(l['interval'], INTERVALS) ?? made.groups[g].interval }; }),
     arranged: {
       look: {

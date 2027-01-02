@@ -5,6 +5,7 @@
 import { COMPANIES, INDICES } from '@nepenthe/market-core';
 import { readFileSync } from 'node:fs';
 import { chromium, firefox, webkit, type BrowserContextOptions, type Locator, type Page } from 'playwright-core';
+import { beenHere } from './been.ts';
 import { serve } from './serve.ts';
 
 const engine = process.argv[2] ?? 'chromium', path = process.env[`${engine.toUpperCase()}_PATH`], { url, close } = serve();
@@ -25,7 +26,7 @@ async function open(name: string, more: BrowserContextOptions = {}, at = '/index
     Object.assign(globalThis, { drawn });
   });
   // One speed, so that the desk stands where the test expects it. The director has a test of its own.
-  await page.addInitScript(() => { try { if (!localStorage.getItem('dtx')) localStorage.setItem('dtx', '{"v":1,"pace":5}'); } catch { /* A page with nowhere to keep things. */ } });
+  await beenHere(page, { pace: 5 });
   await page.goto(url + at);
   await page.locator('.frame').first().waitFor();
   return page;
@@ -159,7 +160,7 @@ async function reading(): Promise<void> {
   const sheet = body(page, 'GP').locator('.sheet'), said = Number((await body(page, 'GP').locator('.facebar span').textContent())!.replaceAll(/\D/g, ''));
   want('a chart turns to its numbers', said > 5000 && await sheet.locator('.row').count() < 80, `${said} rows, ${await sheet.locator('.row').count()} of them drawn`);
   const [file] = await Promise.all([page.waitForEvent('download'), body(page, 'GP').getByRole('button', { name: 'Save a file' }).click()]), saved = readFileSync(await file.path(), 'utf8').split('\n');
-  want('and they are saved as a file that says they are simulated', file.suggestedFilename() === 'RELIANCE-1m-TM.csv' && saved[0] === 'Time,Open,High,Low,Close,Volume' && saved.length > 5000 && /^2026-[\d-]+ [\d:]+,\d+\.\d\d,/.test(saved[1]!), `${file.suggestedFilename()}, ${saved[1]}`);
+  want('and they are saved as a file that says they are simulated', file.suggestedFilename() === 'RELIANCE-1m-TM.csv' && saved[0] === 'Time,Open,High,Low,Close,Volume' && saved.length > 5000 && /^20\d\d-[\d-]+ [\d:]+,\d+\.\d\d,/.test(saved[1]!), `${file.suggestedFilename()}, ${saved[1]}`);
   if (engine === 'chromium') {
     await page.locator('[data-row=TITAN]').click(); await page.keyboard.press('f'); await body(page, 'WL').getByRole('button', { name: 'Copy' }).click(); await page.waitForTimeout(150);
     want('a copied name carries its mark in letters', (await page.evaluate(() => navigator.clipboard.readText())).includes('TITAN-TM\t'));

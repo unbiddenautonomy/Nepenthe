@@ -132,6 +132,8 @@ export interface PublicView {
   /** The index's move from yesterday's close, as a fraction. */
   readonly indexMove: number;
   readonly instruments: readonly Instrument[];
+  /** How many simulated traders make the prices. */
+  readonly traders: number;
   quote(ticker: Ticker): Quote;
   /** One side of a book, the best level first. */
   depth(ticker: Ticker, side: 'bids' | 'asks', levels: number): DepthLevel[];

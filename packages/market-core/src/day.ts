@@ -195,6 +195,7 @@ function handle(state: DayState, saved: DayState[] | undefined): Market {
     get taking() { return exchange.taking; },
     get indexMove() { return exchange.move; },
     instruments,
+    traders: state.crowd ? crowdSize(state.crowd) * listed.length : 0,
     quote(ticker) {
       const i = state.indexOf(ticker), b = books[i]!, { open, high, low, close, volume, value } = exchange.figures[i]!;
       return {

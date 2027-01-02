@@ -2,6 +2,8 @@
 import { createEffect, createMemo, createSignal, For, on, Show, type JSX } from 'solid-js';
 import type { Position } from '../contract/broker.ts';
 import { EndButton } from '../after/parts.tsx';
+import { Scorecard } from '../after/scorecard.tsx';
+import { createScored } from '../after/scored.ts';
 import { RANGES } from '../desk/plan.ts';
 import { today } from '../desk/happened.ts';
 import { timeText } from '../desk/table.ts';
@@ -87,6 +89,7 @@ export function Account(): JSX.Element {
         <p class="note">Paper money. Every charge is worked out by the real rates.</p>
         <dl class="facts-list">{line('Worth now', () => f().worth)}{line('Free', () => f().free)}{line('Held back', () => f().used)}{line('Profit taken', () => f().realised, true)}{line('Profit still open', () => f().open, true)}{line('Charges', () => f().charges.total)}</dl>
         <button class="onward" onClick={() => pocket.setSheet('note')}><span>Contract note</span><small>Every trade and charge</small><Icon of="right" /></button>
+        <button class="onward to-score" onClick={() => pocket.setSheet('score')}><span>Scorecard</span><small>How you trade</small><Icon of="right" /></button>
         <h4>This phone</h4>
         <LookRows /><div class="setting"><span>To send an order</span><Choice label="To send an order" of={keysOf(SENDS)} at={keyOf(SENDS, at.look().send)} pick={(k) => at.dress('changed how an order is sent', { send: SENDS[k] })} /></div>
       </div>
@@ -95,6 +98,9 @@ export function Account(): JSX.Element {
 }
 
 export function Note(): JSX.Element { const pocket = usePocket(); return <Sheet title="Contract note" class="tall" close={() => pocket.setSheet(undefined)}><div class="list"><ContractNote at={pocket.use('pocket-note', 'CHG', () => true)} /></div></Sheet>; }
+
+/** How the visitor trades, in the four numbers that say most and then the rest. */
+export function Score(): JSX.Element { const at = useShell(), pocket = usePocket(), score = createScored(at, () => true); return <Sheet title="Scorecard" class="tall" close={() => pocket.setSheet(undefined)}><div class="list"><Scorecard of={score()} brief /></div></Sheet>; }
 
 /** One position: where to leave it, and the ways out of it. */
 export function Holding(): JSX.Element {

@@ -55,7 +55,7 @@ export class SimFeed {
     if (today.includes('weekly expiry') || today.includes('monthly expiry')) due.push({ time: this.at(HOURS.settlement.from), what: 'settlement' });
     for (let day = date, i = 0; i < AHEAD; i++, day = tradingDay(day, 1)) for (const what of fixturesOn(day)) calendar.push({ date: day, what });
     this.about = {
-      id: 'sim', simulated: true, calendar, due, instruments: [...indices, ...shares],
+      id: 'sim', simulated: true, traders: view.traders, calendar, due, instruments: [...indices, ...shares],
       day: [{ phase: 'pre-open', from: this.at(HOURS.preOpen.opens) }, { phase: 'trading', from: this.at(HOURS.opens) }, { phase: 'closing', from: this.at(HOURS.closes) }, { phase: 'after', from: this.at(HOURS.closing.matches) }],
       can: { depthLevels: Infinity, tradeSide: true, orderImpact: true, clockControl: true, chain: false, news: true, hiddenTruth: true, intervals: INTERVALS },
     };

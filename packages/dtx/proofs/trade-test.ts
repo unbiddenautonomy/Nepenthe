@@ -14,7 +14,7 @@ async function open(name: string, dense = false): Promise<Page> {
   page.setDefaultTimeout(engine === 'webkit' ? 25_000 : 8000);
   page.on('pageerror', (e) => { want(`${name} runs without an error`, false, e.message); });
   // One speed, so that the desk stands where the test expects it. The director has a test of its own.
-  await page.addInitScript((density) => { if (!sessionStorage['set']) { sessionStorage['set'] = '1'; localStorage.setItem('dtx', JSON.stringify({ v: 1, pace: 5, arranged: { look: { density } } })); } }, dense ? 'compact' : 'comfortable');
+  await page.addInitScript((density) => { if (!sessionStorage['set']) { sessionStorage['set'] = '1'; localStorage.setItem('dtx', JSON.stringify({ v: 1, seen: ['start', 'sent', 'keys', 'send', 'manage', 'slow', 'truth', 'lens', 'find'], pace: 5, arranged: { look: { density } } })); } }, dense ? 'compact' : 'comfortable');
   await page.goto(`${url}/index.html`);
   await page.locator('.frame').first().waitFor();
   await page.waitForFunction(() => (document.querySelector('.clock time')?.textContent ?? '') >= '10:00:00', undefined, { timeout: 30_000 });

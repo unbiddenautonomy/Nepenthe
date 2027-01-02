@@ -9,6 +9,7 @@ import { tickAt } from '@nepenthe/market-core';
 import { BOTS, play } from '../scripts/scenes.ts';
 import type { Opened } from '../src/open.ts';
 import { SCENES } from '../src/market/scenes.ts';
+import { beenHere } from './been.ts';
 import { serve } from './serve.ts';
 
 const [engine = 'chromium', pictures] = process.argv.slice(2), path = process.env[`${engine.toUpperCase()}_PATH`], { url, close } = serve();
@@ -18,6 +19,7 @@ const want = (name: string, ok: boolean, text = '') => { console.log(`${ok ? 'ok
 
 async function open(name: string, more: BrowserContextOptions = {}, at = '/index.html'): Promise<Page> {
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, ...more })).newPage();
+  await beenHere(page);
   page.setDefaultTimeout(engine === 'webkit' ? 25_000 : 10_000);
   page.on('pageerror', (e) => { want(`${name} runs without an error`, false, e.message); });
   await page.goto(`${url}${at}`);

@@ -46,7 +46,7 @@ export function App(p: { market: Opened; shelf: Shelf; from: Time; link?: Space 
   const first = (): { link?: Space } => { const l = link; link = undefined; return l ? { link: l } : {}; };
   return (
     <>
-      <Show when={on()} keyed fallback={<Show when={free()} keyed>{(f) => <Desk market={f.market} shelf={p.shelf} from={f.from} stage={stage} {...first()} />}</Show>}>{(m) => <Desk market={m} shelf={sceneShelf(p.shelf, m.play!.scene!)} from={m.play!.scene!.from} stage={stage} />}</Show>
+      <Show when={on()} keyed fallback={<Show when={free()} keyed>{(f) => <Desk market={f.market} shelf={p.shelf} from={f.from} stage={stage} door {...first()} />}</Show>}>{(m) => <Desk market={m} shelf={sceneShelf(p.shelf, m.play!.scene!)} from={m.play!.scene!.from} stage={stage} />}</Show>
       <Show when={setting()}>{(title) => <div class="veil setting" role="status"><p>Setting the market<b>{title()}</b></p></div>}</Show>
     </>
   );

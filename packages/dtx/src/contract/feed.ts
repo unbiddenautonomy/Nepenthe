@@ -110,7 +110,7 @@ export type Update =
   | { kind: 'bar'; id: string; interval: Interval; bar: Candle };
 
 /** What a feed says of itself, once. */
-export interface About { id: string; /** Puts the ™ mark on every name. Nothing else decides that. */ simulated: boolean; can: Abilities; instruments: Instrument[]; calendar: CalendarEvent[]; /** The day this feed is on, in order. */ day: Stage[]; /** What it is known to bring besides, in order. */ due: Due[] }
+export interface About { id: string; /** Puts the ™ mark on every name. Nothing else decides that. */ simulated: boolean; can: Abilities; instruments: Instrument[]; /** How many simulated traders make its prices. A real market cannot say. */ traders?: number; calendar: CalendarEvent[]; /** The day this feed is on, in order. */ day: Stage[]; /** What it is known to bring besides, in order. */ due: Due[] }
 
 /** Shares traded today at each price, and the time from which trades are not in it yet. */
 export interface TradedAt { until: Time; at: [px: Paise, qty: number][] }

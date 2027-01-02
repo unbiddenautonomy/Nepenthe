@@ -4,6 +4,7 @@
  * Usage: node proofs/time-test.ts [chromium|firefox|webkit] [folder for pictures]
  */
 import { chromium, firefox, webkit, type BrowserContextOptions, type Page } from 'playwright-core';
+import { beenHere } from './been.ts';
 import { serve } from './serve.ts';
 
 const [engine = 'chromium', pictures] = process.argv.slice(2), path = process.env[`${engine.toUpperCase()}_PATH`], { url, close } = serve();
@@ -13,6 +14,7 @@ const want = (name: string, ok: boolean, text = '') => { console.log(`${ok ? 'ok
 
 async function open(name: string, more: BrowserContextOptions = {}): Promise<Page> {
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, ...more })).newPage();
+  await beenHere(page);
   page.setDefaultTimeout(engine === 'webkit' ? 25_000 : 8000);
   page.on('pageerror', (e) => { want(`${name} runs without an error`, false, e.message); });
   await page.goto(`${url}/index.html`);
@@ -51,6 +53,10 @@ async function laptop(): Promise<void> {
 
   // Three skips, from a market that stands still, each to something the visitor cares about.
   await page.keyboard.press('Space'); await beat(page);
+  // Before the skips, which may run to the end of a quiet day.
+  const day = (await page.locator('.ribbon .lanes').boundingBox())!;
+  await page.mouse.click(day.x + day.width - 60, day.y + day.height - 24); await beat(page);
+  want('what has not happened cannot be looked at', (await text(page, '.said')).includes('has not happened yet') && await page.locator('.callout .back').count() === 0, await text(page, '.said'));
   const stops: string[] = [];
   for (let i = 0; i < 3; i++) {
     const from = await clock();
@@ -74,8 +80,6 @@ async function laptop(): Promise<void> {
   want('an arrow key looks back a minute more', seconds(await lanes.getAttribute('aria-valuetext') ?? '') === at - 60, await lanes.getAttribute('aria-valuetext') ?? '');
   await page.keyboard.press('Escape'); await beat(page);
   want('Escape comes back to now', await page.locator('.callout .back').count() === 0 && (await lanes.getAttribute('aria-valuetext'))!.startsWith('Now'));
-  await page.mouse.click(box.x + box.width - 60, box.y + box.height - 24); await beat(page);
-  want('what has not happened cannot be looked at', (await text(page, '.said')).includes('has not happened yet') && await page.locator('.callout .back').count() === 0, await text(page, '.said'));
 
   // The line opens the whole day's list.
   await page.locator('.callout .says').click(); await page.locator('.recent').waitFor();

@@ -3,6 +3,7 @@
  * and a phone on its side. Build first. Usage: node proofs/pocket-test.ts [chromium|webkit] [folder for pictures]
  */
 import { chromium, webkit, type BrowserContextOptions, type Page } from 'playwright-core';
+import { beenHere } from './been.ts';
 import { serve } from './serve.ts';
 
 const [engine = 'chromium', pictures] = process.argv.slice(2), { url, close } = serve(), path = process.env[`${engine.toUpperCase()}_PATH`], browser = await (engine === 'webkit' ? webkit : chromium).launch(path ? { executablePath: path } : {});
@@ -14,7 +15,7 @@ async function open(name: string, more: BrowserContextOptions = {}, until = '09:
   page.setDefaultTimeout(8000);
   page.on('pageerror', (e) => { want(`${name} runs without an error`, false, e.message); });
   // One speed, so that the desk stands where the test expects it. The director has a test of its own.
-  await page.addInitScript(() => { try { if (!localStorage.getItem('dtx')) localStorage.setItem('dtx', '{"v":1,"pace":5}'); } catch { /* A page with nowhere to keep things. */ } });
+  await beenHere(page, { pace: 5 });
   await page.goto(`${url}/index.html`);
   await page.locator('.phone').waitFor();
   await page.waitForFunction((t) => (document.querySelector('.moment time')?.textContent ?? '') >= t, until, { timeout: 30_000 });

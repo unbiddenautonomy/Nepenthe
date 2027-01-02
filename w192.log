@@ -1,0 +1,14 @@
+w192 1327526 numbers
+100 10.088 320
+200 4.434 404
+300 3.699 489
+400 3.499 571
+500 3.257 661
+600 2.977 746
+700 2.458 827
+800 1.824 909
+900 1.344 996
+1000 1.197 1078
+  test {"new words, joined 5+": [23.3, 17], "new words, joined 2-4": [23.9, 24], "new words, print": [14.3, 41], "practised words, joined 5+": [20.8, 25], "practised words, joined 2-4": [21.2, 31], "practised words, print": [13.6, 46], "new words, joined 5+, mouse shake": [26.9, 15], "single letters and digits": [32.7, 68], "words and numbers, messy mouse": [27.1, 16], "words and numbers, very messy": [32.2, 10], "joined-up writing, real words": [17.6, 28]}
+1100 1.086 1210
+1200 1.047 1461

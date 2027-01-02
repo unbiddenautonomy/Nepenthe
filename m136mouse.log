@@ -25,3 +25,34 @@ m136mouse 673782 numbers
 2200 0.48 1281
 2300 0.457 1327
 2400 0.473 1370
+2500 0.47 1542
+2600 0.448 1590
+2700 0.457 1633
+2800 0.452 1678
+2900 0.454 1723
+3000 0.456 1765
+  test {"new words, joined 5+": [9.1, 61], "new words, joined 2-4": [11.9, 54], "new words, print": [5.3, 75], "practised words, joined 5+": [7.3, 66], "practised words, joined 2-4": [10.0, 63], "practised words, print": [3.7, 82], "new words, joined 5+, mouse shake": [12.0, 51], "new words, joined 5+, drawn like a mouse": [14.3, 47], "single letters and digits": [12.7, 87], "words and numbers, messy mouse": [10.9, 50], "words and numbers, very messy": [14.8, 46], "joined-up writing, real words": [8.5, 50]}
+3100 0.464 1815
+3200 0.462 1859
+3300 0.46 1904
+3400 0.468 1944
+3500 0.47 1988
+3600 0.45 2033
+3700 0.478 2193
+3800 0.466 2236
+3900 0.467 2279
+4000 0.452 2326
+  test {"new words, joined 5+": [9.6, 60], "new words, joined 2-4": [11.6, 53], "new words, print": [5.2, 75], "practised words, joined 5+": [8.3, 66], "practised words, joined 2-4": [9.3, 65], "practised words, print": [4.0, 81], "new words, joined 5+, mouse shake": [12.4, 51], "new words, joined 5+, drawn like a mouse": [14.6, 48], "single letters and digits": [13.3, 87], "words and numbers, messy mouse": [10.4, 52], "words and numbers, very messy": [14.7, 43], "joined-up writing, real words": [7.8, 50]}
+4100 0.457 2374
+4200 0.455 2420
+4300 0.453 2467
+4400 0.466 2510
+4500 0.466 2554
+4600 0.455 2599
+4700 0.468 2640
+4800 0.454 2687
+4900 0.44 2839
+5000 0.456 2882
+  test {"new words, joined 5+": [8.8, 64], "new words, joined 2-4": [11.6, 55], "new words, print": [4.9, 78], "practised words, joined 5+": [7.4, 69], "practised words, joined 2-4": [9.2, 65], "practised words, print": [4.4, 80], "new words, joined 5+, mouse shake": [11.1, 54], "new words, joined 5+, drawn like a mouse": [14.2, 49], "single letters and digits": [13.3, 87], "words and numbers, messy mouse": [10.4, 49], "words and numbers, very messy": [13.9, 45], "joined-up writing, real words": [8.6, 50]}
+5100 0.45 2931
+5200 0.45 2977

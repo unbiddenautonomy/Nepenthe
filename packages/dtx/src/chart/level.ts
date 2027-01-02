@@ -1,4 +1,4 @@
-import type { IPrimitivePaneView, ISeriesPrimitive, ISeriesPrimitiveAxisView, SeriesAttachedParameter, Time } from 'lightweight-charts';
+import type { AutoscaleInfo, IPrimitivePaneView, ISeriesPrimitive, ISeriesPrimitiveAxisView, SeriesAttachedParameter, Time } from 'lightweight-charts';
 
 export interface LevelLook { colour: string; onColour: string; dash?: number[] }
 
@@ -9,6 +9,8 @@ let made = 0;
 /** The lines on each chart, in the order they came, so that two tags at one height stand side by side. */
 const ON = new WeakMap<HTMLElement, Set<Level>>();
 const HIGH = 20;
+/** How far beyond the bars a level may lie and still be brought into view, as a share of what they span, and the pixels it has beyond it there. */
+const SQUEEZE = 0.6, MARGIN = 16;
 
 /**
  * A line across the chart at one price: an order, a stop, a target or a position. Its tag is an ordinary element
@@ -28,6 +30,10 @@ export class Level implements ISeriesPrimitive<Time> {
   private readonly off = new AbortController();
   /** Several lines share one chart, and only the one under the hand may change its cursor. */
   private readonly key = String(++made);
+
+  /** The lowest and highest price of the bars in view. A level that knows them is brought into view beside them, unless it is so far off that they would be squeezed. */
+  within: ((from: number, to: number) => readonly [low: number, high: number] | undefined) | undefined;
+  private room: AutoscaleInfo | null = null;
 
   constructor(price: number, look: LevelLook, tag: HTMLElement, tick: number, onMove?: (price: number, done: boolean) => void) {
     this.price = price;
@@ -84,6 +90,15 @@ export class Level implements ISeriesPrimitive<Time> {
     let aside = 0;
     for (const other of ON.get(this.at?.chart.chartElement() ?? this.tag) ?? []) { if (other === this) break; if (Math.abs(other.stands - this.stands) < HIGH) aside += other.tag.offsetWidth + 4; }
     this.tag.style.transform = `translate(${-aside}px,calc(${this.stands}px - 50%))`;
+  }
+
+  /** The scale keeps still under a level that is being dragged. */
+  autoscaleInfo(from: number, to: number): AutoscaleInfo | null {
+    if (this.held) return this.room;
+    const bars = this.within?.(from, to), { price } = this;
+    if (!bars) return (this.room = null);
+    const [low, high] = bars, off = Math.max(low - price, price - high);
+    return (this.room = off > 0 && off <= (high - low) * SQUEEZE ? { priceRange: { minValue: price, maxValue: price }, margins: { above: price > high ? MARGIN : 0, below: price < low ? MARGIN : 0 } } : null);
   }
 
   paneViews(): readonly IPrimitivePaneView[] {

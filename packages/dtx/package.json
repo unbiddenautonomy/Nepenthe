@@ -17,6 +17,7 @@
     "scene-test": "node proofs/scene-test.ts",
     "debrief-test": "node proofs/debrief-test.ts",
     "first-test": "node proofs/first-test.ts",
+    "thumb-test": "node proofs/thumb-test.ts",
     "pace": "node scripts/pace.ts",
     "scenes": "node scripts/scenes.ts",
     "one-file": "node proofs/one-file.ts"

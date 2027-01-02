@@ -157,6 +157,12 @@ export class ChartView {
     if (last?.time !== bar.time && this.fills.some((f) => f.time >= bar.time)) this.mark(this.fills);
     this.clear();
   }
+  /** The lowest and the highest price of the bars between two places. */
+  span(from: number, to: number): readonly [low: number, high: number] | undefined {
+    let low = Infinity, high = -Infinity;
+    for (let i = Math.max(0, Math.floor(from)); i <= to && i < this.bars.length; i++) { const b = this.bars[i]!; if (b.low < low) ({ low } = b); if (b.high > high) ({ high } = b); }
+    return high >= low ? [low, high] : undefined;
+  }
   retype(type: ChartType): void { if (type === this.setting.type) return; this.setting = { ...this.setting, type }; this.redraw(); this.main.setData(this.bars.map((_, i) => this.shape(i)) as never); }
   dress(inks: Inks): void {
     this.inks = inks;

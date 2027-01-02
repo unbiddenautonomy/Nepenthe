@@ -55,6 +55,7 @@ export function rideOn(view: ChartView, inks: Accessor<Inks>, name: Accessor<str
       el.dataset['kind'] = m.kind;
       if (m.move) el.ariaLabel = m.label;
       const clear = render(m.tag, el), level = new Level(m.price, look, el, tick, m.move && ((price, done) => { marks().find((x) => x.key === key)?.move?.(price, done); }));
+      level.within = (from, to) => view.span(from, to);
       view.anchor.attachPrimitive(level);
       drawn.set(key, { level, clear });
     }

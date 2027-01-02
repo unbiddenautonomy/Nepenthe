@@ -7,7 +7,20 @@ import { Typed } from '../ui/typed.tsx';
 const PULL = 40;
 /** Rises over a screen. It closes on its cross, on a pull down, on Escape and on a tap outside, and gives the keyboard back. */
 export function Sheet(p: { title: string; about?: JSX.Element; close: () => void; class?: string; /** Leaves the screen above it in use. */ open?: boolean; children: JSX.Element }): JSX.Element {
-  let from = 0, el!: HTMLElement;
+  let from = 0, el!: HTMLElement, pulled: { x: number; y: number } | undefined;
+  // Its header may be out of a thumb's reach, so a pull on any part of it that is scrolled to its top puts it away too.
+  onMount(() => {
+    const off = new AbortController(), how = { passive: true, signal: off.signal };
+    el.addEventListener('touchstart', (e) => {
+      const [t] = e.touches, on = e.target as Element;
+      let free = e.touches.length === 1 && !on.closest('header,input,.slide,.choice');
+      for (let n: Element | null = on; free && n && n !== el.parentElement; n = n.parentElement) if (n.scrollTop > 0) free = false;
+      pulled = free ? { x: t!.clientX, y: t!.clientY } : undefined;
+    }, how);
+    el.addEventListener('touchend', (e) => { const [t] = e.changedTouches; if (pulled && t && t.clientY - pulled.y > 2 * PULL && t.clientY - pulled.y > 2 * Math.abs(t.clientX - pulled.x)) p.close(); pulled = undefined; }, how);
+    el.addEventListener('touchcancel', () => { pulled = undefined; }, how);
+    onCleanup(() => off.abort());
+  });
   onMount(() => { const before = document.activeElement as HTMLElement | null; el.focus({ preventScroll: true }); onCleanup(() => { if (el.contains(document.activeElement) || document.activeElement === document.body) before?.focus?.({ preventScroll: true }); }); });
   return (
     <section ref={el} class={`rising ${p.class ?? ''}`} role="dialog" aria-modal={!p.open} aria-label={p.title} tabindex="-1" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); p.close(); } }}>

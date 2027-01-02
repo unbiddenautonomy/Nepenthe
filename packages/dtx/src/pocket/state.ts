@@ -4,6 +4,8 @@ import type { Shell, PaneUse } from '../shell/state.ts';
 import type { Speed } from '../desk/saved.ts';
 import { alone } from '../ui/host.ts';
 
+/** The pages that the Chart tab turns through when it is pressed again, because the pages’ own names are out of a thumb’s reach. */
+export const ROUND: readonly Page[] = ['Chart', 'Depth', 'Ladder'];
 export const TABS = ['Markets', 'Chart', 'Positions', 'Play'] as const, PAGES = ['Chart', 'Depth', 'Ladder', 'Options', 'News', 'About'] as const, BOOKS = ['Held', 'Orders', 'Trades'] as const;
 export type Tab = (typeof TABS)[number];
 export type Page = (typeof PAGES)[number];
@@ -17,6 +19,7 @@ export function createPocket(desk: Shell) {
   const kept = <T extends string>(id: string, of: readonly T[], first: T) => [createMemo(() => of.find((x) => x === desk.holds(id).choice) ?? first), (to: T) => desk.hold(id, { choice: to })] as const;
   const [tab, setTab] = kept('pocket-tab', TABS, 'Chart'), [page, setPage] = kept('pocket-page', PAGES, 'Chart'), [book, setBook] = kept('pocket-book', BOOKS, 'Held'), [sheet, setSheet] = createSignal<SheetName>(), [holding, setHolding] = createSignal('');
   const name = createMemo(() => desk.nameIn(undefined));
+  const round = () => { const i = ROUND.indexOf(page()); setPage(ROUND[(i + 1) % ROUND.length]!); };
   const to = (where: Tab, on?: Page) => batch(() => { setTab(where); if (on) setPage(on); setSheet(undefined); });
 
   // Panes ask the desk to open things. On a phone that turns to the screen with that job.
@@ -44,7 +47,7 @@ export function createPocket(desk: Shell) {
     addEventListener('popstate', () => { if (!armed) return; armed = false; if (sheet()) setSheet(undefined); else if (tab() !== 'Markets') to('Markets'); }, { signal });
     onCleanup(() => off.abort());
   });
-  return { shell, tab, page, setPage, book, setBook, sheet, setSheet, name, to, use, holding, /** Opens one position by its name and product. */ hold: (key: string) => batch(() => { setHolding(key); setSheet('holding'); }) };
+  return { shell, tab, page, setPage, round, book, setBook, sheet, setSheet, name, to, use, holding, /** Opens one position by its name and product. */ hold: (key: string) => batch(() => { setHolding(key); setSheet('holding'); }) };
 }
 export type Pocket = ReturnType<typeof createPocket>;
 export const PocketContext = createContext<Pocket>();

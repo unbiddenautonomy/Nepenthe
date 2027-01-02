@@ -1,5 +1,5 @@
 /** The desk on a phone: a time bar, one screen at a time, and four tabs with Trade in the middle. */
-import { createSignal, Match, onCleanup, onMount, Show, Switch, type JSX } from 'solid-js';
+import { createSignal, For, Match, onCleanup, onMount, Show, Switch, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { pressed } from '../desk/keys.ts';
 import { timeText } from '../desk/table.ts';
@@ -12,7 +12,7 @@ import { Icon, type IconName } from '../ui/icons.tsx';
 import { FirstMinute } from './first.tsx';
 import { Deck, Markets, Play, Positions } from './screens.tsx';
 import { Account, Compare, Day, Holding, Lens, Lists, Note, Score, Studies, Ticket } from './sheets.tsx';
-import { createPocket, PocketContext, usePocket, type Tab } from './state.ts';
+import { createPocket, PocketContext, ROUND, usePocket, type Tab } from './state.ts';
 
 const ICONS: Record<Tab, IconName> = { Markets: 'markets', Chart: 'chart', Positions: 'positions', Play: 'play' }, INDEX = 'NIFTY';
 /** How far the time bar is pulled before the day comes down, in pixels. */
@@ -38,7 +38,7 @@ function TimeBar(): JSX.Element {
 
 function Foot(): JSX.Element {
   const at = useShell(), pocket = usePocket(), latest = () => at.line()?.text ?? (at.scene ? plainly(at.scene.goal) : at.story().at(-1)?.text ?? '');
-  const tab = (name: Tab) => <button role="tab" data-tab={name} aria-selected={pocket.tab() === name} onClick={() => pocket.to(name)}><Icon of={ICONS[name]} />{name}</button>;
+  const tab = (name: Tab) => <button role="tab" data-tab={name} aria-selected={pocket.tab() === name} onClick={() => { if (name === 'Chart' && pocket.tab() === name) pocket.round(); else pocket.to(name); }}><Icon of={ICONS[name]} />{name}<Show when={name === 'Chart' && pocket.tab() === name && ROUND.includes(pocket.page())}><span class="rounds" aria-hidden="true"><For each={ROUND}>{(r) => <i classList={{ on: pocket.page() === r }} />}</For></span></Show></button>;
   return (
     <div class="foot">
       <Flash />

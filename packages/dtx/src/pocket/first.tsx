@@ -17,7 +17,7 @@ export function FirstMinute(): JSX.Element {
     manage: { at: [dock('Positions')], ways: ['above'], says: () => 'Your trade is live. Positions is where you move its stop, or get out.' },
     slow: { at: [SQUAWK], ways: ['above'], says: () => 'Time slowed by itself, because of a headline on a name you watch. Press this line for the whole day.' },
     truth: { at: [dock('Play')], ways: ['above'], says: () => 'Who took your trades, and were the prices good? End the day under Play, and the X-ray tells you.' },
-    lens: { at: [LENSES], ways: ['below'], says: () => 'A lens asks the same chart another question, such as its trend or its volume.' },
+    lens: { at: [LENSES], ways: ['below'], says: () => 'A swipe across the lower pane turns the lens, and the same chart answers another question. Chart, pressed again below, turns to the depth and the ladder.' },
   };
   const stops: readonly (() => Stop)[] = [
     () => { const was = at.paused(); return { name: 'The day', at: ['.pausing'], ways: ['below'], says: 'The market slows by itself when something matters. Press the clock to hold it still. A pull down on this bar shows the whole day.', done: () => at.paused() !== was || pocket.sheet() === 'day', show: () => at.pause(), after: () => { close(); if (at.paused() && !was) at.pause(); } }; },
@@ -29,7 +29,7 @@ export function FirstMinute(): JSX.Element {
   ];
   return (
     <>
-      <Greeting go={(name) => { at.open('GP', { name }); }} />
+      <Greeting leads="scene" go={(name) => { at.open('GP', { name }); }} />
       <HintNotes says={says} ticket={() => pocket.sheet() === 'ticket'} />
       <Tour stops={stops} end="About this desk, under Play, brings this tour back whenever you want it." go={() => pocket.to('Chart', 'Chart')} />
     </>

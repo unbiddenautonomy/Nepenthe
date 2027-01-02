@@ -64,14 +64,16 @@ function Asking(): JSX.Element {
 function Debrief(p: { phone?: boolean }): JSX.Element {
   const at = useShell(), review = at.review!, { scene } = at, score = createScored(at, () => true), [name, setName] = createSignal<string>();
   let scroll!: HTMLDivElement;
+  const turn = (to: 'X-ray' | 'Scorecard') => { review.setPage(to); scroll.scrollTop = 0; };
   return (
     <Card label={`${titleOf(at)}, the X-ray`} class="debrief" escape={() => at.uncover(true)}>
       <header>
         <Show when={scene}><Medal of={at.standing()!.medal} size={34} /></Show><div class="titled"><h3>{titleOf(at)}</h3><Change of={Math.round(at.standing()!.score / 100)} show={(n) => `₹${count(n)}`} /></div>
-        <Choice label="Which page" of={['X-ray', 'Scorecard']} at={review.page()} pick={(to) => { review.setPage(to); scroll.scrollTop = 0; }} />
+        <Choice label="Which page" of={['X-ray', 'Scorecard']} at={review.page()} pick={turn} />
         <button data-first class="tool shut" aria-label="See the desk" title="See the desk (Escape)" onClick={() => at.uncover(true)}><Icon of="close" /></button>
       </header>
-      <div class="scroll" ref={scroll}><Show when={review.page() === 'X-ray'} fallback={<Scorecard of={score()} brief={p.phone === true} />}><XrayView name={name()} pick={setName} phone={p.phone === true} /></Show></div>
+      <div class="scroll" ref={scroll}><Show when={review.page() === 'X-ray'} fallback={<Scorecard of={score()} brief={p.phone === true} />}><XrayView name={name()} pick={setName} phone={p.phone === true} /></Show>
+        <Show when={p.phone}><button class="plain turn-over" onClick={() => turn(review.page() === 'X-ray' ? 'Scorecard' : 'X-ray')}>{review.page() === 'X-ray' ? 'On to the scorecard' : 'Back to the X-ray'}<Icon of="right" /></button></Show></div>
       <footer><Again main short={p.phone === true} /><Show when={scene && scene.takes > 1 && scene}>{(s) => <button class="plain" onClick={() => at.stage?.open(s().id, s().take)}>{p.phone ? 'Same again' : 'Same day again'}</button>}</Show><Show when={!p.phone}><button class="plain" onClick={() => at.uncover(true)}>See the desk</button></Show><Show when={scene}><button class="plain" onClick={() => at.stage?.leave()}>Back to the market</button></Show></footer>
     </Card>
   );

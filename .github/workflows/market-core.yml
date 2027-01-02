@@ -72,6 +72,9 @@ jobs:
       - name: The phone's desk, at three widths and on its side
         if: ${{ !cancelled() && matrix.engine != 'firefox' }}
         run: npm run pocket-test -w @nepenthe/dtx -- ${{ matrix.engine }}
+      - name: The first scene, played to its debrief by one thumb
+        if: ${{ !cancelled() && matrix.engine != 'firefox' }}
+        run: npm run thumb-test -w @nepenthe/dtx -- ${{ matrix.engine }}
       - name: Orders, drawings and special bars on the chart library
         if: ${{ !cancelled() && matrix.engine == 'chromium' }}
         run: npm run chart-test -w @nepenthe/dtx

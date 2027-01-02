@@ -17,8 +17,8 @@ const MADE: readonly [IconName, string, string][] = [
 ];
 
 /** The card at the door. `go` takes the visitor to a chart of a name. */
-export const Greeting = (p: { go: (name: string) => void }): JSX.Element => { const at = useShell(); return <Show when={at.greeting()}><Door go={p.go} /></Show>; };
-function Door(p: { go: (name: string) => void }): JSX.Element {
+export const Greeting = (p: { go: (name: string) => void; /** A phone visit is short, so its card leads with the scene. */ leads?: 'scene' }): JSX.Element => { const at = useShell(); return <Show when={at.greeting()}><Door {...p} /></Show>; };
+function Door(p: { go: (name: string) => void; leads?: 'scene' }): JSX.Element {
   const at = useShell(), shares = at.about.instruments.filter((i) => i.kind === 'share').map((i) => i.id), quotes = new Map(shares.map((id) => [id, at.quoteOf(id)])), [made, setMade] = createSignal(false);
   /** The name with the most money going through it today. */
   const busiest = createMemo(() => shares.reduce((best, id) => ((quotes.get(id)!()?.value ?? 0) > (quotes.get(best)!()?.value ?? 0) ? id : best), shares[0]!)), index = at.has(INDEX) ? at.quoteOf(INDEX) : () => undefined;
@@ -26,6 +26,8 @@ function Door(p: { go: (name: string) => void }): JSX.Element {
   // Turning the card over would leave the keyboard with a button that is gone.
   createEffect(on(made, () => { document.querySelector<HTMLElement>('.greeting [data-first]')?.focus({ preventScroll: true }); }, { defer: true }));
   const door = (icon: IconName, name: string, says: JSX.Element, act: () => void, first = false): JSX.Element => <li><button class="door" {...(first ? { 'data-first': '' } : {})} onClick={act}><Icon of={icon} /><span><b>{name}</b><small>{says}</small></span><Icon of="right" /></button></li>;
+  const trading = (first = false) => door('trade', 'Trade now', <Show when={!at.early()} fallback="Today’s market is open">Start on <Name of={busiest()} />, the busiest name today</Show>, trade, first);
+  const staged = (first = false) => <Show when={scene && at.stage}>{door('play', 'Play a scene', <>{scene!.title}: {scene!.minutes} minutes and three medals</>, () => { at.greet(false); at.stage!.open(scene!.id); }, first)}</Show>, playing = p.leads === 'scene' && !!scene && !!at.stage;
   return (
     <Card label="Welcome" class="greeting" escape={() => (made() ? setMade(false) : at.greet(false))}>
       <Show when={!made()} fallback={<>
@@ -36,8 +38,7 @@ function Door(p: { go: (name: string) => void }): JSX.Element {
         <p>{traders ? `About ${count(Math.round(traders / 100) * 100)} simulated traders make every price here.` : 'Every price here comes from a market of its own.'} The companies are real, the prices are not, and your money is paper.</p>
         <p class="running"><i class="light" aria-hidden="true" /><Show when={!at.early()} fallback="Playing the morning so far"><time class="num">{timeText(at.clock().time, 'clock')}</time><Show when={index()}>{(q) => <span><Name of={INDEX} /><Change of={(q().last / at.instrument(INDEX).previousClose - 1) * 100} after="%" /></span>}</Show></Show></p>
         <ul class="doors">
-          {door('trade', 'Trade now', <Show when={!at.early()} fallback="Today’s market is open">Start on <Name of={busiest()} />, the busiest name today</Show>, trade, true)}
-          <Show when={scene && at.stage}>{door('play', 'Play a scene', <>{scene!.minutes} minutes, a goal and three medals</>, () => { at.greet(false); at.stage!.open(scene!.id); })}</Show>
+          <Show when={playing} fallback={<>{trading(true)}{staged()}</>}>{staged(true)}{trading()}</Show>
           {door('target', 'Take the tour', 'Six stops in about ninety seconds', () => { trade(); at.tour(0); })}
         </ul>
         <footer><button class="plain" onClick={() => setMade(true)}>How it is made</button></footer>

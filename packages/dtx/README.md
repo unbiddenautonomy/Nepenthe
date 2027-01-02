@@ -15,6 +15,7 @@ The trading desk. So far it holds the simulated market behind its two contracts,
 | `npm run scene-test` | Plays each scene with the same orders here and in the page, which must come to the same score, and then plays as a visitor would on a laptop and a phone. `-- firefox` and `-- webkit` pick another engine |
 | `npm run debrief-test` | Trades a scene and a day of free play to an end, and reads what comes after: the three questions, the X-ray, the scorecard, another day, and all of it on a phone. `-- firefox` and `-- webkit` pick another engine |
 | `npm run first-test` | Arrives as a new visitor on a laptop and a phone, and times a first trade at a reader’s pace, which has 20 seconds from the moment the page is asked for. It also opens the three doors, does every stop of the tour by hand, and sees that no hint comes twice. `-- firefox` and `-- webkit` pick another engine |
+| `npm run thumb-test` | Plays the first scene to its debrief on a phone with touches alone, each at the nearest point of its thing, and measures how far a right thumb had to go for it. `-- webkit` picks another engine |
 | `npm run scenes` | Plays every day of every scene with a few simple traders, to see what its medals ask for. `-- the-opening-drive 2 --quick` picks a scene, a day, and its named companies alone |
 | `npm run one-file` | Folds a page of `proofs` into one HTML file: `-- proofs/trade.html out.html` |
 

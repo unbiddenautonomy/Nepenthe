@@ -4,6 +4,7 @@
  */
 import { chromium, webkit, type BrowserContextOptions, type Page } from 'playwright-core';
 import { beenHere } from './been.ts';
+import { faults } from './faults.ts';
 import { serve } from './serve.ts';
 
 const [engine = 'chromium', pictures] = process.argv.slice(2), { url, close } = serve(), path = process.env[`${engine.toUpperCase()}_PATH`], browser = await (engine === 'webkit' ? webkit : chromium).launch(path ? { executablePath: path } : {});
@@ -25,24 +26,6 @@ const tab = (page: Page, name: string) => page.locator('.dock button', { hasText
 const picture = async (page: Page, name: string) => { if (pictures) await page.screenshot({ path: `${pictures}/${name}.png` }); };
 /** A finger that goes from one place to another. */
 async function drag(page: Page, x: number, y: number, dx: number, dy: number): Promise<void> { await page.mouse.move(x, y); await page.mouse.down(); for (let i = 1; i <= 8; i++) await page.mouse.move(x + dx * i / 8, y + dy * i / 8); await page.mouse.up(); }
-
-/** Anything that reaches past the edge, is cut short or that a thumb could miss, and any name without its mark. A control's reach counts what its ::after adds. */
-const faults = (page: Page) => page.evaluate(() => {
-  const out: string[] = [], name = (e: Element) => `${e.className || e.tagName} “${(e.getAttribute('aria-label') ?? e.textContent ?? '').slice(0, 24)}”`;
-  if (document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight) out.push(`the page is ${document.documentElement.scrollWidth} by ${document.documentElement.scrollHeight}`);
-  for (const e of document.querySelectorAll('.phone *')) {
-    if (e.closest('svg,.canvas,[hidden]')) continue;
-    const box = e.getBoundingClientRect();
-    if (box.width && (box.right > innerWidth + 1 || box.left < -1)) out.push(`${name(e)} reaches ${Math.round(box.left)} to ${Math.round(box.right)}`);
-    if (e.matches('button,[role=slider]') && box.width && !e.matches(':disabled')) {
-      const after = getComputedStyle(e, '::after'), grown = after.position === 'absolute' ? -Math.min(0, parseFloat(after.top) || 0) - Math.min(0, parseFloat(after.bottom) || 0) : 0;
-      if (box.height + grown < 43.5) out.push(`${name(e)} is ${Math.round(box.height + grown)} tall`);
-    }
-    if (e.matches('.name') && !e.textContent!.endsWith('™')) out.push(`${name(e)} has no mark`);
-    if (!e.children.length && e.textContent && box.width && e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).textOverflow !== 'ellipsis' && getComputedStyle(e).display !== 'inline') out.push(`${name(e)} is cut`);
-  }
-  return out;
-});
 
 /** Every screen, page and sheet, at three widths and in two lights. */
 async function screens(width: number, height: number, dark: boolean): Promise<void> {

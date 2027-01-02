@@ -45,9 +45,10 @@ async function firstTrade(name: string, more: BrowserContextOptions, phone: bool
   await beat(page, READS.card);
   want(`${name}: the market runs behind it`, (await line()) > then, `${then} to ${await line()}`);
   await picture(page, `${phone ? 'phone' : 'laptop'}-card`);
-  const busiest = await text(page, '.greeting .door .name');
-  const first = page.locator('.greeting .door').first();
-  await (phone ? first.tap() : first.click());
+  // A phone's card leads with the scene, and a laptop's with the trade.
+  const doors = (await page.locator('.greeting .door b').allTextContents()).join(', '), trade = page.locator('.greeting .door', { hasText: 'Trade now' }), busiest = await text(page, '.greeting .door .name');
+  want(`${name}: the door it leads with suits it`, doors.startsWith(phone ? 'Play a scene' : 'Trade now'), doors);
+  await (phone ? trade.tap() : trade.click());
   want(`${name}: the door leads to the busiest name`, (await there(page, '.nudge[data-of=keys]')) && (await text(page, phone ? '.deck .title .name' : '.frame[data-kind=GP] .name')).includes(busiest.replace('™', '').trim()), busiest);
   await beat(page, READS.hint);
   want(`${name}: the first hint is whole`, await inside(page, '.nudge'), await text(page, '.nudge p'));

@@ -1,56 +1,28 @@
 [
  {
-  "name": "fmouse",
-  "args": "2:2.5:1:3.5:1:0 30000 136 136",
-  "mouse": "",
-  "caps": "",
-  "hard": ""
- },
- {
-  "name": "fsixth",
-  "args": "2:2.5:1:3.5:1:2 30000 136 136",
-  "mouse": "0",
-  "caps": "",
-  "hard": ""
- },
- {
-  "name": "fthird",
-  "args": "2:2.5:1:3.5:1:5 30000 136 136",
-  "mouse": "0",
-  "caps": "",
-  "hard": ""
- },
- {
-  "name": "fboth",
-  "args": "2:2.5:1:3.5:1:2 30000 136 136",
-  "mouse": "",
-  "caps": "",
-  "hard": ""
- },
- {
-  "name": "fall",
-  "args": "2:2.5:1:3.5:1:2 30000 136 136",
+  "name": "gsixth",
+  "args": "2:2.5:1:3.5:1:2 30000 136 136 60000 fallwarm.pt",
   "mouse": "",
   "caps": ".12",
   "hard": ".5"
  },
  {
-  "name": "fallthird",
-  "args": "2:2.5:1:3.5:1:5 30000 136 136",
+  "name": "gquarter",
+  "args": "2:2.5:1:3.5:1:3.3 30000 136 136 60000 fallwarm.pt",
   "mouse": "",
   "caps": ".12",
   "hard": ".5"
  },
  {
-  "name": "fallwarm",
-  "args": "2:2.5:1:3.5:1:2 16000 136 136 60000 long136.pt",
-  "mouse": "",
+  "name": "gmouse",
+  "args": "2:2.5:1:3.5:1:3.3 30000 136 136 60000 fallwarm.pt",
+  "mouse": ".85",
   "caps": ".12",
   "hard": ".5"
  },
  {
-  "name": "fthirdwarm",
-  "args": "2:2.5:1:3.5:1:5 16000 136 136 60000 long136.pt",
+  "name": "gwide",
+  "args": "2:2.5:1:3.5:1:3.3 22000 160 160 60000 long160.pt",
   "mouse": "",
   "caps": ".12",
   "hard": ".5"

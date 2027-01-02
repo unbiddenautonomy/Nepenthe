@@ -1,7 +1,7 @@
 # Trains the handwriting reader, several versions side by side. It runs on a push to this branch only, and deploys nothing.
 # Every half hour each run puts its log and its network on the branch claude/cursive-results.
 name: Handwriting reader training
-on: { push: { branches: [claude/cursive-training-3] } }
+on: { push: { branches: [claude/cursive-training-4] } }
 concurrency: { group: "${{ github.ref_name }}", cancel-in-progress: true }
 permissions: { contents: write }
 jobs:

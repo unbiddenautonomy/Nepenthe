@@ -16,6 +16,9 @@ def load(part):
     G['cw'] = [w for w in G['C'] if len(G['C'][w]) >= 20]; G['dw'] = [w for w in G['C'] if '7' in G['C'][w]]; G['ww'] = list(G['W'])
     G['ix'] = {w: cur.index(v) for w, v in G['W'].items()}
     G['J'] = [w for w, v in G['W'].items() if sum(o['most'] >= 3 for o in v) > 40]           # people with enough joins to make words from
+    if part != 'test' and os.environ.get('OWN'):                          # one more person, from a file that stays on this machine (own.py)
+        own = json.load(open(os.environ['OWN'])); own = [{**o, 'S': [np.array(q, np.float32) for q in o['S']], 'cut': [np.array(q, np.float32) for q in o['cut']], 'home': {int(k): v for k, v in o['home'].items()}} for o in own]
+        G['W']['own'] = own; G['ix']['own'] = cur.index(own); G['OWN'] = float(os.environ.get('SHARE') or .15)
     import gen; G['S'] = pens(); G['L'] = [w for w in gen.words() if w not in new]; g5.G['L'] = G['L']
 
 
@@ -144,6 +147,7 @@ def line(r, rng, mix, hard=None, only=None):
     hard = r.choice((0, .35, .7, 1, 1.3)) if hard is None else hard; nw = r.choices((1, 2, 3, 4), (.46, .28, .15, .11))[0]; mus = r.random() < MOUSE; T = []; Z = []; X = 0.
     dr = r.gauss(0, .03 + .03 * hard); g0 = r.choice((r.uniform(-60, 90), r.uniform(-20, 180), r.uniform(60, 260))); big = 60.
     cw = r.choice(G['cw']); ww = r.choice(G['ww']); jw = r.choice(G['J']); joined = False
+    if r.random() < G.get('OWN', 0): ww = jw = 'own'; only = only or r.choices(('real', 'made'), (1, 1.5))[0]
     for k in range(nw):
         kind = only or r.choices(('real', 'made', 'cut', 'print', 'linked', 'script')[:len(mix)], mix)[0]; gap = 0.
         if kind in ('real', 'cut'):

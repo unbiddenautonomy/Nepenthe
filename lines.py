@@ -1,0 +1,138 @@
+"""Practice lines for the reader that reads joined writing. A line is what the page has: strokes in the order they were drawn.
+usage: lines.py <out.npz> <how many> <seed> <mix>     mix: real:stitched:cut:print:linked, such as 2:2:1:5:0"""
+import json, os, random, re, sys
+import numpy as np
+from multiprocessing import Pool
+import cur, gen5 as g5
+from gen5 import shape, hand, dense, steady, box, AB
+HW = '/home/user/hw/'; NMAX = 900; LONG = 600
+G = {}
+
+
+def load(part):
+    """people's single letters and their joined words; the 40 set-aside words are in nobody's practice"""
+    G['W'], _ = cur.load(part); G['C'] = g5.chars(part); new = cur.new_words()
+    if part != 'test':
+        for w in cur.MOVED: G['C'].pop(w, None)
+    G['cw'] = [w for w in G['C'] if len(G['C'][w]) >= 20]; G['dw'] = [w for w in G['C'] if '7' in G['C'][w]]; G['ww'] = list(G['W'])
+    G['ix'] = {w: cur.index(v) for w, v in G['W'].items()}
+    G['J'] = [w for w, v in G['W'].items() if sum(o['most'] >= 3 for o in v) > 40]           # people with enough joins to make words from
+    import gen; G['L'] = [w for w in gen.words() if w not in new]; g5.G['L'] = G['L']
+
+
+def linked(S, r):
+    """the button stays down between two letters: the last stroke of one runs on into the first of the next"""
+    a, b = S; p, q = a[-1], b[0]; d = q[0] - p[-1]; n = max(3, int(np.hypot(*d) / 30)); t = np.linspace(0, 1, n + 2)[1:-1, None]
+    dip = np.array([0, r.uniform(-.1, .35) * abs(float(d[0]))], np.float32)
+    return [*a[:-1], np.concatenate([p, p[-1] + d * t + 4 * t * (1 - t) * dip, q]).astype(np.float32), *b[1:]]
+
+
+def word_print(t, w, r, rng, hard, g0, link=0.):
+    """a word from one person's single letters, as in the last round. `link`: how often the pen stays down between two"""
+    C = G['C'][w]; mix = r.random() < .35; Z = []; late = []; X = 0.; big = 0.; got = ''
+    for ch in t:
+        v = G['C'][r.choice(G['cw'])] if mix else C
+        if ch.isdigit() and (ch not in v or r.random() < .5): v = G['C'][r.choice(G['dw'])]
+        if ch not in v: v = next((G['C'][x] for x in r.sample(G['cw'], len(G['cw'])) if ch in G['C'][x]), None)
+        if v is None: continue
+        S = shape(r.choice(v[ch]), r, rng, hard); z = np.exp(r.gauss(0, .05 + .07 * hard)); dy = r.gauss(0, 18 + 36 * hard); S = [q * z + [0, dy] for q in S]; lo, hi = box(S)
+        if got: g = g0 * r.uniform(.5, 1.5) + r.gauss(0, 30); g = min(max(g, -.35 * min(hi[0] - lo[0], 300)), 320); big = max(big, g); X += g
+        S = [q + [X - lo[0], 0] for q in S]; X += hi[0] - lo[0]; got += ch
+        join = link and Z and r.random() < link
+        if len(S) > 1 and r.random() < (.6 if link else .12): late.append(S.pop())
+        if r.random() < .05 * (1 + hard): q = S[r.randrange(len(S))]; q = hand(q, r, rng, hard) + rng.standard_normal(2) * 22; a = r.randint(0, len(q) // 3); (late if r.random() < .5 else S).append(q[a:] if r.random() < .5 else q)
+        if len(S) > 1 and r.random() < .07 * hard: a = S.pop(0); b = S.pop(0); S.insert(0, np.concatenate([a, b]))
+        elif r.random() < .05 * hard:
+            b = S.pop()
+            if len(b) > 8: m = r.randint(3, len(b) - 4); S += [b[:m], b[m + r.randint(0, 1):]]
+            else: S.append(b)
+        Z = Z[:-1] + linked([Z[-1:], S], r) if join else Z + S
+    return got, Z + late, big
+
+
+def slips(S, r, p):
+    """the button lets go for a moment in the middle of a long stroke"""
+    o = []
+    for q in S:
+        if len(q) > 60 and r.random() < p: m = r.randint(15, len(q) - 15); o += [q[:m], q[m + r.randint(0, 2):]]
+        else: o.append(q)
+    return o
+
+
+def line(r, rng, mix, hard=None, only=None):
+    hard = r.choice((0, .35, .7, 1, 1.3)) if hard is None else hard; nw = r.choices((1, 2, 3), (.50, .34, .16))[0]; T = []; Z = []; X = 0.
+    dr = r.gauss(0, .03 + .03 * hard); g0 = r.choice((r.uniform(-60, 90), r.uniform(-20, 180), r.uniform(60, 260))); big = 60.
+    cw = r.choice(G['cw']); ww = r.choice(G['ww']); jw = r.choice(G['J']); joined = False
+    for k in range(nw):
+        kind = only or r.choices(('real', 'made', 'cut', 'print', 'linked'), mix)[0]; gap = 0.
+        if kind in ('real', 'cut'):
+            o = r.choice(G['W'][ww]); t = o['t']; S = shape(o['S' if kind == 'real' else 'cut'], r, rng, hard * .6); z = r.uniform(.85, 1.15); S = [q * z for q in S]
+        elif kind == 'made':
+            t = None if r.random() < .5 else r.choice(G['L'])[:11]; m = cur.stitch(G['W'][jw], G['ix'][jw], r, t)
+            if m is None: return None
+            t, S = m; S = shape(S, r, rng, hard * .6); z = r.uniform(.85, 1.15); S = [q * z for q in S]
+        else:
+            t, S, gap = word_print(r.choice(G['L'])[:8] if kind == 'linked' and r.random() < .5 else g5.text(r), cw, r, rng, hard, g0, r.choice((.5, .9, 1)) if kind == 'linked' else 0.)
+            if not t: return None
+        if kind in ('real', 'made', 'linked'): joined = True; S = slips(S, r, .04 + .08 * hard)
+        lo, hi = box(S); big = max(big, gap)
+        if k: X += max(big * 1.35 + r.uniform(70, 380), r.uniform(230, 1000))
+        Z += [q + [X - lo[0], 0] for q in S]; X += hi[0] - lo[0]; T.append(t)
+    sl = r.gauss(.02, .2 if joined else .12); px = r.uniform(38, 95) / 700 * (r.uniform(1, 1.35) if joined else 1); o = []
+    for q in Z:
+        q = hand(q, r, rng, hard); q = np.stack([q[:, 0] - sl * q[:, 1], q[:, 1] + dr * q[:, 0]], 1) * px; o.append(np.round(q) if r.random() < .7 else q)
+    return ' '.join(T).lower(), o
+
+
+def size(ys, w, t):
+    """how tall the writing in one group of strokes is. A wide group is a joined word: its tall and deep letters are left out of the measure"""
+    if w <= 1.5 * t: return t
+    ys = np.sort(ys); n = len(ys) - 1; return min(t, float(ys[int(.9 * n + .5)] - ys[int(.1 * n + .5)]) / .8)
+
+
+def prep(S, wob=1.):
+    """strokes to a row of points: x and y in heights of the writing, which stroke, which group of strokes, the gap before the group"""
+    S = [steady(np.asarray(s, np.float32)[:, :2]) for s in S if len(s)]; B = [(q[:, 0].min(), q[:, 1].min(), q[:, 0].max(), q[:, 1].max()) for q in S]
+    hh = max(max(b[3] for b in B) - min(b[1] for b in B), 12.)
+    if len(S) > 1:
+        big = [max(b[2] - b[0], b[3] - b[1]) > 5 for b in B]
+        if any(big):
+            a1 = min(b[1] for b, g in zip(B, big) if g); a3 = max(b[3] for b, g in zip(B, big) if g); keep = [g or b[1] < a1 + (a3 - a1) * .45 for b, g in zip(B, big)]; S = [s for s, k in zip(S, keep) if k]; B = [b for b, k in zip(B, keep) if k]
+    C = []; m = hh * .08
+    for i, b in enumerate(B):
+        best = None; bv = 0
+        for c in C:
+            ov = min(b[2], c[2]) - max(b[0], c[0]) + m; w = min(b[2] - b[0], c[2] - c[0]) + m
+            if ov > .4 * w and ov / w > bv: bv = ov / w; best = c
+        if best is None: C.append([*b, [i]])
+        else: best[0] = min(best[0], b[0]); best[1] = min(best[1], b[1]); best[2] = max(best[2], b[2]); best[3] = max(best[3], b[3]); best[4].append(i)
+    C.sort(key=lambda c: c[0] + c[2]); H = sorted((size(np.concatenate([S[i][:, 1] for i in c[4]]), c[2] - c[0], c[3] - c[1]) for c in C), reverse=True); k = (len(H) + 1) // 2; h = max(sum(H[:k]) / k, hh * .25, 12.) * wob
+    pts = []; sid = []; cid = []; gap = []; right = None; n = 0
+    for ci, c in enumerate(C):
+        g = 0. if right is None else (c[0] - right) / h; right = c[2] if right is None else max(right, c[2])
+        for i in c[4]:
+            q = dense(S[i], h / 11)[:LONG]; pts.append(q); sid += [n] * len(q); cid += [ci] * len(q); gap += [g] * len(q); n += 1
+    q = np.concatenate(pts); y = q[:, 1]; x = q[:, 0]
+    if x.max() - x.min() > 2.5 * h:
+        X = x - x.mean(); k = float(np.clip((X * (y - y.mean())).sum() / max((X * X).sum(), 1e-6), -.25, .25)); y = y - k * X
+    y0 = (y.min() + y.max()) / 2; return np.stack([(x - x.min()) / h, (y - y0) / h, np.array(sid), np.array(cid), np.array(gap)], 1).astype(np.float32)
+
+
+def job(a):
+    seed, n, mix, hard, only = a; r = random.Random(seed); rng = np.random.default_rng(seed); o = []
+    while len(o) < n:
+        l = line(r, rng, mix, hard, only)
+        if not l or not l[0]: continue
+        q = prep(l[1], float(np.exp(r.gauss(0, .08))))
+        if 2 * len(l[0]) <= len(q) <= NMAX: o.append((l[0], q))
+    return o
+
+
+def save(path, R):
+    off = np.cumsum([0] + [len(q) for _, q in R]); np.savez(path, q=np.concatenate([q for _, q in R]).astype(np.float16), off=off, txt=np.array([t for t, _ in R]))
+
+
+if __name__ == '__main__':
+    out, total, seed0 = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); mix = [float(x) for x in sys.argv[4].split(':')]; load('train')
+    with Pool(os.cpu_count()) as p: R = [x for l in p.imap_unordered(job, [(seed0 * 10 ** 6 + i, 100, mix, None, None) for i in range(total // 100)]) for x in l]
+    save(out, R); print(len(R), 'lines', round(sum(len(q) for _, q in R) / len(R)), 'points each', [t for t, _ in R[:14]])

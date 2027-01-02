@@ -1,0 +1,43 @@
+# Trains the handwriting reader, several versions side by side. It runs on a push to this branch only, and deploys nothing.
+# Every half hour each run puts its log and its network on the branch claude/cursive-results.
+name: Handwriting reader training
+on: { push: { branches: [claude/cursive-training] } }
+concurrency: { group: cursive-training, cancel-in-progress: true }
+permissions: { contents: write }
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs: { jobs: "${{ steps.read.outputs.jobs }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - { id: read, run: 'echo "jobs=$(jq -c . jobs.json)" >> "$GITHUB_OUTPUT"' }
+  train:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy: { fail-fast: false, matrix: { job: "${{ fromJson(needs.list.outputs.jobs) }}" } }
+    name: ${{ matrix.job.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy pillow scikit-image fonttools && pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Get the writing to learn from
+        run: |
+          sudo mkdir -p /home/user && sudo ln -s "$GITHUB_WORKSPACE" /home/user/hw
+          mkdir -p ps p6 fontpk && cd ps
+          for f in dataset.npz excluded.json meta.json v2_extra.json v2_extra.npz words_plucoll.json words_plucoll.npz; do curl -sSfL --retry 4 -o $f https://huggingface.co/datasets/forbesjon2/penstroke/resolve/main/$f & done; wait
+          cd ../fontpk && npm init -y > /dev/null && npm i --no-audit --no-fund hersheytext wordlist-english
+          cd .. && python testset.py
+      - name: Train
+        env: { NAME: "${{ matrix.job.name }}", ARGS: "${{ matrix.job.args }}", TOKEN: "${{ github.token }}" }
+        run: |
+          put() {
+            rm -rf /tmp/out; git clone -q --depth 1 -b claude/cursive-results "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" /tmp/out || return 0
+            cp p6/$NAME.log p6/$NAME.pt /tmp/out/ 2>/dev/null; cd /tmp/out; git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A; git commit -qm "$NAME" || { cd - > /dev/null; return 0; }
+            for i in 1 2 3 4 5 6; do git push -q && break; sleep $((RANDOM % 9 + 1)); git pull -q --rebase; done; cd - > /dev/null
+          }
+          (while sleep 1500; do put; done) & B=$!
+          python -u train6.py $NAME $ARGS 2>&1 | tee p6/$NAME.log
+          kill $B; put

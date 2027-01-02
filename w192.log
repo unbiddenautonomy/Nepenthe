@@ -26,3 +26,17 @@ w192 1327526 numbers
 2300 0.731 2745
 2400 0.711 2841
 2500 0.704 2935
+2600 0.68 3034
+2700 0.698 3129
+2800 0.725 3217
+2900 0.696 3309
+3000 0.71 3398
+  test {"new words, joined 5+": [13.9, 48], "new words, joined 2-4": [16.3, 41], "new words, print": [8.2, 62], "practised words, joined 5+": [11.8, 51], "practised words, joined 2-4": [12.1, 54], "practised words, print": [7.0, 67], "new words, joined 5+, mouse shake": [17.7, 39], "single letters and digits": [22.0, 79], "words and numbers, messy mouse": [14.5, 39], "words and numbers, very messy": [20.5, 28], "joined-up writing, real words": [12.1, 36]}
+3100 0.66 3617
+3200 0.679 3718
+3300 0.658 3819
+3400 0.663 4084
+3500 0.651 4183
+3600 0.652 4287
+3700 0.671 4389
+3800 0.659 4487

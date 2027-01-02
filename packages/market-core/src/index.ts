@@ -9,6 +9,7 @@ export { dayNumber, fixturesOn, tradingDay, weekday, type Day, type Fixture } fr
 export { linksOf, usualMove } from './world/causes.ts';
 export { resultsOn } from './world/world.ts';
 export { openHistory, type History, type Past } from './world/history.ts';
+export { COUNTED, doneIn } from './record/busy.ts';
 export { GhostRecord, nameOf, packDays, packMinutes, SESSIONS, HALVES, type Usual, unpackMinutes, type Kept, type Mark, type Minutes } from './record/record.ts';
 export { Pace, SPEEDS } from './pace.ts';
 export * from './public.ts';

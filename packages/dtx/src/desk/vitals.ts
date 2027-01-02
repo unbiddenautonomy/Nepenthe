@@ -107,8 +107,12 @@ export class Past {
     return now;
   }
 
-  /** `bars` are today's minutes. `ends` is when continuous trading does, after which nothing changes. Nothing is said before the first whole minute. */
-  read(bars: readonly Candle[], now: Time, ends: number, before: Paise, spread: Paise | undefined, { rupees, brief }: Writes): Vitals | undefined {
+  /**
+   * `bars` are today's minutes. `ends` is when continuous trading does, after which nothing changes. Nothing is said before the first
+   * whole minute. `usualBy` is what the whole desk counts as the usual trade by a time, where it is known, so that one name is never
+   * 3.5 times as busy here and 3.8 times on the map.
+   */
+  read(bars: readonly Candle[], now: Time, ends: number, before: Paise, spread: Paise | undefined, { rupees, brief }: Writes, usualBy?: (time: Time) => number | undefined): Vitals | undefined {
     const by = Math.min(ends, Math.floor(now % DAY / MINUTE) * MINUTE), mine = partOf(bars, by, before, this.tick);
     if (!mine) return undefined;
     const then = this.sessions.flatMap((s) => { const p = partOf(s.bars, by, s.before, this.tick); return p ? [p] : []; }), at = clock(by), last = bars.findLast((b) => timeIn(b) + MINUTE <= by)!.close;
@@ -119,7 +123,7 @@ export class Past {
 
     const moved = mine.moved / this.move, days = moved.toFixed(1), many = `${days} normal day${days === '1.0' ? '' : 's'}`, move = ranked((p) => p.moved);
     const used = `${Math.round(mine.range / this.range * 100)}%`, range = ranked((p) => p.range);
-    const volume = ranked((p) => p.volume), usual = mean(then.map((p) => p.volume)), times = (mine.volume / usual).toFixed(1);
+    const volume = ranked((p) => p.volume), usual = usualBy?.(now - now % DAY + by) ?? mean(then.map((p) => p.volume)), times = (mine.volume / usual).toFixed(1);
     const cost = ranked((p) => p.perTick), cheap = cost.rank === undefined ? undefined : cost.rank >= 0.7 ? 'Cheap' : cost.rank <= 0.3 ? 'Costly' : 'Usual', gap = spread ? `The best bid and offer are ₹${rupees(spread / 100)} apart, ${Math.round(spread / this.tick)} tick${Math.round(spread / this.tick) === 1 ? '' : 's'}. ` : '';
     const state = this.state(bars, by, before), going = state && ({ up: 'Trending up', down: 'Trending down', volatile: 'Volatile', ranging: 'Ranging' } as const)[state.is], straight = ranked((p) => p.straight), span = ranked((p) => p.span);
     return { by, signs: [

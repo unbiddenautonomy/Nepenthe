@@ -5,6 +5,7 @@ import { FIRST_INDEX, gaugeBar, INDEX_TICK, SERIES, VIX_AT } from '../indices.ts
 import { COMPANIES, HOURS } from '../rulebook.ts';
 import type { Paise } from '../units.ts';
 import { Reader, Sizes, Writer } from './bits.ts';
+import { COUNTED } from './busy.ts';
 
 /**
  * The record of a world: each day as it ran with no visitor in it, worked out once and sent along with the page. Yesterday on a chart
@@ -13,7 +14,8 @@ import { Reader, Sizes, Writer } from './bits.ts';
  * One file holds all days of all companies, and is read before a day opens. The minutes are many, so they come in files of their own,
  * each with so many sessions of one company.
  */
-const FORM = 1;
+/** Which layout each of the two kinds of file has. */
+const FORM = { days: 2, minutes: 1 } as const;
 /** Sessions in one file of minutes. */
 export const SESSIONS = 30;
 /** A share of a day's trade is written in so many parts. */
@@ -67,18 +69,18 @@ class Bars {
   private near(tick: Paise): Paise { return Math.round(this.last / tick) * tick; }
 }
 
-const DAY_BITS = 24, COUNT = 12, RULE = 16, CODE = 16;
-const starts = (to: Writer, ruleset: number, first: Day, count: number): void => { to.bits(FORM, BYTE); to.bits(ruleset, RULE); to.bits(dayNumber(first), DAY_BITS); to.bits(count, COUNT); };
+const DAY_BITS = 24, COUNT = 12, RULE = 16, CODE = 16, SHARE = 14;
+const starts = (to: Writer, kind: keyof typeof FORM, ruleset: number, first: Day, count: number): void => { to.bits(FORM[kind], BYTE); to.bits(ruleset, RULE); to.bits(dayNumber(first), DAY_BITS); to.bits(count, COUNT); };
 const BYTE = 8;
-function begins(from: Reader): { ruleset: number; first: number; count: number } {
-  if (from.bits(BYTE) !== FORM) throw new RangeError('This is not a record that this desk can read');
+function begins(from: Reader, kind: keyof typeof FORM): { ruleset: number; first: number; count: number } {
+  if (from.bits(BYTE) !== FORM[kind]) throw new RangeError('This is not a record that this desk can read');
   return { ruleset: from.bits(RULE), first: from.bits(DAY_BITS), count: from.bits(COUNT) };
 }
 
 /** Writes some sessions of one company, the oldest first. */
 export function packMinutes(ruleset: number, sessions: readonly Minutes[]): Uint8Array<ArrayBuffer> {
   const to = new Writer(), apart = new Sizes(), missing = new Sizes(), first = sessions[0]!, bars = new Bars(first.bars[0]!.open);
-  starts(to, ruleset, first.date, sessions.length);
+  starts(to, 'minutes', ruleset, first.date, sessions.length);
   to.long(first.bars[0]!.open);
   let day = dayNumber(first.date);
   for (const s of sessions) {
@@ -96,7 +98,7 @@ export function packMinutes(ruleset: number, sessions: readonly Minutes[]): Uint
   return to.done();
 }
 export function unpackMinutes(bytes: Uint8Array): { ruleset: number; sessions: Minutes[] } {
-  const from = new Reader(bytes), { ruleset, first, count } = begins(from), bars = new Bars(from.long()), apart = new Sizes(), missing = new Sizes();
+  const from = new Reader(bytes), { ruleset, first, count } = begins(from, 'minutes'), bars = new Bars(from.long()), apart = new Sizes(), missing = new Sizes();
   let day = first;
   return { ruleset, sessions: Array.from({ length: count }, (): Minutes => {
     day += from.take(apart);
@@ -108,14 +110,18 @@ export function unpackMinutes(bytes: Uint8Array): { ruleset: number; sessions: M
 
 const MARKS: readonly (readonly [keyof Mark, number])[] = [['up', 1], ['above', 1], ['apart', FINE], ['together', FINE], ['spread', FINE], ['depth', FINE]];
 
-/** Writes every day of a record, the oldest first. `before` is what each of the series closed at the session before the first, and `usual` what each company's book looks like in each half hour. */
-export function packDays(seed: string, ruleset: number, before: readonly Paise[], usual: readonly (readonly Usual[])[], days: readonly Kept[]): Uint8Array<ArrayBuffer> {
+/**
+ * Writes every day of a record, the oldest first. `before` is what each of the series closed at the session before the first, `usual` what
+ * each company's book looks like in each half hour, and `done` the share of its trade that is done by each of the minutes that are `COUNTED`.
+ */
+export function packDays(seed: string, ruleset: number, before: readonly Paise[], usual: readonly (readonly Usual[])[], done: readonly (readonly number[])[], days: readonly Kept[]): Uint8Array<ArrayBuffer> {
   const to = new Writer(), apart = new Sizes(), money = new Sizes(), taken = new Sizes(), blocks = new Sizes(), wide = new Sizes(), deep = new Sizes(), crowd = MARKS.map(() => new Sizes()), all = before.map((px) => new Bars(px));
-  starts(to, ruleset, days[0]!.date, days.length);
+  starts(to, 'days', ruleset, days[0]!.date, days.length);
   to.bits(seed.length, BYTE);
   for (let i = 0; i < seed.length; i++) to.bits(seed.charCodeAt(i), CODE);
   for (const px of before) to.long(px);
   for (const halves of usual) for (const { spread, depth } of halves) { to.put(Math.round(spread * PARTED), wide); to.put(Math.round(depth), deep); }
+  for (const mine of done) for (const share of mine) to.bits(Math.round(share * PARTS), SHARE);
   let day = dayNumber(days[0]!.date);
   for (const { date, hash, ticks, bars, evening, marks } of days) {
     to.put(dayNumber(date) - day, apart);
@@ -142,6 +148,8 @@ export class GhostRecord {
   readonly dates: readonly Day[];
   /** What each company's book usually looks like in each half hour, over all of its days. */
   readonly usual: readonly (readonly Usual[])[];
+  /** The share of each company's trade that is done by each of the minutes that are `COUNTED`, over all of its days. */
+  readonly done: readonly (readonly number[])[];
   private readonly before: readonly Paise[];
   private readonly days: readonly Kept[];
   private readonly places = new Map<Day, number>();
@@ -150,11 +158,12 @@ export class GhostRecord {
   private readonly read = new Map<string, ReadonlyMap<Day, readonly Bar[]>>();
 
   constructor(bytes: Uint8Array) {
-    const from = new Reader(bytes), { ruleset, first, count } = begins(from), apart = new Sizes(), money = new Sizes(), taken = new Sizes(), blocks = new Sizes(), wide = new Sizes(), deep = new Sizes(), crowd = MARKS.map(() => new Sizes());
+    const from = new Reader(bytes), { ruleset, first, count } = begins(from, 'days'), apart = new Sizes(), money = new Sizes(), taken = new Sizes(), blocks = new Sizes(), wide = new Sizes(), deep = new Sizes(), crowd = MARKS.map(() => new Sizes());
     this.ruleset = ruleset;
     this.seed = Array.from({ length: from.bits(BYTE) }, () => String.fromCharCode(from.bits(CODE))).join('');
     this.before = SERIES.map(() => from.long());
     this.usual = COMPANIES.map(() => Array.from({ length: HALVES }, (): Usual => ({ spread: from.take(wide) / PARTED, depth: from.take(deep) })));
+    this.done = COMPANIES.map(() => COUNTED.map(() => from.bits(SHARE) / PARTS));
     const all = this.before.map((px) => new Bars(px));
     let day = first;
     this.days = Array.from({ length: count }, (): Kept => {
@@ -198,7 +207,7 @@ export class GhostRecord {
   }
   /** Adds a file of minutes. One from another ruleset is refused, because its days are not these. */
   add(name: string, bytes: Uint8Array): void {
-    const { ruleset } = begins(new Reader(bytes));
+    const { ruleset } = begins(new Reader(bytes), 'minutes');
     if (ruleset !== this.ruleset) throw new RangeError(`These minutes are of ruleset ${ruleset}, and the record is of ${this.ruleset}`);
     this.files.set(name, bytes);
   }

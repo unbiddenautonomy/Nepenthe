@@ -16,8 +16,8 @@ import { Face } from './face.tsx';
 import { KeyFor } from './keys.tsx';
 import { useShell, type PaneUse } from './state.ts';
 
-/** Under a finger, a header has a line for the tabs and a line for what the pane is on. */
-const HEADER = 28, TALL = 80, isMain = (p: PaneAt) => PANES[p.kind]!.main === true;
+/** Under a finger, a header has a line for the tabs and a line for what the pane is on. Many tabs take a second line, so the header says how high it is. */
+const HEADER = 28, TALL = 80, isMain = (p: PaneAt) => PANES[p.kind]!.main === true, isWide = (p: PaneAt) => PANES[p.kind]!.wide === true;
 const styleOf = (b: Box) => ({ left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` });
 interface Drop { stack: string; zone: Zone; index?: number; box: Box; /** Pixels it keeps, when it is slimmer than half of where it lands. */ room?: number }
 /** What the keyboard asks of the floor: the pane next door, a pane moved, the next tab. */
@@ -25,12 +25,13 @@ export interface Steps { step(way: Way): void; carry(way: Way): void; tab(): voi
 
 export function Floor(p: { steps: (s: Steps) => void }): JSX.Element {
   const at = useShell(), [room, setRoom] = createSignal({ w: innerWidth - 64, h: innerHeight - 60 }), [size, setSize] = createSignal(sizeOf(innerWidth)), [held, setHeld] = createSignal<{ pane: string; x: number; y: number; drop?: Drop | undefined }>(), [settling, setSettling] = createSignal(false);
+  const [heads, setHeads] = createSignal<ReadonlyMap<string, number>>(new Map());
   let floor!: HTMLElement;
   onMount(() => { const see = () => { setRoom({ w: floor.clientWidth, h: floor.clientHeight }); setSize(sizeOf(innerWidth)); }, watch = new ResizeObserver(see); watch.observe(floor); see(); onCleanup(() => watch.disconnect()); });
 
   const free = () => size() === 'laptop', box = (): Box => ({ x: 0, y: 0, ...room() });
   const tall = (s: Stack | undefined) => size() === 'tablet' && !!s && s.panes.length > 1;
-  const root = createMemo(() => fit(at.root(), size(), isMain, at.focused())), placed = createMemo((): Placed => {
+  const root = createMemo(() => fit(at.root(), size(), isMain, at.focused(), isWide)), placed = createMemo((): Placed => {
     const alone = at.zoomed(), stack = alone && stacksOf(root()).find((s) => s.panes.some((x) => x.id === alone));
     return stack ? { stacks: [{ stack, box: box() }], seams: [] } : place(root(), box(), leastFor);
   });
@@ -118,7 +119,7 @@ export function Floor(p: { steps: (s: Steps) => void }): JSX.Element {
       <For each={items()}>{(item) => {
         const id = item.slice(2);
         const mine = () => placed().stacks.find((x) => x.stack.panes.some((y) => y.id === id));
-        return item[0] === 's' ? <Frame id={id} tall={tall(stacks().get(id)?.stack)} at={() => stacks().get(id)} lift={lift} free={free()} focus={focusBody} /> : <Body id={id} head={tall(mine()?.stack) ? TALL : HEADER} placed={() => { const s = mine(); return s?.stack.panes[s.stack.at]?.id === id ? s.box : undefined; }} />;
+        return item[0] === 's' ? <Frame id={id} tall={tall(stacks().get(id)?.stack)} at={() => stacks().get(id)} lift={lift} free={free()} focus={focusBody} rose={(h) => setHeads((all) => (all.get(id) === h ? all : new Map(all).set(id, h)))} /> : <Body id={id} head={tall(mine()?.stack) ? heads().get(mine()!.stack.id) ?? TALL : HEADER} placed={() => { const s = mine(); return s?.stack.panes[s.stack.at]?.id === id ? s.box : undefined; }} />;
       }}</For>
       <Show when={free()}><For each={placed().seams.map((s) => `${s.split} ${s.index}`)}>{(key) => { let was!: Seam; return seam(() => (was = placed().seams.find((s) => `${s.split} ${s.index}` === key) ?? was)); }}</For></Show>
       <Show when={held()}>{(h) => <><Show when={h().drop}>{(d) => <div class="landing" style={styleOf(d().box)} />}</Show><div class="lifted" style={{ transform: `translate(${h().x + 10}px,${h().y + 8}px)` }}>{PANES[at.paneOf(h().pane)?.kind ?? 'SOON']!.title}</div></>}</Show>
@@ -128,9 +129,10 @@ export function Floor(p: { steps: (s: Steps) => void }): JSX.Element {
 }
 
 /** The header of a stack: a title or its tabs, what its front pane is on, that pane's own tools, its menu and its link. */
-function Frame(p: { id: string; tall: boolean; at: Accessor<{ stack: Stack; box: Box } | undefined>; lift: (pane: string) => (e: PointerEvent) => void; free: boolean; focus: (pane: string) => void }): JSX.Element {
+function Frame(p: { id: string; tall: boolean; at: Accessor<{ stack: Stack; box: Box } | undefined>; lift: (pane: string) => (e: PointerEvent) => void; free: boolean; focus: (pane: string) => void; rose: (height: number) => void }): JSX.Element {
   const at = useShell(), [menu, setMenu] = createSignal<'pane' | 'link'>();
   let more!: HTMLButtonElement, dot!: HTMLButtonElement, was!: { stack: Stack; box: Box };
+  const rises = (head: HTMLElement) => { const see = new ResizeObserver(() => { if (p.tall && head.offsetHeight) p.rose(head.offsetHeight); }); see.observe(head); onCleanup(() => see.disconnect()); };
   const here = () => (was = p.at() ?? was), front = createMemo(() => here()?.stack.panes[here().stack.at]), kind = (): PaneKind => PANES[front()?.kind ?? 'SOON']!, frontId = createMemo(() => front()?.id), use = createMemo(() => { const id = frontId(); return id === undefined ? undefined : paneUse(at, id, () => true); });
   const lit = () => here()?.stack.panes.some((x) => x.id === at.focused());
   const act = (f: () => void) => () => { setMenu(undefined); f(); };
@@ -139,7 +141,7 @@ function Frame(p: { id: string; tall: boolean; at: Accessor<{ stack: Stack; box:
     <Show when={p.at()}>
       <section class="frame" aria-label={kind().title} data-lit={lit() ? '' : undefined} data-tall={p.tall ? '' : undefined} data-kind={front()?.kind} style={styleOf(here().box)} onContextMenu={(e) => { e.preventDefault(); setMenu('pane'); }}
         onPointerDown={(e) => { if (!(e.target as Element).closest('button')) { const f = front(); if (f) p.focus(f.id); } }}>
-        <header onPointerDown={(e) => { const f = front(); if (f && !(e.target as Element).closest('[role=tab]')) p.lift(f.id)(e); }} onClick={(e) => { const f = front(); if (f && e.detail && (e.target as Element).closest('.choice')) p.focus(f.id); }} onDblClick={(e) => { if (!(e.target as Element).closest('button')) at.zoom(front()?.id); }}>
+        <header ref={rises} onPointerDown={(e) => { const f = front(); if (f && !(e.target as Element).closest('[role=tab]')) p.lift(f.id)(e); }} onClick={(e) => { const f = front(); if (f && e.detail && (e.target as Element).closest('.choice')) p.focus(f.id); }} onDblClick={(e) => { if (!(e.target as Element).closest('button')) at.zoom(front()?.id); }}>
           <i class="light" aria-hidden="true" />
           <Show when={here().stack.panes.length > 1} fallback={<h2>{kind().title}</h2>}>
             <div class="tabs" role="tablist"><For each={here().stack.panes}>{(x, i) => <button role="tab" id={`tab-${x.id}`} data-tab-of={p.id} aria-selected={front()?.id === x.id} aria-controls={`body-${x.id}`} tabindex={front()?.id === x.id ? 0 : -1} onPointerDown={(e) => p.lift(x.id)(e)} onClick={() => { at.front(x.id); at.setFocused(x.id); }} onAuxClick={(e) => { if (e.button === 1) at.shut(x.id); }} onKeyDown={(e) => tabKey(e, i())}><TabName pane={x} among={here().stack.panes} /><Show when={PANES[x.kind]!.count}>{(n) => <TabCount of={n()} />}</Show></button>}</For></div>

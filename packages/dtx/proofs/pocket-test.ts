@@ -69,7 +69,7 @@ async function trading(): Promise<void> {
   await page.locator('[data-row=TITAN]').tap();
   want('a name opens its chart', await chart.textContent() === 'TITAN™' && await page.locator('.plot').isVisible());
   want('and it is the chart that was there before, not a new one', await canvas!.evaluate((c) => c.isConnected));
-  await leaf(page, 'About'); await page.locator('.about-page .range').waitFor();
+  await leaf(page, 'About'); await page.locator('.about-page .ranged').waitFor();
   const y = (await page.locator('.about-page h3').boundingBox())!.y;
   await drag(page, 300, y + 4, -160, 4); await rest(page);
   want('a swipe past the last page stays', await page.locator('.pages [aria-selected=true]').textContent() === 'About');

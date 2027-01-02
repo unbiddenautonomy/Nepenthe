@@ -49,6 +49,7 @@ test('the words follow the numbers', () => {
   assert.equal(sign(v, 'Move').says, '1.9 normal days up');
   assert.equal(sign(v, 'Range used').says, '127% of a usual day by 11:15');
   assert.equal(sign(v, 'Activity').says, `${(400 / 154.5).toFixed(1)} times usual`);
+  assert.equal(sign(past.read(bars, at(OPEN + 7200 + 30), ENDS, before, 10, words, (t) => (t === at(OPEN + 7200) ? 16_000 : undefined)), 'Activity').says, '3.0 times usual', 'the desk’s own count of usual comes first');
   assert.equal(rankOf(sign(v, 'Activity'), v!.by), 'Busier than on every one of the last 30 days at 11:15.');
   assert.match(sign(v, 'Cost').why, /^The best bid and offer are ₹0\.10 apart, 2 ticks\. /);
   assert.match(sign(v, 'State').says, /^Trending up since 10:\d\d$/);

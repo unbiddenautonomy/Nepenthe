@@ -14,7 +14,7 @@ import { isMainThread } from 'node:worker_threads';
 import { join, MINUTE, MinuteBars, type Bar } from '../src/bars.ts';
 import { tradingDay, type Day } from '../src/calendar.ts';
 import { makeDay } from '../src/day.ts';
-import { breadthOf, DAY_TICKS, FIRST_INDEX, gaugeBar, GhostRecord, HALVES, IndexDay, INDEX_TICK, levelOf, middle, nameOf, packDays, packMinutes, RULESET, SESSIONS, unpackMinutes, type Evening, type Mark, type Market, type Minutes, type Paise, type Usual, VIX_AT } from '../src/index.ts';
+import { breadthOf, DAY_TICKS, doneIn, FIRST_INDEX, gaugeBar, GhostRecord, HALVES, IndexDay, INDEX_TICK, levelOf, middle, nameOf, packDays, packMinutes, RULESET, SESSIONS, unpackMinutes, type Evening, type Mark, type Market, type Minutes, type Paise, type Usual, VIX_AT } from '../src/index.ts';
 import { CALM } from '../src/indices.ts';
 import { COMPANIES, HOURS, INDICES } from '../src/rulebook.ts';
 import { closeOf, gaugeAt } from '../src/world/history.ts';
@@ -87,7 +87,8 @@ function write(): void {
     const read = breadthOf(d.before, minutes[i]!.slice(0, FIRST_INDEX).map((m) => m.bars)), against = (h: number, of: 'spread' | 'depth') => middle(COMPANIES.map((_, c) => d.books[c]![h]![of] / usual[c]![h]![of]));
     return Array.from({ length: HALVES }, (_, h): Mark => { const { up, above, apart, together } = read[Math.min(read.length, (h + 1) * HALF) - 1]!; return { up, above, apart, together: together ?? 0, spread: against(h, 'spread'), depth: against(h, 'depth') }; });
   };
-  const all = packDays(seed, RULESET, [...first.before, ...levels, calm], usual, days.map((d, i) => ({ date: d.date, hash: d.hash, ticks: d.ticks, evening: d.evening, bars: [...minutes[i]!.map((m) => join(m.bars)), gauges[i]!], marks: marksOf(d, i) })));
+  const done = COMPANIES.map((_, c) => doneIn(minutes.map((m) => m[c]!.bars)));
+  const all = packDays(seed, RULESET, [...first.before, ...levels, calm], usual, done, days.map((d, i) => ({ date: d.date, hash: d.hash, ticks: d.ticks, evening: d.evening, bars: [...minutes[i]!.map((m) => join(m.bars)), gauges[i]!], marks: marksOf(d, i) })));
   writeFileSync(path(into, DAYS), texted(all));
   let size = 0;
   for (let from = 0; from < days.length; from += SESSIONS) minutes[0]!.forEach((_, c) => { const bytes = packMinutes(RULESET, minutes.slice(from, from + SESSIONS).map((m) => m[c]!)); size += bytes.length; writeFileSync(path(into, `${nameOf(c, from / SESSIONS)}.json`), texted(bytes)); });

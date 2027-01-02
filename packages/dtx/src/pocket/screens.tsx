@@ -1,12 +1,13 @@
 /** The four screens of the phone. Each has one job. */
-import { createEffect, createMemo, createSignal, For, Index, onCleanup, Show, type JSX } from 'solid-js';
+import { createMemo, createSignal, For, Show, type JSX } from 'solid-js';
 import type { Order, Position } from '../contract/broker.ts';
 import type { Quote } from '../contract/feed.ts';
 import { hits } from '../desk/command.ts';
-import { loudest, pushesOn } from '../desk/cues.ts';
+import { loudest } from '../desk/cues.ts';
 import { timeText } from '../desk/table.ts';
 import { brieflyOf, held, LIVE, profit, stateText, working } from '../panes/blotter.tsx';
 import { Chart, Intervals, LensChips } from '../panes/chart.tsx';
+import { Company } from '../panes/company.tsx';
 import { createMarket, MarketSigns } from '../panes/crowd.tsx';
 import { CueName, Went } from '../panes/cues.tsx';
 import { SceneCards } from '../panes/scenes.tsx';
@@ -15,7 +16,7 @@ import { createList, listTitle } from '../panes/lists.tsx';
 import { LastOf } from '../panes/parts.tsx';
 import { Quote as Depth } from '../panes/quote.tsx';
 import { useShell, type PaneUse } from '../shell/state.ts';
-import { brief, Change, count, Live, Name, Price, Real, rupees, signed } from '../ui/figures.tsx';
+import { Change, count, Live, Name, Price, Real, rupees, signed } from '../ui/figures.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { named } from '../ui/mark.ts';
 import { Choice } from '../ui/pane.tsx';
@@ -82,30 +83,10 @@ export function Deck(p: { shown: () => boolean }): JSX.Element {
   );
 }
 
-/** Sessions in a year of trading. */
-const YEAR = 250;
-/** Who the company is, how far it has ranged, and who it is measured against. */
+/** Who the company is, how far it has ranged, how it is behaving, and who it is measured against. */
 function About(p: { id: string }): JSX.Element {
-  return <Show when={p.id} keyed>{(id) => {
-    const at = useShell(), i = at.instrument(id), quote = at.quoteOf(id), signs = createSigns(() => id, () => true), pushes = () => pushesOn(id, at.moves()), peers = at.about.instruments.filter((x) => x.industry && x.industry === i.industry && x.id !== id), [year, setYear] = createSignal<{ low: number; high: number }>();
-    createEffect(() => { let gone = false; onCleanup(() => { gone = true; }); void at.feed.candles(id, '1d', 0, Infinity).then((all) => { const last = all.slice(-YEAR); if (!gone && last.length) setYear({ low: Math.min(...last.map((c) => c.low)), high: Math.max(...last.map((c) => c.high)) }); }); });
-    const place = () => { const y = year(), now = quote()?.last ?? i.previousClose; return y ? Math.max(0, Math.min(1, (now - y.low) / (y.high - y.low || 1))) : 0; }, fact = (name: string, value: JSX.Element) => <div><dt>{name}</dt><dd>{value}</dd></div>;
-    return (
-      <div class="page about-page">
-        <h3><Real name={i.name} /></h3><Show when={i.industry}><p><Real name={i.industry} /></p></Show>
-        <Show when={year()}>{(y) => <div class="range"><span><small>A year’s low</small><Price of={y().low / 100} /></span><i style={{ '--at': `${place() * 100}%` }} aria-hidden="true" /><span><small>A year’s high</small><Price of={y().high / 100} /></span></div>}</Show>
-        <Show when={pushes().length}><h4>What pushes it from outside</h4><ul class="pushes"><Index each={pushes()}>{(x) => <li><CueName of={x().of.cue} /><Went of={x().of} /><small>{x().way > 0 ? 'lifts it' : 'hurts it'}</small></li>}</Index></ul></Show>
-        <Show when={i.kind === 'share'}><h4>Vital signs</h4><NameSigns of={signs()} name={id} /></Show>
-        <dl class="facts-list">
-          <Show when={i.weight}>{(w) => fact('Share of the index', <span class="num">{w().toFixed(2)}%</span>)}</Show>
-          {fact('Previous close', <Price of={i.previousClose / 100} />)}
-          <Show when={quote()?.bandLow}>{fact('It may trade today from', <Price of={quote()!.bandLow / 100} />)}{fact('and up to', <Price of={quote()!.bandHigh / 100} />)}</Show>
-          {fact('Traded today', <span class="num">{brief(quote()?.volume ?? 0)}</span>)}{fact('Smallest step', <Price of={i.tick / 100} />)}
-        </dl>
-        <Show when={peers.length}><h4>In the same trade</h4><div class="list"><For each={peers}>{(x) => <Row id={x.id} quote={at.quoteOf(x.id)} />}</For></div></Show>
-      </div>
-    );
-  }}</Show>;
+  const at = useShell(), pocket = usePocket(), signs = createSigns(() => p.id, () => true);
+  return <div class="page about-page"><Company id={p.id} pick={(name) => pocket.shell.open('GP', { name })}><Show when={at.instrument(p.id).kind === 'share'}><h4>Vital signs</h4><NameSigns of={signs()} name={p.id} /></Show></Company></div>;
 }
 
 /** A name, a line under it, and what stands at the end. */

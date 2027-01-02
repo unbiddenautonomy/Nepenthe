@@ -1,5 +1,5 @@
 import type { Account, Ack, Broker, Done, MarginQuote, Note, Passbook } from './broker.ts';
-import type { Candle, Clock, Controls, Crowd, Feed, Headline, Papers, Print, TradedAt, Update, World } from './feed.ts';
+import type { Before, Candle, Clock, Controls, Crowd, Feed, Headline, Papers, Print, TradedAt, Update, World } from './feed.ts';
 import type { Play, Standing } from './play.ts';
 import type { Channel, FromMarket, Question, ToMarket } from './messages.ts';
 import type { Question as Guess, Traced, Xray } from './xray.ts';
@@ -51,6 +51,7 @@ export function connect(channel: Channel<ToMarket, FromMarket>): Promise<Desk> {
             traded: (id) => ask<TradedAt>({ kind: 'traded', id }),
             prints: (id, from, to) => ask<Print[]>({ kind: 'prints', id, from, to }),
             crowd: () => ask<Crowd>({ kind: 'crowd' }),
+            before: () => ask<Before[]>({ kind: 'before' }),
             papers: (sessions) => ask<Papers[]>({ kind: 'papers', sessions }),
             news: () => news,
             onNews: (on) => hear(wires, on),

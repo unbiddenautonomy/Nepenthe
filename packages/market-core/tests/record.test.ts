@@ -4,7 +4,7 @@ import * as fc from 'fast-check';
 import { MINUTE, MINUTES, type Bar } from '../src/bars.ts';
 import { tradingDay } from '../src/calendar.ts';
 import { makeDay } from '../src/day.ts';
-import { COMPANIES, DAY_TICKS, FIRST_INDEX, gaugeBar, GhostRecord, HALVES, HOURS, indexBar, INDICES, join, levelOf, MinuteBars, nameOf, openHistory, packDays, packMinutes, RULESET, SESSIONS, unpackMinutes, VIX_AT, type Kept, type Minutes } from '../src/index.ts';
+import { COMPANIES, COUNTED, DAY_TICKS, doneIn, FIRST_INDEX, gaugeBar, GhostRecord, HALVES, HOURS, indexBar, INDICES, join, levelOf, MinuteBars, nameOf, openHistory, packDays, packMinutes, RULESET, SESSIONS, unpackMinutes, VIX_AT, type Kept, type Minutes } from '../src/index.ts';
 import { Reader, Sizes, Writer } from '../src/record/bits.ts';
 import { minutesIn, tickOn } from '../src/world/history.ts';
 import { worldOf } from '../src/world/world.ts';
@@ -36,7 +36,7 @@ const world = worldOf('a record'), FIRST = world.placeOf('2026-12-01'), DAYS = 4
 /** The fifty's bars with those of the indices and the gauge behind them. */
 const seriesOf = (all: Bar[]): Bar[] => { const indices = INDICES.map((x) => indexBar(x, (c) => all[c]!)); return [...all, ...indices, gaugeBar(1400, indices[0]!.open, indices[0]!)]; };
 const kept = drawn.map((all, i): Kept => { const { date } = world.session(FIRST + i); return { date, hash: (i * 7919).toString(16).padStart(16, '0'), ticks: COMPANIES.map((_, c) => tickOn(world, FIRST + i, c)), bars: seriesOf(all.map((b) => join(b))), evening: { date, flows: { foreign: { bought: 12_345_678_901_234 + i, sold: 5 }, domestic: { bought: 0, sold: 99 * i } }, blocks: i % 3 ? [] : [{ ticker: 'TCS', qty: 1_200_000, px: 300_005 }], delivered: COMPANIES.map(({ id }, c) => ({ ticker: id, share: (c * i) % 101 / 100 })) }, marks: Array.from({ length: HALVES }, (_, h) => ({ up: (i + h) % 51, above: i % 51, apart: (80 + h * 7 + i) / 100, together: (i - h) / 100, spread: (90 + h) / 100, depth: (110 - i) / 100 })) }; });
-const before = COMPANIES.map((_, c) => minutesIn(world, FIRST - 1, c).at(-1)!.close), usual = COMPANIES.map((_, c) => Array.from({ length: HALVES }, (_, h) => ({ spread: 10 + h / 10, depth: 1000 * c + h }))), stood = [...before, ...INDICES.map((x) => levelOf(x, (c) => before[c]!)), 1390], bytes = packDays('a record', RULESET, stood, usual, kept);
+const before = COMPANIES.map((_, c) => minutesIn(world, FIRST - 1, c).at(-1)!.close), usual = COMPANIES.map((_, c) => Array.from({ length: HALVES }, (_, h) => ({ spread: 10 + h / 10, depth: 1000 * c + h }))), done = COMPANIES.map((_, c) => COUNTED.map((by) => (by * 20 + c) / 10_000)), stood = [...before, ...INDICES.map((x) => levelOf(x, (c) => before[c]!)), 1390], bytes = packDays('a record', RULESET, stood, usual, done, kept);
 
 test('a record gives back its days, its evenings, and the closes that each next day opens from', () => {
   const record = new GhostRecord(bytes);
@@ -44,7 +44,7 @@ test('a record gives back its days, its evenings, and the closes that each next 
   for (const k of kept) { assert.deepEqual(record.evening(k.date), k.evening); assert.deepEqual(record.marks(tradingDay(k.date, 1), 1), [k.marks]); assert.equal(record.hash(k.date), k.hash); k.bars.forEach((b, c) => assert.deepEqual(record.day(k.date, c), b)); }
   assert.deepEqual(record.closes(kept[0]!.date), before);
   assert.deepEqual(record.closes(kept[9]!.date), kept[8]!.bars.slice(0, FIRST_INDEX).map((b) => b.close));
-  assert.deepEqual(record.usual, usual);
+  assert.deepEqual([record.usual, record.done], [usual, done]);
   assert.deepEqual([record.marks(kept[0]!.date, 5), record.marks(kept[9]!.date, 5)], [[], kept.slice(4, 9).map((k) => k.marks)]);
   const after = tradingDay(kept.at(-1)!.date, 1);
   assert.deepEqual(record.closes(after), kept.at(-1)!.bars.slice(0, FIRST_INDEX).map((b) => b.close));
@@ -101,4 +101,11 @@ test('the evening’s papers are out once the day is, and add up', () => {
   for (const f of [flows.foreign, flows.domestic]) assert.ok(f.bought >= 0 && f.sold >= 0 && f.bought + f.sold > 0 && f.bought + f.sold < value, JSON.stringify(flows));
   assert.deepEqual(delivered.map((d) => d.ticker), ['HDFCBANK', 'TCS']);
   for (const { share } of delivered) assert.ok(share > 0.3 && share < 0.8, String(share));
+});
+
+test('how much of a day’s trade is done by a minute is counted over all of the days', () => {
+  const bars = (volumes: readonly [minute: number, volume: number][]): Bar[] => volumes.map(([m, volume]) => ({ date: '2026-12-24', tick: HOURS.opens + m * MINUTE, open: 1, high: 1, low: 1, close: 1, volume })), at = (by: number, done: readonly number[]) => done[COUNTED.indexOf(by)];
+  const done = doneIn([bars([[0, 10], [4, 10], [374, 20]]), bars([[59, 40], [60, 20]])]);
+  assert.deepEqual([1, 5, 30, 60, 90, 374].map((by) => at(by, done)), [0.1, 0.2, 0.2, 0.6, 0.8, 0.8]);
+  assert.deepEqual(doneIn([]), COUNTED.map(() => 0));
 });

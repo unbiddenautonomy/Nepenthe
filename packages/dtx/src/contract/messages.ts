@@ -19,7 +19,7 @@ export type Question =
   | { kind: 'traded'; id: string }
   | { kind: 'prints'; id: string; from: Time; to: Time }
   | { kind: 'candles'; id: string; interval: Interval; from: Time; to: Time }
-  | { kind: 'crowd' }
+  | { kind: 'crowd' } | { kind: 'before' }
   | { kind: 'questions' }
   | { kind: 'xray' }
   | { kind: 'traced'; id: string };

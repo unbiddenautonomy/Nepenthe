@@ -22,7 +22,7 @@ export interface Before { archive?: Archive; from?: Day }
 export interface Asked { tick: Tick; question: Question }
 export { START };
 
-const READS = new Set<Question['kind']>(['candles', 'crowd', 'margin', 'note', 'papers', 'passbook', 'prints', 'traded', 'questions', 'xray', 'traced']);
+const READS = new Set<Question['kind']>(['before', 'candles', 'crowd', 'margin', 'note', 'papers', 'passbook', 'prints', 'traded', 'questions', 'xray', 'traced']);
 /** What only a session that is over may be asked. */
 const HIDDEN = new Set<Question['kind']>(['questions', 'xray', 'traced']);
 const SHUT: Record<Exclude<SessionState, 'on'>, string> = { setting: 'The scene has not begun yet.', ready: 'The scene begins when you press Start.', over: 'The session has ended, and its account is closed.' };
@@ -186,7 +186,7 @@ export class SimDesk {
         case 'ask': {
           // It answers when it knows, and not before.
           if (m.question.kind === 'xray' && this.session.state === 'over' && this.measured < 1) { this.waiting.push(() => { window.post({ kind: 'answer', ask: m.ask, value: this.answer(m.question) }); }); return; }
-          const coming = m.question.kind === 'candles' ? this.feed.fetch(m.question.id, m.question.interval, m.question.from) : undefined, { question } = m;
+          const coming = m.question.kind === 'candles' ? this.feed.fetch(m.question.id, m.question.interval, m.question.from) : m.question.kind === 'before' ? this.feed.standing() : undefined, { question } = m;
           if (coming) { void coming.then(() => { window.post(this.reply(m.ask, question)); }); return; }
           const reply = this.reply(m.ask, m.question);
           // The account goes out first, so an order is on the blotter when its answer comes. A question that only reads changes nothing.
@@ -230,6 +230,7 @@ export class SimDesk {
       case 'note': return this.broker.note();
       case 'passbook': return this.passbook();
       case 'crowd': return this.feed.crowd();
+      case 'before': return this.feed.before();
       case 'papers': return this.feed.papers(q.sessions);
       case 'traded': return this.feed.traded(q.id);
       case 'prints': return this.feed.between(q.id, q.from, q.to);

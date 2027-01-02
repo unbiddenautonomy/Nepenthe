@@ -44,9 +44,12 @@ export class Exchange {
   /** The deepest halt so far, as the move that caused it. */
   private halted = 0;
   private resumes = Infinity;
+  private readonly rest: number;
 
-  constructor(listed: readonly Listed[], books: Book[], seed: string) {
+  /** `rest` is the index's share of companies that are not traded here. They count as standing still, so that one company on its own does not stop a whole market. */
+  constructor(listed: readonly Listed[], books: Book[], seed: string, rest = 0) {
     this.listed = listed;
+    this.rest = rest;
     this.books = books;
     this.draws = stream(seed, 'exchange');
     this.figures = listed.map(() => ({ open: 0, high: 0, low: 0, close: 0, volume: 0, value: 0 }));
@@ -135,7 +138,7 @@ export class Exchange {
   }
 
   private watchIndex(tick: Tick): void {
-    let move = 0, shares = 0;
+    let move = 0, shares = this.rest;
     for (let i = 0; i < this.listed.length; i++) { const { share, close } = this.listed[i]!; move += share * (this.books[i]!.last / close - 1); shares += share; }
     this.move = move / shares;
     const halt = haltFor(this.move, tick);

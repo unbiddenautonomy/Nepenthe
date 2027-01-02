@@ -176,6 +176,20 @@ export interface Crowd {
   before: CrowdMark[];
 }
 
+export interface Span { high: Paise; low: Paise }
+/** What one instrument did before today, for the panes that hold all of them side by side. */
+export interface Before {
+  id: string;
+  /** Where its last sessions closed, the oldest first. The last of them is yesterday's. */
+  closes: Paise[];
+  /** The highest and the lowest it traded at over the last 20 sessions, and over the last year. */
+  month: Span; year: Span;
+  /** Shares that have usually changed hands by each of these times of today, over the last 30 sessions. Empty for one that is not traded. */
+  usual: [time: Time, shares: number][];
+  /** The day on which it tells its results next, once that is known. */
+  results?: string;
+}
+
 /** Shares traded today at each price, and the time from which trades are not in it yet. */
 export interface TradedAt { until: Time; at: [px: Paise, qty: number][] }
 
@@ -192,6 +206,8 @@ export interface Feed {
   prints(id: string, from: Time, to: Time): Promise<Print[]>;
   /** All shares as one crowd, up to the last whole minute. */
   crowd(): Promise<Crowd>;
+  /** Every instrument as it stood before today. It does not change while the day is on. */
+  before(): Promise<Before[]>;
   /** The evening papers of the last so many sessions, the oldest first. Today's are the last of them once they are out. */
   papers(sessions: number): Promise<Papers[]>;
   /** Every line of the wire so far today, the oldest first. */

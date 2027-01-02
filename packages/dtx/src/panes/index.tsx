@@ -2,10 +2,12 @@ import type { Component } from 'solid-js';
 import type { PaneUse, Shell } from '../shell/state.ts';
 import { AccountCount, ContractNote, ExitAllButton, Funds, Orders, Positions, Trades } from './blotter.tsx';
 import { Chart, ChartAbout, chartKeys, ChartTools } from './chart.tsx';
+import { CompanyPane } from './company.tsx';
 import { BreadthPane, IndicesPane } from './crowd.tsx';
 import { Cues } from './cues.tsx';
 import { FeedStatus, Help, Keys, Layouts, Soon } from './desk.tsx';
 import { Ladder, LadderTools } from './ladder.tsx';
+import { FlowsPane, HeatPane, HeatTools, MoversPane, SectorsPane } from './market.tsx';
 import { LevelChoice, Quote } from './quote.tsx';
 import { NameAbout } from './parts.tsx';
 import { Score, Xray } from './after.tsx';
@@ -21,6 +23,8 @@ export interface PaneKind {
   about?: Part; tools?: Part;
   /** The pane a tablet gives the most room to. */
   main?: boolean;
+  /** One that needs as much room, and stands above it there. */
+  wide?: boolean;
   /** A number beside its tab. */
   count?: (at: Shell) => number;
   /** Keys of its own, while it has the keyboard. */
@@ -35,6 +39,7 @@ export const PANES: Record<string, PaneKind> = {
   TAPE: { title: 'Tape', class: 'tape', body: Tape, about: NameAbout },
   TICKET: { title: 'Order ticket', short: 'Ticket', class: 'ticket', body: Ticket, about: NameAbout },
   LAD: { title: 'Ladder', class: 'ladder', body: Ladder, about: NameAbout, tools: LadderTools },
+  HEAT: { title: 'Heat map', wide: true, short: 'Map', body: HeatPane, tools: HeatTools }, SECT: { title: 'Sectors', wide: true, body: SectorsPane }, MOV: { title: 'Movers', body: MoversPane }, FLOW: { title: 'Flows', body: FlowsPane }, DES: { title: 'Company', body: CompanyPane, about: NameAbout },
   BRD: { title: 'Breadth', body: BreadthPane }, IDX: { title: 'Indices', body: IndicesPane },
   GLOB: { title: 'Global cues', short: 'Cues', body: Cues },
   POS: { title: 'Positions', class: 'blotter', body: Positions, tools: ExitAllButton, count: AccountCount.positions },

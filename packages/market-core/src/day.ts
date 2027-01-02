@@ -96,15 +96,15 @@ export class DayState implements Tape {
     const { seed } = plan, size = crowd ? crowdSize(crowd) : 0;
     this.ledger = new Ledger(this.listed.length, size);
     this.books = this.listed.map((l, i) => { const [low, high] = firstBand(l); return new Book(i, onTick(l.close, l.tick), this, { tick: l.tick, low, high }); });
-    this.exchange = new Exchange(this.listed, this.books, seed);
+    const all = whole ? listFor(world, settings.date, undefined, settings.closes) : { listed, events, wild }, hearers: TickerCrowd[] = [], part = (of: readonly Listed[]) => of.reduce((a, l) => a + l.share, 0);
+    this.named = all.listed;
+    this.exchange = new Exchange(this.listed, this.books, seed, part(this.named) - part(listed));
     this.tides = new Tides({ ...plan, jumps: plan.jumps.filter((j) => !(j.wild ? tame : quiet)) });
     const desks = crowd ? this.listed.map((l, i) => new Desk(this.books[i]!, this.ledger, seed, l, crowd, plan.companies[i]!.at)) : [], deskOf = (company: number) => desks[plan.companies.findIndex((c) => c.at === company)];
     this.crowds = !crowd ? [] : desks.map((desk, i) => new TickerCrowd(desk, this.ledger.firstOf(i), crowd, plan.companies[i]!.opens, { programs: [...programs, ...extra].filter((p) => p.company === i), ownerOf, watcher: watcherOf(plan.companies[i]!.at) }));
     this.followers = crowd ? new Followers(crowd, this.crowds.map(({ desk, makers }, i) => { const { at } = plan.companies[i]!; return { desk, makers, industry: LOADS[at]!.industry, weight: COMPANIES[at]!.weight }; })) : undefined;
     this.pairs = crowd ? new Pairs(crowd, deskOf, FIRST_PAIR) : undefined;
     this.spoofer = crowd ? new Spoofer(crowd, seed, deskOf, SPOOFER) : undefined;
-    const all = whole ? listFor(world, settings.date, undefined, settings.closes) : { listed, events, wild }, hearers: TickerCrowd[] = [];
-    this.named = all.listed;
     this.namedAt = listed.map((l) => this.named.findIndex((n) => n.id === l.id));
     this.crowds.forEach((c, i) => { hearers[this.namedAt[i]!] = c; });
     this.news = new News(settings, seed, this.named, hearers, all.events.filter((e) => !(e.wild ? tame : quiet)), tame ? undefined : all.wild);

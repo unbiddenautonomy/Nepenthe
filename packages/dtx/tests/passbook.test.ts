@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { COMPANIES, DAY_TICKS, GhostRecord, HALVES, HOURS, join, openHistory, packDays, packMinutes, RULESET, SERIES, tradingDay, type Bar, type Kept } from '@nepenthe/market-core';
+import { COMPANIES, COUNTED, DAY_TICKS, GhostRecord, HALVES, HOURS, join, openHistory, packDays, packMinutes, RULESET, SERIES, tradingDay, type Bar, type Kept } from '@nepenthe/market-core';
 import type { Book, Passbook } from '../src/contract/broker.ts';
 import { tripsOf, secondsOf } from '../src/desk/score.ts';
 import { SimDesk } from '../src/market/desk.ts';
@@ -85,7 +85,7 @@ const FIRST = '2026-12-01', dates: string[] = [];
 for (let d = FIRST; d < DATE; d = tradingDay(d, 1)) dates.push(d);
 const elsewhere = openHistory('elsewhere', DATE), minutes = SERIES.map((c) => (SOME.includes(c.id) ? elsewhere.minutes(c.id, dates.length) : [])), bars = (c: number, date: string): Bar[] => minutes[c]!.filter((b) => b.date === date), flat = (date: string): Bar => ({ date, tick: HOURS.opens, open: 100_000, high: 100_000, low: 100_000, close: 100_000, volume: 1 });
 const days = dates.map((date): Kept => ({ date, hash: '0123456789abcdef', ticks: COMPANIES.map(() => 5), bars: SERIES.map((_, c) => (minutes[c]!.length ? join(bars(c, date)) : flat(date))), evening: { date, flows: { foreign: { bought: 5e11, sold: 9e11 }, domestic: { bought: 7e11, sold: 1e11 } }, blocks: [], delivered: COMPANIES.map(({ id }) => ({ ticker: id, share: 0.5 })) }, marks: Array.from({ length: HALVES }, (_, h) => ({ up: 20 + h, above: 25, apart: 1 + h / 10, together: 0.2, spread: 1, depth: 1 })) }));
-const record = (ruleset = RULESET) => packDays('a desk', ruleset, SERIES.map(() => 100_000), COMPANIES.map(() => Array.from({ length: HALVES }, () => ({ spread: 10, depth: 5000 }))), days), at = COMPANIES.findIndex((c) => c.id === 'ITC');
+const record = (ruleset = RULESET) => packDays('a desk', ruleset, SERIES.map(() => 100_000), COMPANIES.map(() => Array.from({ length: HALVES }, () => ({ spread: 10, depth: 5000 }))), COMPANIES.map(() => COUNTED.map((by) => by / 375)), days), at = COMPANIES.findIndex((c) => c.id === 'ITC');
 
 test('yesterday on a chart is yesterday as it traded, and its minutes are fetched when somebody looks', async () => {
   const asked: string[] = [], reads = async (name: string) => { asked.push(name); await Promise.resolve(); if (name === 'days') return record(); if (!name.includes(`/${String(at).padStart(2, '0')}-`)) throw new Error('not there'); return packMinutes(RULESET, dates.map((date) => ({ date, tick: 5, bars: bars(at, date) }))); };

@@ -159,7 +159,8 @@ async function typing(): Promise<void> {
   await page.context().close();
 }
 
-await Promise.all(Object.entries({ ticket, ladder, chart, positions, typing }).map(([name, run]) => run().catch((e: unknown) => { want(`${name} runs to its end`, false, e instanceof Error ? e.message.split('\n').slice(0, 3).join(' ') : String(e)); })));
+const only = process.env['ONLY'];
+await Promise.all(Object.entries({ ticket, ladder, chart, positions, typing }).filter(([name]) => !only || only === name).map(([name, run]) => run().catch((e: unknown) => { want(`${name} runs to its end`, false, e instanceof Error ? e.message.split('\n').slice(0, 14).join(' ') : String(e)); })));
 await browser.close();
 close();
 if (missed) { console.log(`${missed} missed`); process.exit(1); }

@@ -1,10 +1,12 @@
 /** The six vital signs of a name: a line over its chart, a corner of its Peek card and a list on a phone. */
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack, type Accessor, type JSX } from 'solid-js';
 import type { Candle, Feed, Print } from '../contract/feed.ts';
+import { usualBy } from '../desk/market.ts';
 import { PressureGauge, type Pressure } from '../desk/pressure.ts';
 import { clockOf, Past, pressed, rankOf, SIGNS, type Sign, type Vitals } from '../desk/vitals.ts';
 import { useShell } from '../shell/state.ts';
 import { brief, Name, rupees } from '../ui/figures.tsx';
+import { createPast } from './past.ts';
 
 const DAY = 86_400, MINUTE = 60;
 /** Someone who steps down a list has a third of these milliseconds for each name, so nothing is read until they stop. */
@@ -29,7 +31,8 @@ function pastOf(feed: Feed, id: string): Promise<Past> {
 /** The signs of a name while someone looks at them. They are worked out again at each whole minute. */
 export function createSigns(id: Accessor<string>, shown: Accessor<boolean>): Accessor<Vitals | undefined> {
   const at = useShell(), { feed } = at, quote = createMemo(() => at.quoteOf(id())), [past, setPast] = createSignal<Past>(), [pressure, setPressure] = createSignal<Pressure>(), [bars, setBars] = createSignal<readonly Candle[]>([]);
-  const minute = createMemo(() => Math.floor(at.clock().time / MINUTE)), share = () => at.instrument(id()).kind === 'share', closes = feed.about.day.find((s) => s.phase === 'closing' || s.phase === 'after')?.from, ends = closes === undefined ? DAY : closes % DAY;
+  // A scene has no record to read fifty companies from, and its one chart does not need them.
+  const wide = at.scene ? undefined : createPast(), minute = createMemo(() => Math.floor(at.clock().time / MINUTE)), share = () => at.instrument(id()).kind === 'share', closes = feed.about.day.find((s) => s.phase === 'closing' || s.phase === 'after')?.from, ends = closes === undefined ? DAY : closes % DAY;
   createEffect(on([id, shown], ([name, seen]) => {
     setPast(undefined); setPressure(undefined); setBars([]);
     if (!seen || !share()) return;
@@ -56,7 +59,7 @@ export function createSigns(id: Accessor<string>, shown: Accessor<boolean>): Acc
     void feed.candles(name, '1m', time - time % DAY, Infinity).then((c) => { if (!gone) setBars(c); });
     onCleanup(() => { gone = true; });
   });
-  const steady = createMemo(() => { const p = past(), all = bars(); if (!p || p.name !== id() || !all.length) return undefined; const q = untrack(quote()), { time } = feed.clock(); return p.read(all, time, ends, at.instrument(p.name).previousClose, q?.bid && q.ask ? q.ask - q.bid : undefined, { rupees, brief }); });
+  const steady = createMemo(() => { const p = past(), all = bars(); if (!p || p.name !== id() || !all.length) return undefined; const q = untrack(quote()), { time } = feed.clock(); return p.read(all, time, ends, at.instrument(p.name).previousClose, q?.bid && q.ask ? q.ask - q.bid : undefined, { rupees, brief }, (by) => { const b = wide?.().get(p.name); return b && usualBy(b, by); }); });
   return createMemo(() => { const v = steady(); return v && pressed(v, pressure()); });
 }
 

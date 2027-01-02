@@ -9,7 +9,7 @@
 .charting-tools>.tool{display:inline-flex;align-items:center;justify-content:center;gap:4px}
 .charting-tools>.tool.words{padding:0 5px}
 .charting-tools>.tool i{font:500 11px var(--mono);color:var(--mute)}
-.charting-tools>.tool small{font-size:11.5px;color:var(--mute)}@container (max-width:680px){.charting-tools>.tool small{display:none}}
+.charting-tools>.tool small{font-size:11.5px;color:var(--mute)}@container (max-width:800px){.charting-tools>.tool small{display:none}}
 .charting-tools>.tool b{font-weight:500;color:var(--fg)}
 .charting-tools>.tool:is([aria-expanded=true],[aria-pressed=true]){color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
 .charting-tools>.tool .icon:last-child:not(:first-child){width:12px;height:12px;color:var(--mute)}

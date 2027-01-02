@@ -91,6 +91,9 @@ test('a smaller screen gets the same panes with fewer beside each other', () => 
   assert.deepEqual([stacksOf(tablet).length, stacksOf(tablet)[1]!.panes[stacksOf(tablet)[1]!.at]!.kind], [2, 'Q']);
   assert.deepEqual(ids(tablet).sort(), ids(root).sort());
   sound(tablet, { ...BOX, w: 700 });
+  const wide = fit(root, 'tablet', isMain, undefined, (p) => p.kind === 'Q')!;
+  assert.deepEqual(stacksOf(wide).slice(0, 2).map((s) => s.panes.map((p) => p.kind)), [['Q'], ['GP']], 'one that needs as much room stands above the chart');
+  assert.deepEqual(ids(wide).sort(), ids(root).sort());
 });
 
 test('undo steps back and forward, and a drag is one step', () => {

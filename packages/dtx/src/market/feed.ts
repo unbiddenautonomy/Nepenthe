@@ -1,7 +1,7 @@
 import {
-  STAGED, Breadth, breadthOf, COMPANIES, CUES, dayNumber, FIRST_INDEX, fixturesOn, freezeQty, HALVES, HOURS, INDEX_TICK, IndexDay, INDICES, join, linksOf, middle, MINUTE, MinuteBars, minuteOf, MINUTES, openHistory, resultsOn, SERIES, tradingDay, usualMove, VIX, weekday, type Bar, type History, type Mark, type Market, type Reading,
+  STAGED, Breadth, breadthOf, COMPANIES, COUNTED, CUES, dayNumber, doneIn, FIRST_INDEX, fixturesOn, freezeQty, HALVES, HOURS, INDEX_TICK, IndexDay, INDICES, join, linksOf, middle, MINUTE, MinuteBars, minuteOf, MINUTES, openHistory, resultsOn, SERIES, tradingDay, usualMove, VIX, weekday, type Bar, type History, type Mark, type Market, type Reading,
 } from '@nepenthe/market-core';
-import { INTERVALS, type About, type Candle, type Clock, type Crowd, type CrowdMark, type Due, type Headline, type Instrument, type Interval, type Level, type Member, type Paise, type Papers, type Print, type Quote, type Time, type TradedAt, type World } from '../contract/feed.ts';
+import { INTERVALS, type About, type Before, type Candle, type Clock, type Crowd, type CrowdMark, type Due, type Headline, type Instrument, type Interval, type Level, type Member, type Paise, type Papers, type Print, type Quote, type Time, type TradedAt, type World } from '../contract/feed.ts';
 import { leanOf, wayOf } from '../desk/pressure.ts';
 import type { Archive } from './record.ts';
 import { timeOf, type DayTime } from './time.ts';
@@ -9,6 +9,10 @@ import { sourceOf, wordsOf } from './wire.ts';
 
 /** Sessions of days and of minutes that charts reach back. */
 const PAST = { days: 500, minutes: 30 };
+/** And the sessions that a pane of all of them looks back on: closes for its comparisons, a month, a year, and those that say what trade is usual. And how many ahead it knows who tells their results. */
+const WIDE = { closes: 80, month: 20, year: 250, usual: 30, results: 65 };
+/** Sessions of the largest company that say how a day's trade is spread, when no record does. */
+const SPREAD = 10;
 /** Companies whose past minutes are kept at hand. */
 const KEPT = 8;
 /** How far ahead the calendar looks, in sessions. */
@@ -146,6 +150,34 @@ export class SimFeed {
     const at = Math.min(MINUTES, minute) / HALF - 1, from = Math.floor(at), to = Math.min(HALVES - 1, from + 1), ends = Math.min(MINUTES / HALF - 1, to), share = ends > from ? (at - from) / (ends - from) : 0;
     return this.archive.record.marks(this.market.view.date, EARLIER).map((day) => { const a = day[from]!, b = day[to]!, part = (of: keyof Mark) => a[of] + (b[of] - a[of]) * share; return { up: part('up'), above: part('above'), apart: part('apart'), together: part('together'), spread: part('spread'), depth: part('depth') }; });
   }
+
+  /** It is the same all day, so each is worked out once. */
+  before(): Before[] { return this.about.instruments.map((i) => this.stood(i)); }
+  /** Works them out one at a time, so that a market that has no record to read them from goes on meanwhile. */
+  standing(): Promise<unknown> | undefined {
+    const left = this.about.instruments.filter((i) => !this.wide.has(i.id));
+    return left.length ? (async () => { for (const i of left) { this.stood(i); await new Promise((on) => { setTimeout(on); }); } })() : undefined;
+  }
+  private readonly wide = new Map<string, Before>();
+  private stood({ id, kind }: Instrument): Before {
+    const had = this.wide.get(id);
+    if (had) return had;
+    const span = (bars: readonly Bar[]) => ({ high: Math.max(...bars.map((b) => b.high)), low: Math.min(...bars.map((b) => b.low)) }), days = this.history.days(id, WIDE.year), recent = days.slice(-WIDE.usual), volume = recent.reduce((a, b) => a + b.volume, 0) / recent.length;
+    const done = this.archive?.record.done[COMPANIES.findIndex((c) => c.id === id)] ?? (this.spread ??= this.spreadOf(this.about.instruments.find((i) => i.kind === 'share')!.id));
+    const now = { id, closes: days.slice(-WIDE.closes).map((b) => b.close), month: span(days.slice(-WIDE.month)), year: span(days), usual: kind === 'share' ? [...COUNTED.map((by, i): [Time, number] => [this.at(HOURS.opens + by * MINUTE), done[i]! * volume]), [this.at(HOURS.closing.ends), volume] satisfies [Time, number]] : [] };
+    const results = this.telling().get(id), whole = { ...now, ...(results ? { results } : {}) };
+    this.wide.set(id, whole);
+    return whole;
+  }
+  /** The next day on which each company tells its results, from this one on. */
+  private telling(): ReadonlyMap<string, string> {
+    if (!this.tells) { this.tells = new Map(); for (let n = 0, day = this.market.view.date; n < WIDE.results; n++, day = tradingDay(day, 1)) for (const id of resultsOn(this.seed, day)) if (!this.tells.has(id)) this.tells.set(id, day); }
+    return this.tells;
+  }
+  private tells: Map<string, string> | undefined;
+  /** How a day's trade is spread in one company, which stands for all of them when no record says it of each. */
+  private spread: readonly number[] | undefined;
+  private spreadOf(id: string): number[] { const days = new Map<string, Bar[]>(); for (const b of this.history.minutes(id, SPREAD)) { const mine = days.get(b.date); if (mine) mine.push(b); else days.set(b.date, [b]); } return doneIn([...days.values()]); }
 
   /** The evening papers of the sessions that the record knows, and today's once they are out. */
   papers(sessions: number): Papers[] {

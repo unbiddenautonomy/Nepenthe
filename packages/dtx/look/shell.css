@@ -116,10 +116,10 @@ button:disabled{cursor:default;opacity:.55}
 .waiting kbd{margin-left:4px}
 
 /* Under a finger, the tabs have a line to themselves. */
-.frame[data-tall]>header{height:80px;flex-wrap:wrap;gap:0 8px;padding:0 10px}
+.frame[data-tall]>header{height:auto;min-height:80px;flex-wrap:wrap;align-content:start;gap:0 8px;padding:0 10px}
 .frame[data-tall] .light{display:none}
-[data-tall] .tabs{flex:1 0 calc(100% + 20px);height:44px;margin:0 -10px;padding:0 4px;border-bottom:1px solid var(--line)}
-[data-tall] .tabs button{padding:0 12px;font-size:13px}[data-tall] .tabs [aria-selected=true]::after{inset:auto 12px 0}
+[data-tall] .tabs{flex:1 0 calc(100% + 20px);height:auto;flex-wrap:wrap;overflow:visible;margin:0 -10px;padding:0 4px;border-bottom:1px solid var(--line)}
+[data-tall] .tabs button{height:44px;padding:0 9px;font-size:13px}[data-tall] .tabs [aria-selected=true]::after{inset:auto 9px 0}
 .frame[data-tall] h2{flex:1 0 calc(100% + 20px);line-height:44px}
 [data-tall] :is(.about,.choice,.intervals,.which,.more,.link){height:35px}
 [data-tall] :is(.more,.link){width:32px}

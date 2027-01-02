@@ -14,15 +14,15 @@ export interface DeskFunction {
   takes?: readonly Input[];
 }
 export type Input = 'name' | 'interval' | 'study' | 'lens' | 'order';
-const TAKES: Record<string, readonly Input[]> = { WL: [], Q: ['name'], GP: ['name', 'interval'], IND: ['name', 'study'], DRAW: ['name'], CMP: ['name'], LENS: ['name', 'lens'], VITAL: ['name'], TICKET: ['name'], B: ['order'], LAD: ['name'], CHG: [], SIZE: ['name'], ORD: [], POS: [], TRD: [], FUNDS: [], TAPE: ['name'], LAY: [], KEYS: [], HELP: [], TOUR: [], FEED: [], DATA: [], SCENE: [], XRAY: ['name'], SCORE: [], GLOB: [], BRD: ['name'], IDX: [] };
+const TAKES: Record<string, readonly Input[]> = { WL: [], Q: ['name'], GP: ['name', 'interval'], IND: ['name', 'study'], DRAW: ['name'], CMP: ['name'], LENS: ['name', 'lens'], VITAL: ['name'], TICKET: ['name'], B: ['order'], LAD: ['name'], CHG: [], SIZE: ['name'], ORD: [], POS: [], TRD: [], FUNDS: [], TAPE: ['name'], LAY: [], KEYS: [], HELP: [], TOUR: [], FEED: [], DATA: [], SCENE: [], XRAY: ['name'], SCORE: [], GLOB: [], BRD: ['name'], IDX: [], DES: ['name'], HEAT: [], SECT: [], MOV: [], FLOW: [] };
 
 const lines: Record<FunctionGroup, string> = {
   'Market': `WL|Watchlist|names list
 Q|Quote and depth|book bids asks order five levels
-DES|Company page|market|about profile description
-HEAT|Heatmap|market|map
-SECT|Sector board|market|industries rotation
-MOV|Movers|market|gainers losers active
+DES|Company page|about profile description results peers year range
+HEAT|Heat map|map heatmap treemap all companies
+SECT|Sector board|industries rotation leading lagging
+MOV|Movers|gainers losers active busy breakouts volume shocks
 BRD|Breadth|advances declines market signs pull contribution points
 SCAN|Screener|market|scan filter find
 IDX|Indices|nifty index sectors vix
@@ -115,7 +115,7 @@ LUCK|Skill and luck|play|chance`,
 CORR|Correlations|deep|matrix
 SEAS|Time-of-day patterns|deep|seasonality
 FACT|Factor exposure|deep|beta
-FLOW|Flows board|market|fii dii block
+FLOW|Flows board|fii dii foreign domestic institutions block deals delivery
 GRADE|Indicator grades|deep|score
 ATTR|Attribution|options|where profit came from`,
   'Play': `SCENE|Scenes|mission level goal medal

@@ -110,6 +110,14 @@ test('a stock’s band moves after fifty trades at its edge from ten hands a sid
   assert.ok(Math.abs(book.high - high - close * 0.1) <= 2 * book.tick);
 });
 
+test('one company that is run alone beside a whole market does not stop it', () => {
+  const phase = (whole: boolean) => { const state = new DayState(settings('empty'), { crowd: null, companies: ['RELIANCE'], whole }), book = state.books[0]!, { close, tick } = state.listed[0]!, px = Math.floor(close * 0.88 / tick) * tick; while (state.tick < tickAt('10:00')) state.act(); book.setBand(Math.floor(close * 0.7 / tick) * tick, book.high); book.submit({ owner: 1, way: 1, kind: 'limit', qty: 5, px }); book.submit({ owner: 13, way: -1, kind: 'market', qty: 5 }); state.act(); state.act(); return [state.exchange.phase, Math.round(state.exchange.move * 1000) / 1000] as const; };
+  assert.deepEqual(phase(false), ['halt', -0.12]);
+  const [then, move] = phase(true);
+  assert.equal(then, 'trading');
+  assert.ok(move < 0 && move > -0.02, `${move}`);
+});
+
 test('the whole market halts when the index has moved a tenth, and opens again through an auction', () => {
   const { state, run, trade } = empty(['RELIANCE']), book = state.books[0]!, { close, tick } = state.listed[0]!, under = (share: number) => Math.floor(close * share / tick) * tick;
   run(tickAt('10:00'));

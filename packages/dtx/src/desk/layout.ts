@@ -183,14 +183,15 @@ export type Size = 'phone' | 'tablet' | 'laptop';
 /** A phone on its side is wide, and gives itself away by how low it is. */
 export const sizeOf = (width: number, height = Infinity): Size => (width < 600 || (width < 1000 && height < 500) ? 'phone' : width < 1100 ? 'tablet' : 'laptop');
 /**
- * The same layout for a tablet: the main pane, and one side column with everything else as its tabs. It changes nothing of what
- * is saved. A phone has a desk of its own, in `src/pocket`.
+ * The same layout for a tablet: the main pane, what needs as much room above it, and one side column with everything else as
+ * its tabs. It changes nothing of what is saved. A phone has a desk of its own, in `src/pocket`.
  */
-export function fit(root: Node | undefined, size: Size, isMain: (p: PaneAt) => boolean, front?: string): Node | undefined {
+export function fit(root: Node | undefined, size: Size, isMain: (p: PaneAt) => boolean, front?: string, isWide: (p: PaneAt) => boolean = () => false): Node | undefined {
   const all = panesOf(root);
   if (!root || size !== 'tablet' || all.length < 2) return root;
   const stack = (id: string, panes: PaneAt[]): Stack => ({ id, panes, at: Math.max(0, panes.findIndex((p) => p.id === front)) });
-  const main = all.filter(isMain), side = all.filter((p) => !isMain(p));
-  if (!main.length || !side.length) return stack('fit', all);
-  return { id: 'fit', way: 'row', parts: [{ node: stack('fit-main', main), size: 1 }, { node: stack('fit-side', side), size: 300, px: true }] };
+  const main = all.filter(isMain), wide = all.filter((p) => !isMain(p) && isWide(p)), side = all.filter((p) => !isMain(p) && !isWide(p));
+  if (!(main.length + wide.length) || !side.length) return stack('fit', all);
+  const most: Node = !wide.length ? stack('fit-main', main) : !main.length ? stack('fit-wide', wide) : { id: 'fit-most', way: 'column', parts: [{ node: stack('fit-wide', wide), size: 1 }, { node: stack('fit-main', main), size: 1 }] };
+  return { id: 'fit', way: 'row', parts: [{ node: most, size: 1 }, { node: stack('fit-side', side), size: 300, px: true }] };
 }

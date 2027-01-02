@@ -22,8 +22,10 @@ export function createPocket(desk: Shell) {
   const round = () => { const i = ROUND.indexOf(page()); setPage(ROUND[(i + 1) % ROUND.length]!); };
   const to = (where: Tab, on?: Page) => batch(() => { setTab(where); if (on) setPage(on); setSheet(undefined); });
 
+  const crowd = (choice: string) => batch(() => { desk.hold('pocket-crowd', { choice }); setSheet('crowd'); });
+
   // Panes ask the desk to open things. On a phone that turns to the screen with that job.
-  const places: Record<string, () => void> = { WL: () => to('Markets'), IDX: () => { desk.hold('pocket-markets', { choice: 'Indices' }); to('Markets'); }, BRD: () => setSheet('crowd'), GP: () => to('Chart', 'Chart'), Q: () => to('Chart', 'Depth'), TAPE: () => to('Chart', 'Depth'), LAD: () => to('Chart', 'Ladder'), DES: () => to('Chart', 'About'), POS: () => { setBook('Held'); to('Positions'); }, ORD: () => { setBook('Orders'); to('Positions'); }, TRD: () => { setBook('Trades'); to('Positions'); }, FUNDS: () => setSheet('account'), CHG: () => setSheet('note'), SCORE: () => setSheet('score'), GLOB: () => setSheet('cues'), SCENE: () => to('Play'), XRAY: () => to('Play'), TICKET: () => setSheet('ticket') };
+  const places: Record<string, () => void> = { WL: () => to('Markets'), IDX: () => { desk.hold('pocket-markets', { choice: 'Indices' }); to('Markets'); }, BRD: () => crowd('Signs'), HEAT: () => crowd('Map'), SECT: () => crowd('Sectors'), FLOW: () => crowd('Flows'), MOV: () => { desk.hold('pocket-markets', { choice: 'Moving' }); to('Markets'); }, GP: () => to('Chart', 'Chart'), Q: () => to('Chart', 'Depth'), TAPE: () => to('Chart', 'Depth'), LAD: () => to('Chart', 'Ladder'), DES: () => to('Chart', 'About'), POS: () => { setBook('Held'); to('Positions'); }, ORD: () => { setBook('Orders'); to('Positions'); }, TRD: () => { setBook('Trades'); to('Positions'); }, FUNDS: () => setSheet('account'), CHG: () => setSheet('note'), SCORE: () => setSheet('score'), GLOB: () => setSheet('cues'), SCENE: () => to('Play'), XRAY: () => to('Play'), TICKET: () => setSheet('ticket') };
   const shell: Shell = {
     ...desk,
     open: (kind, more = {}) => { batch(() => { if (more.name) desk.pick(more.name); if (more.interval) desk.setIntervalOf('pocket-chart', more.interval); places[kind]?.(); }); return ''; },

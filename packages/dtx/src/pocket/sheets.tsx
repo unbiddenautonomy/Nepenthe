@@ -1,9 +1,10 @@
 /** What rises over a phone screen: the ticket, the day, and the account with the settings. */
-import { createEffect, createMemo, createSignal, For, on, Show, type JSX } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, Match, on, Show, Switch, type JSX } from 'solid-js';
 import type { Position } from '../contract/broker.ts';
 import { EndButton, NewAccount } from '../after/parts.tsx';
 import { Scorecard } from '../after/scorecard.tsx';
 import { createScored } from '../after/scored.ts';
+import { heatAt, HEATS } from '../desk/market.ts';
 import { RANGES } from '../desk/plan.ts';
 import { today } from '../desk/happened.ts';
 import { timeText } from '../desk/table.ts';
@@ -14,6 +15,7 @@ import { createMarket, createPulls, MarketList, Pulls, Risers } from '../panes/c
 import { CuesView } from '../panes/cues.tsx';
 import { CompareMenu, LensMenu, StudiesMenu, TypeMenu } from '../panes/chart-menus.tsx';
 import { ListMenu } from '../panes/lists.tsx';
+import { createFlows, createSectors, createStands, Flows, HeatMap, Sectors } from '../panes/market.tsx';
 import { LookRows } from '../shell/look.tsx';
 import { Lanes, paceText, Recent } from '../shell/ribbon.tsx';
 import { useShell, type PaneUse } from '../shell/state.ts';
@@ -107,15 +109,31 @@ export function Score(): JSX.Element { const at = useShell(), pocket = usePocket
 
 /** The whole market: its six signs, how many rise, and what moves the index. */
 export function Crowd(): JSX.Element {
-  const pocket = usePocket(), { crowd, signs } = createMarket(() => true), { index, pulls } = createPulls(pocket.name), pick = (name: string) => pocket.shell.open('GP', { name });
+  const pocket = usePocket(), at = useShell(), { crowd, signs } = createMarket(() => true), { index, pulls } = createPulls(pocket.name), pick = (name: string) => pocket.shell.open('GP', { name }), view = createMemo(() => VIEWS.find((v) => v === at.holds('pocket-crowd').choice) ?? 'Signs');
   return (
-    <Sheet title="The whole market" class="tall" close={() => pocket.setSheet(undefined)}><div class="list whole-market">
-      <Show when={crowd()?.minutes.length ? crowd() : undefined}>{(c) => <Risers of={c()} />}</Show>
-      <Show when={index()}>{(i) => <Pulls index={i()} of={pulls()} pick={pick} each={5} />}</Show>
-      <MarketList of={signs()} />
-    </div></Sheet>
+    <Sheet title="The whole market" class="tall held" close={() => pocket.setSheet(undefined)}>
+      <Choice label="What to see of it" of={VIEWS} at={view()} pick={(choice) => at.hold('pocket-crowd', { choice })} class="views" />
+      <div class="list whole-market"><Switch>
+        <Match when={view() === 'Signs'}>
+          <Show when={crowd()?.minutes.length ? crowd() : undefined}>{(c) => <Risers of={c()} />}</Show>
+          <Show when={index()}>{(i) => <Pulls index={i()} of={pulls()} pick={pick} each={5} />}</Show>
+          <MarketList of={signs()} />
+        </Match>
+        <Match when={view() === 'Map'}><CrowdMap pick={pick} /></Match>
+        <Match when={view() === 'Sectors'}><CrowdSectors pick={pick} /></Match>
+        <Match when={view() === 'Flows'}><CrowdFlows pick={pick} /></Match>
+      </Switch></div></Sheet>
   );
 }
+/** The parts of the whole market, each a screen of its own. */
+const VIEWS = ['Signs', 'Map', 'Sectors', 'Flows'] as const;
+/** A tile is too small for a finger to be sure of, so a tap tells what it is, and a button below opens it. */
+function CrowdMap(p: { pick: (name: string) => void }): JSX.Element {
+  const at = useShell(), all = createStands(() => true), lens = createMemo(() => heatAt(at.holds('pocket-map').choice)), [on, setOn] = createSignal(usePocket().name());
+  return <><Choice label="What the colours say" of={HEATS.map((h) => h.name)} at={lens().name} pick={(choice) => at.hold('pocket-map', { choice })} class="views lenses-of-map" /><HeatMap all={all()} lens={lens()} on={on()} pick={setOn}>{(name) => <button class="opens" onClick={() => p.pick(name)}>Open chart</button>}</HeatMap></>;
+}
+const CrowdSectors = (p: { pick: (name: string) => void }): JSX.Element => { const all = createSectors(() => true); return <Sectors short all={all()} on={usePocket().name()} pick={p.pick} />; };
+const CrowdFlows = (p: { pick: (name: string) => void }): JSX.Element => { const all = createFlows(); return <Flows of={all()} pick={p.pick} />; };
 /** What moves the market from outside, and who tells their results. */
 export function Cues(): JSX.Element { const pocket = usePocket(); return <Sheet title="What moves the market" class="tall" close={() => pocket.setSheet(undefined)}><div class="list"><CuesView pick={(name) => pocket.shell.open('GP', { name })} /></div></Sheet>; }
 

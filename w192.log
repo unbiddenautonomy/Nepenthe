@@ -12,3 +12,17 @@ w192 1327526 numbers
   test {"new words, joined 5+": [23.3, 17], "new words, joined 2-4": [23.9, 24], "new words, print": [14.3, 41], "practised words, joined 5+": [20.8, 25], "practised words, joined 2-4": [21.2, 31], "practised words, print": [13.6, 46], "new words, joined 5+, mouse shake": [26.9, 15], "single letters and digits": [32.7, 68], "words and numbers, messy mouse": [27.1, 16], "words and numbers, very messy": [32.2, 10], "joined-up writing, real words": [17.6, 28]}
 1100 1.086 1210
 1200 1.047 1461
+1300 0.98 1551
+1400 0.886 1645
+1500 0.887 1732
+1600 0.829 1821
+1700 0.797 1914
+1800 0.752 2008
+1900 0.76 2098
+2000 0.76 2189
+  test {"new words, joined 5+": [15.2, 40], "new words, joined 2-4": [16.4, 43], "new words, print": [8.7, 61], "practised words, joined 5+": [13.4, 46], "practised words, joined 2-4": [13.5, 48], "practised words, print": [7.9, 64], "new words, joined 5+, mouse shake": [18.3, 35], "single letters and digits": [24.7, 77], "words and numbers, messy mouse": [14.9, 39], "words and numbers, very messy": [20.6, 26], "joined-up writing, real words": [12.6, 36]}
+2100 0.746 2405
+2200 0.73 2497
+2300 0.731 2745
+2400 0.711 2841
+2500 0.704 2935

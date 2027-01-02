@@ -56,3 +56,34 @@ m136mouse 673782 numbers
   test {"new words, joined 5+": [8.8, 64], "new words, joined 2-4": [11.6, 55], "new words, print": [4.9, 78], "practised words, joined 5+": [7.4, 69], "practised words, joined 2-4": [9.2, 65], "practised words, print": [4.4, 80], "new words, joined 5+, mouse shake": [11.1, 54], "new words, joined 5+, drawn like a mouse": [14.2, 49], "single letters and digits": [13.3, 87], "words and numbers, messy mouse": [10.4, 49], "words and numbers, very messy": [13.9, 45], "joined-up writing, real words": [8.6, 50]}
 5100 0.45 2931
 5200 0.45 2977
+5300 0.46 3023
+5400 0.458 3069
+5500 0.475 3108
+5600 0.462 3151
+5700 0.439 3194
+5800 0.446 3236
+5900 0.451 3279
+6000 0.432 3324
+  test {"new words, joined 5+": [8.9, 61], "new words, joined 2-4": [11.7, 54], "new words, print": [5.1, 75], "practised words, joined 5+": [7.6, 66], "practised words, joined 2-4": [8.9, 67], "practised words, print": [3.9, 83], "new words, joined 5+, mouse shake": [11.9, 55], "new words, joined 5+, drawn like a mouse": [14.1, 49], "single letters and digits": [14.7, 85], "words and numbers, messy mouse": [10.9, 51], "words and numbers, very messy": [15.4, 42], "joined-up writing, real words": [8.4, 52]}
+6100 0.442 3485
+6200 0.439 3529
+6300 0.444 3569
+6400 0.442 3615
+6500 0.426 3663
+6600 0.432 3709
+6700 0.441 3751
+6800 0.443 3797
+6900 0.44 3841
+7000 0.439 3887
+  test {"new words, joined 5+": [8.9, 62], "new words, joined 2-4": [11.2, 55], "new words, print": [4.8, 77], "practised words, joined 5+": [7.4, 66], "practised words, joined 2-4": [8.7, 68], "practised words, print": [4.1, 80], "new words, joined 5+, mouse shake": [12.1, 54], "new words, joined 5+, drawn like a mouse": [13.9, 49], "single letters and digits": [10.7, 89], "words and numbers, messy mouse": [10.5, 52], "words and numbers, very messy": [14.6, 46], "joined-up writing, real words": [8.5, 52]}
+7100 0.423 3941
+7200 0.428 3987
+7300 0.439 4149
+7400 0.427 4193
+7500 0.422 4241
+7600 0.42 4287
+7700 0.438 4337
+7800 0.42 4382
+7900 0.434 4424
+8000 0.41 4473
+  test {"new words, joined 5+": [8.7, 62], "new words, joined 2-4": [11.6, 54], "new words, print": [5.0, 76], "practised words, joined 5+": [6.9, 68], "practised words, joined 2-4": [9.1, 66], "practised words, print": [4.0, 81], "new words, joined 5+, mouse shake": [11.2, 55], "new words, joined 5+, drawn like a mouse": [13.3, 50], "single letters and digits": [12.7, 87], "words and numbers, messy mouse": [10.3, 51], "words and numbers, very messy": [13.8, 46], "joined-up writing, real words": [8.1, 51]}

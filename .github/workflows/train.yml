@@ -1,8 +1,8 @@
 # Trains the handwriting reader, several versions side by side. It runs on a push to this branch only, and deploys nothing.
 # Every half hour each run puts its log and its network on the branch claude/cursive-results.
 name: Handwriting reader training
-on: { push: { branches: [claude/cursive-training] } }
-concurrency: { group: cursive-training, cancel-in-progress: true }
+on: { push: { branches: [claude/cursive-training, claude/cursive-training-2] } }
+concurrency: { group: "${{ github.ref_name }}", cancel-in-progress: true }
 permissions: { contents: write }
 jobs:
   list:
@@ -30,7 +30,7 @@ jobs:
           cd ../fontpk && npm init -y > /dev/null && npm i --no-audit --no-fund hersheytext wordlist-english
           cd .. && python testset.py
       - name: Train
-        env: { NAME: "${{ matrix.job.name }}", ARGS: "${{ matrix.job.args }}", TOKEN: "${{ github.token }}" }
+        env: { LIMIT: "19200", NAME: "${{ matrix.job.name }}", ARGS: "${{ matrix.job.args }}", TOKEN: "${{ github.token }}" }
         run: |
           put() {
             rm -rf /tmp/out; git clone -q --depth 1 -b claude/cursive-results "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" /tmp/out || return 0

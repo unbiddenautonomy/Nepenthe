@@ -40,3 +40,24 @@ long192 1327526 numbers
 3600 0.613 2852
 3700 0.589 2920
 3800 0.589 2988
+3900 0.576 3061
+4000 0.57 3129
+  test {"new words, joined 5+": [11.5, 50], "new words, joined 2-4": [13.9, 46], "new words, print": [6.5, 69], "practised words, joined 5+": [9.7, 58], "practised words, joined 2-4": [10.0, 61], "practised words, print": [5.6, 72], "new words, joined 5+, mouse shake": [14.8, 40], "single letters and digits": [16.7, 84], "words and numbers, messy mouse": [13.3, 41], "words and numbers, very messy": [16.5, 37], "joined-up writing, real words": [9.9, 42]}
+4100 0.58 3205
+4200 0.592 3270
+4300 0.571 3340
+4400 0.551 3409
+4500 0.562 3566
+4600 0.563 3634
+4700 0.586 3696
+4800 0.588 3761
+4900 0.55 3831
+5000 0.586 3896
+  test {"new words, joined 5+": [11.3, 53], "new words, joined 2-4": [14.2, 46], "new words, print": [5.4, 74], "practised words, joined 5+": [10.3, 56], "practised words, joined 2-4": [10.7, 58], "practised words, print": [5.7, 72], "new words, joined 5+, mouse shake": [15.4, 41], "single letters and digits": [16.0, 85], "words and numbers, messy mouse": [11.9, 46], "words and numbers, very messy": [15.9, 39], "joined-up writing, real words": [9.8, 43]}
+5100 0.569 3972
+5200 0.535 4044
+5300 0.558 4109
+5400 0.547 4176
+5500 0.544 4247
+5600 0.547 4405
+5700 0.559 4471

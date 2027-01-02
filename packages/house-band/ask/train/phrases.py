@@ -75,7 +75,7 @@ NOUNS = {
     'kick': ['kick', 'kick drum', 'bass drum', 'kicks', 'thump', 'thud', 'thumping', 'kickdrum', 'four on the floor'],
     'clap': ['clap', 'claps', 'handclap', 'hand claps', 'clapping sound', 'snare', 'snares', 'snaps', 'snare drum', 'finger snaps'],
     'hats': ['hats', 'hi-hats', 'hi hats', 'hihats', 'hihat', 'hat', 'cymbals', 'cymbal', 'high hats', 'shaker', 'shakers', 'tss tss', 'ticking', 'ticking sound', 'hi-hat', 'sizzle'],
-    'hands': ['hand drums', 'hand drum', 'congas', 'conga', 'bongo', 'bongo drums', 'hand percussion', 'djembe', 'tribal drums', 'tom toms', 'tabla', 'wooden drums', 'african drums', 'little drums'],
+    'hands': ['hand drums', 'hand drum', 'congas', 'conga', 'bongo', 'bongos', 'bongos', 'bongo drums', 'hand percussion', 'djembe', 'tribal drums', 'tom toms', 'tabla', 'wooden drums', 'african drums', 'little drums'],
     'bass': ['bass', 'bassline', 'bass line', 'low end', 'sub', 'lows', 'bottom end', 'sub bass', 'bass guitar', 'low notes', 'bass part', 'subs', 'low frequencies', 'bass player'],
     'chords': ['chords', 'piano', 'keys', 'keyboard', 'synth', 'synths', 'pads', 'pad', 'strings', 'organ', 'harmony', 'chord part', 'stabs', 'rhodes', 'synthesizer', 'piano chords', 'accordion', 'electric piano', 'backing chords', 'keyboards', 'harmonies'],
     'tune': ['tune', 'melody', 'lead', 'vocals', 'vocal', 'voice', 'singing', 'singer', 'topline', 'lead line', 'hook', 'humming', 'riff', 'main melody', 'lead synth', 'whistle', 'main tune', 'solo part', 'choir', 'oohs', 'plucks'],
@@ -84,11 +84,11 @@ NOUNS = {
 }
 OWN = ('my ', 'what i', 'the ', 'all ')
 VERBS = {
-    'up': ['turn up {n}', 'turn {n} up', 'louder {b}', '{n} louder', 'more {b}', 'boost {n}', 'raise {n}', "i can't hear {n}", 'i can not hear {n}', '{n} is too quiet', '{n} should be louder', '{n} needs to be louder', 'bring {n} forward', 'push {n} up', 'increase {n}', 'bring up {n}', '{n} up', 'crank {n}', 'crank up {n}', 'i want more {b}', 'pump up {n}', 'emphasise {n}', 'emphasize {n}', 'give me more {b}', '{n} is getting lost', 'make {n} stand out', 'make {n} louder', 'heavier {b}', 'stronger {b}', 'bigger {b}', 'add more {b}', 'not enough {b}', '{n} is too soft', 'hear more of {n}', 'bump {n}', 'let me hear {n} better', '{n} is buried', 'amplify {n}', 'volume up on {n}', 'need more {b}', 'feature {n} more', 'fatter {b}', '{n} is weak', 'put {n} in front', '{n} could use some more volume'],
-    'down': ['turn down {n}', 'turn {n} down', 'quieter {b}', '{n} quieter', 'less {b}', 'lower {n}', 'reduce {n}', '{n} is too loud', '{n} is overpowering', 'back off on {n}', 'tone {n} down', 'soften {n}', 'bring {n} down', 'ease off {n}', '{n} down', 'push {n} into the background', 'a little less {b}', 'decrease {n}', 'softer {b}', '{n} softer', 'pull {n} back', 'make {n} quieter', '{n} is too much', 'too much {b}', 'dial back {n}', 'dial {n} back', 'gentler {b}', 'go easy on {n}', '{n} should sit further back', 'not so much {b}', 'volume down on {n}', 'subtler {b}', '{n} is dominating', 'weaker {b}', '{n} is drowning out everything', '{n} is a bit much', 'turn {n} lower', '{n} should be quieter', 'keep {n} low', 'tame {n}'],
+    'up': ['turn up {n}', 'turn {n} up', 'louder {b}', '{n} louder', 'more {b}', 'boost {n}', 'raise {n}', "i can't hear {n}", 'i can not hear {n}', '{n} is too quiet', '{n} should be louder', '{n} needs to be louder', 'bring {n} forward', 'push {n} up', 'increase {n}', 'bring up {n}', '{n} up', 'crank {n}', 'crank up {n}', 'i want more {b}', 'pump up {n}', 'emphasise {n}', 'emphasize {n}', 'give me more {b}', '{n} is getting lost', 'make {n} stand out', 'make {n} louder', 'heavier {b}', 'stronger {b}', 'bigger {b}', 'add more {b}', 'not enough {b}', '{n} is too soft', 'hear more of {n}', 'bump {n}', 'let me hear {n} better', '{n} is buried', 'amplify {n}', 'volume up on {n}', 'need more {b}', 'feature {n} more', 'fatter {b}', '{n} is weak', 'put {n} in front', '{n} could use some more volume', '{n} are too quiet', '{b} too quiet', '{n} are too soft', '{n} are getting lost'],
+    'down': ['turn down {n}', 'turn {n} down', 'quieter {b}', '{n} quieter', 'less {b}', 'lower {n}', 'reduce {n}', '{n} is too loud', '{n} is overpowering', 'back off on {n}', 'tone {n} down', 'soften {n}', 'bring {n} down', 'ease off {n}', '{n} down', 'push {n} into the background', 'a little less {b}', 'decrease {n}', 'softer {b}', '{n} softer', 'pull {n} back', 'make {n} quieter', '{n} is too much', 'too much {b}', 'dial back {n}', 'dial {n} back', 'gentler {b}', 'go easy on {n}', '{n} should sit further back', 'not so much {b}', 'volume down on {n}', 'subtler {b}', '{n} is dominating', 'weaker {b}', '{n} is drowning out everything', '{n} is a bit much', 'turn {n} lower', '{n} should be quieter', 'keep {n} low', 'tame {n}', '{n} are too loud', '{n} are too loud', '{b} too loud', '{b} too loud', '{b} way too loud', '{n} are a bit much', '{n} are too much'],
     'off': ['no {b}', 'remove {n}', 'mute {n}', 'kill {n}', 'cut {n}', 'lose {n}', 'take out {n}', 'take {n} out', 'take {n} away', 'drop {n}', 'without {n}', 'turn off {n}', 'turn {n} off', 'silence {n}', 'stop {n}', 'get rid of {n}', '{n} off', 'ditch {n}', 'delete {n}', 'i hate {n}', "i don't want {n}", 'leave out {n}', 'leave {n} out', '{n} out', '{n} gone', 'cut {n} out', "i don't like {n}", 'pull {n}', 'pull out {n}', 'zero {b}', 'enough with {n}', '{n} has to go', 'switch off {n}', 'shut {n} up', 'shut off {n}', 'scrap {n}', 'throw out {n}', 'skip {n}', '{n} should stop', 'remove {n} completely', 'can do without {n}', 'make {n} disappear', 'hide {n}'],
     'on': ['bring back {n}', 'bring {n} back', 'unmute {n}', 'add {n} back', 'put {n} back', '{n} back in', 'turn {n} back on', '{n} on', 'i miss {n}', 'return {n}', 'restore {n}', 'let me hear {n} again', '{n} again', 'switch {n} back on', 'turn on {n}', 'bring {n} in again', '{n} back', 'get {n} back', 'let {n} back in', 'where did {n} go', 'have {n} play again', 'i want {n} back', 'reintroduce {n}', '{n} can come back', 'put {n} in again', 'start {n} again', 'drop {n} back in', 'bring in {n} again', 'what happened to {n}'],
-    'only': ['only {n}', 'just {n}', 'solo {n}', 'nothing but {n}', '{n} only', 'mute everything except {n}', 'mute everything but {n}', 'everything off except {n}', 'isolate {n}', '{n} by itself', '{n} alone', '{n} on its own', 'strip it down to {n}', 'leave only {n}', 'just give me {n}', 'let me hear just {n}', 'only play {n}', 'i only want {n}', '{n} and nothing else', 'cut everything but {n}', 'take everything out except {n}', 'silence everyone except {n}', 'everybody stop except {n}', '{n} solo', 'keep only {n}', 'just leave {n}', 'only {n} playing', 'all by itself, {n}'],
+    'only': ['only {n}', 'just {n}', 'solo {n}', 'nothing but {n}', '{n} only', 'mute everything except {n}', 'mute everything but {n}', 'everything off except {n}', 'isolate {n}', '{n} by itself', '{n} alone', '{n} on its own', 'strip it down to {n}', 'leave only {n}', 'just give me {n}', 'let me hear just {n}', 'only play {n}', 'i only want {n}', '{n} and nothing else', 'cut everything but {n}', 'take everything out except {n}', 'silence everyone except {n}', 'everybody stop except {n}', '{n} solo', 'keep only {n}', 'just leave {n}', 'only {n} playing', 'all by itself, {n}', 'just {b}', 'just {b}', 'only {b}', 'solo {b}', '{b} only', '{b} alone'],
 }
 LITTLE = ['a bit', 'a little', 'slightly', 'a touch', 'a tad', 'a hair', 'somewhat', 'just a little', 'a little bit', 'a smidge', 'a notch', 'a fraction', 'ever so slightly', 'kind of', 'marginally', 'a shade']
 LOTS = ['a lot', 'much', 'way', 'really', 'super', 'very', 'so much', 'completely', 'massively', 'far', 'extremely', 'seriously', 'heaps', 'insanely', 'tons', 'loads', 'dramatically', 'crazy', 'totally', 'proper', 'even', 'hugely']
@@ -192,7 +192,7 @@ def plain_dial(rng, target, way):
     size, r = rng.choices(SIZES, [2, 6, 2])[0], rng.random()
     if (target, way) == ('tempo', 'to'):
         n = rng.randint(85, 155)
-        return rng.choice([f'{n} bpm', f'set the tempo to {n}', f'{n}', f'tempo {n}', f'make it {n} bpm', f'go to {n}', f'{n} beats per minute', f'{n} beats a minute', f'at {n} bpm', f'change the bpm to {n}', f'play it at {n}', f'put it at {n}', f'tempo to {n}', f'bpm {n}', f'{n}bpm', f'try {n} bpm', f'try it at {n}', f'how about {n}', f'go with {n}', f'{n} please', f'take it to {n}', f'speed it up to {n}', f'slow it down to {n}', f'i want {n} bpm', f'bring it up to {n}', f'drop it to {n} bpm', f'make the tempo {n}', f'around {n} bpm', f'exactly {n}']), 'plain', str(n)
+        return rng.choice([f'{n} bpm', f'set the tempo to {n}', f'{n}', f'tempo {n}', f'make it {n} bpm', f'go to {n}', f'{n} beats per minute', f'{n} beats a minute', f'at {n} bpm', f'change the bpm to {n}', f'play it at {n}', f'put it at {n}', f'tempo to {n}', f'bpm {n}', f'{n}bpm', f'try {n} bpm', f'try it at {n}', f'how about {n}', f'go with {n}', f'{n} please', *[f'make it {n}'] * 6, *[f'{n}'] * 2, f'set it to {n}', f'can you do {n}', f'could we do {n}', f'bring it to {n}', f'do {n}', f'let us try {n}', f'take it to {n}', f'speed it up to {n}', f'slow it down to {n}', f'i want {n} bpm', f'bring it up to {n}', f'drop it to {n} bpm', f'make the tempo {n}', f'around {n} bpm', f'exactly {n}']), 'plain', str(n)
     if target in BUSY: return busy(rng, target[:-4], way)
     known = (target, way) in ADJECTIVES; other = {'up': 'down', 'down': 'up'}[way]
     if r < 0.42 and known:
@@ -309,8 +309,8 @@ def spoil(rng, text):
 
 
 SHORT_VOICE = {
-    'up': ['{n} up', 'more {n}', 'louder {n}', '{n} louder', '+{n}', 'big {n}', 'heavy {n}', 'loud {n}', '{n} harder', 'harder {n}', '{n} higher'],
-    'down': ['{n} down', 'less {n}', 'quiet {n}', '{n} quieter', 'soft {n}', 'quieter {n}', '{n} lower', '{n} softer', 'low {n}'],
+    'up': ['{n} up', 'more {n}', 'louder {n}', '{n} louder', '+{n}', 'big {n}', 'heavy {n}', 'loud {n}', '{n} harder', 'harder {n}', '{n} higher', '{n} too quiet', '{n} too quiet', 'not enough {n}'],
+    'down': ['{n} down', 'less {n}', 'quiet {n}', '{n} quieter', 'soft {n}', 'quieter {n}', '{n} lower', '{n} softer', 'low {n}', '{n} too loud', '{n} too loud', 'too much {n}', '{n} way too loud'],
     'off': ['no {n}', '{n} off', '{n} out', '-{n}', 'minus {n}', 'without {n}', 'mute {n}', 'kill {n}', 'lose {n}', 'drop {n}', 'cut {n}', 'zero {n}', '{n} gone'],
     'on': ['{n} back', '{n} on', '{n} in', '{n} back in', '{n} again', 'unmute {n}'],
 }
@@ -347,7 +347,12 @@ def terse(rng):
             free = told(moves)[1]
             if not free: continue
             v, way = rng.choice(free), rng.choices(['up', 'down', 'off', 'on'], [3, 3, 3, 1])[0]; n = rng.choice(NOUNS[v])
-            text = rng.choice(SHORT_VOICE[way]).format(n=mark(n, [v])); moves[v] = (way, 'plain')
+            form, size = rng.choice(SHORT_VOICE[way]), 'plain'
+            if re.fullmatch('{n} (up|down|louder|quieter|softer|harder|higher|lower)', form) and rng.random() < 0.5:
+                # "kick a bit quieter" is about the kick, and not about the drums.
+                size = rng.choice(['little', 'little', 'lots']); how = rng.choice(LITTLE if size == 'little' else LOTS)
+                form = form.replace('{n} ', '{n} ' + how + ' ') if rng.random() < 0.6 else form + ' ' + rng.choice(AFTER_LITTLE if size == 'little' else AFTER_LOTS)
+            text = form.format(n=mark(n, [v])); moves[v] = (way, size)
         elif kind < 0.81:
             v, way = rng.choice(['bass', 'chords', 'tune']), rng.choice(['up', 'down']); t = v + 'Busy'
             if t in moves or v in moves: continue
@@ -402,6 +407,10 @@ def whole(rng):
     if rng.random() < 0.22: return terse(rng)
     # A player and nothing about it is no wish yet.
     if rng.random() < 0.006: return spoil(rng, rng.choice(['', '', 'the ', 'um, ', 'about the ', 'what about the ']) + rng.choice(NOUNS[rng.choice(VOICES)]) + rng.choice(['', '', '', '?', '...', ' please'])), {}, False
+    # One plain wish and nothing around it, which is how most people begin.
+    if rng.random() < 0.05:
+        t, way = ('tempo', 'to') if rng.random() < 0.25 else (rng.choice(VOICES), rng.choices(['up', 'down', 'off', 'on', 'only'], [3, 3, 2, 1, 1])[0])
+        s, size = dial(rng, t, way) if t == 'tempo' else voice(rng, [t], way); return spoil(rng, s), {t: (way, size)}, False
     wrap = lambda s: spoil(rng, rng.choice(BEFORE) + s + rng.choice(AFTER)); alone = rng.random()
     # What is said about the last change, scenes and new parts mostly stand alone.
     if alone < 0.075:

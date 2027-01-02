@@ -138,7 +138,7 @@ def main():
     o = a.parse_args(); torch.manual_seed(o.seed); rng = random.Random(o.seed); began = time.time()
     base = Base(o.base); model = Reader(base); tuning, held = read_requests('tuning'), read_requests('held-back')
     # Nothing that is in a test may be learnt from.
-    kept_out, dropped = {plain(t) for t, _ in tuning + held}, 0
+    kept_out, dropped = {plain(t) for t, _ in tuning + held} | {plain(l) for l in open(f'{HERE}/../data/unrelated.txt')}, 0
     print(f'{sum(p.numel() for p in model.parameters())} numbers')
     ours = [p for n, p in model.named_parameters() if n.split('.')[0] in ('questions', 'key', 'value', 'dials', 'voices', 'sounds', 'rolls', 'actions', 'sizes', 'outside')]; theirs = [p for p in model.parameters() if not any(p is q for q in ours)]
     opt = torch.optim.AdamW([{'params': theirs}, {'params': ours}], weight_decay=0.01); plan = torch.optim.lr_scheduler.OneCycleLR(opt, [5e-4, 3e-3], total_steps=o.rounds * (o.many // BATCH) + 1, pct_start=0.1)

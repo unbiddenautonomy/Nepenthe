@@ -121,7 +121,7 @@ async function visit(name: Name, browser: Browser, url: string): Promise<void> {
   check(name, 'takes one change back and leaves the other', !(await offs()) && (await bpm()) === '110 BPM');
   const more = await ask('organ chords'), again = await ask('another one'); await ask('undo');
   check(name, 'goes on from the last change', more.startsWith('Reed organ') && again.startsWith('Another one') && (await state()).hash === '#h1-9f96-t110-i5', `${more}; ${again}`);
-  const cannot = await ask('book me a flight to paris'), walk = await ask('make the bass line walk');
+  const cannot = await ask('tell me a joke'), walk = await ask('make the bass line walk');
   check(name, 'says so when it cannot do something, and moves nothing', /can’t|not sure/.test(cannot) && /^I heard the bass/.test(walk) && (await state()).hash === '#h1-9f96-t110-i5', walk);
   // Teaching it a word, and finding it again after a reload.
   await page.click('#reset'); await ask('make it zonky'); await page.click('.quiet'); await set('Drums', 60); await set('Brightness', 40); const means = await text('#means'); await page.click('#meant'); await page.click('#reset');
@@ -136,7 +136,7 @@ async function visit(name: Name, browser: Browser, url: string): Promise<void> {
   check(name, 'New track gives another track', next.name !== first.name && next.state === 'playing', next.name);
   await page.click('#words'); await page.waitForTimeout(800); const without = await ask('hand drums a bit quieter');
   check(name, 'says so when a track has no such player', next.name === 'H-377S' && without === 'This track has no hand drums.', without);
-  await page.click('#hands'); check(name, 'hand drums can join it', (await page.locator('[aria-label="New part for the hand drums"]').count()) === 1);
+  await page.click('#hands'); await page.waitForTimeout(100); const joined = await page.locator('[aria-label="New part for the hand drums"]').count(); check(name, 'hand drums can join it', joined === 1, `${joined} ${(await state()).hash}`);
   await page.fill('#number', 'nzp1'); await page.press('#number', 'Enter'); await page.waitForTimeout(1500);
   const given = await state();
   check(name, 'a typed number gives its own track', given.name === 'H-NZP1' && given.state === 'playing', given.name);

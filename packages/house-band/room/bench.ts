@@ -85,6 +85,7 @@ export class Bench {
   async ask(words: string): Promise<void> {
     if (!this.reader) { $('plain').textContent = `Fetching the model. It is ${(facts.size / 1e6).toFixed(1)} MB, and it comes once.`; }
     this.acts.begin(); this.endLesson();
+    if (/^\s*(please )?surprise me\W*$/i.test(words)) { this.line.value = ''; this.typed(); this.surprise(); return; }
     const name = nameIn(words);
     if (name) { this.remember(keep(name, this.desk.version, this.desk.home)); this.line.value = ''; this.typed(); this.say(`Kept. Type ${quoted(name)} whenever you want this setting back, on any track.`); return; }
     try { await this.ready(); } catch { this.say('The model did not arrive just now. Try again in a moment, or move the faders by hand.'); return; }
@@ -205,12 +206,13 @@ export class Bench {
     $('tries').replaceChildren(make('span', '', 'Try'), ...examples(desk.version, desk.home).map((e) => button(e, () => { this.line.value = e; void this.ask(e); })), this.surpriser());
   }
   private surpriser(): HTMLButtonElement {
-    return button('Surprise me', () => {
-      const { desk } = this, before = desk.past.step, { to, say } = surprise(desk.version, trackOf(desk.version.number, house), desk.home, this.surprises++), from = desk.version;
-      this.acts.begin(); this.last = null; desk.change(to);
-      const text = listed(describe(from, to, desk.home)), b = button(text, () => { desk.back(before); b.disabled = true; });
-      b.append(make('span', '', 'Undo')); b.ariaLabel = `Undo ${text}`; this.say(say, [b, this.surpriser()]);
-    });
+    return button('Surprise me', () => { this.acts.begin(); this.surprise(); });
+  }
+  private surprise(): void {
+    const { desk } = this, before = desk.past.step, { to, say } = surprise(desk.version, trackOf(desk.version.number, house), desk.home, this.surprises++), from = desk.version;
+    this.last = null; desk.change(to);
+    const text = listed(describe(from, to, desk.home)), b = button(text, () => { desk.back(before); b.disabled = true; });
+    b.append(make('span', '', 'Undo')); b.ariaLabel = `Undo ${text}`; this.say(say, [b, this.surpriser()]);
   }
   /** One dot for each change. Any of them can be gone back to. */
   private dots(): void {

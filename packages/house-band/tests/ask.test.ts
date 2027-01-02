@@ -9,6 +9,7 @@ import { asWritten } from '../core/version.ts';
 import { examples } from '../room/ideas.ts';
 import { facts, fits, loadReader, requests } from '../scripts/ask.ts';
 import { strayed } from '../scripts/chains.ts';
+import { misread, PLAIN } from '../scripts/plain.ts';
 import { pointed } from '../scripts/words.ts';
 import { house } from '../styles/house.ts';
 
@@ -34,10 +35,15 @@ test('of the first 101 requests, at least 90 have the right words underlined, or
   const { wrong } = pointed(reader), moved = held.slice(84, 101).filter((r) => reader.read(r.text).moves.length);
   assert.ok(101 - wrong.length - moved.length >= 90, [...wrong, ...moved.map((r) => r.text)].join('; '));
 });
+test('it reads at least 95% of about 900 plain requests, such as “the chords are too loud”', () => { const wrong = misread(reader); assert.ok(wrong.length / PLAIN.length <= 0.05, wrong.join('; ')); });
 test('the twenty chains of three requests end where a person would have the faders', () => { assert.deepEqual(strayed(reader), []); });
 test('it turns down at least 85% of what it cannot do', () => {
   const no = held.slice(101, 161).filter((r) => r.right.includes('?')), right = no.filter((r) => fits(reader.read(r.text).moves, r.right)).length;
   assert.ok(no.length >= 40 && right / no.length >= 0.85, `${right} of ${no.length}`);
+});
+test('of the lines that ask nothing of the music, at most 15% move something', () => {
+  const lines = readFileSync(new URL('../ask/data/unrelated.txt', import.meta.url), 'utf8').split('\n').filter((l) => l && !l.startsWith('#')), moved = lines.filter((l) => reader.read(l).moves.length);
+  assert.ok(lines.length >= 50 && moved.length / lines.length <= 0.15, `${moved.length} of ${lines.length}: ${moved.join('; ')}`);
 });
 test('whatever is typed, the answer is only moves a visitor can make by hand', () => {
   const known = new Set<string>([...DIALS, ...ASKED_VOICES, ...ASKED_SOUNDS, ...ASKED_ROLLS, ...ACTIONS]);

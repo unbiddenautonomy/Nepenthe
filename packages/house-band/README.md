@@ -25,6 +25,7 @@ node scripts/ask.ts --misses                   # how many test requests the mode
 node scripts/ask.ts --try "slower, no hats"    # what it makes of one request
 node scripts/chains.ts                         # where twenty chains such as "darker", "more", "too much" end
 node scripts/words.ts                          # whether it points at the word a person would underline
+node scripts/plain.ts                          # about 900 plain requests: every player by every name, every usual way to say one thing
 npm run golden -- --write                      # record the twenty tracks' notes again, after a change to the composer
 npm run sound -- --write                       # record their sound again, after any change that can be heard
 node ../../tools/band/print.ts H-MB8C 25 8     # eight bars from bar 25, as text, with reasons

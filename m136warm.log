@@ -170,3 +170,8 @@ m136warm 673782 numbers
 15400 0.348 7431
 15500 0.369 7469
 15600 0.352 7508
+15700 0.362 7549
+15800 0.373 7687
+15900 0.375 7723
+16000 0.359 7761
+  test {"new words, joined 5+": [8.3, 63], "new words, joined 2-4": [11.4, 53], "new words, print": [4.4, 77], "practised words, joined 5+": [6.9, 68], "practised words, joined 2-4": [8.2, 69], "practised words, print": [3.3, 85], "new words, joined 5+, mouse shake": [10.4, 60], "new words, joined 5+, drawn like a mouse": [14.3, 49], "single letters and digits": [11.3, 89], "words and numbers, messy mouse": [8.9, 55], "words and numbers, very messy": [12.9, 50], "joined-up writing, real words": [8.1, 49]}

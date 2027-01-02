@@ -19,8 +19,8 @@ const IDLE = 'Go on, write', HINT = 'Messy is fine. It follows your pen.', UNSUR
 const bounds = (p: Point[]): Box => { const x = p.map((q) => q[0]), y = p.map((q) => q[1]); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; };
 /** How much of the shorter of two stretches lies in the other. */
 const shared = (a0: number, a1: number, b0: number, b1: number) => (Math.min(a1, b1) - Math.max(a0, b0)) / Math.max(1, Math.min(a1 - a0, b1 - b0));
-/** Back and forth over old ink, the way people cross a word out. */
-function scribbled(p: Point[], old: Stroke[]) {
+/** Back and forth, the way people cross a word out. */
+function scribbled(p: Point[]) {
   const b = bounds(p);
   let turns = 0, way = 0, far = p[0]![0], long = 0;
   for (let i = 1; i < p.length; i++) {
@@ -28,7 +28,7 @@ function scribbled(p: Point[], old: Stroke[]) {
     long += Math.hypot(x - p[i - 1]![0], y - p[i - 1]![1]);
     if (way >= 0 ? x > far : x < far) far = x; else if (Math.abs(x - far) > 6) { turns++; way = way >= 0 ? -1 : 1; far = x; }
   }
-  return turns > 4 && long > 3 * Math.hypot(b[2] - b[0], b[3] - b[1]) && old.some((s) => s.p.filter(([x, y]) => x > b[0] && x < b[2] && y > b[1] && y < b[3]).length > s.p.length * 0.3);
+  return turns > 4 && long > 3 * Math.hypot(b[2] - b[0], b[3] - b[1]);
 }
 /** How far along its stroke each point lies, 0 to 1. */
 const along = (p: Point[]) => { const c = [0]; for (let i = 1; i < p.length; i++) c.push(c[i - 1]! + Math.hypot(p[i]![0] - p[i - 1]![0], p[i]![1] - p[i - 1]![1])); const all = c.at(-1) || 1; return c.map((v) => v / all); };
@@ -141,7 +141,12 @@ export function glass(el: HTMLElement): Frame {
     if (to) link(`Open ${to.title}`, `/p/${to.id}`);
     else if (HELLO.test(text)) alt.append('Hello to you too.');
     else if (ANY.test(text) || plain(text) === plain(leads.name)) link(`See all the ${leads.many}`, leads.all);
-    else if (other && mine && !letters.some((l) => l.mine)) { alt.append('or'); button(other, () => { ans.textContent = other; alt.textContent = 'Taken.'; }); }
+    else if (other && mine && !letters.some((l) => l.mine)) {
+      // The second reading. Of several words only the one in doubt is offered.
+      const a = text.split(' '), b = other.split(' '), odd = b.filter((w, i) => w !== a[i]);
+      alt.append('or');
+      button(a.length === b.length && odd.length === 1 ? odd[0]! : other, () => { const to = lead(other) ?? lead(plain(other)); ans.textContent = other; alt.textContent = to ? '' : 'Taken.'; if (to) link(`Open ${to.title}`, `/p/${to.id}`); });
+    }
     else if (faint && mine) alt.append('Tap a dotted letter to change it.');
     else alt.append(mine ? 'Write over a letter to fix it, or scribble it out.' : 'Your turn. Write over it.');
   }
@@ -178,10 +183,11 @@ export function glass(el: HTMLElement): Frame {
   /** What the last stroke did: crossed something out, went over a letter to fix it, or simply wrote. */
   function mend(k: Stroke) {
     const now = k.at, b = bounds(k.p), before = strokes.filter((o) => o !== k);
-    if (scribbled(k.p, before)) {
-      // A letter that is mostly crossed out goes whole, and takes nothing of its neighbours with it. Without one, the ink under the marks goes.
-      const hit = (l: Letter) => { const q = l.parts.flatMap(([n, from, to]) => { const s = seen[n], u = s ? along(s.p) : []; return s && before.includes(s) ? s.p.filter((_, i) => u[i]! >= from && u[i]! <= to) : []; }), wide = q.filter(([x]) => x > b[0] && x < b[2]); return q.length > 0 && wide.length > q.length * 0.6 && wide.filter(([, y]) => y > b[1] && y < b[3]).length > q.length * 0.3; };
-      const gone = letters.filter((l) => l.c !== ' ' && hit(l)), box: Box = [b[0] - 3, b[1] - 3, b[2] + 3, b[3] + 3];
+    // A letter that is mostly crossed out goes whole, and takes nothing of its neighbours with it. Without one, the ink under the marks goes.
+    const hit = (l: Letter) => { const q = l.parts.flatMap(([n, from, to]) => { const s = seen[n], u = s ? along(s.p) : []; return s && before.includes(s) ? s.p.filter((_, i) => u[i]! >= from && u[i]! <= to) : []; }), wide = q.filter(([x]) => x > b[0] && x < b[2]); return q.length > 0 && wide.length > q.length * 0.6 && wide.filter(([, y]) => y > b[1] && y < b[3]).length > q.length * 0.3; };
+    const gone = scribbled(k.p) ? letters.filter((l) => l.c !== ' ' && hit(l)) : [];
+    if (gone.length || (scribbled(k.p) && before.some((s) => s.p.filter(([x, y]) => x > b[0] && x < b[2] && y > b[1] && y < b[3]).length > s.p.length * 0.3))) {
+      const box: Box = [b[0] - 3, b[1] - 3, b[2] + 3, b[3] + 3];
       strokes = gone.length ? strike(before, seen, gone).flatMap((s) => (seen.some((o) => o === s || o.at === s.at) ? [s] : erase([s], box))) : erase(before, box);
       for (let i = 0; i < letters.length; i++) {
         if (!gone.includes(letters[i]!)) continue;

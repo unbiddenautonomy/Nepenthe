@@ -10,6 +10,7 @@ import { Icon } from '../ui/icons.tsx';
 import { named } from '../ui/mark.ts';
 import { Typed } from '../ui/typed.tsx';
 import { money } from './order.ts';
+import { NewAccount } from '../after/parts.tsx';
 import { LiveChip } from './parts.tsx';
 
 export const LIVE = new Set<Order['state']>(['sent', 'open', 'part filled', 'waiting', 'held']);
@@ -117,7 +118,7 @@ export function Funds(p: { at: PaneUse }): JSX.Element {
     <div class="scroll figures-pane"><dl class="facts">
       {line('Free', () => f().free)}{line('Held back', () => f().used)}{line('Profit taken', () => f().realised, true)}{line('Profit still open', () => f().open, true)}{line('Began the day with', () => f().start)}{line('Worth now', () => f().worth)}
       {line('Brokerage', () => c().brokerage)}{line('Transaction tax', () => c().tax)}{line('Exchange', () => c().exchange)}{line('Regulator', () => c().regulator)}{line('Stamp duty', () => c().stamp)}{line('GST', () => c().gst)}
-    </dl><p class="empty">Paper money. Every charge is worked out by the real rates. <button class="link-like" onClick={() => at.open('CHG')}>The contract note</button></p></div>
+    </dl><p class="empty">Paper money. Every charge is worked out by the real rates. <button class="link-like" onClick={() => at.open('CHG')}>The contract note</button></p><p class="afresh"><NewAccount /></p></div>
   );
 }
 

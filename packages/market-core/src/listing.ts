@@ -32,14 +32,14 @@ export interface Listed {
 /** The nearest price on the tick, no lower or no higher than asked. */
 export const onTick = (px: number, tick: Paise, round: (x: number) => number = Math.round): Paise => round(px / tick) * tick;
 
-/** What trades on a day of a world, and what its prices will follow. Naming some companies lists only those, which the tests and the tuning tools do. */
-export function listFor(world: World, date: Day, only?: readonly Ticker[]): { listed: readonly Listed[]; events: readonly Event[]; plan: Plan; /** The institutions' orders, each with its company's place in this list. */ programs: readonly Program[]; /** The rare event of the day, by its company's place in this list. */ wild?: Wild } {
+/** What trades on a day of a world, and what its prices will follow. Naming some companies lists only those, which the tests and the tuning tools do. `closes` are those of the session before, when it has been traded. */
+export function listFor(world: World, date: Day, only?: readonly Ticker[], closes?: readonly Paise[]): { listed: readonly Listed[]; events: readonly Event[]; plan: Plan; /** The institutions' orders, each with its company's place in this list. */ programs: readonly Program[]; /** The rare event of the day, by its company's place in this list. */ wild?: Wild } {
   const place = world.placeOf(date), session = world.session(place), { storm, mild, stirs, storms, tight, market, causes, industries, own, busy } = session;
   if (place === 0) throw new RangeError(`There is no session before ${date}`);
   const at = only ? only.map((id) => { const i = COMPANIES.findIndex((c) => c.id === id); if (i < 0) throw new RangeError(`There is no company ${id}`); return i; }) : COMPANIES.map((_, i) => i);
   return freeze({
     listed: at.map((i) => {
-      const { id, name, industry, weight, level, volatility, turnover } = COMPANIES[i]!, close = closeOf(world, place - 1, i);
+      const { id, name, industry, weight, level, volatility, turnover } = COMPANIES[i]!, close = closes ? onTick(closes[i]!, tickOn(world, place, i)) : closeOf(world, place - 1, i);
       return { id, name, industry, weight, share: weight * close / level, volatility: volatility * storm, dayMove: volatility * storms[i]! * Math.sqrt(LOADS[i]!.day), turnover: turnover * busy[i]!, close, tick: tickOn(world, place, i) };
     }),
     // The calendar's events name companies by their place in this list, and those that are not on it fall away.

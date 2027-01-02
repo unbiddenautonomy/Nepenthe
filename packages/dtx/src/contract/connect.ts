@@ -1,5 +1,5 @@
-import type { Account, Ack, Broker, Done, MarginQuote, Note } from './broker.ts';
-import type { Candle, Clock, Controls, Feed, Headline, Print, TradedAt, Update, World } from './feed.ts';
+import type { Account, Ack, Broker, Done, MarginQuote, Note, Passbook } from './broker.ts';
+import type { Candle, Clock, Controls, Crowd, Feed, Headline, Papers, Print, TradedAt, Update, World } from './feed.ts';
 import type { Play, Standing } from './play.ts';
 import type { Channel, FromMarket, Question, ToMarket } from './messages.ts';
 import type { Question as Guess, Traced, Xray } from './xray.ts';
@@ -50,6 +50,8 @@ export function connect(channel: Channel<ToMarket, FromMarket>): Promise<Desk> {
             candles: (id, interval, from, to) => ask<Candle[]>({ kind: 'candles', id, interval, from, to }),
             traded: (id) => ask<TradedAt>({ kind: 'traded', id }),
             prints: (id, from, to) => ask<Print[]>({ kind: 'prints', id, from, to }),
+            crowd: () => ask<Crowd>({ kind: 'crowd' }),
+            papers: (sessions) => ask<Papers[]>({ kind: 'papers', sessions }),
             news: () => news,
             onNews: (on) => hear(wires, on),
             world: () => world,
@@ -64,6 +66,7 @@ export function connect(channel: Channel<ToMarket, FromMarket>): Promise<Desk> {
             protect: (instrument, product, exits) => ask<Done>({ kind: 'protect', instrument, product, exits }),
             convert: (instrument, from, qty) => ask<Done>({ kind: 'convert', instrument, from, qty }),
             note: () => ask<Note>({ kind: 'note' }),
+            ...(m.play && !m.play.scene ? { passbook: () => ask<Passbook>({ kind: 'passbook' }) } : {}),
             account: () => account,
             onAccount: (on) => hear(accounts, on),
           },
@@ -71,7 +74,7 @@ export function connect(channel: Channel<ToMarket, FromMarket>): Promise<Desk> {
             speed: (speed) => { channel.post({ kind: 'speed', speed }); }, direct: () => { channel.post({ kind: 'direct' }); }, step: (seconds) => { channel.post({ kind: 'step', seconds }); },
             skip: () => { channel.post({ kind: 'skip' }); }, care: (cares) => { channel.post({ kind: 'care', cares }); },
           } } : {}),
-          ...(m.play ? { play: { scenes: m.play.scenes, ...(m.play.scene ? { scene: m.play.scene } : {}), standing: () => standing!, onStanding: (on) => hear(standings, on), begin: () => { channel.post({ kind: 'begin' }); }, end: () => { channel.post({ kind: 'end' }); }, questions: () => ask<Guess[]>({ kind: 'questions' }), xray: () => ask<Xray>({ kind: 'xray' }), traced: (id) => ask<Traced>({ kind: 'traced', id }) } } : {}),
+          ...(m.play ? { play: { scenes: m.play.scenes, ...(m.play.scene ? { scene: m.play.scene } : {}), ...(m.play.away ? { away: m.play.away } : {}), ...(m.play.next ? { next: m.play.next } : {}), standing: () => standing!, onStanding: (on) => hear(standings, on), begin: () => { channel.post({ kind: 'begin' }); }, end: () => { channel.post({ kind: 'end' }); }, questions: () => ask<Guess[]>({ kind: 'questions' }), xray: () => ask<Xray>({ kind: 'xray' }), traced: (id) => ask<Traced>({ kind: 'traced', id }) } } : {}),
         });
       } else {
         const waiting = asked.get(m.ask);

@@ -9,7 +9,7 @@ export const ROUND: readonly Page[] = ['Chart', 'Depth', 'Ladder'];
 export const TABS = ['Markets', 'Chart', 'Positions', 'Play'] as const, PAGES = ['Chart', 'Depth', 'Ladder', 'Options', 'News', 'About'] as const, BOOKS = ['Held', 'Orders', 'Trades'] as const;
 export type Tab = (typeof TABS)[number];
 export type Page = (typeof PAGES)[number];
-export type SheetName = 'ticket' | 'day' | 'account' | 'lists' | 'lens' | 'studies' | 'compare' | 'note' | 'score' | 'holding' | 'cues';
+export type SheetName = 'ticket' | 'day' | 'account' | 'lists' | 'lens' | 'studies' | 'compare' | 'note' | 'score' | 'holding' | 'cues' | 'crowd';
 /** A phone runs a market no faster than this, and offers these paces. */
 export const PACES = [1, 5, 20, 60] as const satisfies readonly Speed[];
 const FASTEST = PACES.at(-1)!;
@@ -23,7 +23,7 @@ export function createPocket(desk: Shell) {
   const to = (where: Tab, on?: Page) => batch(() => { setTab(where); if (on) setPage(on); setSheet(undefined); });
 
   // Panes ask the desk to open things. On a phone that turns to the screen with that job.
-  const places: Record<string, () => void> = { WL: () => to('Markets'), GP: () => to('Chart', 'Chart'), Q: () => to('Chart', 'Depth'), TAPE: () => to('Chart', 'Depth'), LAD: () => to('Chart', 'Ladder'), DES: () => to('Chart', 'About'), POS: () => { setBook('Held'); to('Positions'); }, ORD: () => { setBook('Orders'); to('Positions'); }, TRD: () => { setBook('Trades'); to('Positions'); }, FUNDS: () => setSheet('account'), CHG: () => setSheet('note'), SCORE: () => setSheet('score'), GLOB: () => setSheet('cues'), SCENE: () => to('Play'), XRAY: () => to('Play'), TICKET: () => setSheet('ticket') };
+  const places: Record<string, () => void> = { WL: () => to('Markets'), IDX: () => { desk.hold('pocket-markets', { choice: 'Indices' }); to('Markets'); }, BRD: () => setSheet('crowd'), GP: () => to('Chart', 'Chart'), Q: () => to('Chart', 'Depth'), TAPE: () => to('Chart', 'Depth'), LAD: () => to('Chart', 'Ladder'), DES: () => to('Chart', 'About'), POS: () => { setBook('Held'); to('Positions'); }, ORD: () => { setBook('Orders'); to('Positions'); }, TRD: () => { setBook('Trades'); to('Positions'); }, FUNDS: () => setSheet('account'), CHG: () => setSheet('note'), SCORE: () => setSheet('score'), GLOB: () => setSheet('cues'), SCENE: () => to('Play'), XRAY: () => to('Play'), TICKET: () => setSheet('ticket') };
   const shell: Shell = {
     ...desk,
     open: (kind, more = {}) => { batch(() => { if (more.name) desk.pick(more.name); if (more.interval) desk.setIntervalOf('pocket-chart', more.interval); places[kind]?.(); }); return ''; },

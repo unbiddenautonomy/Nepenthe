@@ -1,5 +1,5 @@
 /** The desk on a phone: a time bar, one screen at a time, and four tabs with Trade in the middle. */
-import { createSignal, For, Match, onCleanup, onMount, Show, Switch, type JSX } from 'solid-js';
+import { createEffect, createSignal, For, Match, onCleanup, onMount, Show, Switch, untrack, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { pressed } from '../desk/keys.ts';
 import { timeText } from '../desk/table.ts';
@@ -11,7 +11,7 @@ import { Change, count, Name } from '../ui/figures.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
 import { FirstMinute } from './first.tsx';
 import { Deck, Markets, Play, Positions } from './screens.tsx';
-import { Account, Compare, Cues, Day, Holding, Lens, Lists, Note, Score, Studies, Ticket } from './sheets.tsx';
+import { Account, Compare, Crowd, Cues, Day, Holding, Lens, Lists, Note, Score, Studies, Ticket } from './sheets.tsx';
 import { createPocket, PocketContext, ROUND, usePocket, type Tab } from './state.ts';
 
 const ICONS: Record<Tab, IconName> = { Markets: 'markets', Chart: 'chart', Positions: 'positions', Play: 'play' }, INDEX = 'NIFTY';
@@ -38,19 +38,22 @@ function TimeBar(): JSX.Element {
 
 function Foot(): JSX.Element {
   const at = useShell(), pocket = usePocket(), latest = () => at.line()?.text ?? (at.scene ? plainly(at.scene.goal) : at.story().at(-1)?.text ?? '');
+  // A phone has one line for both, so what has become of an order takes the place of the words that it was sent.
+  const [past, setPast] = createSignal(''), says = () => { const now = at.said(); return now && now !== past() ? now : latest(); };
+  createEffect(() => { if (at.line()?.of === 'trade') setPast(untrack(at.said)); }); createEffect(() => { if (!at.said()) setPast(''); });
   const tab = (name: Tab) => <button role="tab" data-tab={name} aria-selected={pocket.tab() === name} onClick={() => { if (name === 'Chart' && pocket.tab() === name) pocket.round(); else pocket.to(name); }}><Icon of={ICONS[name]} />{name}<Show when={name === 'Chart' && pocket.tab() === name && ROUND.includes(pocket.page())}><span class="rounds" aria-hidden="true"><For each={ROUND}>{(r) => <i classList={{ on: pocket.page() === r }} />}</For></span></Show></button>;
   return (
     <div class="foot">
       <Flash />
       <Show when={at.past()}>{(t) => <button class="squawk then" onClick={() => at.lookBack(undefined)}><span>Looking at {timeText(t(), 'clock').slice(0, 5)}</span><b>Back to now</b></button>}</Show>
-      <button class="squawk" hidden={at.past() !== undefined} onClick={() => pocket.setSheet('day')}><i class="light" aria-hidden="true" /><span role="status">{at.said() || latest()}</span></button>
+      <button class="squawk" hidden={at.past() !== undefined} onClick={() => pocket.setSheet('day')}><i class="light" aria-hidden="true" /><span role="status">{says()}</span></button>
       <nav class="dock" role="tablist" aria-label="Screens">{tab('Markets')}{tab('Chart')}<button class="trade" onClick={() => at.write(at.begun({ instrument: pocket.name(), side: 'buy', type: 'limit' }))}><Icon of="trade" />Trade</button>{tab('Positions')}{tab('Play')}</nav>
     </div>
   );
 }
 
 function Frame(): JSX.Element {
-  const at = useShell(), pocket = usePocket(), [met, setMet] = createSignal(false), chart = () => pocket.tab() === 'Chart', close = () => pocket.setSheet(undefined), markets = pocket.use('pocket-markets', 'WL', () => pocket.tab() === 'Markets'), graph = pocket.use('pocket-chart', 'GP', chart), SHEETS = { day: Day, account: Account, note: Note, score: Score, holding: Holding, cues: Cues, lists: () => <Lists use={markets} />, lens: () => <Lens use={graph} />, studies: () => <Studies use={graph} />, compare: () => <Compare use={graph} /> };
+  const at = useShell(), pocket = usePocket(), [met, setMet] = createSignal(false), chart = () => pocket.tab() === 'Chart', close = () => pocket.setSheet(undefined), markets = pocket.use('pocket-markets', 'WL', () => pocket.tab() === 'Markets'), graph = pocket.use('pocket-chart', 'GP', chart), SHEETS = { day: Day, account: Account, note: Note, score: Score, holding: Holding, cues: Cues, crowd: Crowd, lists: () => <Lists use={markets} />, lens: () => <Lens use={graph} />, studies: () => <Studies use={graph} />, compare: () => <Compare use={graph} /> };
   onMount(() => {
     // Some phones have keys. These few work without a field to type in.
     const does: Record<string, () => void> = { Space: at.pause, Escape: close, b: () => at.write(at.begun({ instrument: pocket.name(), side: 'buy', type: 'limit' })), s: () => at.write(at.begun({ instrument: pocket.name(), side: 'sell', type: 'limit' })), 'Mod+z': at.undo, 'Mod+Shift+z': at.redo };

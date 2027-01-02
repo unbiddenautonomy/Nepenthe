@@ -15,7 +15,7 @@
 .charting-tools>.tool .icon:last-child:not(:first-child){width:12px;height:12px;color:var(--mute)}
 @container (max-width:735px){.charting-tools .choice{display:none!important}.charting-tools .which:not(.rare) b{display:inline}}
 @container (max-width:600px){.charting-tools>[data-menu=studies] span{display:none}.charting-tools>[data-menu=studies]::before{content:"ƒ";font:italic 500 13px var(--mono)}}
-@container (max-width:400px){.charting-tools>[data-menu=compare],.charting-tools>[aria-label="Drawing tools"]{display:none}}
+@container (max-width:440px){.charting-tools>[data-menu=compare],.charting-tools>[aria-label="Drawing tools"]{display:none}}
 @container (max-width:340px){.charting-tools>[data-menu=type],.frame[data-kind=GP]>header h2{display:none}}
 
 .plot{position:relative;height:100%;display:grid;grid-template-columns:minmax(0,1fr)}
@@ -109,7 +109,7 @@
 /* A low window reads across. */
 @media (max-height:820px) and (min-width:900px){.panel.vital{width:780px;max-width:96vw}.panel.vital .signlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 26px}}
 .signlist{margin:8px 0 0}
-.signlist>div{display:grid;grid-template-columns:82px minmax(0,1fr);padding:7px 0;border-top:1px solid var(--line)}
+.signlist>div{display:grid;grid-template-columns:92px minmax(0,1fr);padding:7px 0;border-top:1px solid var(--line)}
 .signlist dt{color:var(--mute);font-size:12px;line-height:18px}.signlist dd{margin:0}
 .signlist b{font-weight:600;line-height:18px}.signlist p{margin:0;font-size:12px;line-height:1.45;color:var(--mute)}.signlist p span{color:var(--soft)}
 .signlist .among{margin:6px 0 5px}

@@ -2,7 +2,7 @@
  * Drives the desk's frame in a real browser, on the live market: the mark on every name, the panes, the links, the command line
  * and the keys, on a tablet and on laptops. Build first. Usage: node proofs/shell-test.ts [chromium|firefox|webkit]
  */
-import { COMPANIES, INDICES } from '@nepenthe/market-core';
+import { COMPANIES, FIRST_INDEX, SERIES } from '@nepenthe/market-core';
 import { readFileSync } from 'node:fs';
 import { chromium, firefox, webkit, type BrowserContextOptions, type Locator, type Page } from 'playwright-core';
 import { beenHere } from './been.ts';
@@ -37,7 +37,7 @@ const ask = async (page: Page, words: string, key = 'Enter') => { await page.key
 const boxes = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.frame')].map((f) => `${f.dataset['kind']} ${f.style.cssText}`).sort().join('\n'));
 
 // Every way a visitor can meet a name: a symbol, a company, an index or a sector.
-const NAMES = [...COMPANIES.flatMap((c) => [c.id, c.name, c.industry]), ...INDICES.map((i) => i.name)], escape = (s: string) => s.replaceAll(/[.*+?^${}()|[\]\\&-]/g, '\\$&');
+const NAMES = [...COMPANIES.flatMap((c) => [c.id, c.name, c.industry]), ...SERIES.slice(FIRST_INDEX).map((i) => i.name)], escape = (s: string) => s.replaceAll(/[.*+?^${}()|[\]\\&-]/g, '\\$&');
 const NAMED = `(?<![\\w&-])(${[...new Set(NAMES)].sort((a, b) => b.length - a.length).map(escape).join('|')})(?![\\w&-]|-TM)`;
 /** The names on the page that are written wrongly for its feed, wherever they stand: in text, in a label, in the title or on a canvas. */
 async function wrong(page: Page, marked: boolean): Promise<string[]> {
@@ -56,7 +56,7 @@ async function wrong(page: Page, marked: boolean): Promise<string[]> {
 const untidy = (page: Page): Promise<string[]> => page.evaluate(() => {
   const out: string[] = [], shown = (e: Element) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
   if (document.documentElement.scrollWidth > innerWidth) out.push(`the page is ${document.documentElement.scrollWidth} px wide on ${innerWidth}`);
-  for (const line of document.querySelectorAll('.strip, .frame>header, .watch .row')) {
+  for (const line of document.querySelectorAll('.strip, .frame>header, .watch .row, .index-row, .pull')) {
     if (!shown(line)) continue;
     const parts = [...line.children].filter((c) => shown(c) && !c.matches('.quick')).map((c) => ({ c, r: c.getBoundingClientRect() })), name = `${line.className || line.parentElement!.dataset['kind']} ${line.textContent?.slice(0, 24)}`;
     for (const { c, r } of parts) {
@@ -85,7 +85,7 @@ async function names(): Promise<void> {
   const seen: string[] = [];
   for (const key of '23456781') { await page.keyboard.press(key); await page.waitForTimeout(250); seen.push(await page.locator('.rail [aria-current]').textContent() ?? ''); await look(`workspace ${key}`); }
   want('the keys 1 to 8 turn to the eight workspaces', seen.join() === '2Charts,3Options,4Flow,5Markets,6News,7Study,8Play,1Trade', seen.join(', '));
-  for (const code of ['HELP', 'GLOB', 'LAY', 'KEYS', 'FEED', 'ORD', 'TRD', 'FUNDS', 'TAPE', 'Q']) { await ask(page, code); await page.waitForTimeout(120); await look(code); await page.keyboard.press('f'); await page.waitForTimeout(60); await look(`${code} as a table`); await page.keyboard.press('f'); }
+  for (const code of ['HELP', 'GLOB', 'BRD', 'IDX', 'LAY', 'KEYS', 'FEED', 'ORD', 'TRD', 'FUNDS', 'TAPE', 'Q']) { await ask(page, code); await page.waitForTimeout(120); await look(code); await page.keyboard.press('f'); await page.waitForTimeout(60); await look(`${code} as a table`); await page.keyboard.press('f'); }
   await page.keyboard.press('?'); await look('the keys'); await page.keyboard.press('Escape');
   await ask(page, 'NIFTY'); await page.waitForTimeout(200); await look('an index');
   want('every name, company, index and sector wears the mark, on the page and on the canvas', !bad.length, bad.slice(0, 5).join(' | '));
@@ -221,7 +221,7 @@ async function sizes(): Promise<void> {
     if (density !== 'comfortable') { await page.locator('.rail .last').click(); await page.getByRole('radio', { name: density === 'pro' ? 'Pro' : 'Compact' }).click(); await page.keyboard.press('Escape'); }
     await page.locator('.live[class*="-"]').first().waitFor({ state: 'attached' });
     await page.waitForTimeout(150); bad.push(...await untidy(page));
-    for (const at of [1, 3, 0]) { await page.locator('.rail button').nth(at).click(); await page.waitForTimeout(350); bad.push(...(await untidy(page)).map((b) => `workspace ${at + 1}, ${b}`)); }
+    for (const at of [1, 3, 4, 0]) { await page.locator('.rail button').nth(at).click(); await page.waitForTimeout(350); bad.push(...(await untidy(page)).map((b) => `workspace ${at + 1}, ${b}`)); }
     want(`nothing is cut off or lies on its neighbour at ${width} by ${height}, ${density}, ${dark ? 'night' : 'day'}`, !bad.length && await page.locator('html').getAttribute('data-theme') === (dark ? 'dark' : 'light'), [...new Set(bad)].slice(0, 4).join(' | '));
     const frames = await page.locator('.frame').count();
     if (width < 1100) want('a tablet shows the chart and one side column', frames === 2 && await frame(page, 'GP').isVisible());
@@ -283,8 +283,9 @@ async function flow(): Promise<void> {
 }
 
 const parts = { names, panes, reading, flow, sizes }, part = ([name, run]: [string, () => Promise<void>]) => run().catch((e: unknown) => { want(`${name} runs to its end`, false, e instanceof Error ? e.message.split('\n').slice(0, 3).join(' ') : String(e)); });
-await Promise.all(Object.entries(parts).map(part));
-await part(['speed', speed]);
+const only = process.env['ONLY'];
+await Promise.all(Object.entries(parts).filter(([name]) => !only || only === name).map(part));
+if (!only || only === 'speed') await part(['speed', speed]);
 await browser.close();
 close();
 if (missed) { console.log(`${missed} missed`); process.exit(1); }

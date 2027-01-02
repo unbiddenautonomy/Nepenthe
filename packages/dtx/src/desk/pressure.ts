@@ -16,7 +16,7 @@ interface Moment { time: Time; /** Seconds it stands for. */ span: number; waiti
 const share = (part: number, whole: number) => (whole ? Math.max(-1, Math.min(1, part / whole)) : 0);
 
 /** The near levels count for more, because an order far away may never trade. */
-function lean(bids: readonly Level[], asks: readonly Level[]): number {
+export function leanOf(bids: readonly Level[], asks: readonly Level[]): number {
   const weigh = (side: readonly Level[]) => side.reduce((a, l, i) => a + l.qty / (i + 1), 0), b = weigh(bids), a = weigh(asks);
   return share(b - a, a + b);
 }
@@ -53,7 +53,7 @@ export class PressureGauge {
       taken.set(px, (taken.get(px) ?? 0) + qty);
     }
     const [b, onB] = change(this.book?.bids ?? [], bids, 1, hit), [a, onA] = change(this.book?.asks ?? [], asks, -1, lifted);
-    this.past.push({ time, span: this.book ? Math.max(0, time - this.at) : 1, waiting: lean(bids, asks), added: b - a, changed: onB + onA });
+    this.past.push({ time, span: this.book ? Math.max(0, time - this.at) : 1, waiting: leanOf(bids, asks), added: b - a, changed: onB + onA });
     for (const kept of [this.past, this.prints]) { const old = kept.findIndex((m) => m.time > time - MINUTE); kept.splice(0, old < 0 ? kept.length : old); }
     this.book = { bids, asks };
     this.at = time;

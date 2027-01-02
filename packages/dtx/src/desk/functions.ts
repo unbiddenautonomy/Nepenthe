@@ -14,7 +14,7 @@ export interface DeskFunction {
   takes?: readonly Input[];
 }
 export type Input = 'name' | 'interval' | 'study' | 'lens' | 'order';
-const TAKES: Record<string, readonly Input[]> = { WL: [], Q: ['name'], GP: ['name', 'interval'], IND: ['name', 'study'], DRAW: ['name'], CMP: ['name'], LENS: ['name', 'lens'], VITAL: ['name'], TICKET: ['name'], B: ['order'], LAD: ['name'], CHG: [], SIZE: ['name'], ORD: [], POS: [], TRD: [], FUNDS: [], TAPE: ['name'], LAY: [], KEYS: [], HELP: [], TOUR: [], FEED: [], DATA: [], SCENE: [], XRAY: ['name'], SCORE: [], GLOB: [] };
+const TAKES: Record<string, readonly Input[]> = { WL: [], Q: ['name'], GP: ['name', 'interval'], IND: ['name', 'study'], DRAW: ['name'], CMP: ['name'], LENS: ['name', 'lens'], VITAL: ['name'], TICKET: ['name'], B: ['order'], LAD: ['name'], CHG: [], SIZE: ['name'], ORD: [], POS: [], TRD: [], FUNDS: [], TAPE: ['name'], LAY: [], KEYS: [], HELP: [], TOUR: [], FEED: [], DATA: [], SCENE: [], XRAY: ['name'], SCORE: [], GLOB: [], BRD: ['name'], IDX: [] };
 
 const lines: Record<FunctionGroup, string> = {
   'Market': `WL|Watchlist|names list
@@ -23,9 +23,9 @@ DES|Company page|market|about profile description
 HEAT|Heatmap|market|map
 SECT|Sector board|market|industries rotation
 MOV|Movers|market|gainers losers active
-BRD|Breadth|market|advances declines
+BRD|Breadth|advances declines market signs pull contribution points
 SCAN|Screener|market|scan filter find
-IDX|Indices|market|nifty index
+IDX|Indices|nifty index sectors vix
 GLOB|Global cues|crude oil dollar rupee rates results outside causes
 VITAL|Vital signs|normal day activity cost state move range`,
   'Charts': `GP|Chart|graph candles price

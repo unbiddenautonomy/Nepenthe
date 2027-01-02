@@ -7,17 +7,19 @@ import { Change, count } from '../ui/figures.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Medal, MEDALS, type Won } from '../ui/medal.tsx';
 import { Choice } from '../ui/pane.tsx';
+import { Evening } from './between.tsx';
 import { Brief, Card, inRupees, Told, whole } from './stage.tsx';
+import { dateText } from './strip.tsx';
 import { useShell } from './state.ts';
 
 const NEXT: Record<Exclude<Won, 0>, string> = { 1: 'bronze', 2: 'silver', 3: 'gold' };
 const ENDS = { time: 'The scene has run its time.', left: 'You finished early.' } as const, DAY = { time: 'The market has closed.', left: 'You ended it here.' } as const;
 const titleOf = (at: ReturnType<typeof useShell>) => at.scene?.title ?? 'Free play';
 
-/** Another go: the next day of a scene, or a fresh day of free play. */
+/** Another go: the next day of a scene, or the next session of free play. */
 function Again(p: { main?: boolean; short?: boolean }): JSX.Element {
   const at = useShell(), { scene } = at;
-  return <button class={p.main ? 'main' : 'plain'} disabled={!at.stage} onClick={() => { if (scene) at.stage?.open(scene.id); else at.stage?.again(); }}>{!scene ? 'Start another day' : scene.takes < 2 ? 'Play again' : p.short ? 'Another day' : 'Play another day'}</button>;
+  return <button class={p.main ? 'main' : 'plain'} disabled={!at.stage} onClick={() => { if (scene) at.stage?.open(scene.id); else at.stage?.onward(); }}>{!scene ? `On to ${at.play?.next ? dateText(at.play.next) : 'the next session'}` : scene.takes < 2 ? 'Play again' : p.short ? 'Another day' : 'Play another day'}</button>;
 }
 
 /** What came of it, and the way to what was behind it. */
@@ -30,7 +32,8 @@ function Ending(): JSX.Element {
       <header><Show when={scene}><Medal of={medal()} size={76} /></Show><div><small>{titleOf(at)}</small><h3>{scene ? MEDALS[medal()] : 'The day is over'}</h3><p>{now().ended === 'loss' ? `Your loss reached ${whole(scene?.loss ?? 0)}, and that ended it.` : (scene ? ENDS : DAY)[now().ended === 'left' ? 'left' : 'time']}</p></div></header>
       <div class="score"><Change of={Math.round(now().score / 100)} show={(n) => `₹${count(n)}`} /><span>after every charge<Show when={next()}>{(n) => <>. {whole(n().more)} more would have been {n().name}</>}</Show>.</span></div>
       <dl><For each={facts()}>{([k, v]) => <div><dt>{k}</dt><dd class="num">{v}</dd></div>}</For></dl>
-      <Show when={open()}><p class="note">What you still held was counted at its last price.</p></Show>
+      <Show when={open()}><p class="note">What you still held was counted at its last price.{at.account().positions.some((x) => x.product === 'delivery' && x.qty) && !scene ? ' Shares for delivery stay yours, and open with the next session.' : ''}</p></Show>
+      <Show when={!scene}><Evening /></Show>
       <p class="opens"><Icon of="eye" /><span>The X-ray shows what was really going on: what each share was worth, whose word was true, and who took your trades.</span></p>
       <Show when={best()}>{(b) => <p class="note">Your best here: {MEDALS[b().medal].toLowerCase()}, {inRupees(b().score)}. Played {b().times === 1 ? 'once' : `${b().times} times`}.</p>}</Show>
       <footer>

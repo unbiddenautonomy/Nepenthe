@@ -41,6 +41,7 @@ async function screens(width: number, height: number, dark: boolean): Promise<vo
   await page.locator('.slide button').press('Enter'); await page.locator('.dock').waitFor(); await tab(page, 'Positions'); await page.locator('.positions .choice button', { hasText: 'Held' }).tap(); await page.locator('.out.others').first().waitFor(); await look('held');
   await page.locator('.out.others').first().tap(); await look('holding'); await page.locator('.close').tap(); await tab(page, 'Chart'); await leaf(page, 'Ladder'); await look('ladder, with orders'); await leaf(page, 'Chart');
   await tab(page, 'Markets'); await page.getByRole('button', { name: 'More lists' }).tap(); await look('lists'); await page.locator('.close').tap(); await page.getByRole('button', { name: 'Find a name' }).tap(); await look('finding'); await page.getByRole('button', { name: 'Cancel' }).tap();
+  await page.locator('.market-signs').tap(); await page.locator('.whole-market .pull').nth(10).waitFor(); await look('the whole market'); await page.locator('.whole-market').evaluate((e) => { e.scrollTo(0, 9999); }); await look('its signs'); await page.locator('.close').tap();
   await page.locator('.outside').tap(); await look('causes'); await page.locator('.cue .cue-head').first().tap(); await look('causes, opened'); want('the sheet of causes tells all seven, and who they push', await page.locator('.cue').count() === 7 && await page.locator('.cue[data-cue=us] .linked').count() === 4, `${await page.locator('.cue').count()}`); await page.locator('.close').tap();
   await page.locator('.squawk').tap(); await look('day'); await page.locator('.behind').tap({ position: { x: 20, y: 20 } });
   want(`everything fits a ${width} by ${height} screen, and a thumb, by ${dark ? 'night' : 'day'}`, !bad.length, [...new Set(bad)].slice(0, 5).join(' | '));
@@ -124,6 +125,7 @@ async function steady(): Promise<void> {
   const page = await open('steady'), swapped: string[] = [];
   const watch = async (name: string) => { await rest(page); swapped.push(...(await page.evaluate(() => { const all = [...document.querySelectorAll('.phone :is(button,input,[role=slider])')]; return new Promise<string[]>((done) => { setTimeout(() => { done(all.filter((e) => !e.isConnected).map((e) => (e.getAttribute('aria-label') ?? e.textContent ?? '').slice(0, 30))); }, 900); }); })).map((t) => `${name}: ${t}`)); };
   await tab(page, 'Trade'); await page.locator('.cost').tap(); await page.getByRole('radio', { name: 'Market', exact: true }).tap(); await page.locator('.slide button').press('Enter'); await page.locator('.dock').waitFor(); await tab(page, 'Positions'); await page.locator('.positions .list .name').first().waitFor(); await rest(page, 900);
+  await tab(page, 'Markets'); await page.locator('.market-signs').tap(); await page.locator('.whole-market .pull').first().waitFor(); await watch('The whole market'); await page.locator('.close').tap(); await tab(page, 'Positions');
   for (const n of ['Orders', 'Trades', 'Held']) { await page.locator('.positions .choice button', { hasText: n }).tap(); await watch(n); }
   for (const n of ['Markets', 'Chart', 'Trade']) { await tab(page, n); await watch(n); if (n === 'Trade') await page.locator('.ticket .close').tap(); }
   await tab(page, 'Trade'); await rest(page); const price = page.locator('.ticket').getByRole('textbox', { name: 'Limit price' }); await price.tap(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('1610.5', { delay: 150 });
@@ -134,7 +136,8 @@ async function steady(): Promise<void> {
 }
 
 const parts: Record<string, () => Promise<void>> = { steady, small: () => screens(360, 740, false), usual: () => screens(390, 844, true), large: () => screens(430, 932, false), trading };
-await Promise.all(Object.entries(parts).map(([name, run]) => run().catch((e: unknown) => { want(`${name} runs to its end`, false, e instanceof Error ? e.message.split('\n').slice(0, 3).join(' ') : String(e)); })));
+const only = process.env['ONLY'];
+await Promise.all(Object.entries(parts).filter(([name]) => !only || only === name).map(([name, run]) => run().catch((e: unknown) => { want(`${name} runs to its end`, false, e instanceof Error ? e.message.split('\n').slice(0, 3).join(' ') : String(e)); })));
 await browser.close();
 close();
 if (missed) { console.log(`${missed} missed`); process.exit(1); }

@@ -37,14 +37,14 @@ export function LensMenu(p: Asked): JSX.Element {
 
 /** Up to four names beside this one, each counted from where the chart begins. */
 export function CompareMenu(p: Asked): JSX.Element {
-  const at = useShell(), { id } = p.at, MOST = 4, [typed, setTyped] = createSignal(''), on = () => at.holds(id).versus ?? [], can = (x: string) => x !== p.at.name() && at.instrument(x).kind === 'share';
+  const at = useShell(), { id } = p.at, MOST = 4, [typed, setTyped] = createSignal(''), on = () => at.holds(id).versus ?? [], can = (x: string) => x !== p.at.name();
   const flip = (x: string) => { const had = on().includes(x); if (!had && on().length >= MOST) { at.say(`${MOST} names beside one is as many as can be told apart`); return; } at.hold(id, { versus: had ? on().filter((y) => y !== x) : [...on(), x] }); };
   /** Those that match what is typed, or the ones in the same trade, which say most. */
-  const rows = createMemo(() => { const { industry } = at.instrument(p.at.name()), some = typed().trim() ? hits(typed(), { instruments: at.about.instruments, spaces: [] }, 12).flatMap((h) => (h.do === 'name' ? [h.id] : [])) : at.about.instruments.filter((i) => i.industry === industry).map((i) => i.id); return [...new Set([...on(), ...some])].filter(can).slice(0, 12); });
+  const rows = createMemo(() => { const { industry } = at.instrument(p.at.name()), some = typed().trim() ? hits(typed(), { instruments: at.about.instruments, spaces: [] }, 12).flatMap((h) => (h.do === 'name' ? [h.id] : [])) : at.about.instruments.filter((i) => i.industry === industry && (i.industry || i.members)).map((i) => i.id); return [...new Set([...on(), ...some])].filter(can).slice(0, 12); });
   return (
     <div class="listmenu">
       <form onSubmit={(e) => { e.preventDefault(); const first = rows().find((x) => !on().includes(x)); if (first && typed().trim()) { flip(first); setTyped(''); } }}><input autofocus aria-label="A name to put beside this one" placeholder={`A name to put beside ${named(p.at.name())}`} value={typed()} onInput={(e) => setTyped(e.currentTarget.value)} /></form>
-      <For each={rows()} fallback={<p class="quiet">{typed().trim() ? 'No company fits that.' : 'Type a name.'}</p>}>{(x) => <button class="pick many" role="menuitemcheckbox" aria-checked={on().includes(x)} onClick={() => flip(x)}><Name of={x} /></button>}</For>
+      <For each={rows()} fallback={<p class="quiet">{typed().trim() ? 'No name fits that.' : 'Type a name.'}</p>}>{(x) => <button class="pick many" role="menuitemcheckbox" aria-checked={on().includes(x)} onClick={() => flip(x)}><Name of={x} /></button>}</For>
       <p class="quiet">Each is counted in percent from the left edge of the chart, so moving the chart moves where they begin.</p>
     </div>
   );

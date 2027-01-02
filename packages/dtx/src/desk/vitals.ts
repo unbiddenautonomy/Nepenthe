@@ -19,7 +19,7 @@ const WILD = 1.4, STILL = 0.6;
 
 export const SIGNS = ['Move', 'Range used', 'Activity', 'Cost', 'Pressure', 'State'] as const;
 export interface Sign {
-  name: (typeof SIGNS)[number];
+  name: string;
   /** As few words as will do, and the same said in full. */
   brief: string; says: string;
   /** When it began, for a sign that knows. */
@@ -33,6 +33,8 @@ export interface Sign {
   more: string;
   /** Earlier days it was ranked against. */
   cases: number;
+  /** Where it stands among others that are not the same minute of earlier days, or why it is never ranked. */
+  ranked?: string;
 }
 export interface Vitals { /** Seconds after midnight that everything is counted to. */ by: number; signs: Sign[] }
 /** Writes rupees, and a large count in few figures. */
@@ -125,7 +127,7 @@ export class Past {
       { name: 'Range used', more: 'Wider', ...range, ...(enough ? { way: 0, brief: `${used} of usual`, says: `${used} of a usual day by ${at}`, why: `₹${rupees(mine.range * before / 100)} from low to high. A whole day usually takes ₹${rupees(this.range * before / 100)}, over the last ${this.days}.` } : { ...unread, why: few(this.days) }) },
       { name: 'Activity', more: 'Busier', ...volume, ...(volume.rank === undefined ? { ...unread, why: few(volume.cases) } : { way: 0, brief: `${times}× usual`, says: `${times} times usual`, why: `${brief(mine.volume)} shares by ${at}, where ${brief(usual)} is usual.` }) },
       { name: 'Cost', more: 'Cheaper', ...cost, ...(cheap === undefined ? { ...unread, ...(known(mine.perTick) ? { why: gap + few(cost.cases) } : { brief: 'Too quiet', says: 'Too quiet to say', why: `${gap}The price has not moved in the last half hour.` }) } : { way: 0, brief: cheap, says: cheap === 'Usual' ? 'About what it usually costs to trade' : `${cheap} to trade today`, why: `${gap}In the last half hour ₹${brief(mine.perTick / 100)} traded for each tick it moved.` }) },
-      { name: 'Pressure', more: 'Stronger', cases: 0, ...pushed(undefined) },
+      { name: 'Pressure', more: 'Stronger', cases: 0, ranked: 'Not ranked. The history does not say who arrived for each trade.', ...pushed(undefined) },
       { name: 'State', ...(state?.is === 'volatile' ? { more: 'Wider', ...span } : { more: 'Straighter', ...straight }), ...(state && going ? { way: state.is === 'up' ? 1 : state.is === 'down' ? -1 : 0, brief: going, since: clock(state.since), says: `${going} since ${clock(state.since)}`, why: `Of the ground it covered in the last half hour, ${Math.round(mine.straight * 100)}% led somewhere, and a third makes a trend. Its range is ${(mine.span / this.usualSpan(by)).toFixed(1)} times what is usual now, and ${WILD} is volatile.` } : { way: 0, brief: 'Too early', says: 'Too early to say', why: `It takes ${LEAST} minutes from the open.` }) },
     ] };
   }
@@ -143,10 +145,19 @@ function pushed(p: Pressure | undefined): Pick<Sign, 'brief' | 'says' | 'why' | 
 
 const clock = (t: number): string => `${String(Math.floor(t / 3600)).padStart(2, '0')}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}`;
 /** Where a sign stands among the days before, in a sentence. */
-export function rankOf({ name, rank, more, cases }: Sign, by: number): string {
-  if (name === 'Pressure') return 'Not ranked. The history does not say who arrived for each trade.';
+export function rankOf({ ranked, rank, more, cases }: Sign, by: number): string {
+  if (ranked !== undefined) return ranked;
   if (rank === undefined) return `Not ranked. ${cases ? `Only ${cases}` : 'No'} earlier day${cases === 1 ? '' : 's'} to hold it against, and it takes ${FEW}.`;
+  return `${placeOf(more, rank, cases)} at ${clock(by)}.`;
+}
+/** "Wider than on 83% of the last 30 days". */
+export function placeOf(more: string, rank: number, cases: number): string {
   const share = Math.round(rank * 100);
-  return `${more} than ${share >= 100 ? `on every one of the last ${cases} days` : share <= 0 ? `on none of the last ${cases} days` : `on ${share}% of the last ${cases} days`} at ${clock(by)}.`;
+  return `${more} than ${share >= 100 ? `on every one of the last ${cases} days` : share <= 0 ? `on none of the last ${cases} days` : `on ${share}% of the last ${cases} days`}`;
+}
+/** The share of earlier readings that a reading is above. Those that are as much are split evenly, and too few say nothing. */
+export function rankAmong(x: number, all: readonly number[]): Pick<Sign, 'rank' | 'cases'> {
+  const cases = all.length;
+  return known(x) && cases >= FEW ? { rank: (all.filter((n) => n < x).length + all.filter((n) => n === x).length / 2) / cases, cases } : { cases };
 }
 export { clock as clockOf };

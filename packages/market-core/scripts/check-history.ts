@@ -1,9 +1,8 @@
 /**
  * Compares the history on a chart with the same days traded in full. Usage: node scripts/check-history.ts [days] [--check]
- * It prints each property of both, and then asks a small classifier to tell them apart. A person who could would see a seam
- * where history ends and today begins. The plan's goal is that it is right less than 60% of the time, which the work on
- * believability has still to reach. Until then `--check` only makes sure that the two drift no further apart.
- * Once the last thirty sessions are kept as they were played, only the single bars of older days are drawn.
+ * It prints each property of both, and how often a small classifier can tell a drawn day's minutes from a traded one's. In free play every
+ * minute that a visitor sees was traded and kept, so drawn minutes stand only in the scenes, each of which has a world of its own.
+ * `check-seam.ts` asks what counts on a chart: whether drawn days can be told from kept ones where the two meet.
  */
 import { MINUTES, MinuteBars, type Bar } from '../src/bars.ts';
 import { makeDay } from '../src/day.ts';
@@ -14,13 +13,10 @@ import { dayIn, minutesIn } from '../src/world/history.ts';
 import { LOADS } from '../src/world/loads.ts';
 import { worldOf } from '../src/world/world.ts';
 import { sessionOf } from './sessions.ts';
+import { later, link, spread, tellApart } from './telling.ts';
 import { daysAsked, mean, onEveryCore, report } from './workers.ts';
 
-const days = daysAsked(20), SEED = 'history', GOAL = 0.6, FOR_NOW = 0.91;
-
-const spread = (x: number[]) => { const m = mean(x); return Math.sqrt(mean(x.map((v) => (v - m) ** 2))); };
-const link = (x: number[], y: number[]) => { const a = mean(x), b = mean(y); return mean(x.map((v, i) => (v - a) * (y[i]! - b))) / (spread(x) * spread(y) || 1); };
-const later = (x: number[], by: number) => link(x.slice(0, -by), x.slice(by));
+const days = daysAsked(20), SEED = 'history';
 
 /** What a chart of one company's day looks like. Moves are in the company's usual minutes, and volumes in its usual minute's. */
 function looks(bars: Bar[], minute: number, usual: number): Record<string, number> {
@@ -60,25 +56,11 @@ const apart = names.map((name) => {
 const one = { range: all.map((a) => a.range), volume: all.map((a) => a.volume) }, full = { range: at('live', 'the day’s range'), volume: at('live', 'the day’s volume') };
 for (const k of ['range', 'volume'] as const) console.log(`a day as one bar: ${k.padEnd(8)} ${[full[k], one[k]].map((x) => `${mean(x).toFixed(3)} ±${spread(x).toFixed(3)}`).join(' traded, ')} drawn`);
 
-/** Logistic regression on every property and its square, learned on two days of three and asked about the third. */
-function tellApart(): number {
-  const rows = all.flatMap((a, i) => (['live', 'sketch'] as const).map((k) => ({ x: names.map((n) => a[k][n]!), y: k === 'live' ? 1 : 0, test: Math.floor(i / COMPANIES.length) % 3 === 0 })));
-  const learn = rows.filter((r) => !r.test), middle = names.map((_, j) => mean(learn.map((r) => r.x[j]!))), wide = names.map((_, j) => spread(learn.map((r) => r.x[j]!)) || 1);
-  const seen = (x: number[]) => { const z = x.map((v, j) => Math.max(-4, Math.min(4, (v - middle[j]!) / wide[j]!))); return [1, ...z, ...z.map((v) => v * v - 1)]; };
-  const xs = learn.map((r) => seen(r.x)), w = new Array<number>(2 * names.length + 1).fill(0), score = (x: number[]) => x.reduce((a, v, j) => a + v * w[j]!, 0);
-  for (let round = 0; round < 600; round++) {
-    const step = new Array<number>(w.length).fill(0);
-    xs.forEach((x, i) => { const miss = learn[i]!.y - 1 / (1 + Math.exp(-score(x))); x.forEach((v, j) => { step[j]! += miss * v; }); });
-    for (let j = 0; j < w.length; j++) w[j]! += 0.5 * step[j]! / xs.length - 0.0005 * w[j]!;
-  }
-  const test = rows.filter((r) => r.test);
-  return mean(test.map((r) => Number((score(seen(r.x)) > 0 ? 1 : 0) === r.y)));
-}
 console.log('');
 want('a traded day ends where the world says', all.every((a) => a.off < 1e-9), 'so the next one starts from there');
 want('every minute has a bar', all.every((a) => a.minutes === MINUTES), `${MINUTES} on each day traded`);
 want('each property is close', Math.max(...apart) < 0.5, `the furthest is ${Math.max(...apart).toFixed(2)} of its own spread apart`);
-const told = tellApart();
-want('history is no easier to tell from trading', told < FOR_NOW, `a classifier is right about ${(100 * told).toFixed(1)}% of days it has not seen. A coin gets 50%, and the goal of under ${100 * GOAL}% is ${told < GOAL ? 'met' : 'not met yet'}`);
 want('an old day fits in one bar', Math.abs(mean(one.range) / mean(full.range) - 1) < 0.05 && Math.abs(mean(one.volume) - mean(full.volume)) < 0.05, `its range is ${(mean(one.range) / mean(full.range)).toFixed(2)} of a traded day's, and its volume ${Math.exp(mean(one.volume) - mean(full.volume)).toFixed(2)}`);
+const told = tellApart(all.flatMap((a, i) => (['live', 'sketch'] as const).map((k) => ({ x: a[k], traded: k === 'live', group: Math.floor(i / COMPANIES.length) % 3 }))));
+console.log(`       A classifier that looks at a whole day's minutes is right about ${(100 * mean(told)).toFixed(1)}% of them. A coin gets 50%.`);
 done();

@@ -48,3 +48,14 @@
 .phone .note-by{font-size:14px}.phone .nudge .tool,.phone .tour-stop header .tool{width:44px;height:44px;margin:-10px -12px -10px 0}
 .phone .tour-stop footer :is(.main,.plain){flex:0 0 auto;height:44px;font-size:14px;padding:0 16px}
 @media (prefers-reduced-motion:no-preference){.note-by{animation:noted .18s var(--ease)}@keyframes noted{from{opacity:0;transform:scale(.97)}}.greeting .light{animation:breathe 2s ease-in-out infinite}@keyframes breathe{50%{opacity:.35}}}
+
+/* The card between two sessions. */
+.since{display:grid;gap:1px;margin:0;padding:0;list-style:none;border-radius:11px;overflow:hidden;background:var(--line);box-shadow:0 0 0 1px var(--line)}
+.since li{display:grid;grid-template-columns:minmax(0,1fr) 84px minmax(90px,auto);align-items:center;gap:12px;min-height:46px;padding:6px 14px;background:var(--pan);font-size:14px;color:var(--fg)}
+.stagecard .since small{font-weight:400;color:var(--mute)}
+.since .change,.since .made{justify-self:end;text-align:right}
+.evening{display:grid;gap:6px}
+.evening h4{margin:0;font-size:12px;font-weight:600;color:var(--mute)}
+.papers{display:grid;gap:5px;margin:0;padding:0;list-style:none;font-size:13.5px;line-height:1.5}
+.papers b{font-weight:600;color:var(--fg)}.papers :is(.up,.down){white-space:nowrap}
+.phone .since li{grid-template-columns:minmax(0,1fr) 72px minmax(84px,auto);min-height:52px}

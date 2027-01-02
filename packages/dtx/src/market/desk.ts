@@ -1,11 +1,13 @@
-import { DAY_TICKS, HOURS, openDay, Pace, RULESET, type DaySettings, type Market, type Tick } from '@nepenthe/market-core';
-import type { Done } from '../contract/broker.ts';
+import { DAY_TICKS, HOURS, openDay, Pace, RULESET, tradingDay, type Day, type DaySettings, type Market, type Tick } from '@nepenthe/market-core';
+import type { Book, Done, Passbook } from '../contract/broker.ts';
 import type { Cares, Clock, Paise, Update, Watch } from '../contract/feed.ts';
-import type { SessionState, Standing } from '../contract/play.ts';
+import type { Away, SessionState, Standing } from '../contract/play.ts';
 import type { Channel, Frame, FromMarket, Question, ToMarket } from '../contract/messages.ts';
 import { SimBroker } from './broker.ts';
 import { Director, TEMPO } from './director.ts';
 import { SimFeed } from './feed.ts';
+import { START } from './passbook.ts';
+import type { Archive } from './record.ts';
 import { briefOf, dayFor, stagedBy } from './scene.ts';
 import { SCENES, taken } from './scenes.ts';
 import { Session } from './stage.ts';
@@ -13,13 +15,14 @@ import { timeOf } from './time.ts';
 import { Truth, type Part } from './xray.ts';
 
 /** A market to open: an ordinary day, or one of the days a scene is dealt from. */
-export type Opening = Pick<DaySettings, 'seed' | 'date' | 'wire'> | { scene: string; take: number };
+export type Opening = Pick<DaySettings, 'seed' | 'date' | 'wire' | 'closes'> | { scene: string; take: number };
+/** What a day of free play goes on from: the days before it as they were traded, and the last session of its account. */
+export interface Before { archive?: Archive; from?: Day }
 /** Something the visitor asked for that may change the account, and the tick on which they did. With the opening, all a replay needs. */
 export interface Asked { tick: Tick; question: Question }
-/** Rupees the paper account begins with, unless a setting says otherwise. */
-export const START: Paise = 1_000_000_00;
+export { START };
 
-const READS = new Set<Question['kind']>(['candles', 'margin', 'note', 'prints', 'traded', 'questions', 'xray', 'traced']);
+const READS = new Set<Question['kind']>(['candles', 'crowd', 'margin', 'note', 'papers', 'passbook', 'prints', 'traded', 'questions', 'xray', 'traced']);
 /** What only a session that is over may be asked. */
 const HIDDEN = new Set<Question['kind']>(['questions', 'xray', 'traced']);
 const SHUT: Record<Exclude<SessionState, 'on'>, string> = { setting: 'The scene has not begun yet.', ready: 'The scene begins when you press Start.', over: 'The session has ended, and its account is closed.' };
@@ -73,6 +76,8 @@ export class SimDesk {
   readonly session: Session;
   /** Everything the visitor asked for since the session began. */
   readonly asked: Asked[] = [];
+  private readonly morning: Book;
+  private readonly from: Day | undefined;
   private readonly pace = new Pace(1);
   private directed = false;
   /** The speed the visitor holds. */
@@ -88,13 +93,15 @@ export class SimDesk {
   private waiting: (() => void)[] = [];
   private readonly windows = new Set<Window>();
 
-  /** `market` is the opening's own, unless a test brings a smaller one. */
-  constructor(opening: Opening, start: Paise = START, market?: Market) {
+  /** The account begins with so much money, or goes on from a book. `market` is the opening's own, unless a test brings a smaller one. */
+  constructor(opening: Opening, start: Paise | Book = START, market?: Market, { archive, from }: Before = {}) {
     const staged = 'scene' in opening ? taken(opening.scene, opening.take) : undefined, day = staged ? dayFor(staged.take) : opening as Exclude<Opening, { scene: string }>;
     this.market = market ?? openDay({ ruleset: RULESET, ...day });
-    this.feed = new SimFeed(this.market, day.seed, staged && stagedBy(staged.take));
+    this.from = from;
+    this.morning = typeof start === 'number' ? { cash: start, holds: [] } : start;
+    this.feed = new SimFeed(this.market, day.seed, staged && stagedBy(staged.take), archive);
     this.broker = new SimBroker(this.market, this.feed.about.instruments, start);
-    this.session = new Session(this.broker, start, staged?.scene, staged?.take);
+    this.session = new Session(this.broker, this.broker.start, staged?.scene, staged?.take);
     this.director = new Director(this.market, this.feed, this.broker);
     this.#truth = new Truth(this.market, this.feed, this.broker);
   }
@@ -160,9 +167,9 @@ export class SimDesk {
       switch (m.kind) {
         case 'hello': {
           const clock = this.clock(), account = this.broker.account(), news = this.feed.news(0), world = this.feed.world();
-          const standing = this.standing(), scene = this.session.now(timeOf(this.market.view.date));
+          const standing = this.standing(), scene = this.session.now(timeOf(this.market.view.date)), away = this.away(), next = scene ? undefined : tradingDay(clock.date, 1);
           Object.assign(window, { clock: JSON.stringify(clock), account: JSON.stringify(account), standing: JSON.stringify(standing), world: JSON.stringify(world), told: news.length });
-          window.post({ kind: 'about', about: this.feed.about, clock, account, news, world, squareOff: this.broker.squareOff, play: { scenes: SCENES.map(briefOf), ...(scene ? { scene } : {}), standing } });
+          window.post({ kind: 'about', about: this.feed.about, clock, account, news, world, squareOff: this.broker.squareOff, play: { scenes: SCENES.map(briefOf), ...(scene ? { scene } : {}), ...(away ? { away } : {}), ...(next ? { next } : {}), standing } });
           this.windows.add(window);
           return;
         }
@@ -179,8 +186,9 @@ export class SimDesk {
         case 'ask': {
           // It answers when it knows, and not before.
           if (m.question.kind === 'xray' && this.session.state === 'over' && this.measured < 1) { this.waiting.push(() => { window.post({ kind: 'answer', ask: m.ask, value: this.answer(m.question) }); }); return; }
-          let reply: FromMarket;
-          try { reply = { kind: 'answer', ask: m.ask, value: this.answer(m.question) }; } catch (e) { reply = { kind: 'fault', ask: m.ask, says: e instanceof Error ? e.message : String(e) }; }
+          const coming = m.question.kind === 'candles' ? this.feed.fetch(m.question.id, m.question.interval, m.question.from) : undefined, { question } = m;
+          if (coming) { void coming.then(() => { window.post(this.reply(m.ask, question)); }); return; }
+          const reply = this.reply(m.ask, m.question);
           // The account goes out first, so an order is on the blotter when its answer comes. A question that only reads changes nothing.
           if (!READS.has(m.question.kind)) this.tell();
           window.post(reply);
@@ -189,6 +197,19 @@ export class SimDesk {
       }
       this.tell();
     });
+  }
+
+  private reply(ask: number, question: Question): FromMarket { try { return { kind: 'answer', ask, value: this.answer(question) }; } catch (e) { return { kind: 'fault', ask, says: e instanceof Error ? e.message : String(e) }; } }
+
+  /** What is kept of the account between visits. Once the day is over, what follows is another one. */
+  private passbook(): Passbook { const { date, tick } = this.market.view; return { date, done: this.session.state === 'over' || tick >= DAY_TICKS, morning: this.morning, now: this.broker.book() }; }
+  /** What has passed since the session this account goes on from. */
+  private away(): Away | undefined {
+    if (this.from === undefined) return undefined;
+    const { date } = this.market.view, from = this.from, index = this.feed.about.instruments.find((i) => i.kind === 'index')?.id;
+    let ago = 1;
+    for (let day = tradingDay(date, -1); day > from; day = tradingDay(day, -1)) ago++;
+    return { from, missed: ago - 1, ...(index ? { index: { instrument: index, was: this.feed.closed(index, ago) } } : {}), holds: this.morning.holds.map(({ instrument, qty }) => ({ instrument, qty, was: this.feed.closed(instrument, ago) })) };
   }
 
   /** Does what the visitor asks, or answers them. What may change the account is written down, and only a session that is on takes it. */
@@ -207,6 +228,9 @@ export class SimDesk {
       case 'protect': return this.broker.protect(q.instrument, q.product, q.exits);
       case 'convert': return this.broker.convert(q.instrument, q.from, q.qty);
       case 'note': return this.broker.note();
+      case 'passbook': return this.passbook();
+      case 'crowd': return this.feed.crowd();
+      case 'papers': return this.feed.papers(q.sessions);
       case 'traded': return this.feed.traded(q.id);
       case 'prints': return this.feed.between(q.id, q.from, q.to);
       case 'candles': return this.feed.candles(q.id, q.interval, q.from, q.to);

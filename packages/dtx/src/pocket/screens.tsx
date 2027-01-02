@@ -7,6 +7,7 @@ import { loudest, pushesOn } from '../desk/cues.ts';
 import { timeText } from '../desk/table.ts';
 import { brieflyOf, held, LIVE, profit, stateText, working } from '../panes/blotter.tsx';
 import { Chart, Intervals, LensChips } from '../panes/chart.tsx';
+import { createMarket, MarketSigns } from '../panes/crowd.tsx';
 import { CueName, Went } from '../panes/cues.tsx';
 import { SceneCards } from '../panes/scenes.tsx';
 import { Ladder } from '../panes/ladder.tsx';
@@ -19,22 +20,22 @@ import { Icon } from '../ui/icons.tsx';
 import { named } from '../ui/mark.ts';
 import { Choice } from '../ui/pane.tsx';
 import { Spark } from '../ui/spark.tsx';
-import { createSigns, SignList } from '../panes/signs.tsx';
+import { createSigns, NameSigns } from '../panes/signs.tsx';
 import { BOOKS, PAGES, usePocket, type Page } from './state.ts';
 
 /** The three lists at hand. The rest, and the visitor's own, are on the sheet beside them. */
 const AT_HAND = ['All fifty', 'Moving', 'Held'] as const;
 /** Its job: find a name. */
 export function Markets(p: { use: PaneUse }): JSX.Element {
-  const at = useShell(), pocket = usePocket(), list = createList(p.use), shares = at.about.instruments.filter((i) => i.kind === 'share').map((i) => i.id), other = () => !AT_HAND.some((l) => l === list.on().name) || list.on().of !== 'ready';
-  const ups = createMemo(() => shares.filter((id) => list.move(id) > 0).length), downs = createMemo(() => shares.filter((id) => list.move(id) < 0).length);
+  const at = useShell(), pocket = usePocket(), list = createList(p.use), other = () => !AT_HAND.some((l) => l === list.on().name) || list.on().of !== 'ready';
+  const { signs } = createMarket(() => p.use.shown() && !other());
   const [typed, setTyped] = createSignal<string>(), found = createMemo(() => hits(typed() ?? '', { instruments: at.about.instruments, spaces: [] }, 24).flatMap((h) => (h.do === 'name' ? [h.id] : []))), rows = () => (typed()?.trim() ? found() : list.ids());
   const nothing = () => (typed()?.trim() ? 'No name fits that.' : list.on().of === 'mine' ? 'No names on this list. Open a name, and put it on from the sheet of lists.' : 'Nothing held yet. Pick a name, and Trade writes an order for it.');
   return (
     <section class="screen markets" aria-label="Markets">
       <div class="top"><Show when={typed() === undefined} fallback={<div class="finder"><Icon of="search" /><input type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck={false} aria-label="Find a name" placeholder="A name or a sector" ref={(el) => { queueMicrotask(() => { el.focus(); }); }} onInput={(e) => setTyped(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Escape') setTyped(undefined); if (e.key === 'Enter') { const [first] = found(); e.currentTarget.blur(); if (first) at.open('GP', { name: first }); } }} /><button onClick={() => setTyped(undefined)}>Cancel</button></div>}><div class="lists"><Choice label="List" of={AT_HAND} at={other() ? '' : list.on().name} pick={(l) => p.use.choose(l)} /><button class="more" classList={{ on: other() }} aria-haspopup="dialog" aria-label="More lists" onClick={() => pocket.setSheet('lists')}><Icon of="markets" /></button><button class="more" aria-label="Find a name" onClick={() => setTyped('')}><Icon of="search" /></button></div></Show>
-        <Show when={!other()} fallback={<p class="which-list">{listTitle(list.on())}</p>}><div class="breadth" style={{ '--share': `${ups() + downs() ? ups() / (ups() + downs()) * 100 : 50}%` }}><span>{ups()} up</span><i aria-hidden="true" /><span>{downs()} down</span></div></Show></div>
-      <div class="list"><Show when={typed() === undefined && !other()}><Outside /></Show><For each={rows()} fallback={<p class="empty">{nothing()}</p>}>{(id) => <Row id={id} quote={list.quotes.get(id)!} />}</For></div>
+        <Show when={other()}><p class="which-list">{listTitle(list.on())}</p></Show></div>
+      <div class="list"><Show when={typed() === undefined && !other()}><MarketSigns of={signs()} open={() => pocket.setSheet('crowd')} /><Outside /></Show><For each={rows()} fallback={<p class="empty">{nothing()}</p>}>{(id) => <Row id={id} quote={list.quotes.get(id)!} />}</For></div>
     </section>
   );
 }
@@ -94,7 +95,7 @@ function About(p: { id: string }): JSX.Element {
         <h3><Real name={i.name} /></h3><Show when={i.industry}><p><Real name={i.industry} /></p></Show>
         <Show when={year()}>{(y) => <div class="range"><span><small>A year’s low</small><Price of={y().low / 100} /></span><i style={{ '--at': `${place() * 100}%` }} aria-hidden="true" /><span><small>A year’s high</small><Price of={y().high / 100} /></span></div>}</Show>
         <Show when={pushes().length}><h4>What pushes it from outside</h4><ul class="pushes"><Index each={pushes()}>{(x) => <li><CueName of={x().of.cue} /><Went of={x().of} /><small>{x().way > 0 ? 'lifts it' : 'hurts it'}</small></li>}</Index></ul></Show>
-        <Show when={i.kind === 'share'}><h4>Vital signs</h4><SignList of={signs()} name={id} /></Show>
+        <Show when={i.kind === 'share'}><h4>Vital signs</h4><NameSigns of={signs()} name={id} /></Show>
         <dl class="facts-list">
           <Show when={i.weight}>{(w) => fact('Share of the index', <span class="num">{w().toFixed(2)}%</span>)}</Show>
           {fact('Previous close', <Price of={i.previousClose / 100} />)}
@@ -112,7 +113,7 @@ function Line(p: { of: string; small: JSX.Element; children: JSX.Element }): JSX
 
 /** Its job: get out, or stay in. */
 export function Positions(): JSX.Element {
-  const at = useShell(), pocket = usePocket(), total = () => at.account().positions.reduce((a, x) => a + profit(x), 0), titles = { Held: () => held(at).length, Orders: () => working(at).length, Trades: () => at.account().fills.length };
+  const at = useShell(), pocket = usePocket(), total = () => (at.account().funds.worth - at.account().funds.start) / 100, titles = { Held: () => held(at).length, Orders: () => working(at).length, Trades: () => at.account().fills.length };
   const keys = createMemo(() => at.account().positions.filter((x) => x.qty !== 0).map((x) => `${x.instrument} ${x.product}`), undefined, { equals: (a, b) => a.join() === b.join() }), orders = createMemo(() => at.account().orders.map((o) => o.id).reverse(), undefined, { equals: (a, b) => a.length === b.length });
   const exit = (x: Position) => at.write({ instrument: x.instrument, side: x.qty > 0 ? 'sell' : 'buy', type: 'market', product: x.product, qty: Math.abs(x.qty) });
   const cancel = async (id: number) => { const ack = await at.broker.cancel(id); if (!ack.ok) at.say(ack.refusal.says); };

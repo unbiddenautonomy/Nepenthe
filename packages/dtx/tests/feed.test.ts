@@ -4,6 +4,7 @@ import { COMPANIES, HOURS, MINUTES, openHistory } from '@nepenthe/market-core';
 import { INTERVALS, type Candle, type Update } from '../src/contract/feed.ts';
 import type { Frame } from '../src/contract/messages.ts';
 import { checkAll, checkFile } from '../scripts/check-rules.ts';
+import { SimDesk } from '../src/market/desk.ts';
 import { DATE, deskOf, order, trading, windowOn } from './help.ts';
 
 const ALL: [number, number] = [0, Infinity], clockOf = (time: number) => new Date(time * 1000).toISOString().slice(0, 16);
@@ -77,13 +78,48 @@ test('two windows see one market', async () => {
   assert.equal(b.broker.account().positions[0]!.qty, 100);
 });
 
-test('the feed says it is simulated, names every company, and quotes an index only when all of its members trade', async () => {
+test('the feed says it is simulated, names every company, and quotes the indices only when all of them trade', async () => {
   const { feed: { about } } = await windowOn(deskOf('about'));
   assert.deepEqual([about.simulated, about.instruments.map((i) => i.kind)], [true, ['share', 'share', 'share', 'share']]);
   assert.ok(about.calendar.some((e) => e.what === 'weekly expiry' && e.date === '2026-12-29'));
-  const pharma = deskOf('index', undefined, ['SUNPHARMA', 'CIPLA', 'DRREDDY']).feed, index = pharma.about.instruments.find((i) => i.kind === 'index')!;
-  assert.equal(index.id, 'NIFTYPHARMA');
-  assert.ok(Math.abs(pharma.quote(index.id).last / index.previousClose - 1) < 1e-3 && pharma.candles(index.id, '1d', ...ALL).length === 0);
+});
+
+const whole = new SimDesk({ seed: 'the whole market', date: DATE, wire: 'normal' });
+whole.run(HOURS.opens + 20 * 60 + 17);
+const { feed: floor } = whole, indices = floor.about.instruments.filter((i) => i.kind === 'index');
+
+test('an index opens, ranges, trades and is charted like a share, and INDIA VIX stands beside it', () => {
+  assert.deepEqual([indices.length, indices[0]!.id, indices.at(-1)!.id], [10, 'NIFTY', 'INDIAVIX']);
+  for (const { id, previousClose, tick, members, gauge } of indices) {
+    const q = floor.quote(id), day = floor.candles(id, '1d', ...ALL), minutes = floor.candles(id, '1m', ...ALL), today = minutes.filter((c) => clockOf(c.time) >= DATE);
+    assert.deepEqual([day.at(-2)!.close, minutes.filter((c) => clockOf(c.time) < DATE).at(-1)!.close], [previousClose, previousClose], id);
+    assert.deepEqual([today[0]!.open, Math.max(...today.map((c) => c.high)), Math.min(...today.map((c) => c.low)), today.at(-1)!.close, today.reduce((a, c) => a + c.volume, 0)], [q.open, q.high, q.low, q.last, q.volume], id);
+    assert.ok([q.open, q.high, q.low, q.last].every((px) => px > 0 && px % tick === 0) && Math.abs(q.last / previousClose - 1) < (gauge ? 0.3 : 0.05), id);
+    assert.deepEqual([floor.forming(id, '5m').at(-1)!.close, floor.candles(id, '100t', ...ALL), today.length, day.length], [q.last, [], 21, 501], id);
+    if (members) assert.ok(Math.abs(members.reduce((a, m) => a + m.part, 0) - 1) < 1e-9 && members.every((m) => m.part > 0), id);
+    assert.equal(members === undefined, id === 'INDIAVIX');
+    assert.equal(q.volume > 0, id !== 'INDIAVIX');
+  }
+  assert.throws(() => floor.quote('NIFTYNOWHERE'), RangeError);
+});
+
+test('what its members did adds up to what an index did', () => {
+  for (const { id, members, previousClose } of indices) {
+    if (!members) continue;
+    const moved = members.reduce((a, m) => a + m.part * (floor.quote(m.id).last / floor.about.instruments.find((i) => i.id === m.id)!.previousClose - 1), 0);
+    assert.ok(Math.abs(previousClose * (1 + moved) - floor.quote(id).last) <= 5, id);
+  }
+});
+
+test('the market as one crowd is what its charts add up to, and grows by whole minutes', () => {
+  const first = floor.crowd(), shares = floor.about.instruments.filter((i) => i.kind === 'share'), opens = first.times[0]!, last = first.minutes.at(-1)!, ended = shares.map((i) => floor.candles(i.id, '1m', opens, opens + 20 * 60));
+  assert.deepEqual([clockOf(opens), first.times.length, first.minutes.length, first.many, first.before, first.books], [`${DATE}T09:15`, 20, 20, 50, [], undefined]);
+  const moves = ended.map((c, i) => c.at(-1)!.close / shares[i]!.previousClose - 1), paid = ended.map((c) => c.reduce((a, b) => a + b.volume * (b.high + b.low + b.close) / 3, 0) / c.reduce((a, b) => a + b.volume, 0));
+  assert.deepEqual([last.up, last.down, last.above, last.together], [moves.filter((x) => x > 0).length, moves.filter((x) => x < 0).length, ended.filter((c, i) => c.at(-1)!.close > paid[i]!).length, undefined]);
+  assert.ok(last.apart > 0.1 && last.apart < 5 && first.leans.buying + first.leans.selling > 0.1 && first.leans.buying + first.leans.selling < 1 + 1e-9);
+  whole.run(12 * 60);
+  const later = floor.crowd();
+  assert.deepEqual([later.minutes.slice(0, 20), later.minutes.length, later.minutes.findIndex((m) => m.together !== undefined)], [first.minutes, 32, 29]);
 });
 
 test('charts join history to the live day without a seam, on every interval', () => {

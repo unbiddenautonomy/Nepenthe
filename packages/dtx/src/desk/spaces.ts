@@ -9,7 +9,7 @@ export type Density = 'comfortable' | 'compact' | 'pro';
 export const SPACES = ['Trade', 'Charts', 'Options', 'Flow', 'Markets', 'News', 'Study', 'Play'] as const;
 /** The panes that are built, and the least room each can work in. */
 export const KINDS: Record<string, Least> = {
-  WL: { w: 200, h: 120 }, Q: { w: 220, h: 120 }, GP: { w: 300, h: 180 }, TAPE: { w: 190, h: 100 }, TICKET: { w: 264, h: 160 }, LAD: { w: 250, h: 160 }, CHG: { w: 260, h: 56 }, POS: { w: 260, h: 56 }, ORD: { w: 260, h: 56 }, TRD: { w: 260, h: 56 }, FUNDS: { w: 240, h: 56 }, GLOB: { w: 240, h: 160 },
+  WL: { w: 200, h: 120 }, Q: { w: 220, h: 120 }, GP: { w: 300, h: 180 }, TAPE: { w: 190, h: 100 }, TICKET: { w: 264, h: 160 }, LAD: { w: 250, h: 160 }, CHG: { w: 260, h: 56 }, POS: { w: 260, h: 56 }, ORD: { w: 260, h: 56 }, TRD: { w: 260, h: 56 }, FUNDS: { w: 240, h: 56 }, GLOB: { w: 240, h: 160 }, BRD: { w: 300, h: 200 }, IDX: { w: 220, h: 140 },
   LAY: { w: 240, h: 140 }, KEYS: { w: 260, h: 140 }, HELP: { w: 260, h: 140 }, FEED: { w: 240, h: 140 }, SOON: { w: 240, h: 140 }, SCENE: { w: 240, h: 160 }, XRAY: { w: 300, h: 200 }, SCORE: { w: 260, h: 160 },
 };
 /** Panes about the account keep together, in as many pixels as three rows need. */
@@ -39,7 +39,7 @@ export function spaceAsMade(at: number, density: Density): Space {
       return split('row', [only('WL', 2), 248, 'px'], [grid('1m', '5m'), 1], [grid('15m', '1d'), 1]);
     }
     if (at === 4) return split('row', [only('Q', 1), 320, 'px'], [split('column', [only('GP', 1), 1], [only('POS', 0), 56, 'px']), 1], [only('TAPE', 1), 280, 'px']);
-    if (at === 5) return split('row', [only('WL', 1), 304, 'px'], [only('GP', 1), 1], [only('GLOB', 1), 340, 'px']);
+    if (at === 5) return split('row', [stack(pane('IDX', 1), pane('WL', 1)), 304, 'px'], [split('column', [only('BRD', 1), 1], [only('GP', 1), 1]), 1], [only('GLOB', 1), 320, 'px']);
     if (at === 8) return split('row', [only('SCENE', 0), 1]);
     return split('row', [only('SOON', 0, { choice: SPACES[at - 1]! }), 1]);
   };

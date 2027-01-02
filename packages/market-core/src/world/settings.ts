@@ -246,30 +246,42 @@ export const SKETCH = {
   /** Sessions whose minutes can still be seen. Older ones keep one bar each. */
   sessions: 30,
   /** How far a minute's last price strays from belief: the share of the last minute's stray that is left, the share of new moves it has not caught up with, how much of the news it catches up with in a minute, and what trading adds. The last order of a minute pushes it a little too, and that is gone by the next. */
-  keeps: 0.969, lags: 0.517, catchesNews: 0.357, strays: 0.428, pushes: 0.227,
+  keeps: 0.957, lags: 0.478, catchesNews: 0.244, strays: 0.428, pushes: 0.227,
   /** Now and then a minute strays further. */
-  lurch: { chance: 0.151, times: 2.82 },
+  lurch: { chance: 0.103, times: 2.82 },
   /** How much livelier a minute is for each usual minute the one before it ranged over, as a logarithm around a usual range. */
-  lively: { strays: 0.059, wanders: 0.0346 }, usualRange: 1.45,
+  lively: { strays: 0.0811, wanders: 0.0351 }, usualRange: 1.45,
   /** How much of a lively hour shows in how far a minute strays, how far it wanders and what it trades, as powers of how lively it is. */
   hours: { strays: 0.967, wanders: 0.878, volume: 0.657 },
   /** From one minute's last price to the next one's first, and what each usual minute that the tick is wide adds to it. */
-  gap: 0.135, gapTick: 0.369,
+  gap: 0.155, gapTick: 0.424,
   /** How far prices wander inside a minute, how much a wide tick adds to that, how much it differs from minute to minute, how often a minute that wandered far one way did not go the other, and how far the move from first to last holds back both. */
-  wander: 0.588, wanderTick: 0.642, wanders: 0.511, oneWay: 0.534, heeds: 0.492,
+  wander: 0.5, wanderTick: 0.738, wanders: 0.511, oneWay: 0.534, heeds: 0.418,
   /** How far the two auctions land from belief. */
   open: 0.18, close: 0.324,
   /** Shares of a usual day that change hands in each auction, and how much that differs, as a logarithm. */
-  auctions: { open: 0.00867, close: 0.059, differs: 0.183 },
+  auctions: { open: 0.00997, close: 0.0678, differs: 0.183 },
   /**
    * A minute's volume against a usual one: less in a still minute, more for each usual minute its price ranges over up to a
    * limit, more for each it has strayed, more for a stir, and chance. As logarithms.
    */
-  volume: { still: -0.762, range: 0.355, rangeLimit: 4, stray: 0.082, stir: 0.511, differs: 0.451 },
+  volume: { still: -0.762, range: 0.382, rangeLimit: 4, stray: 0.0759, stir: 0.473, differs: 0.417 },
   /** News stirs this long, and prices wander this much further while it does. */
-  stir: { lasts: 100, wander: 3.73 },
+  stir: { lasts: 100, wander: 2.55 },
   /** What traders who disagree about the news add to a minute's volume and to how far prices wander, for the square of each usual minute between them, up to a limit. */
-  dispute: { adds: 1.09, limit: 1.2 },
-  /** A whole day drawn in one go: how far it wanders against the sum of its minutes, and its volume against a usual day's with how much that differs. */
-  day: { wander: 1.02, volume: 1.08, differs: 0.16 },
+  dispute: { adds: 1.01, limit: 1.11 },
+  /**
+   * A whole day drawn in one go: how far it wanders against the sum of its minutes, how much further for each usual stir of news, how
+   * much that differs, and how often a day that wandered far one way did not go the other. Then its volume against a usual day's, as a power of how busy the day is, with what a stir adds and how much it differs.
+   */
+  day: { wander: 0.876, stirred: 0.2, wanders: 0.145, oneWay: 0.74, volume: 0.982, busy: 0.93, stir: 0.131, differs: 0.128 },
+  /** How far an index reaches in a minute or a day against how far its members do, when they are few and when they are all fifty. Its drawn minutes follow so many of its heaviest members. */
+  index: { few: 0.77, many: 0.49, follows: 12 },
 };
+
+/**
+ * How the gauge of expected movement follows the index. One day's surprise counts for `heeds` of it, a fall is felt as if it were `leans`
+ * usual days deeper, and `keeps` of what was expected is still expected a day later. The fifty together usually move `usual` in a day.
+ * Whoever sells insurance asks more than it will cost, by `premium`, and the night brings `night` of a day's surprises.
+ */
+export const GAUGE = { heeds: 0.03, leans: 1.2, keeps: 0.9, usual: 0.0085, premium: 1.12, night: 0.27 };

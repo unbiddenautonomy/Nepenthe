@@ -1,5 +1,5 @@
 import type { Account, Exits, OrderChange, OrderRequest, Product } from './broker.ts';
-import type { SceneBrief, SceneNow, Standing } from './play.ts';
+import type { Away, SceneBrief, SceneNow, Standing } from './play.ts';
 import type { About, Cares, Clock, Headline, Interval, Time, Update, Watch, World } from './feed.ts';
 
 /**
@@ -14,9 +14,12 @@ export type Question =
   | { kind: 'protect'; instrument: string; product: Product; exits: Exits }
   | { kind: 'convert'; instrument: string; from: Product; qty: number }
   | { kind: 'note' }
+  | { kind: 'passbook' }
+  | { kind: 'papers'; sessions: number }
   | { kind: 'traded'; id: string }
   | { kind: 'prints'; id: string; from: Time; to: Time }
   | { kind: 'candles'; id: string; interval: Interval; from: Time; to: Time }
+  | { kind: 'crowd' }
   | { kind: 'questions' }
   | { kind: 'xray' }
   | { kind: 'traced'; id: string };
@@ -36,7 +39,7 @@ export type ToMarket =
 /** What has changed since the last one. Its parts belong to one moment, so a fill reaches the blotter with the trade that made it. */
 export interface Frame { kind: 'frame'; clock?: Clock; account?: Account; /** Lines the wire has printed since. */ news?: Headline[]; world?: World; standing?: Standing; updates: { watch: number; updates: Update[] }[] }
 export type FromMarket =
-  | { kind: 'about'; about: About; clock: Clock; account: Account; news: Headline[]; world: World; squareOff: Time; play?: { scenes: SceneBrief[]; scene?: SceneNow; standing: Standing } }
+  | { kind: 'about'; about: About; clock: Clock; account: Account; news: Headline[]; world: World; squareOff: Time; play?: { scenes: SceneBrief[]; scene?: SceneNow; away?: Away; next?: string; standing: Standing } }
   | { kind: 'answer'; ask: number; value: unknown }
   | { kind: 'fault'; ask: number; says: string }
   | Frame;

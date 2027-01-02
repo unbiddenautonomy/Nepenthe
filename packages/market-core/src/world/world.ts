@@ -5,7 +5,7 @@ import type { Shock } from '../news/shock.ts';
 import type { Figure, Result } from '../public.ts';
 import { stream } from '../random.ts';
 import { COMPANIES, CUES, LEVELS_ON } from '../rulebook.ts';
-import type { Tick, Way } from '../units.ts';
+import type { Tick, Ticker, Way } from '../units.ts';
 import { CAUSE_SETTINGS, causeAt, drawCauses, MARKET_OWN } from './causes.ts';
 import { eventsOf, PEERS, reportsOf, type Event, type Report } from './fixtures.ts';
 import { Institutions } from './institutions.ts';
@@ -210,6 +210,9 @@ export function resultsAround(world: World, place: number): Result[] {
     ...tonight.map((r) => told('this evening', r.company, r.growth, r.margin, quarter)),
   ];
 }
+
+/** Who is to tell their results on a day. Companies say so well ahead. */
+export function resultsOn(seed: string, date: Day): Ticker[] { const world = worldOf(seed); return resultsAround(world, world.placeOf(date)).filter((r) => r.when !== 'last evening').map((r) => r.ticker); }
 
 const known = new Map<string, World>();
 /** The world of a seed. The last few asked for are kept, because working one out takes a moment. */

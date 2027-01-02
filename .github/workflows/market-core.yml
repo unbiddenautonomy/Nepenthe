@@ -63,6 +63,12 @@ jobs:
       - name: The questions, the X-ray and the scorecard after a session
         if: ${{ !cancelled() }}
         run: npm run debrief-test -w @nepenthe/dtx -- ${{ matrix.engine }}
+      - name: The night between two sessions, with shares held through it
+        if: ${{ !cancelled() }}
+        run: npm run night-test -w @nepenthe/dtx -- ${{ matrix.engine }}
+      - name: The market as a whole
+        if: ${{ !cancelled() }}
+        run: npm run market-test -w @nepenthe/dtx -- ${{ matrix.engine }}
       - name: The first minute, with a first trade against the clock
         if: ${{ !cancelled() }}
         run: npm run first-test -w @nepenthe/dtx -- ${{ matrix.engine }}
@@ -96,3 +102,7 @@ jobs:
         run: npm run check-news -w @nepenthe/market-core -- 40 --check
       - name: History on a chart against the same days traded in full
         run: npm run check-history -w @nepenthe/market-core -- 20 --check
+      - name: Whether anybody could tell where the kept days of free play begin
+        run: npm run check-seam -w @nepenthe/market-core -- --check
+      - name: Four kept days of free play, traded again
+        run: npm run ghost -w @nepenthe/market-core -- check 4 --check

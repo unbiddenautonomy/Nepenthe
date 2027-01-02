@@ -6,6 +6,7 @@ import { readInks, type Inks } from '../chart/theme.ts';
 import { ChartView, type OnChart, type Setting } from '../chart/view.ts';
 import { INTERVALS, type Candle, type Interval } from '../contract/feed.ts';
 import { AIDS, AT_HAND, lensBeside, lensNames, TOOL, TOOLS, type Aid, type Drawing } from '../desk/charts.ts';
+import { MARKET_SIGNS } from '../desk/crowd.ts';
 import { brieflyAt, type Cell, type Head, type Rows } from '../desk/table.ts';
 import { Running } from '../study/study.ts';
 import { studyOf } from '../study/studies.ts';
@@ -19,7 +20,8 @@ import { CompareMenu, LensMenu, StudiesMenu, TypeMenu } from './chart-menus.tsx'
 import { AtPrice, rideOn } from './chart-orders.tsx';
 import { chartAt, numbers, titleOf, type Menu } from './chart-use.ts';
 import { LastOf } from './parts.tsx';
-import { createSigns, SignCells, SignList } from './signs.tsx';
+import { createMarket, MarketList } from './crowd.tsx';
+import { createSigns, NameSigns, SignCells } from './signs.tsx';
 
 const SHOWN = ['1m', '5m', '15m', '1h', '1d', '1w'] as const, NONE: readonly never[] = [];
 export const ChartAbout = (p: { at: PaneUse }): JSX.Element => <><Name of={p.at.name()} /><LastOf id={p.at.name()} /></>;
@@ -96,8 +98,9 @@ export function Chart(p: { at: PaneUse; phone?: boolean }): JSX.Element {
   const shell = useShell(), { id } = p.at, chart = chartAt(id), [ready, setReady] = createSignal(false), [loaded, setLoaded] = createSignal(0), [under, setUnder] = createSignal<number>(), [tops, setTops] = createSignal<readonly number[]>([]), [inks, setInks] = createSignal<Inks>(), [picked, setPicked] = createSignal<string>(), [byHand, setByHand] = createSignal(false);
   let root!: HTMLDivElement, holder!: HTMLDivElement, strip: HTMLButtonElement | undefined, edge!: HTMLElement, view!: ChartView, board!: Board, inside = false, due: ReturnType<typeof setTimeout> | undefined, was: Interval | undefined;
   const holds = createMemo(() => shell.holds(id)), type = createMemo(() => holds().type ?? 'Candles'), lens = createMemo(() => shell.lensOf(id)), name = p.at.name, aids = createMemo(() => holds().aids ?? NONE);
-  const share = () => shell.instrument(name()).kind === 'share', tick = () => shell.instrument(name()).tick, same = (a: readonly string[], b: readonly string[]) => a.join() === b.join();
-  const versus = createMemo((): readonly string[] => (holds().versus ?? NONE).filter((x) => x !== name() && shell.has(x) && shell.instrument(x).kind === 'share'), NONE, { equals: same });
+  /** Nobody trades a gauge, so nothing that counts shares is drawn for it. */
+  const gauge = () => shell.instrument(name()).gauge !== undefined, share = () => shell.instrument(name()).kind === 'share', tick = () => shell.instrument(name()).tick, same = (a: readonly string[], b: readonly string[]) => a.join() === b.join();
+  const versus = createMemo((): readonly string[] => (holds().versus ?? NONE).filter((x) => x !== name() && shell.has(x)), NONE, { equals: same });
   const beat = () => { due ??= setTimeout(() => { due = undefined; chart.setBeat((n) => n + 1); }, BEAT); };
   const setting = (): Setting => { const i = shell.instrument(name()), interval = p.at.interval(); return { type: type(), tick: i.tick / 100, step: STEP[interval], before: i.previousClose / 100, quick: interval === '100t' }; };
 
@@ -127,7 +130,7 @@ export function Chart(p: { at: PaneUse; phone?: boolean }): JSX.Element {
 
   // The studies of the lens. One that was there already goes on as it was, and nothing else on the chart is touched.
   createEffect(() => {
-    const want = shell.studiesOn(id, lens()), seen = new Map<string, number>(), had = untrack(chart.on);
+    const want = shell.studiesOn(id, lens()).filter((s) => !gauge() || studyOf(s.of)!.family !== 'Volume'), seen = new Map<string, number>(), had = untrack(chart.on);
     if (!ready()) return;
     const now = want.map((s): OnChart => { const key = `${s.of} ${(s.with ?? []).join(' ')}`.trim(), n = seen.get(key) ?? 0, called = n ? `${key} again ${n}` : key; seen.set(key, n + 1); return had.find((r) => r.id === called) ?? { id: called, run: new Running(studyOf(s.of)!, s.with) }; });
     view.show(now);
@@ -138,7 +141,6 @@ export function Chart(p: { at: PaneUse; phone?: boolean }): JSX.Element {
   createEffect(() => {
     const it = name(), interval = p.at.interval();
     if (!ready() || !p.at.shown()) return;
-    if (!share()) { view.set([], untrack(setting), false); setLoaded((n) => n + 1); return; }
     let gone = false, all: boolean | undefined;
     const heard: Candle[] = [], stop = shell.feed.subscribe({ ids: [it], bars: interval }, (updates) => { for (const u of updates) if (u.kind === 'bar') { if (all) view.hear(inRupees(u.bar)); else heard.push(u.bar); } if (all) beat(); });
     void shell.feed.candles(it, interval, 0, Infinity).then((c) => {
@@ -222,18 +224,18 @@ export function Chart(p: { at: PaneUse; phone?: boolean }): JSX.Element {
   const [aim, setAim] = createSignal<{ y: number; price: number }>(), [chosen, setChosen] = createSignal(false);
   const aimed = (e: PointerEvent) => { if (p.phone || e.pointerType !== 'mouse' || chosen() || e.buttons) return; const y = e.clientY - holder.getBoundingClientRect().top, price = y > 0 && y < (tops()[1] ?? holder.clientHeight - 26) ? view.anchor.coordinateToPrice(y) : null; setAim(price === null || !share() || chart.tool() || (e.target as Element).closest('.level') ? undefined : { y, price: Math.round(price * 100 / tick()) * tick() }); };
   const leave = () => { if (!chosen()) setAim(undefined); inside = false; setByHand(false); view.point(undefined); shell.point(id, undefined); }, railed = () => !p.phone && (holds().tools ?? chart.wide());
-  const kept = () => holds().signs !== false, lined = () => !p.phone && share() && kept() && chart.roomy(), signs = createSigns(name, () => p.at.shown() && !p.phone && (lined() || chart.menu() === 'signs')), shut = () => chart.setMenu(undefined);
+  const kept = () => holds().signs !== false, lined = () => !p.phone && kept() && chart.roomy(), read = () => p.at.shown() && !p.phone && (lined() || chart.menu() === 'signs'), own = createSigns(name, read), market = createMarket(() => read() && !share()), signs = () => (share() ? own() : market.signs()), shut = () => chart.setMenu(undefined);
   return (
     <div class="plot" ref={root} classList={{ railed: railed(), pocketed: !!p.phone, signed: lined() }} onPointerEnter={() => { inside = true; setByHand(true); }} onPointerLeave={leave}>
       <i class="edge" ref={edge} />
-      <Show when={lined()}><button class="signs" ref={(el) => { strip = el; onCleanup(() => { strip = undefined; }); }} aria-label={`Vital signs of ${named(name())}. ${signs()?.signs.map((s) => `${s.name}: ${s.says}`).join('. ') ?? 'Not read yet'}`} aria-haspopup="dialog" aria-expanded={chart.menu() === 'signs'} onClick={() => chart.setMenu(chart.menu() === 'signs' ? undefined : 'signs')}><SignCells of={signs()} /></button></Show>
-      <Show when={chart.menu() === 'signs' && !p.phone}><Panel from={strip ?? edge} label={TITLES.signs} class="vital" close={shut}><div class="read" tabindex="-1" autofocus><SignList of={signs()} name={name()} /></div><button class="tool words back" onClick={() => { shell.hold(id, { signs: !kept() }); if (!kept()) shell.say('Took the signs off this chart. Typing VITAL brings them back'); shut(); }}>{kept() ? 'Take them off this chart' : 'Keep them over this chart'}</button></Panel></Show>
+      <Show when={lined()}><button class="signs" ref={(el) => { strip = el; onCleanup(() => { strip = undefined; }); }} aria-label={`${share() ? `Vital signs of ${named(name())}` : 'The market’s signs'}. ${signs()?.signs.map((s) => `${s.name}: ${s.says}`).join('. ') ?? 'Not read yet'}`} aria-haspopup="dialog" aria-expanded={chart.menu() === 'signs'} onClick={() => chart.setMenu(chart.menu() === 'signs' ? undefined : 'signs')}><SignCells of={signs()} {...(share() ? {} : { names: MARKET_SIGNS })} /></button></Show>
+      <Show when={chart.menu() === 'signs' && !p.phone}><Panel from={strip ?? edge} label={share() ? TITLES.signs : 'The market’s signs'} class="vital" close={shut}><div class="read" tabindex="-1" autofocus><Show when={share()} fallback={<MarketList of={signs()} />}><NameSigns of={signs()} name={name()} /></Show></div><button class="tool words back" onClick={() => { shell.hold(id, { signs: !kept() }); if (!kept()) shell.say('Took the signs off this chart. Typing VITAL brings them back'); shut(); }}>{kept() ? 'Take them off this chart' : 'Keep them over this chart'}</button></Panel></Show>
       <Show when={railed() || p.phone}><Tools at={p.at} /></Show>
       <div class="ground" onPointerMove={aimed} style={{ '--foot': tops()[1] === undefined ? '100%' : `${tops()[1]}px` }}>
         <div class="canvas" ref={holder} role="img" aria-label={`Chart of ${named(name())}, ${CALLED[p.at.interval()]}, through the ${lens()} lens. Its numbers are on the other face of this pane`} />
-        <Show when={bar()} fallback={<Show when={!share()} fallback={<div class="waits" aria-label="Loading" />}><p class="empty"><Name of={name()} /> says only where it stands for now. Its history comes with the living market.</p></Show>}>{(b) => <>
+        <Show when={bar()} fallback={<Show when={!share() && p.at.interval() === '100t'} fallback={<div class="waits" aria-label="Loading" />}><p class="empty"><Name of={name()} /> has no trades of its own to count by the hundred. Pick bars of a minute or more.</p></Show>}>{(b) => <>
           <div class="legend" classList={{ over: over() !== undefined, hand: byHand() }}>
-            <p class="num ohlc"><Show when={over() !== undefined}><b>{brieflyAt(b().time)}</b></Show><i>O</i>{rupees(b().open)}<i>H</i>{rupees(b().high)}<i>L</i>{rupees(b().low)}<i>C</i>{rupees(b().close)}<i>V</i>{brief(b().volume)} <Change of={(b().close / b().open - 1) * 100} after="%" /></p>
+            <p class="num ohlc"><Show when={over() !== undefined}><b>{brieflyAt(b().time)}</b></Show><i>O</i>{rupees(b().open)}<i>H</i>{rupees(b().high)}<i>L</i>{rupees(b().low)}<i>C</i>{rupees(b().close)}<Show when={!gauge()}><i>V</i>{brief(b().volume)}</Show> <Change of={(b().close / b().open - 1) * 100} after="%" /></p>
             <Index each={readings().filter((r) => !r.pane)}>{(r) => row(r)}</Index>
             <Show when={beside().length}><p class="beside"><Index each={beside()}>{(v) => <span><i class="key" style={{ '--ink': v().ink || 'var(--fg)' }} /><Name of={v().id || name()} /> <span class="num">{v().percent === v().percent ? `${signed(v().percent, (n) => n.toFixed(2))}%` : 'no trades yet'}</span></span>}</Index></p></Show>
           </div>

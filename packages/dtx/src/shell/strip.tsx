@@ -1,9 +1,9 @@
-/** The bar that never leaves the screen: the mode, the market's clock and pace, two indices, the command line, the account and the feed. */
+/** The bar that never leaves the screen: the mode, the market's clock and pace, two indices and the gauge, the command line, the account and the feed. */
 import { createSignal, For, Show, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import type { Phase } from '../contract/feed.ts';
 import { timeText } from '../desk/table.ts';
-import { Change, Name, Price, rupees } from '../ui/figures.tsx';
+import { Change, Name, Price, rupees, signed } from '../ui/figures.tsx';
 import { Panel } from '../ui/menu.tsx';
 import { CommandLine } from './command.tsx';
 import { EndButton } from '../after/parts.tsx';
@@ -51,7 +51,7 @@ function Pace(): JSX.Element {
 
 const Index = (p: { id: string }): JSX.Element => {
   const at = useShell(), quote = at.quoteOf(p.id), before = at.instrument(p.id).previousClose;
-  return <div><Name of={p.id} /><Show when={quote()} fallback={<span class="figures num">…</span>}>{(q) => <span class="figures"><Price of={q().last / 100} /><Change of={(q().last / before - 1) * 100} after="%" /></span>}</Show></div>;
+  return <div><Name of={p.id} /><Show when={quote()} fallback={<span class="figures num">…</span>}>{(q) => <span class="figures"><Price of={q().last / 100} /><Show when={!at.instrument(p.id).gauge} fallback={<span class="num">{signed((q().last / before - 1) * 100)}%</span>}><Change of={(q().last / before - 1) * 100} after="%" /></Show></span>}</Show></div>;
 };
 
 export function Strip(): JSX.Element {
@@ -61,7 +61,7 @@ export function Strip(): JSX.Element {
       <Dynamic component={at.door ? 'button' : 'div'} class="glass brand" {...(at.door ? { title: 'What this desk is, and the tour', onClick: () => at.greet(true) } : {})}><strong>DTX</strong><Show when={at.scene} fallback={<span class="mode" title="Free play: every product is open and nothing is scored">Free</span>}>{(s) => <span class="mode staged" title={`A scene: ${s().title}. Free play waits meanwhile`}>Scene</span>}</Show></Dynamic>
       <div class="glass clock"><time class="num">{timeText(at.clock().time, 'clock')}</time><span>{dateText(at.clock().date)}<br /><b>{PHASES[at.clock().phase]}</b></span></div>
       <Show when={at.controls}><Pace /></Show>
-      <div class="glass indices"><For each={['NIFTY', 'BANKNIFTY'].filter(at.has)}>{(id) => <Index id={id} />}</For></div>
+      <div class="glass indices"><For each={['NIFTY', 'BANKNIFTY', 'INDIAVIX'].filter(at.has)}>{(id) => <Index id={id} />}</For></div>
       <CommandLine />
       <button class="glass money" title="Your paper account" onClick={() => at.open('FUNDS')}><span>Day</span><Change of={day()} show={(n) => `₹${rupees(n)}`} /><span class="free">Free</span><span class="num free">₹{rupees(at.account().funds.free / 100)}</span></button>
       <button class="glass feed" classList={{ still: at.paused() }} title={at.simulated ? 'Prices are simulated. The mark after every name says so too' : 'Live prices'} onClick={() => at.open('FEED')}><i aria-hidden="true" />{at.simulated ? 'SIM' : 'LIVE'}</button>

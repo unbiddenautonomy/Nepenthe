@@ -38,9 +38,11 @@ export interface Trip {
 
 type Open = Pick<Trip, 'instrument' | 'way' | 'legs'>;
 /** Cuts a session's fills into trades. A fill that turns a position round ends one and begins the next. */
-function cut(account: Account): Open[] {
+function cut(account: Account, opens: Time): Open[] {
   const orders = new Map(account.orders.map((o) => [o.id, o])), open = new Map<string, { trip: Open; held: number }>(), all: Open[] = [];
   let spare = account.funds.charges.total;
+  // Shares from before are this session's from its first moment, at what they stood at then. Their cost belongs to the days it was paid on.
+  for (const { instrument, qty, px } of account.carried ?? []) { const trip: Open = { instrument, way: 1, legs: [{ time: opens, way: 1, qty, px, charges: 0, order: 0 }] }; all.push(trip); open.set(instrument, { trip, held: qty }); }
   for (const f of account.fills) {
     const o = orders.get(f.order), whole = o && o.filled ? (o.charges ?? 0) * f.px * f.qty / (o.average * o.filled) : 0, way = wayOf(f.side);
     spare -= whole;
@@ -70,8 +72,9 @@ function stopOf({ instrument, way, legs }: Open, to: Time, entry: number, orders
 
 const sum = (all: readonly number[]): number => all.reduce((a, b) => a + b, 0);
 /** Every trade of the session, the oldest first. `prices` holds each name's from its first fill to now. */
-export function tripsOf(account: Account, prices: ReadonlyMap<string, Seconds>, now: Time): Trip[] {
-  return cut(account).map(({ instrument, way, legs }): Trip => {
+/** `opens` is when the session began. */
+export function tripsOf(account: Account, prices: ReadonlyMap<string, Seconds>, now: Time, opens: Time = 0): Trip[] {
+  return cut(account, opens).map(({ instrument, way, legs }): Trip => {
     const ins = legs.filter((l) => l.way === way), outs = legs.filter((l) => l.way !== way), shares = (all: Leg[]) => sum(all.map((l) => l.qty)), value = (all: Leg[]) => sum(all.map((l) => l.qty * l.px));
     const left = shares(ins) - shares(outs), last = account.positions.find((p) => p.instrument === instrument)?.last ?? legs.at(-1)!.px, still = left > 0, from = legs[0]!.time, to = still ? now : legs.at(-1)!.time;
     const entry = value(ins) / shares(ins), gross = way * (value(outs) + left * last - value(ins)), charges = sum(legs.map((l) => l.charges)), at = stopOf({ instrument, way, legs }, to, entry, account.orders);
@@ -141,8 +144,8 @@ export interface Score {
   path: [Time, number][];
 }
 
-export function scoreOf(account: Account, prices: ReadonlyMap<string, Seconds>, now: Time): Score {
-  const trips = tripsOf(account, prices, now), won = trips.filter((t) => t.net > 0), lost = trips.filter((t) => t.net <= 0), { charges: { total: charges }, realised, open } = account.funds, gross = realised + open;
+export function scoreOf(account: Account, prices: ReadonlyMap<string, Seconds>, now: Time, opens: Time = 0): Score {
+  const trips = tripsOf(account, prices, now, opens), won = trips.filter((t) => t.net > 0), lost = trips.filter((t) => t.net <= 0), { charges: { total: charges }, worth, start } = account.funds, gross = worth - start + charges;
   const made = sum(trips.map((t) => Math.max(0, t.gross))), losses = -sum(lost.map((t) => t.net)), risked = trips.flatMap((t) => (t.risk ? [t.net / t.risk] : [])), up = trips.filter((t) => t.best > 0), best = sum(up.map((t) => t.best));
   const path = worthOver(account, trips, prices, now), out = <K extends string, V>(key: K, value: V | undefined) => (value === undefined ? {} : { [key]: value }) as { [k in K]?: V };
   let peak = account.funds.start, most = 0, under = 0;

@@ -7,6 +7,7 @@ import { Pairs } from './crowd/pairs.ts';
 import { CROWD, type CrowdSettings } from './crowd/settings.ts';
 import { Spoofer } from './crowd/spoofer.ts';
 import { Wildcard } from './crowd/wildcards.ts';
+import { eveningOf } from './evening.ts';
 import { Exchange } from './exchange.ts';
 import { keep } from './internal.ts';
 import { EVERYWHERE, FIRST_PAIR, Ledger, ownerOf, SPOOFER, watcherOf, WILD } from './ledger.ts';
@@ -25,7 +26,7 @@ import { Tides } from './world/tides.ts';
 import { resultsAround, worldOf } from './world/world.ts';
 
 /** Raised by any change to what a seed produces. A link from another ruleset is refused, never replayed as something else. */
-export const RULESET = 8;
+export const RULESET = 9;
 /** A copy of the whole day is kept this often. */
 export const CHECKPOINT_EVERY: Tick = 1800;
 const VISITOR = 0;
@@ -85,9 +86,9 @@ export class DayState implements Tape {
     this.record = record;
     this.whole = whole;
     this.extra = extra;
-    this.settings = freeze({ ...settings, ...(settings.off ? { off: [...settings.off] } : {}), ...(settings.script ? { script: settings.script.map((s) => ({ ...s, ...(s.early ? { early: { ...s.early } } : {}) })) } : {}) });
+    this.settings = freeze({ ...settings, ...(settings.off ? { off: [...settings.off] } : {}), ...(settings.closes ? { closes: checked(settings.closes) } : {}), ...(settings.script ? { script: settings.script.map((s) => ({ ...s, ...(s.early ? { early: { ...s.early } } : {}) })) } : {}) });
     this.crowd = freeze(crowd);
-    const quiet = settings.off?.includes('fixtures') ?? false, tame = settings.off?.includes('wildcards') ?? false, world = worldOf(settings.seed), { listed, events, plan, programs, wild } = listFor(world, settings.date, companies), place = world.placeOf(settings.date), { stands } = world.session(place);
+    const quiet = settings.off?.includes('fixtures') ?? false, tame = settings.off?.includes('wildcards') ?? false, world = worldOf(settings.seed), { listed, events, plan, programs, wild } = listFor(world, settings.date, companies, settings.closes), place = world.placeOf(settings.date), { stands } = world.session(place);
     this.listed = listed;
     this.causes = CUES.map((c, k) => ({ id: c.id, stands: stands.opens[k]!, open: world.cause(k, place, 'opens'), previousClose: world.cause(k, place - 1, 'closes') }));
     this.results = quiet ? [] : resultsAround(world, place).filter((r) => listed.some((l) => l.id === r.ticker));
@@ -102,7 +103,7 @@ export class DayState implements Tape {
     this.followers = crowd ? new Followers(crowd, this.crowds.map(({ desk, makers }, i) => { const { at } = plan.companies[i]!; return { desk, makers, industry: LOADS[at]!.industry, weight: COMPANIES[at]!.weight }; })) : undefined;
     this.pairs = crowd ? new Pairs(crowd, deskOf, FIRST_PAIR) : undefined;
     this.spoofer = crowd ? new Spoofer(crowd, seed, deskOf, SPOOFER) : undefined;
-    const all = whole ? listFor(world, settings.date) : { listed, events, wild }, hearers: TickerCrowd[] = [];
+    const all = whole ? listFor(world, settings.date, undefined, settings.closes) : { listed, events, wild }, hearers: TickerCrowd[] = [];
     this.named = all.listed;
     this.namedAt = listed.map((l) => this.named.findIndex((n) => n.id === l.id));
     this.crowds.forEach((c, i) => { hearers[this.namedAt[i]!] = c; });
@@ -274,6 +275,7 @@ function handle(state: DayState, saved: DayState[] | undefined): Market {
       const out = r.when === 'last evening' || (r.when === 'today' ? news.headlines.some((h) => h.kind === 'result' && h.ticker === r.ticker && h.figures) : state.tick >= HOURS.closing.ends);
       return { ...r, ...(out && actual ? { actual } : {}) };
     }),
+    evening: () => (state.tick >= HOURS.closing.ends ? eveningOf(state.settings.date, listed, state.tapes, state.ledger, state.crowd) : undefined),
     orders: () => [...state.mine].map(([id, { input, order, why }]): PlacedOrder => {
       const reason = why ?? (order?.ended || undefined);
       return { id, input: { ...input }, filled: order?.filled ?? 0, left: order?.qty ?? input.qty, state: order?.state ?? 'refused', ...(reason ? { why: reason } : {}) };
@@ -320,6 +322,12 @@ function from<T extends { tick: Tick }>(list: readonly T[], since: Tick): T[] {
   let lo = 0, hi = list.length;
   while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid]!.tick < since) lo = mid + 1; else hi = mid; }
   return list.slice(lo);
+}
+
+/** Closes that came with a link or a file are not taken on trust. */
+function checked(closes: readonly Paise[]): readonly Paise[] {
+  if (closes.length !== COMPANIES.length || !closes.every((px) => Number.isInteger(px) && px >= 1 && px <= MAX_PRICE)) throw new RangeError(`The closes before a day are ${COMPANIES.length} whole prices`);
+  return [...closes];
 }
 
 const copyOf = (s: Stamped<Input>): Stamped<Input> => ({ ...s, input: { ...s.input } });

@@ -13,12 +13,12 @@ export function createScored(at: Shell, shown: Accessor<boolean>): Accessor<Scor
   async function work(): Promise<void> {
     busy = true;
     last = performance.now();
-    const account = at.broker.account(), now = at.feed.clock().time, first = new Map<string, Time>();
+    const account = at.broker.account(), now = at.feed.clock().time, opens = at.about.day[0]!.from, first = new Map<string, Time>((account.carried ?? []).map((c) => [c.instrument, opens]));
     for (const f of account.fills) if (!first.has(f.instrument)) first.set(f.instrument, f.time);
     // The last second that is known may not have been over, so it is read again.
     await Promise.all([...first].map(async ([id, from]) => { const known = prices.get(id) ?? [], since = known.at(-1)?.[0] ?? from, more = secondsOf(await at.feed.prints(id, since, now + 1)); prices.set(id, [...known.filter(([t]) => t < since), ...more.map(([t, px]): [Time, Paise] => [t, px])]); }));
     busy = false;
-    if (!gone) setScore(scoreOf(account, prices, now));
+    if (!gone) setScore(scoreOf(account, prices, now, opens));
   }
   const due = () => { clearTimeout(timer); timer = setTimeout(() => { if (busy) due(); else void work().catch(() => { busy = false; }); }, Math.max(0, last + APART - performance.now())); };
   createEffect(() => { if (!shown()) return; at.account().fills.length; at.stood(); Math.floor(at.clock().time / EVERY); untrack(due); });

@@ -107,8 +107,17 @@ export interface NoteLine { order: number; time: Time; instrument: string; side:
 /** The day's trades with every charge on them. `net` is what the day put into the account, or took out of it when it is below 0. */
 export interface Note { lines: NoteLine[]; bought: Paise; sold: Paise; charges: Charges; net: Paise }
 
+/** Shares from an earlier session, and where they stood when the exchange last closed. */
+export interface Carried { instrument: string; qty: number; px: Paise }
 /** The account as it stands at one moment, all parts of it together. */
-export interface Account { orders: Order[]; fills: Fill[]; positions: Position[]; funds: Funds }
+export interface Account { orders: Order[]; fills: Fill[]; positions: Position[]; funds: Funds; /** What it held this morning already. */ carried?: Carried[] }
+
+/** Shares that were paid in full and are kept past the day. */
+export interface Hold { instrument: string; qty: number; /** What they were bought for in all. */ cost: Paise; /** They are set again each morning. */ exits?: Exits }
+/** What an account comes to between two sessions. */
+export interface Book { cash: Paise; holds: Hold[] }
+/** An account as the visitor's device keeps it between visits. `now` is what would be left if its session had ended there. */
+export interface Passbook { /** The session it was last open in. */ date: string; /** That session is over. */ done: boolean; morning: Book; now: Book }
 
 export interface Broker {
   readonly paper: true;
@@ -123,6 +132,8 @@ export interface Broker {
   /** Moves shares that are held from one product to the other. */
   convert(instrument: string, from: Product, qty: number): Promise<Done>;
   note(): Promise<Note>;
+  /** What is to be kept of the account. A broker that keeps it itself has nothing to hand over. */
+  passbook?(): Promise<Passbook>;
   account(): Account;
   /** Hears of every change of the account. Gives a way to stop. */
   onAccount(on: (account: Account) => void): () => void;

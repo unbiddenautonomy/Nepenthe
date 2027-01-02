@@ -1,5 +1,5 @@
 import { DISCLOSED_LEAST, HOURS, type Market, type PlacedOrder } from '@nepenthe/market-core';
-import type { Account, Ack, Done, Exits, Fill, MarginQuote, Note, Order, OrderChange, OrderRequest, OrderState, Position, Product, Refusal, Rule, Side } from '../contract/broker.ts';
+import type { Account, Ack, Book, Carried, Done, Exits, Fill, MarginQuote, Note, Order, OrderChange, OrderRequest, OrderState, Position, Product, Refusal, Rule, Side } from '../contract/broker.ts';
 import type { Instrument, Paise, Time } from '../contract/feed.ts';
 import { chargesOn, type Moved } from './charges.ts';
 import { Holding, marginOf, type Working } from './holding.ts';
@@ -41,7 +41,11 @@ const REASONS: Record<Exclude<NonNullable<PlacedOrder['why']>, 'asked'>, Refusal
  */
 export class SimBroker {
   private readonly market: Market;
-  private readonly start: Paise;
+  /** What the account was worth when the exchange last closed. */
+  readonly start: Paise;
+  /** Its money and what its shares were bought for, which everything since is counted from. */
+  private readonly base: Paise;
+  private readonly carried: readonly Carried[];
   private readonly instruments: ReadonlyMap<string, Instrument>;
   private readonly at: DayTime;
   readonly squareOff: Time;
@@ -56,10 +60,19 @@ export class SimBroker {
   private latest: ReadonlyMap<number, PlacedOrder> = new Map();
   private knownAt = -1;
 
-  constructor(market: Market, instruments: readonly Instrument[], start: Paise) {
+  /** An account begins with money, or goes on from a book with the shares it holds. */
+  constructor(market: Market, instruments: readonly Instrument[], from: Paise | Book) {
+    const { cash, holds } = typeof from === 'number' ? { cash: from, holds: [] } : from;
     this.market = market;
-    this.start = start;
     this.instruments = new Map(instruments.map((i) => [i.id, i]));
+    this.carried = holds.map(({ instrument, qty }) => ({ instrument, qty, px: this.instruments.get(instrument)!.previousClose }));
+    this.start = this.carried.reduce((sum, { qty, px }) => sum + qty * px, cash);
+    this.base = holds.reduce((sum, { cost }) => sum + cost, cash);
+    for (const { instrument, qty, cost, exits } of holds) {
+      this.held(instrument, 'delivery').add(qty, cost);
+      // What stood over them is set again, and goes to the exchange once it trades.
+      if (exits && Object.keys(exits).length) this.guard(`${instrument} delivery`, 1, { ...exits }, this.instruments.get(instrument)!.previousClose);
+    }
     this.at = timeOf(market.view.date);
     this.squareOff = this.at(HOURS.squareOff.shares);
   }
@@ -200,7 +213,16 @@ export class SimBroker {
         charges: this.charges(mine, (m) => m.instrument === instrument && m.to === product).total, margin: marginOf(product, holding, this.working(mine)), ...(exits && Object.keys(exits).length ? { exits: { ...exits } } : {}),
       });
     }
-    return { orders: this.orders.map((o) => this.shown(o)), fills: [...this.fills], positions, funds: this.funds() };
+    return { orders: this.orders.map((o) => this.shown(o)), fills: [...this.fills], positions, funds: this.funds(), ...(this.carried.length ? { carried: this.carried.map((c) => ({ ...c })) } : {}) };
+  }
+
+  /** What would be left if the session ended now: shares for delivery stay, and everything else is money at its last price. */
+  book(): Book {
+    const keeps = [...this.holdings].filter(([, { product, holding }]) => product === 'delivery' && holding.qty > 0), last = (id: string) => this.market.view.quote(id).last;
+    return {
+      cash: this.worth() - keeps.reduce((sum, [, { instrument, holding }]) => sum + holding.qty * last(instrument), 0),
+      holds: keeps.map(([key, { instrument, holding: { qty, cost } }]) => { const exits = this.guards.get(key)?.exits; return { instrument, qty, cost, ...(exits && Object.keys(exits).length ? { exits: { ...exits } } : {}) }; }),
+    };
   }
 
   /** The five checks a broker makes before an order leaves. `instead` is an order this one replaces. */
@@ -372,7 +394,7 @@ export class SimBroker {
       open += now;
       if (product === 'intraday') losing += now;
     }
-    const cash = this.start + realised - charges.total;
+    const cash = this.base + realised - charges.total;
     // A loss on margin has to be covered as it grows. A profit is no use until it is taken.
     return { start: this.start, used, free: cash - used + Math.min(0, losing), realised, open, charges, worth: cash + open };
   }

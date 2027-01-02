@@ -18,6 +18,8 @@
     "debrief-test": "node proofs/debrief-test.ts",
     "first-test": "node proofs/first-test.ts",
     "thumb-test": "node proofs/thumb-test.ts",
+    "night-test": "node proofs/night-test.ts",
+    "market-test": "node proofs/market-test.ts",
     "pace": "node scripts/pace.ts",
     "scenes": "node scripts/scenes.ts",
     "one-file": "node proofs/one-file.ts"

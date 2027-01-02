@@ -42,6 +42,10 @@ export class Makers {
   private readonly step: number;
   private readonly salt: number;
   private readonly makers: { owner: number; bids: Side; asks: Side }[];
+  /** What waits further out on each side, nearest first, and how many ticks lie between two of its prices. */
+  private readonly below: Order[] = [];
+  private readonly above: Order[] = [];
+  private readonly stride: number;
 
   constructor(desk: Desk, settings: CrowdSettings, owners: number[]) {
     this.desk = desk;
@@ -49,6 +53,7 @@ export class Makers {
     this.depth = this.s.depth * desk.size / desk.unit;
     this.half = this.s.halfSpread * desk.unit;
     this.step = Math.max(this.s.count, Math.round(this.s.step * desk.unit / desk.book.tick));
+    this.stride = Math.max(1, Math.round(this.s.deep.step * desk.unit / desk.book.tick));
     this.salt = stream(desk.seed, 'makers', desk.ticker).bits();
     this.makers = owners.map((owner) => ({ owner, bids: side(), asks: side() }));
   }
@@ -105,7 +110,29 @@ export class Makers {
       this.post(m.owner, i, m.bids, 1);
       this.post(m.owner, i, m.asks, -1);
     }
+    const centre = (this.middle + this.push) / step;
+    this.wait(this.below, 1, centre);
+    this.wait(this.above, -1, centre);
     this.alarm = Math.max(0, this.alarm - 1 / NEWS.makers.ease);
+  }
+
+  /**
+   * Keeps the orders further out where they belong. Their prices stand a stride apart and do not move with the middle, so one goes up or
+   * comes down only when the middle has come a whole stride.
+   */
+  private wait(orders: Order[], way: Way, centre: number): void {
+    const { stride, desk: { book, unit } } = this, { from, levels } = this.s.deep, near = (centre * way - from * unit / book.tick) / stride, first = Math.floor(near), far = first - levels + 1;
+    // The nearest may stand half a stride closer before it goes, so a price that wavers does not move it to and fro.
+    while (orders.length && (orders[0]!.state !== 'resting' || this.placeOf(orders[0]!) > near + 0.5)) book.cancel(orders.shift()!);
+    while (orders.length && this.placeOf(orders.at(-1)!) < far) book.cancel(orders.pop()!);
+    for (let place = orders.length ? this.placeOf(orders[0]!) + 1 : far; place <= first; place++) { const o = this.leave(way, place); if (o) orders.unshift(o); }
+    for (let place = orders.length ? this.placeOf(orders.at(-1)!) - 1 : far - 1; place >= far; place--) { const o = this.leave(way, place); if (!o) break; orders.push(o); }
+  }
+  /** Which of the prices further out an order stands on, counted so that a nearer one is higher on both sides. */
+  private placeOf(order: Order): number { return order.px * order.way / this.desk.book.tick / this.stride; }
+  private leave(way: Way, place: number): Order | undefined {
+    const { stride, makers, desk: { book } } = this, at = place * way * stride, px = at * book.tick, index = Math.abs(place) % makers.length;
+    return px < book.low || px > book.high ? undefined : book.submit({ owner: makers[index]!.owner, way, kind: 'limit', qty: Math.max(1, Math.round(this.s.deep.holds * makers.length * this.size(at, index, stride))), px });
   }
 
   /** The whole market has moved, and an order that did not move with it is a bargain. One of them takes it, and that tells them nothing new. */
@@ -142,7 +169,7 @@ export class Makers {
       at = px / tick - way;
       if (px < book.low || px > book.high) { side.whole = false; break; }
       while (kept < orders.length && (orders[kept]!.px - px) * way > 0) book.cancel(orders.splice(kept, 1)[0]!);
-      const want = this.size(px / tick, index, every) * (1 - NEWS.makers.thin * this.alarm), order = orders[kept], same = order?.px === px ? order : undefined;
+      const want = this.hour * this.size(px / tick, index, every) * (1 - NEWS.makers.thin * this.alarm), order = orders[kept], same = order?.px === px ? order : undefined;
       // Trades reach the front first, so behind a quote that is right the others are too, as long as none is missing at the end.
       if (whole && i > 0 && same && same.qty * 2 >= want && orders.length === levels) return;
       if (!same || same.qty * 2 < want) {
@@ -154,11 +181,11 @@ export class Makers {
     while (orders.length > kept) book.cancel(orders.pop()!);
   }
 
-  /** A maker's size at a price that stands for so many ticks. It is always the same for one price, so nothing random is spent on requoting. */
+  /** A maker's size at a price that stands for so many ticks, in a usual hour. It is always the same for one price, so nothing random is spent on requoting. */
   private size(at: number, index: number, ticks: number): number {
     let h = Math.imul(at ^ this.salt, 0x9e3779b1) ^ Math.imul(index + 1, 0x85ebca6b);
     h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
     const spread = 0.6 + 0.8 * (((h ^ (h >>> 13)) >>> 0) / 4294967296);
-    return spread * this.hour * this.depth * ticks * this.desk.book.tick / this.s.count;
+    return spread * this.depth * ticks * this.desk.book.tick / this.s.count;
   }
 }

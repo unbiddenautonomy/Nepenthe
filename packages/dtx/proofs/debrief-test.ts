@@ -109,9 +109,8 @@ async function freely(): Promise<void> {
   want('its pane has it too', await until(page, () => document.querySelectorAll('.body[data-kind=XRAY] .xray').length === 1, '', 4000));
   await page.keyboard.press('Space');
   want('a day that is over stays over', (await text(page, '.pace')).startsWith('Over'));
-  const last = await text(page, '.watch [data-row=RELIANCE]');
   await page.locator('.callout .back').click(); await page.locator('.debrief .main').click();
-  want('another day is another market, and opens on its morning', await until(page, () => !document.querySelector('.veil') && /^10:0/.test(document.querySelector('.clock time')?.textContent ?? ''), '', 40_000) && await text(page, '.watch [data-row=RELIANCE]') !== last, await text(page, '.clock time'));
+  want('the next session opens on its own morning', await until(page, () => /Mon 28 Dec/.test(document.querySelector('.clock')?.textContent ?? '') && !document.querySelector('.veil.setting') && /^10:0/.test(document.querySelector('.clock time')?.textContent ?? ''), '', 60_000), await text(page, '.clock'));
   await page.context().close();
 }
 
@@ -146,7 +145,8 @@ async function phone(): Promise<void> {
   await page.locator('.nifty').click(); await page.locator('.rising.day').waitFor();
   await page.locator('.day [data-end]').scrollIntoViewIfNeeded(); await page.locator('.day [data-end]').click(); await page.locator('.day [data-end]').click();
   want('a day of free play ends from its sheet', await page.locator('.ending').waitFor().then(() => true, () => false) && /The day is over/.test(await text(page, '.ending')));
-  await page.locator('.ending').getByRole('button', { name: 'Start another day' }).click(); await page.locator('.ending').waitFor({ state: 'detached' });
+  await page.locator('.ending').getByRole('button', { name: 'On to Mon 28 Dec' }).click(); await page.locator('.ending').waitFor({ state: 'detached' });
+  await page.locator('.greeting.back .main').click({ timeout: 60_000 });
   await page.getByRole('tab', { name: 'Play' }).click(); await start(page, 'true-or-false'); await page.getByRole('tab', { name: 'Play' }).click();
   await page.locator('.way-in [data-end]').click(); await beat(page, 200);
   want('a scene is not finished by one press on Play', await page.locator('.ending').count() === 0 && /Press again/.test(await text(page, '.way-in [data-end]')));

@@ -7,7 +7,7 @@ import { Past, pressed, rankOf, SIGNS, type Sign, type Vitals } from '../src/des
 import { deskOf } from './help.ts';
 
 const DAY = 86_400, OPEN = 9.25 * 3600, ENDS = 15.5 * 3600, words = { rupees: (n: number) => n.toFixed(2), brief: (n: number) => String(Math.round(n)) };
-const sign = (v: Vitals | undefined, name: Sign['name']): Sign => v!.signs[SIGNS.indexOf(name)]!;
+const sign = (v: Vitals | undefined, name: (typeof SIGNS)[number]): Sign => v!.signs[SIGNS.indexOf(name)]!;
 
 test('on two names every percentile is what a count by hand gives', () => {
   const desk = deskOf('vital signs', undefined, ['RELIANCE', 'ITC']);

@@ -7,6 +7,7 @@
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { MinuteBars, type Bar } from '../src/bars.ts';
 import { makeDay } from '../src/day.ts';
 import { open } from '../src/internal.ts';
 import { HOURS, RULESET, type Market, type Ticker } from '../src/index.ts';
@@ -31,7 +32,16 @@ class Pairs { n = 0; x = 0; y = 0; xx = 0; yy = 0; xy = 0;
 const correlation = ({ n, x, y, xx, yy, xy }: Pairs) => (n * xy - x * y) / Math.sqrt((n * xx - x * x) * (n * yy - y * y));
 const middleOf = (m: Market, t: Ticker) => { const q = m.view.quote(t); return q.bid && q.ask ? (q.bid + q.ask) / 2 : q.last; };
 
-interface Tape { company: number; squares: number; fourths: number; n: number; lags: number[]; tame: number[]; clusters: Pairs; heavy: number; flow: Pairs; first: number; final: number; spread: number; closing: number; opening: number; round: [number, number]; bump: number; turnover: number; trades: number }
+interface Tape { company: number; squares: number; fourths: number; n: number; lags: number[]; tame: number[]; clusters: Pairs; heavy: number; flow: Pairs; first: number; final: number; spread: number; closing: number; opening: number; round: [number, number]; bump: number; turnover: number; trades: number; strays: number[] }
+/**
+ * Minutes whose highest or lowest trade lies this far, in usual days of the company, beyond where they began and ended and beyond the
+ * minutes on either side. Real minutes of these fifty companies, from 2025 and 2026, have the other numbers in a thousand days.
+ */
+const STRAYS = [0.3, 0.5, 1], REAL_STRAYS = [14.5, 2.9, 0.5];
+function straysOf(bars: readonly Bar[], usual: number): number[] {
+  const far = bars.slice(1, -1).flatMap((b, i) => { const p = bars[i]!, q = bars[i + 2]!; return [Math.log(b.high / Math.max(b.open, b.close, p.high, q.high)) / usual, Math.log(Math.min(b.open, b.close, p.low, q.low) / b.low) / usual]; });
+  return STRAYS.map((s) => far.filter((x) => x > s).length);
+}
 /** Which world a job is in, and which of its sessions. */
 const worldFor = (name: string, job: number, days: number) => { const stretch = days * COMPANIES.length, n = Math.floor(job / stretch), seed = n ? `${name} ${n + 1}` : name; return { seed, ...sessionOf(seed, job % stretch) }; };
 /** One company through one whole day, with its news. */
@@ -53,6 +63,8 @@ function tape(job: number): Tape {
   }
   const traded = before;
   m.step(Infinity);
+  const bars = new MinuteBars(date);
+  for (const t of m.view.trades(id, 0)) bars.add(t.tick, t.px, t.qty);
   const r = path.slice(1).map((p, i) => Math.log(p / path[i]!) / usual), five = Array.from({ length: MINUTES / 5 }, (_, i) => Math.abs(Math.log(path[5 * i + 5]! / path[5 * i]!) / usual)), fives = Array.from({ length: MINUTES / 5 }, (_, i) => volumes.slice(5 * i, 5 * i + 5).reduce((a, b) => a + b, 0));
   const clusters = new Pairs(), heavy = new Pairs(), flow = new Pairs(), ways = m.view.trades(id, 0).flatMap((t) => (t.side === 'cross' ? [] : [t.side === 'buy' ? 1 : -1]));
   five.forEach((x, i) => { if (i + 12 < five.length) clusters.add(x, five[i + 12]!); heavy.add(x, fives[i]!); });
@@ -63,7 +75,7 @@ function tape(job: number): Tape {
     company, squares: r.reduce((a, x) => a + x * x, 0), fourths: r.reduce((a, x) => a + x ** 4, 0), n: r.length, lags: Array.from({ length: LAGS }, (_, k) => r.reduce((a, x, i) => (i > k ? a + x * r[i - k - 1]! : a), 0)),
     tame: (() => { const c = r.map((x) => Math.max(-5, Math.min(5, x))), all = c.reduce((a, x) => a + x * x, 0); return [all, ...Array.from({ length: LAGS }, (_, k) => c.reduce((a, x, i) => (i > k ? a + x * c[i - k - 1]! : a), 0))]; })(),
     clusters, heavy: correlation(heavy), flow, first: span(HOURS.opens, HOURS.opens + half) / usualHalf, final: span(HOURS.closes - half, HOURS.closes) / usualHalf, spread: spreads[spreads.length >> 1]!,
-    closing: (q.volume - traded) / q.volume, opening: opening / q.volume, round, bump: span(SQUARE_OFF, HOURS.closes) / span(SQUARE_OFF - (HOURS.closes - SQUARE_OFF), SQUARE_OFF), turnover: q.value / 100 / (COMPANIES[company]!.turnover * session.busy[company]!), trades: ways.length,
+    closing: (q.volume - traded) / q.volume, opening: opening / q.volume, round, bump: span(SQUARE_OFF, HOURS.closes) / span(SQUARE_OFF - (HOURS.closes - SQUARE_OFF), SQUARE_OFF), turnover: q.value / 100 / (COMPANIES[company]!.turnover * session.busy[company]!), trades: ways.length, strays: straysOf(bars.bars, volatility),
   };
 }
 
@@ -162,6 +174,8 @@ if (tapes.length) {
   want('round numbers attract orders', round.is >= 1.3, `${round.says()} times what rests beside them`);
   const bump = sure(tapes, average((t) => Number(t.bump > 1)));
   want('brokers close positions at the end', bump.is > 0.5, `busier than the five minutes before on ${bump.says(0, 100)}% of days, ${sure(tapes, average((t) => t.bump)).says()} times as busy on average`);
+  const strays = STRAYS.map((_, k) => sure(tapes, average((t) => 1000 * t.strays[k]!)));
+  want('no price strays for a moment', strays[0]!.is < 2 * REAL_STRAYS[0]!, `in a thousand days of a company, ${STRAYS.map((s, k) => `${strays[k]!.says(1)} minutes go astray by ${s} usual days, against ${fixed(REAL_STRAYS[k]!, 1)} in real ones`).join(', ')}`);
   const adds = sure(tapes, average((t) => t.turnover));
   want('trade adds up', Math.abs(adds.is - 1) < 0.1, `${adds.says()} of a usual day`);
 }

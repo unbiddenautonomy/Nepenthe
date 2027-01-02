@@ -18,7 +18,12 @@ export interface Instrument {
   previousClose: Paise;
   /** Share of the main index, in percent. */
   weight?: number;
+  /** What an index is made of, and the part of it that each was at yesterday's close. All parts come to 1. */
+  members?: readonly Member[];
+  /** An index of how much people expect the market to move, which is made of no shares. What it is worked out from, in a plain sentence. */
+  gauge?: string;
 }
+export interface Member { id: string; part: number }
 
 export type Phase = 'pre-open' | 'trading' | 'halt' | 'closing' | 'after';
 export interface Clock {
@@ -140,6 +145,37 @@ export type Update =
 /** What a feed says of itself, once. */
 export interface About { id: string; /** Puts the ™ mark on every name. Nothing else decides that. */ simulated: boolean; can: Abilities; instruments: Instrument[]; /** How many simulated traders make its prices. A real market cannot say. */ traders?: number; calendar: CalendarEvent[]; /** The day this feed is on, in order. */ day: Stage[]; /** What it is known to bring besides, in order. */ due: Due[]; cues: CueAbout[] }
 
+/** Paise spent and taken in. */
+export interface Flow { bought: Paise; sold: Paise }
+/** What is published in the evening of a session. */
+export interface Papers {
+  date: string;
+  /** What institutions traded in all, those from abroad and those at home. */
+  flows: { foreign: Flow; domestic: Flow };
+  /** Lots that two large holders agreed on. */
+  blocks: { instrument: string; qty: number; px: Paise }[];
+  /** The share of each company's trade that somebody took home. */
+  delivered: { instrument: string; share: number }[];
+  /** Who tells their results in the next session, or that evening. */
+  due: string[];
+}
+
+/** What the market's readings were at one moment. */
+export interface CrowdMark { /** How many shares stand above yesterday's close. */ up: number; /** How many stand above the average price paid for them today. */ above: number; /** How far apart their changes of today are: one standard deviation, in percent. */ apart: number; /** How alike any two of them moved over the half hour before, as an average correlation. */ together?: number; /** The middle share's spread, and its waiting orders, against what is usual at that hour. 1 is usual. */ spread?: number; depth?: number }
+/** All shares as one crowd. */
+export interface Crowd {
+  /** How many shares there are. */
+  many: number;
+  /** When each whole minute of today starts, and the crowd as that minute ended. */
+  times: Time[]; minutes: (CrowdMark & { down: number })[];
+  /** The books as they stood lately. Left out by a feed that does not know what is usual. */
+  books?: { spread: number; depth: number };
+  /** The share of the main index, from 0 to 1, in companies that lean to buying and in those that lean to selling, by what waits near their price and who arrived in the last five minutes. */
+  leans: { buying: number; selling: number };
+  /** The same minute of earlier sessions, the oldest first, as far as the feed has kept them. */
+  before: CrowdMark[];
+}
+
 /** Shares traded today at each price, and the time from which trades are not in it yet. */
 export interface TradedAt { until: Time; at: [px: Paise, qty: number][] }
 
@@ -154,6 +190,10 @@ export interface Feed {
   traded(id: string): Promise<TradedAt>;
   /** Today's trades from one time up to, but not including, another, the oldest first. */
   prints(id: string, from: Time, to: Time): Promise<Print[]>;
+  /** All shares as one crowd, up to the last whole minute. */
+  crowd(): Promise<Crowd>;
+  /** The evening papers of the last so many sessions, the oldest first. Today's are the last of them once they are out. */
+  papers(sessions: number): Promise<Papers[]>;
   /** Every line of the wire so far today, the oldest first. */
   news(): readonly Headline[];
   /** Hears of every change of it. Gives a way to stop. */

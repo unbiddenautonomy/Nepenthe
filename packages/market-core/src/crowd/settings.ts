@@ -16,6 +16,12 @@ export const CROWD = {
     levels: 10,
     /** Units between one maker's prices. The makers sit on different prices, so together they fill the ladder. */
     step: 7,
+    /**
+     * What waits further out, for the day when somebody sells more than the ladder holds: how many units from the front it begins, how far
+     * apart its prices are, how many there are, and how much they hold for each unit against the ladder. Without it, one large order falls
+     * through to whatever old order lies below, and a share loses a tenth of its price for a second.
+     */
+    deep: { from: 60, step: 20, levels: 40, holds: 0.6 },
     /** Units from the middle to the first quote. */
     halfSpread: 0.66,
     /** Shares held that shift a maker's quotes by one unit against them. */

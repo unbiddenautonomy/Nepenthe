@@ -30,7 +30,7 @@
   "indices": [
     {"id": "NIFTY", "name": "NIFTY 50", "level": 25800, "of": "all"},
     {"id": "BANKNIFTY", "name": "NIFTY BANK", "level": 64600, "of": ["HDFCBANK", "ICICIBANK", "SBIN", "AXISBANK", "KOTAKBANK"]},
-    {"id": "FINNIFTY", "name": "NIFTY FINANCIAL SERVICES", "level": 28900, "of": ["HDFCBANK", "ICICIBANK", "SBIN", "AXISBANK", "KOTAKBANK", "BAJFINANCE", "BAJAJFINSV", "BSE", "SHRIRAMFIN", "SBILIFE", "JIOFIN", "HDFCLIFE"]},
+    {"id": "FINNIFTY", "name": "NIFTY FIN SERVICE", "level": 28900, "of": ["HDFCBANK", "ICICIBANK", "SBIN", "AXISBANK", "KOTAKBANK", "BAJFINANCE", "BAJAJFINSV", "BSE", "SHRIRAMFIN", "SBILIFE", "JIOFIN", "HDFCLIFE"]},
     {"id": "NIFTYIT", "name": "NIFTY IT", "level": 31300, "of": ["INFY", "TCS", "HCLTECH", "TECHM"]},
     {"id": "NIFTYAUTO", "name": "NIFTY AUTO", "level": 28800, "of": ["M&M", "MARUTI", "EICHERMOT", "BAJAJ-AUTO", "TMPV"]},
     {"id": "NIFTYPHARMA", "name": "NIFTY PHARMA", "level": 28400, "of": ["SUNPHARMA", "CIPLA", "DRREDDY"]},

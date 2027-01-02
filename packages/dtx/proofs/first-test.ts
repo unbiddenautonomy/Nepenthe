@@ -142,7 +142,7 @@ async function phoneTour(): Promise<void> {
     await beat(page, 400);
     if (!(await inside(page, '.tour-stop'))) whole = false;
     await picture(page, `phone-${names.indexOf(name) + 1}`);
-    if (name === 'The ticket') { await page.locator('.dock .trade').click(); await page.locator('.slide').waitFor(); await beat(page, 400); await picture(page, 'phone-3-open'); await slide(page); } else await page.locator('.tour-stop footer .plain').first().click();
+    if (name === 'The ticket') { await page.locator('.dock .trade').click(); await page.locator('.slide').waitFor(); await beat(page, 400); await picture(page, 'phone-3-open'); await slide(page); await beat(page, 1500); /* A slow computer may still have had the tour's note over the knob. */ if (await page.locator('.slide').count()) await slide(page); } else await page.locator('.tour-stop footer .plain').first().click();
     if (await there(page, '.tour-stop .did', 6000)) met.push(name);
   }
   want('a phone’s tour has the same six stops', met.length === 6, met.join(', '));

@@ -4,6 +4,7 @@ import { beside, Hints, SEEN, type Doing, type Hint, type Side } from '../desk/f
 import { timeText } from '../desk/table.ts';
 import { Change, count, Name } from '../ui/figures.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
+import { Back } from './between.tsx';
 import { Card } from './stage.tsx';
 import { useShell } from './state.ts';
 
@@ -17,7 +18,7 @@ const MADE: readonly [IconName, string, string][] = [
 ];
 
 /** The card at the door. `go` takes the visitor to a chart of a name. */
-export const Greeting = (p: { go: (name: string) => void; /** A phone visit is short, so its card leads with the scene. */ leads?: 'scene' }): JSX.Element => { const at = useShell(); return <Show when={at.greeting()}><Door {...p} /></Show>; };
+export const Greeting = (p: { go: (name: string) => void; /** A phone visit is short, so its card leads with the scene. */ leads?: 'scene' }): JSX.Element => { const at = useShell(); return <Show when={at.greeting()}><Show when={at.returned() && at.play?.away} fallback={<Door {...p} />}>{(away) => <Back of={away()} />}</Show></Show>; };
 function Door(p: { go: (name: string) => void; leads?: 'scene' }): JSX.Element {
   const at = useShell(), shares = at.about.instruments.filter((i) => i.kind === 'share').map((i) => i.id), quotes = new Map(shares.map((id) => [id, at.quoteOf(id)])), [made, setMade] = createSignal(false);
   /** The name with the most money going through it today. */

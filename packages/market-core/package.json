@@ -13,6 +13,8 @@
     "believable": "node scripts/believable.ts",
     "check-news": "node scripts/check-news.ts",
     "check-history": "node scripts/check-history.ts",
+    "check-seam": "node scripts/check-seam.ts",
+    "ghost": "node scripts/ghost.ts",
     "check-cues": "node scripts/check-cues.ts",
     "speed": "node scripts/speed.ts",
     "test": "node --test \"tests/*.test.ts\""

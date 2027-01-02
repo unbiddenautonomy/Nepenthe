@@ -45,11 +45,24 @@ export interface Standing {
   measured?: number;
 }
 
+/** What has passed since the visitor was last here. */
+export interface Away {
+  /** The session their account was last open in, and how many went by without them. */
+  from: string; missed: number;
+  /** What an index stood at when that session closed, and what they held was worth a share. */
+  index?: { instrument: string; was: Paise };
+  holds: { instrument: string; qty: number; was: Paise }[];
+}
+
 /** What a market offers to do besides trading it. */
 export interface Play {
   scenes: readonly SceneBrief[];
   /** The scene this market was opened for. Free play has none. */
   scene?: SceneNow;
+  /** Only an account that goes on from an earlier session has been away. */
+  away?: Away;
+  /** The session after this one, which the same account can go on to. */
+  next?: string;
   standing(): Standing;
   /** Hears of every change of it. Gives a way to stop. */
   onStanding(on: (now: Standing) => void): () => void;

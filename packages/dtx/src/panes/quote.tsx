@@ -7,6 +7,7 @@ import { useShell, type PaneUse } from '../shell/state.ts';
 import { brief, Change, count, Live, Price, Real, rupees } from '../ui/figures.tsx';
 import { Choice } from '../ui/pane.tsx';
 import { createBook, DEEP, FIVE, type Book } from './book.ts';
+import { createPulls, Pulls } from './crowd.tsx';
 import { TapeOf } from './tape.tsx';
 
 /** Buyers on one side and sellers on the other, with how many orders stand at each price. A tap on a level writes an order at that price. */
@@ -34,6 +35,8 @@ export function LeanBar(p: { of: keyof typeof PLAIN; at: Lean; short?: boolean; 
   return <div class="lean" classList={{ short: !!p.short }}><span>{p.of}<Show when={!p.short}><small>{PLAIN[p.of]}</small></Show></span><span class="track" role="img" aria-label={`${p.of}: ${words()}`}>{bar(() => p.at[0], false)}{bar(() => p.at[1], true)}</span><Show when={!p.short}><b>{words()}</b></Show></div>;
 }
 
+const OfIndex = (p: { id: string; pick: (name: string) => void }): JSX.Element => { const { index, pulls } = createPulls(() => p.id); return <Show when={index()}>{(i) => <Pulls index={i()} of={pulls()} pick={p.pick} each={10} />}</Show>; };
+
 /** Trades under the depth on a phone. */
 const FEW = 12;
 const LEVELS = [String(FIVE), String(DEEP)] as const;
@@ -52,7 +55,7 @@ export function Quote(p: { at: PaneUse; /** A phone puts the way to twenty level
       return (
         <div class="scroll figures-pane">
           <Show when={!p.phone}><div class="now"><Live of={quote()?.last ?? 0}><Price of={(quote()?.last ?? i.previousClose) / 100} /></Live><Change of={((quote()?.last ?? i.previousClose) - i.previousClose) / 100} /><Change of={((quote()?.last ?? i.previousClose) / i.previousClose - 1) * 100} after="%" /></div></Show>
-          <Show when={i.kind === 'share'} fallback={<p class="empty"><Real name={i.name} /> is made from its members, and has no book of its own.</p>}>
+          <Show when={i.kind === 'share'} fallback={<><p class="empty"><Real name={i.name} /> {i.gauge ? `is a gauge, and nobody trades it. ${i.gauge}` : 'is made from its members, and has no book of its own.'}</p><Show when={i.members}><OfIndex id={id} pick={p.at.pick} /></Show></>}>
             <Show when={pressure()}>{(now) => (
               <section class="pressure" aria-label="Pressure">
                 <p>{caseOf(now(), fast() ? 1 : 0)}</p><LeanBar of="Waiting" at={now().waiting} gone={fast()} /><LeanBar of="Changing" at={now().changing} gone={fast()} /><LeanBar of="Done" at={now().done} gone={fast()} />

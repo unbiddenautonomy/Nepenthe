@@ -29,9 +29,13 @@ openHistory('k3f9q1', '2026-12-24').minutes('RELIANCE', 30); // the sessions bef
 | `npm run believable -- 12 --check` | Measures whether the market behaves as real ones do: fat tails, calm and lively spells, large orders that move the price by the square root of their size, leaders that lead. `--only=tapes`, `impact` or `whole` runs one part | Two minutes |
 | `npm run check-news -- 200 --check` | Measures what news does to prices, against the ghost | Four minutes. 40 days give an answer in one |
 | `npm run check-history -- 20 --check` | Compares the history on a chart with the same days traded in full | A minute |
-| `npm run browsers` | Runs the golden days in Chromium, Firefox and WebKit | A minute for each |
+| `npm run check-seam -- --check` | Looks for a seam where drawn days end and kept ones begin | Seconds |
+| `npm run ghost -- trade --from=2026-11-02 --to=2027-12-31 --work=folder` | Trades the year of free play, one day after another, and goes on where it stopped | An hour |
+| `npm run ghost -- write --work=folder` | Writes that year for the desk, into `packages/dtx/public/ghost` | Seconds |
+| `npm run ghost -- check 4 --check` | Trades a few of those days again and holds them against the files | A minute |
+| `npm run browsers` | Runs the golden days, and three kept ones, in Chromium, Firefox and WebKit | A minute for each |
 | `npm run speed` | Times the market in the same three. `-- build` writes the page that times a phone | A minute for each |
-| `npm run golden` | Writes the golden days after `RULESET` is raised | A minute |
+| `npm run golden` | Writes the golden days after `RULESET` is raised. The year of free play has to be traded again too | A minute |
 
 ## Rules
 
@@ -51,7 +55,11 @@ openHistory('k3f9q1', '2026-12-24').minutes('RELIANCE', 30); // the sessions bef
 - A company tells its results once a quarter, in hours or after the close, and what it was expected to tell is known ahead. Percentages only: no line states revenue or profit in rupees.
 - `src/xray.ts` says what moved each share's worth, as logarithms that add up, and the weather a day was drawn in. Nothing else may.
 - A day is played order by order, and always ends worth what the world says, so the next one starts from there. Earlier days are drawn from the same path with the marks that trading leaves, set in `src/world/settings.ts`. Change the crowd, then run `check-history`.
-- A small classifier still tells a drawn day from a played one nearly nine times in ten, because played days are now much more alive than drawn ones. The goal is under 60%, and playing the last thirty sessions for real is what will reach it.
+- `src/record/` packs the year of free play. `days.json` holds every daily bar, every tape's fingerprint and the evening's papers, and is committed. The minutes come to 25 MB, so they are written beside it and not committed, and without them the last thirty sessions are drawn. A day with `closes` opens from where the day before really closed, so a year is one chain.
+- `src/breadth.ts` counts the crowd of companies minute by minute: how many are up, how many are above their own average price, how far apart they lie and how far they move together over half an hour. `days.json` keeps the same figures at the end of every half hour of every kept day, so that a desk can say what is usual.
+- `evening.ts` works out what is published when a day is over: what institutions bought and sold, the blocks, and the share of trade that was taken home.
+- Every minute on a chart of free play was traded, so a seam can only lie between daily bars. `check-seam` shows that nobody can tell on which side of it a day is, by one day or by twenty.
+- The makers quote ten prices each near the middle, and leave orders a good way out. Without those one large order emptied the book and traded with whatever old order lay below, for a second. `believable` counts such minutes and holds them against real ones.
 - How far each company moves, how closely it follows the market and how much it trades come from one real year, and so does how closely an industry holds together. The shape of a day was measured on the minutes of 391 real sessions, and its last half hour on the 70 since the closing auction began, moved to where the close is now. `rulebook/sources.json` names the collection. Only totals and averages were taken, and no real price is in this repository.
 - `check-cues` reads 500 daily closes off a chart in four worlds, and shows that each outside cause moves the companies its card names.
 - `believable` can run in parts: `--part=3/20 --into=folder` works out one of twenty, and `--from=folder` reads them all. Every figure comes with an interval, taken from ten separate tenths of the days.

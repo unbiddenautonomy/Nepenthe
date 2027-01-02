@@ -16,11 +16,20 @@ export const Sign = (p: { of: boolean | undefined }): JSX.Element => <svg class=
 
 /** A second press within this many milliseconds means it. */
 const MEANT = 3500;
-/** Ends a scene or a day of free play. The account closes with it, so it takes two presses. */
-export function EndButton(p: { class?: string; done?: () => void }): JSX.Element {
-  const at = useShell(), [asked, setAsked] = createSignal(false);
+/** What cannot be taken back takes two presses. */
+function twice(does: () => void): { asked: () => boolean; press: () => void } {
+  const [asked, setAsked] = createSignal(false);
   let t: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(t));
-  const press = () => { clearTimeout(t); if (asked()) { p.done?.(); at.play?.end(); return; } setAsked(true); t = setTimeout(() => setAsked(false), MEANT); };
+  return { asked, press: () => { clearTimeout(t); setAsked(!asked()); if (asked()) t = setTimeout(() => setAsked(false), MEANT); else does(); } };
+}
+/** Ends a scene or a day of free play. The account closes with it. */
+export function EndButton(p: { class?: string; done?: () => void }): JSX.Element {
+  const at = useShell(), { asked, press } = twice(() => { p.done?.(); at.play?.end(); });
   return <Show when={at.play && at.stood() === 'on'}><button class={p.class ?? 'plain'} data-end onClick={press}>{at.scene ? (asked() ? 'Press again to finish' : 'Finish the scene here') : asked() ? 'Press again to end the day' : 'End the day here'}</button></Show>;
+}
+/** Free play begins again with a new account, and what the old one holds is gone. */
+export function NewAccount(p: { class?: string }): JSX.Element {
+  const at = useShell(), { asked, press } = twice(() => { at.stage?.afresh(); });
+  return <Show when={at.stage && !at.scene}><button class={p.class ?? 'plain'} data-afresh onClick={press}>{asked() ? 'Press again to give this one up' : 'Begin again with a new account'}</button></Show>;
 }

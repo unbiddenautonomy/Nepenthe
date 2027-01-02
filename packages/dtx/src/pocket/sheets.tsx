@@ -1,7 +1,7 @@
 /** What rises over a phone screen: the ticket, the day, and the account with the settings. */
 import { createEffect, createMemo, createSignal, For, on, Show, type JSX } from 'solid-js';
 import type { Position } from '../contract/broker.ts';
-import { EndButton } from '../after/parts.tsx';
+import { EndButton, NewAccount } from '../after/parts.tsx';
 import { Scorecard } from '../after/scorecard.tsx';
 import { createScored } from '../after/scored.ts';
 import { RANGES } from '../desk/plan.ts';
@@ -10,6 +10,7 @@ import { timeText } from '../desk/table.ts';
 import { addTo, ContractNote, convert, exitAll, held, PRODUCT, protect, reverse } from '../panes/blotter.tsx';
 import { createOrder, keyOf, LASTS, MEASURES, money, PRODUCTS, TYPES, whole, type Leg } from '../panes/order.ts';
 import { legField, Thoughts } from '../panes/ticket.tsx';
+import { createMarket, createPulls, MarketList, Pulls, Risers } from '../panes/crowd.tsx';
 import { CuesView } from '../panes/cues.tsx';
 import { CompareMenu, LensMenu, StudiesMenu, TypeMenu } from '../panes/chart-menus.tsx';
 import { ListMenu } from '../panes/lists.tsx';
@@ -93,6 +94,7 @@ export function Account(): JSX.Element {
         <button class="onward to-score" onClick={() => pocket.setSheet('score')}><span>Scorecard</span><small>How you trade</small><Icon of="right" /></button>
         <h4>This phone</h4>
         <LookRows /><div class="setting"><span>To send an order</span><Choice label="To send an order" of={keysOf(SENDS)} at={keyOf(SENDS, at.look().send)} pick={(k) => at.dress('changed how an order is sent', { send: SENDS[k] })} /></div>
+        <p class="afresh"><NewAccount /></p>
       </div>
     </Sheet>
   );
@@ -103,6 +105,17 @@ export function Note(): JSX.Element { const pocket = usePocket(); return <Sheet 
 /** How the visitor trades, in the four numbers that say most and then the rest. */
 export function Score(): JSX.Element { const at = useShell(), pocket = usePocket(), score = createScored(at, () => true); return <Sheet title="Scorecard" class="tall" close={() => pocket.setSheet(undefined)}><div class="list"><Scorecard of={score()} brief /></div></Sheet>; }
 
+/** The whole market: its six signs, how many rise, and what moves the index. */
+export function Crowd(): JSX.Element {
+  const pocket = usePocket(), { crowd, signs } = createMarket(() => true), { index, pulls } = createPulls(pocket.name), pick = (name: string) => pocket.shell.open('GP', { name });
+  return (
+    <Sheet title="The whole market" class="tall" close={() => pocket.setSheet(undefined)}><div class="list whole-market">
+      <Show when={crowd()?.minutes.length ? crowd() : undefined}>{(c) => <Risers of={c()} />}</Show>
+      <Show when={index()}>{(i) => <Pulls index={i()} of={pulls()} pick={pick} each={5} />}</Show>
+      <MarketList of={signs()} />
+    </div></Sheet>
+  );
+}
 /** What moves the market from outside, and who tells their results. */
 export function Cues(): JSX.Element { const pocket = usePocket(); return <Sheet title="What moves the market" class="tall" close={() => pocket.setSheet(undefined)}><div class="list"><CuesView pick={(name) => pocket.shell.open('GP', { name })} /></div></Sheet>; }
 

@@ -65,15 +65,17 @@ const Among = (p: { of: Sign | undefined }): JSX.Element => <i class="among" cla
 const wayOf = (s: Sign | undefined) => (s?.way ? (s.way > 0 ? 'up' : 'down') : '');
 
 /** Six cells, each a word or two. Pressing them says all there is to say. */
-export function SignCells(p: { of: Vitals | undefined }): JSX.Element {
-  return <For each={SIGNS}>{(name, i) => { const sign = () => p.of?.signs[i()]; return <span class="sign"><small>{name}</small><b class={wayOf(sign())}>{sign()?.brief ?? '…'}<Show when={sign()?.since}>{(t) => <em> since {t()}</em>}</Show></b><Among of={sign()} /></span>; }}</For>;
+export function SignCells(p: { of: Vitals | undefined; /** Those of a name, unless told otherwise. */ names?: readonly string[] }): JSX.Element {
+  return <For each={p.names ?? SIGNS}>{(name, i) => { const sign = () => p.of?.signs[i()]; return <span class="sign"><small>{name}</small><b class={wayOf(sign())}>{sign()?.brief ?? '…'}<Show when={sign()?.since}>{(t) => <em> since {t()}</em>}</Show></b><Among of={sign()} /></span>; }}</For>;
 }
 /** Each sign in full, the numbers behind it, and where it ranks. */
-export function SignList(p: { of: Vitals | undefined; name: string }): JSX.Element {
+export function SignList(p: { of: Vitals | undefined; names?: readonly string[]; /** What it says first, and what it says when there is nothing to read. */ lead: (v: Vitals) => JSX.Element; none: JSX.Element }): JSX.Element {
   return (
-    <Show when={p.of} fallback={<p class="quiet"><Name of={p.name} /> has no whole minute of trading yet today.</p>}>{(v) => <>
-      <p class="quiet">How <Name of={p.name} /> is behaving, up to {clockOf(v().by)}. Each earlier day is counted to the same minute.</p>
-      <dl class="signlist"><For each={SIGNS}>{(name, i) => { const sign = () => v().signs[i()]!; return <div><dt>{name}</dt><dd><b class={wayOf(sign())}>{sign().says}</b><Among of={sign()} /><p><span>{rankOf(sign(), v().by)}</span> {sign().why}</p></dd></div>; }}</For></dl>
+    <Show when={p.of} fallback={<p class="quiet">{p.none}</p>}>{(v) => <>
+      <p class="quiet">{p.lead(v())}</p>
+      <dl class="signlist"><For each={p.names ?? SIGNS}>{(name, i) => { const sign = () => v().signs[i()]!; return <div><dt>{name}</dt><dd><b class={wayOf(sign())}>{sign().says}</b><Among of={sign()} /><p><span>{rankOf(sign(), v().by)}</span> {sign().why}</p></dd></div>; }}</For></dl>
     </>}</Show>
   );
 }
+/** The signs of one name in full. */
+export const NameSigns = (p: { of: Vitals | undefined; name: string }): JSX.Element => <SignList of={p.of} lead={(v) => <>How <Name of={p.name} /> is behaving, up to {clockOf(v.by)}. Each earlier day is counted to the same minute.</>} none={<><Name of={p.name} /> has no whole minute of trading yet today.</>} />;

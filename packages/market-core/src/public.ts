@@ -15,6 +15,8 @@ export interface DaySettings {
   off?: System[];
   /** Lines that a scene puts on the wire. The day's own keep clear of them. */
   script?: Staged[];
+  /** What each of the fifty closed at the session before, once that session has been traded. Without it the world draws them. */
+  closes?: readonly Paise[];
 }
 /**
  * A line that a scene stages. Whether it is so is settled before the day opens, as it is for every other story, and traders come to
@@ -148,6 +150,19 @@ export interface Result {
   readonly expected: { readonly growth: number; readonly margin: number };
   readonly actual?: { readonly growth: number; readonly margin: number };
 }
+/** Paise spent and taken in. */
+export interface Flow { readonly bought: Paise; readonly sold: Paise }
+/** A lot that two large holders agreed on, and that changed hands in the opening auction. */
+export interface Block { readonly ticker: Ticker; readonly qty: number; readonly px: Paise }
+/** What is published once a day is over. */
+export interface Evening {
+  readonly date: Day;
+  /** What institutions traded in all, those from abroad and those at home. */
+  readonly flows: { readonly foreign: Flow; readonly domestic: Flow };
+  readonly blocks: readonly Block[];
+  /** The share of each company's trade that somebody took home, and did not buy and sell again within the day. */
+  readonly delivered: readonly { readonly ticker: Ticker; readonly share: number }[];
+}
 /** A headline reaching a company. Linked ones land a moment later, on others in its industry. */
 export interface Flag { headline: number; tick: Tick; ticker: Ticker; score: number; linked: boolean }
 
@@ -174,6 +189,8 @@ export interface PublicView {
   cues(): readonly Cue[];
   /** Companies of this market that tell their results around this session. */
   results(): readonly Result[];
+  /** What is published after the close, once it has been. */
+  evening(): Evening | undefined;
   /** How far the crowd believes a source today, from 0 to 1. */
   trust(source: StorySource): number;
   /** The visitor's own orders and fills. What they may afford is their broker's business. */

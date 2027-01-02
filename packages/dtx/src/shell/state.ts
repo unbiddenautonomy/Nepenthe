@@ -31,7 +31,7 @@ export interface Cross { time: Time; price: number; by: string }
 export interface Range { from: Time; to: Time; by: string }
 export type { Shelf } from '../desk/scene-desk.ts';
 /** What the page can put in front of the desk. A scene has a market of its own, and free play waits meanwhile. */
-export interface Stage { /** A market is being set, and the desk behind the word for it waits. */ setting(): boolean; /** Deals the next day of a scene, or the one that is named. */ open(scene: string, take?: number): void; /** Goes back to free play. */ leave(): void; /** Begins another day of free play, on a market of its own. */ again(): void }
+export interface Stage { /** A market is being set, and the desk behind the word for it waits. */ setting(): boolean; /** Deals the next day of a scene, or the one that is named. */ open(scene: string, take?: number): void; /** Goes back to free play. */ leave(): void; /** Goes on to the next session of free play, with the account as it stands. */ onward(): void; /** Begins this session again with a new account. */ afresh(): void }
 
 const FIRST = 'RELIANCE';
 /** Above this pace nobody can follow each change, so panes draw a few times a second, the tape gives a summary, and no click sends an order. */
@@ -74,7 +74,7 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
   const scene = play?.scene, [standing, setStanding] = createSignal(play?.standing()), [won, setWon] = createSignal(saved.won), [calls, setCalls] = createSignal(saved.calls), review = play && (memory.review ??= createReview(play));
   // A new visitor meets a card at the door, with the market running slowly behind it. What they have met is remembered, and undo has no part in it.
   const [seen, setSeen] = createSignal<readonly Seen[]>(saved.seen), met = (what: Seen) => seen().includes(what), see = (what: Seen) => { if (!untrack(seen).includes(what)) setSeen(SEEN.filter((s) => s === what || untrack(seen).includes(s))); };
-  const [greeting, setGreeting] = createSignal(door && !saved.seen.includes('start')), [touring, setTouring] = createSignal<number>();
+  const [returned, setReturned] = createSignal(door && !!play?.away && saved.seen.includes('start')), [greeting, setGreeting] = createSignal(returned() || (door && !saved.seen.includes('start'))), [touring, setTouring] = createSignal<number>();
   onCleanup(feed.onClock(setClock));
   onCleanup(broker.onAccount(setAccount));
 
@@ -236,7 +236,9 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
   createEffect(() => { const c = cause(); if (c && c !== untrack(causes).at(-1)) memory.causes = setCauses((all) => [...all, c]); });
   const orders = createMemo(() => account().orders, undefined, { equals: (a, b) => a.length === b.length && a.every((o, i) => { const x = b[i]!; return o.state === x.state && o.filled === x.filled && o.request.price === x.request.price && o.request.trigger === x.request.trigger; }) });
   const watched = createMemo(() => new Set([...cares().names, ...orders().map((o) => o.request.instrument)]), undefined, { equals: (a, b) => a.size === b.size && [...a].every((x) => b.has(x)) });
-  const story = createMemo((): readonly Happening[] => { phase(); return happened(feed.clock().time, { day: about.day, account: { orders: orders(), fills: broker.account().fills }, news: news().filter((h) => !h.instrument || watched().has(h.instrument)), causes: causes(), lines: new Set(cares().levels.map((l) => `${l.id} ${l.px}`)) }, words); });
+  // A sentence that says what it said before is the same one, so that its row is not made again under a finger.
+  const sentences = new Map<string, Happening>(), same = (h: Happening): Happening => { const was = sentences.get(h.key); if (was && was.text === h.text && was.time === h.time) return was; sentences.set(h.key, h); return h; };
+  const story = createMemo((): readonly Happening[] => { phase(); return happened(feed.clock().time, { day: about.day, account: { orders: orders(), fills: broker.account().fills }, news: news().filter((h) => !h.instrument || watched().has(h.instrument)), causes: causes(), lines: new Set(cares().levels.map((l) => `${l.id} ${l.px}`)) }, words).map(same); });
   const ahead = createMemo((): readonly Coming[] => { phase(); return coming(feed.clock().time, about.day, broker.squareOff, about.due, words); });
   let turning: ReturnType<typeof setTimeout> | undefined;
   const callOut = () => { const now = performance.now(); setLine(squawk.at(now)); clearTimeout(turning); const wait = squawk.next(now); if (wait !== undefined) turning = setTimeout(callOut, wait + 10); };
@@ -297,7 +299,7 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
     /** Whether a card stands over the desk: a scene's beginning, or its end. */
     covered: () => covered() || greeting(), uncover: (off: boolean) => setCovered(!off),
     /** What a visitor has met already, the card at the door, and the stop of the tour they are at. */
-    door, met, see, greeting, /** The morning before the visit is still being played. */ early: () => clock().time < from, greet: (up: boolean) => { if (!up) see('start'); else if (stood() !== 'on') return; batch(() => { setTouring(undefined); setGreeting(up); }); }, touring, tour: setTouring, begun,
+    door, met, see, greeting, /** The morning before the visit is still being played. */ early: () => clock().time < from, greet: (up: boolean) => { if (!up) see('start'); else if (stood() !== 'on') return; batch(() => { setTouring(undefined); setReturned(false); setGreeting(up); }); }, /** Whether the card is the one for a visitor whose account goes on from an earlier session. */ returned, touring, tour: setTouring, begun,
     /** Starts the scene, now or as soon as it is ready. */
     begin: () => setEager(true), eager, simulated: about.simulated, instrument: (id: string): Instrument => instruments.get(id)!, has: (id: string) => instruments.has(id),
     arranged, look, night, root, space, visited, rootOf, focused, zoomed, flipped, said, clock, account, draft, groups, holds, hold, say, alter, list, arrange, front, open, shut, pick, paneOf, here, nameIn, intervalOf, setIntervalOf, fill, write, turnTo, strike, aheadOf, writing, setWriting, qty, setQty, product, setProduct, lit, setLit, lensOf, studiesOn, restudy, keepLens, dropLens, drawingsOn, draw, quoteOf, sparkOf, setFocused, freshId, dressed, touch, story, ahead, watched, news, line, words, past, lookBack, held, setMost,

@@ -394,6 +394,28 @@ try {
       await draw(Array.from({ length: 9 }, (_, i) => [pad.x + 80 + i * 5, pad.y + 54]));
       await reads('t');
     }),
+    check('the glass reads joined-up writing: a word written in one stroke comes back, every letter has its own mark, crossing out one in the middle leaves the rest and no space, and Undo and a tap work on it', {}, async (p) => {
+      await p.goto('/');
+      const glass = p.locator('[data-gadget=ink]'), reads = (t: string) => p.waitForFunction((t) => document.querySelector('.ans')!.textContent === t, t, { timeout: 8000 }).catch(async () => assert.fail(`"${await p.locator('.ans').textContent()}" was read, not "${t}"`));
+      await glass.scrollIntoViewIfNeeded();
+      const pad = (await p.locator('.pad').boundingBox())!, word = (JSON.parse(readFileSync('src/client/gadgets/demo.json', 'utf8')) as { t: string; w: number; h: number; s: number[][][] }[]).find((d) => d.t === 'cowboy')!, z = 130 / word.h;
+      assert.equal(word.s.length, 1, 'the word is one stroke');
+      const draw = async (k: number[][]) => { await p.mouse.move(k[0]![0]!, k[0]![1]!); await p.mouse.down(); for (const [x, y] of k.slice(1)) await p.mouse.move(x!, y!); await p.mouse.up(); };
+      for (const k of word.s) await draw(k.map(([x, y]) => [pad.x + 40 + x! * z, pad.y + 26 + y! * z]));
+      await reads('cowboy');
+      const spots = await Promise.all((await p.locator('.mk').all()).map(async (m) => (await m.boundingBox())!));
+      assert.equal(spots.length, 6);
+      for (let i = 1; i < 6; i++) assert.ok(spots[i]!.x >= spots[i - 1]!.x + spots[i - 1]!.width - 0.5, `mark ${i + 1} starts after mark ${i}`);
+      const b = spots[3]!;
+      await draw(Array.from({ length: 30 }, (_, i) => [i % 2 ? b.x - 1 : b.x + b.width + 1, pad.y + 24 + i * 3]));
+      await reads('cowoy');
+      await p.locator('.undo').click();
+      await reads('cowboy');
+      await p.locator('.mk').nth(3).click();
+      const other = (await p.locator('.alt button').first().textContent())!;
+      await p.locator('.alt button').first().click();
+      await reads(`cow${other}oy`);
+    }),
     check('the title block never shares a spot with a light, at any width', {}, async (p) => {
       await p.goto('/');
       for (const [width, height] of [[360, 640], [620, 900], [820, 1100], [870, 700], [1000, 800], [1280, 720], [1440, 900], [1920, 1080]] as const) {

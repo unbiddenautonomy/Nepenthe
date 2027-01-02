@@ -117,3 +117,30 @@ fboth 673782 numbers
 10600 0.559 7277
 10700 0.557 7334
 10800 0.561 7392
+10900 0.56 7584
+11000 0.559 7638
+  test {"new words, joined 5+": [10.0, 57], "new words, joined 2-4": [13.5, 51], "new words, print": [5.7, 75], "practised words, joined 5+": [9.3, 60], "practised words, joined 2-4": [10.3, 60], "practised words, print": [5.0, 75], "new words, joined 5+, mouse shake": [12.9, 50], "new words, joined 5+, drawn like a mouse": [14.3, 44], "single letters and digits": [16.0, 85], "words and numbers, messy mouse": [13.1, 43], "words and numbers, very messy": [19.2, 32], "joined-up writing, real words": [9.8, 44], "held-back fonts, drawn like a mouse": [17.6, 38], "held-back fonts, names and made-up words": [21.4, 28]}
+11100 0.561 7700
+11200 0.576 7754
+11300 0.542 7811
+11400 0.566 7863
+11500 0.554 7918
+11600 0.543 7971
+11700 0.549 8025
+11800 0.536 8084
+11900 0.534 8141
+12000 0.564 8196
+  test {"new words, joined 5+": [9.9, 58], "new words, joined 2-4": [12.7, 54], "new words, print": [5.5, 75], "practised words, joined 5+": [8.8, 61], "practised words, joined 2-4": [10.6, 58], "practised words, print": [4.7, 76], "new words, joined 5+, mouse shake": [13.8, 48], "new words, joined 5+, drawn like a mouse": [15.0, 43], "single letters and digits": [15.3, 85], "words and numbers, messy mouse": [13.0, 43], "words and numbers, very messy": [18.2, 35], "joined-up writing, real words": [9.0, 48], "held-back fonts, drawn like a mouse": [17.3, 38], "held-back fonts, names and made-up words": [20.1, 32]}
+12100 0.55 8399
+12200 0.547 8452
+12300 0.529 8514
+12400 0.535 8571
+12500 0.538 8626
+12600 0.528 8689
+12700 0.525 8750
+12800 0.536 8806
+12900 0.544 8860
+13000 0.54 8914
+  test {"new words, joined 5+": [9.6, 60], "new words, joined 2-4": [13.5, 50], "new words, print": [5.4, 75], "practised words, joined 5+": [8.6, 62], "practised words, joined 2-4": [10.6, 58], "practised words, print": [4.8, 76], "new words, joined 5+, mouse shake": [13.4, 50], "new words, joined 5+, drawn like a mouse": [14.3, 44], "single letters and digits": [17.3, 83], "words and numbers, messy mouse": [12.7, 45], "words and numbers, very messy": [16.9, 34], "joined-up writing, real words": [9.6, 44], "held-back fonts, drawn like a mouse": [17.2, 38], "held-back fonts, names and made-up words": [18.9, 32]}
+13100 0.517 8981
+13200 0.53 9035

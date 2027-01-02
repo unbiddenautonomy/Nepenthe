@@ -85,3 +85,33 @@ nomade 460806 numbers
 7700 0.296 4324
 7800 0.32 4374
 7900 0.312 4507
+8000 0.3 4554
+  test {"new words, joined 5+": [11.2, 53], "new words, joined 2-4": [13.3, 50], "new words, print": [5.8, 72], "practised words, joined 5+": [6.1, 70], "practised words, joined 2-4": [8.5, 66], "practised words, print": [4.3, 79], "new words, joined 5+, mouse shake": [14.2, 42], "single letters and digits": [17.3, 83], "words and numbers, messy mouse": [11.5, 49], "words and numbers, very messy": [14.4, 45], "joined-up writing, real words": [7.8, 51]}
+8100 0.314 4655
+8200 0.307 4701
+8300 0.289 4747
+8400 0.28 4797
+8500 0.29 4838
+8600 0.275 4882
+8700 0.281 4922
+8800 0.275 4966
+8900 0.27 5008
+9000 0.284 5140
+  test {"new words, joined 5+": [11.5, 49], "new words, joined 2-4": [13.2, 49], "new words, print": [6.2, 70], "practised words, joined 5+": [6.2, 70], "practised words, joined 2-4": [8.7, 66], "practised words, print": [4.4, 79], "new words, joined 5+, mouse shake": [14.5, 42], "single letters and digits": [14.7, 85], "words and numbers, messy mouse": [10.7, 53], "words and numbers, very messy": [13.4, 49], "joined-up writing, real words": [8.5, 49]}
+9100 0.278 5249
+9200 0.273 5292
+9300 0.274 5331
+9400 0.269 5376
+9500 0.269 5419
+9600 0.25 5465
+9700 0.267 5504
+9800 0.263 5542
+9900 0.262 5581
+10000 0.248 5626
+  test {"new words, joined 5+": [12.2, 48], "new words, joined 2-4": [13.3, 48], "new words, print": [6.0, 71], "practised words, joined 5+": [6.1, 73], "practised words, joined 2-4": [8.3, 68], "practised words, print": [3.9, 80], "new words, joined 5+, mouse shake": [15.1, 41], "single letters and digits": [14.7, 85], "words and numbers, messy mouse": [10.6, 49], "words and numbers, very messy": [13.9, 48], "joined-up writing, real words": [8.3, 49]}
+10100 0.253 5799
+10200 0.253 5844
+10300 0.258 5886
+10400 0.25 5931
+10500 0.252 5977
+10600 0.243 6023

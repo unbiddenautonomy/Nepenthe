@@ -132,3 +132,31 @@ long160 927078 numbers
 12000 0.458 7316
   test {"new words, joined 5+": [10.1, 56], "new words, joined 2-4": [12.4, 51], "new words, print": [5.8, 72], "practised words, joined 5+": [9.3, 62], "practised words, joined 2-4": [10.0, 64], "practised words, print": [4.7, 77], "new words, joined 5+, mouse shake": [12.5, 51], "single letters and digits": [16.0, 84], "words and numbers, messy mouse": [12.1, 45], "words and numbers, very messy": [16.3, 37], "joined-up writing, real words": [8.9, 46]}
 12100 0.447 7374
+12200 0.462 7523
+12300 0.456 7573
+12400 0.45 7625
+12500 0.463 7672
+12600 0.461 7724
+12700 0.449 7776
+12800 0.451 7827
+12900 0.459 7878
+13000 0.46 7927
+  test {"new words, joined 5+": [9.9, 59], "new words, joined 2-4": [12.7, 50], "new words, print": [6.0, 71], "practised words, joined 5+": [8.0, 65], "practised words, joined 2-4": [10.2, 63], "practised words, print": [4.4, 78], "new words, joined 5+, mouse shake": [13.0, 50], "single letters and digits": [15.3, 85], "words and numbers, messy mouse": [11.2, 47], "words and numbers, very messy": [15.7, 38], "joined-up writing, real words": [8.5, 48]}
+13100 0.46 7982
+13200 0.434 8037
+13300 0.434 8187
+13400 0.432 8241
+13500 0.433 8291
+13600 0.439 8337
+13700 0.443 8387
+13800 0.44 8437
+13900 0.436 8485
+14000 0.44 8533
+  test {"new words, joined 5+": [8.8, 61], "new words, joined 2-4": [12.3, 50], "new words, print": [5.7, 72], "practised words, joined 5+": [7.9, 66], "practised words, joined 2-4": [9.9, 62], "practised words, print": [4.4, 77], "new words, joined 5+, mouse shake": [11.9, 50], "single letters and digits": [14.0, 86], "words and numbers, messy mouse": [11.9, 48], "words and numbers, very messy": [15.0, 42], "joined-up writing, real words": [8.5, 47]}
+14100 0.445 8587
+14200 0.419 8639
+14300 0.437 8691
+14400 0.405 8848
+14500 0.409 8897
+14600 0.423 8944
+14700 0.417 8997

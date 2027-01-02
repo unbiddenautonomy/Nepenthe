@@ -192,3 +192,31 @@ long136 673782 numbers
 17400 0.435 10346
 17500 0.441 10392
 17600 0.446 10441
+17700 0.423 10606
+17800 0.423 10654
+17900 0.427 10703
+18000 0.426 10752
+  test {"new words, joined 5+": [9.4, 61], "new words, joined 2-4": [12.7, 51], "new words, print": [5.0, 76], "practised words, joined 5+": [8.1, 66], "practised words, joined 2-4": [9.1, 65], "practised words, print": [4.4, 78], "new words, joined 5+, mouse shake": [12.7, 52], "single letters and digits": [12.7, 87], "words and numbers, messy mouse": [10.5, 52], "words and numbers, very messy": [14.2, 46], "joined-up writing, real words": [8.9, 48]}
+18100 0.405 10806
+18200 0.422 10850
+18300 0.418 10897
+18400 0.41 10945
+18500 0.406 10994
+18600 0.423 11041
+18700 0.416 11088
+18800 0.425 11244
+18900 0.412 11293
+19000 0.407 11342
+  test {"new words, joined 5+": [9.3, 62], "new words, joined 2-4": [12.3, 53], "new words, print": [5.4, 75], "practised words, joined 5+": [7.7, 66], "practised words, joined 2-4": [9.7, 63], "practised words, print": [4.8, 78], "new words, joined 5+, mouse shake": [12.7, 51], "single letters and digits": [14.7, 85], "words and numbers, messy mouse": [10.3, 54], "words and numbers, very messy": [13.5, 48], "joined-up writing, real words": [8.5, 48]}
+19100 0.412 11395
+19200 0.425 11443
+19300 0.393 11498
+19400 0.421 11546
+19500 0.409 11591
+19600 0.403 11639
+19700 0.388 11688
+19800 0.398 11739
+19900 0.391 11907
+20000 0.4 11954
+  test {"new words, joined 5+": [9.4, 59], "new words, joined 2-4": [11.8, 56], "new words, print": [5.3, 75], "practised words, joined 5+": [7.5, 67], "practised words, joined 2-4": [9.4, 64], "practised words, print": [4.3, 79], "new words, joined 5+, mouse shake": [12.0, 54], "single letters and digits": [14.7, 85], "words and numbers, messy mouse": [10.5, 51], "words and numbers, very messy": [12.7, 50], "joined-up writing, real words": [8.8, 48]}
+20100 0.398 12008

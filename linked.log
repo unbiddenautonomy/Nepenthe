@@ -99,3 +99,38 @@ linked 460806 numbers
 9000 0.433 4440
   test {"new words, joined 5+": [9.5, 59], "new words, joined 2-4": [11.3, 56], "new words, print": [5.3, 76], "practised words, joined 5+": [8.4, 66], "practised words, joined 2-4": [9.6, 63], "practised words, print": [5.0, 77], "new words, joined 5+, mouse shake": [12.6, 49], "single letters and digits": [14.0, 86], "words and numbers, messy mouse": [12.0, 44], "words and numbers, very messy": [16.5, 35], "joined-up writing, real words": [8.9, 48]}
 9100 0.429 4498
+9200 0.423 4533
+9300 0.43 4570
+9400 0.436 4603
+9500 0.42 4641
+9600 0.412 4677
+9700 0.431 4707
+9800 0.411 4741
+9900 0.402 4776
+10000 0.401 4910
+  test {"new words, joined 5+": [9.4, 59], "new words, joined 2-4": [11.4, 56], "new words, print": [5.6, 75], "practised words, joined 5+": [7.9, 68], "practised words, joined 2-4": [9.4, 63], "practised words, print": [4.5, 78], "new words, joined 5+, mouse shake": [11.6, 52], "single letters and digits": [13.3, 87], "words and numbers, messy mouse": [11.3, 48], "words and numbers, very messy": [15.0, 43], "joined-up writing, real words": [8.2, 51]}
+10100 0.406 4969
+10200 0.43 5002
+10300 0.402 5036
+10400 0.414 5070
+10500 0.41 5106
+10600 0.411 5139
+10700 0.4 5175
+10800 0.409 5211
+10900 0.407 5245
+11000 0.398 5281
+  test {"new words, joined 5+": [8.3, 63], "new words, joined 2-4": [11.5, 54], "new words, print": [5.5, 74], "practised words, joined 5+": [7.2, 69], "practised words, joined 2-4": [9.6, 63], "practised words, print": [4.9, 78], "new words, joined 5+, mouse shake": [11.8, 50], "single letters and digits": [16.0, 85], "words and numbers, messy mouse": [11.9, 45], "words and numbers, very messy": [14.4, 44], "joined-up writing, real words": [8.3, 51]}
+11100 0.398 5443
+11200 0.396 5475
+11300 0.404 5508
+11400 0.389 5540
+11500 0.391 5575
+11600 0.395 5609
+11700 0.389 5645
+11800 0.373 5682
+11900 0.387 5718
+12000 0.378 5755
+  test {"new words, joined 5+": [8.6, 63], "new words, joined 2-4": [11.5, 56], "new words, print": [5.4, 75], "practised words, joined 5+": [7.5, 68], "practised words, joined 2-4": [9.6, 64], "practised words, print": [5.0, 76], "new words, joined 5+, mouse shake": [11.1, 54], "single letters and digits": [14.0, 86], "words and numbers, messy mouse": [10.9, 47], "words and numbers, very messy": [14.1, 43], "joined-up writing, real words": [8.7, 49]}
+12100 0.386 5812
+12200 0.384 5950
+12300 0.386 5984

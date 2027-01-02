@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { HOURS, RULESET, tickAt } from '@nepenthe/market-core';
 import { makeDay } from '../../market-core/src/day.ts';
 import { hidden } from '../../market-core/src/hidden.ts';
+import { COMPANIES } from '../../market-core/src/rulebook.ts';
+import { worldOf } from '../../market-core/src/world/world.ts';
 import type { Traced, Xray, Question } from '../src/contract/xray.ts';
 import { replay, SimDesk, START, type Asked } from '../src/market/desk.ts';
 import { cast, dayFor, nameOf, type Scene, type Take } from '../src/market/scene.ts';
@@ -36,7 +38,7 @@ test('nothing of the truth reaches the page before the session has ended', async
   while (desk.session.state === 'on') { desk.pass(200); if (desk.market.view.tick % 300 < 5) await refused(); }
   // Every part of every message until then is one that the desk is meant to have, and none is about what is hidden.
   const before = page.sent.filter((m) => !(m.kind === 'frame' && m.standing?.ended)), words = JSON.stringify(before.filter((m) => m.kind !== 'fault' && m.kind !== 'ask')), parts = new Set([...words.matchAll(/"(\w+)":/g)].map((m) => m[1]!));
-  for (const hidden of ['reveal', 'measured', 'met', 'moves', 'alone', 'drift', 'against', 'early', 'right', 'because', 'true', 'weather', 'regime', 'pulls']) assert.ok(!parts.has(hidden), hidden);
+  for (const hidden of ['reveal', 'measured', 'met', 'moves', 'alone', 'drift', 'against', 'early', 'right', 'because', 'true', 'weather', 'regime', 'pulls', 'rare', 'large', 'walls', 'stops']) assert.ok(!parts.has(hidden), hidden);
   assert.ok(take.reveal.every((t) => !words.includes(cast(t, take))) && before.length > 100);
   const waits = play.xray(), questions = await play.questions();
   while (play.standing().measured !== 1) desk.pass(16);
@@ -109,6 +111,34 @@ test('a name’s worth is what the market held it to be, and its holders come to
   assert.equal(from + (price.length - 1) * every, desk.feed.clock(1).time - (view.tick % every));
   for (const tick of [HOURS.opens + 5, HOURS.opens + 300, HOURS.opens + 1000]) { again.step(tick - again.view.tick); near(worth[tick / every]!, hidden(again).fair('RELIANCE'), 0.051); }
   assert.throws(() => desk.answer({ kind: 'traced', id: 'NIFTY' }), RangeError);
+});
+
+test('it shows the large orders, the walls nobody meant, and the stops the price reached', () => {
+  const desk = deskOf('walls 4', undefined, ['TCS', 'INFY']); desk.run(4000); desk.session.end('left');
+  const { large, walls, stops } = desk.answer({ kind: 'traced', id: 'TCS' }) as Traced, opens = desk.feed.clock(1).time - desk.market.view.tick;
+  assert.ok(large.length > 0 && large.every((l, i) => l.done >= 0 && l.before + l.done <= l.total && l.day >= 1 && l.day <= l.days && /^(Foreign|Domestic|Index|Quant) fund \d$|^Insurer \d$/.test(l.who) && (!i || l.total <= large[i - 1]!.total)), JSON.stringify(large));
+  // It stood for under a minute, and then it was taken back.
+  assert.deepEqual(walls.map((w) => w.time - opens), [1826]);
+  assert.ok(walls[0]!.until > walls[0]!.time && walls[0]!.until - walls[0]!.time < 60);
+  assert.ok(walls[0]!.qty > 1000 && walls[0]!.px % 5 === 0);
+  assert.ok(stops.set >= stops.hit && stops.set > 0);
+  assert.deepEqual((desk.answer({ kind: 'traced', id: 'INFY' }) as Traced).walls, []);
+});
+
+test('a session on which something rare happened says what it was, and any other says nothing', () => {
+  const world = worldOf('wilds'), from = world.placeOf('2026-12-24'), says = new Set<string>();
+  for (const kind of ['mistake', 'outside', 'block', 'hoax', 'hole', 'policy'] as const) {
+    let place = from;
+    while (world.session(place).wild?.kind !== kind) place++;
+    const { date, wild } = world.session(place), name = COMPANIES[Math.max(0, wild!.company)]!.id, desk = new SimDesk({ seed: 'wilds', date, wire: 'normal' }, undefined, makeDay({ ruleset: RULESET, seed: 'wilds', date, wire: 'normal' }, { companies: [name], whole: true, checkpoints: false }));
+    desk.run(wild!.tick + 30); desk.session.end('left');
+    const { rare } = xrayOf(desk).weather;
+    assert.equal(rare?.instrument, wild!.company < 0 ? undefined : name);
+    assert.ok(rare!.says.includes(`{${name}}`) === (wild!.company >= 0) && !/[{]-?\d|undefined/.test(rare!.says) && rare!.time % 60 >= 0, rare!.says);
+    says.add(rare!.says);
+  }
+  assert.equal(says.size, 6);
+  assert.equal(xrayOf(traded()).weather.rare, undefined);
 });
 
 test('a day on which nothing was traded is told of the first share in view, and stays with it', async () => {

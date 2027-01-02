@@ -19,15 +19,20 @@ export const NEWS = {
   /** What a line that only repeats recent news still counts for. */
   staleCounts: 0.25,
   hearing: {
-    /** Average ticks before a value trader hears. */
-    delay: 30,
-    delayLimit: 150,
+    /** How soon value traders hear, in ticks: the first of them are machines, then come people who read the newswire, and then everyone else. */
+    speeds: [{ share: 1 / 6, least: 1, usual: 1, most: 3 }, { share: 5 / 12, least: 5, usual: 14, most: 30 }, { share: 5 / 12, least: 20, usual: 45, most: 180 }],
     /** How differently they read a clear headline, and how much more an unclear one. */
     doubt: 0.3,
     extraDoubt: 0.7,
     /** Once a story is settled there is less to disagree about. */
     settledDoubt: 0.1,
+    /** Talk takes longer to go round than a printed line, and so does what a whole market has to take in. */
+    pace: { talk: 1.5, fright: 4 },
   },
+  /** People make too much of talk at first, by so much, and get over it with this half-life. */
+  excites: { share: 0.4, halfLife: 900 as Tick },
+  /** They make too little of what an exchange publishes, and a share as large as this comes out over the days after. */
+  drifts: 0.3,
   makers: { widen: 2, thin: 0.5, ease: 50 as Tick },
   burst: {
     /** Extra chances of an order each tick. With the usual one, noise traders come up to four times as often. */

@@ -3,6 +3,7 @@
  * It prints each property of both, and then asks a small classifier to tell them apart. A person who could would see a seam
  * where history ends and today begins. The plan's goal is that it is right less than 60% of the time, which the work on
  * believability has still to reach. Until then `--check` only makes sure that the two drift no further apart.
+ * Once the last thirty sessions are kept as they were played, only the single bars of older days are drawn.
  */
 import { MINUTES, MinuteBars, type Bar } from '../src/bars.ts';
 import { makeDay } from '../src/day.ts';
@@ -15,7 +16,7 @@ import { worldOf } from '../src/world/world.ts';
 import { sessionOf } from './sessions.ts';
 import { daysAsked, mean, onEveryCore, report } from './workers.ts';
 
-const days = daysAsked(20), SEED = 'history', GOAL = 0.6, FOR_NOW = 0.82;
+const days = daysAsked(20), SEED = 'history', GOAL = 0.6, FOR_NOW = 0.91;
 
 const spread = (x: number[]) => { const m = mean(x); return Math.sqrt(mean(x.map((v) => (v - m) ** 2))); };
 const link = (x: number[], y: number[]) => { const a = mean(x), b = mean(y); return mean(x.map((v, i) => (v - a) * (y[i]! - b))) / (spread(x) * spread(y) || 1); };

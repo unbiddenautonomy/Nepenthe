@@ -1,3 +1,4 @@
+import { minuteOf } from '../bars.ts';
 import type { Order } from '../book.ts';
 import { NEWS } from '../news/settings.ts';
 import { stream, type Stream } from '../random.ts';
@@ -9,6 +10,8 @@ import type { CrowdSettings } from './settings.ts';
 export class Noise {
   private readonly draws: Stream;
   private waiting: { order: Order; until: Tick }[] = [];
+  /** Which way people lean for now, as a share of them. Small orders come in runs, because one person sends several. */
+  private mood = 0;
   private bursts: { draws: Stream; until: Tick; stir: number; way: Way | 0 }[] = [];
   private readonly desk: Desk;
   private readonly s: CrowdSettings['noise'];
@@ -26,7 +29,12 @@ export class Noise {
 
   act(tick: Tick): void {
     this.expire(tick);
-    this.maybe(this.draws, this.s.rate, 0.5, tick);
+    const { s, desk, draws } = this, bids = desk.book.weight(1, s.looksAt), asks = desk.book.weight(-1, s.looksAt), busy = desk.hours.trade[minuteOf(tick)]!;
+    this.mood += s.mood.spread * Math.sqrt(2 / s.mood.lasts) * draws.normal() - this.mood / s.mood.lasts;
+    const leans = this.mood + (bids + asks > 0 ? s.heeds * (bids - asks) / (bids + asks) : 0);
+    // A busy hour brings more orders, and larger ones.
+    const rate = Math.min(1, s.rate * Math.sqrt(busy));
+    this.maybe(draws, rate, 0.5 + leans, tick, s.rate * busy / rate);
     if (!this.bursts.length) return;
     this.bursts = this.bursts.filter((b) => b.until > tick);
     for (const b of this.bursts) for (let i = 0; i < NEWS.burst.slots; i++) this.maybe(b.draws, this.s.rate * b.stir, 0.5 + NEWS.burst.lean * b.way * b.stir, tick);
@@ -50,11 +58,11 @@ export class Noise {
     this.waiting = this.waiting.filter((w) => w.until > tick);
   }
 
-  private maybe(draws: Stream, rate: number, buying: number, tick: Tick): void {
+  private maybe(draws: Stream, rate: number, buying: number, tick: Tick, times = 1): void {
     const { s, desk } = this;
     const comes = draws.next() < rate, way = draws.next() < buying ? 1 : -1, resting = draws.next() < s.limitShare;
     const owner = this.owners[draws.below(this.owners.length)]!, behind = draws.next() * s.behind * desk.unit;
-    const qty = desk.shares(Math.min(s.sizeLimit, draws.exponential() * s.size));
+    const qty = desk.shares(Math.min(s.sizeLimit, draws.exponential() * s.size) * times);
     if (!comes) return;
     if (!resting) { desk.market(owner, way, qty); return; }
     const best = desk.book.best(way);

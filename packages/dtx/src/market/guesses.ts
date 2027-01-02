@@ -20,7 +20,7 @@ type Guess = Question & Answer;
 
 /** A price within this share of a share's worth is close to it, and a worth that moved less has hardly moved. */
 const CLOSE = 0.001, FLAT = 0.002, ASKED = 3;
-const OTHERS: readonly Other[] = ['maker', 'regular', 'early', 'value', 'trend'];
+const OTHERS = (Object.keys(KINDS) as Kind[]).filter((k): k is Other => k !== 'you');
 const hour = (time: Time): string => new Date(time * 1000).toISOString().slice(11, 16);
 const share = (n: number): string => `${(Math.abs(n) * 100).toFixed(2)}%`;
 

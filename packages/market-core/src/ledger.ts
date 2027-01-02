@@ -1,7 +1,20 @@
+import { PAIRS } from './crowd/pairs.ts';
 import type { Paise } from './units.ts';
+import { INSTITUTIONS } from './world/settings.ts';
 
 /** Traders who may hold any company: the visitor, who is 0, and those who trade the whole market. The rest hold one company each. */
 export const EVERYWHERE = 64;
+/** The number an institution trades under, by its place in `INSTITUTIONS`. */
+export const ownerOf = (who: number): number => 1 + who;
+/** The number of the first pairs trader, and the spoofer's, which comes after the last. */
+export const FIRST_PAIR = 1 + INSTITUTIONS.length;
+export const SPOOFER = FIRST_PAIR + PAIRS.length;
+/** Three numbers for whoever a rare event of the day happens to. */
+export const WILD = SPOOFER + 1;
+if (WILD + 3 > EVERYWHERE) throw new RangeError('There are more traders of the whole market than the ledger has room for');
+/** The trading desk that watches a company, by the company's place among the fifty. */
+const DESKS = INSTITUTIONS.flatMap(({ kind }, who) => (kind === 'trading desk' ? [who] : []));
+export const watcherOf = (company: number): number => ownerOf(DESKS[company % DESKS.length]!);
 
 /** Who holds what. Every trade moves cash one way and shares the other, so neither is ever made or lost. */
 export class Ledger {

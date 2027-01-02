@@ -50,7 +50,7 @@ export function FeedStatus(p: { at: PaneUse }): JSX.Element {
   p.at.tell((): Rows => ({ title: 'Feed', heads: [{ name: 'What', as: 'text' }, { name: 'Now', as: 'text' }], rows: lines() }));
   return (
     <div class="scroll listing">
-      <p>{about.simulated ? 'No price here is real. Fifty order books run in this page, and about 2,000 simulated traders make every trade. The mark after each name says the same.' : 'These prices come from an exchange.'}</p>
+      <p>{about.simulated ? 'No price here is real. Fifty order books run in this page, and over 2,500 simulated traders make every trade. The mark after each name says the same.' : 'These prices come from an exchange.'}</p>
       <dl class="facts"><For each={lines()}>{([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>}</For></dl>
       <p class="quiet">Charts are drawn with <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView</a> Lightweight Charts.</p>
     </div>

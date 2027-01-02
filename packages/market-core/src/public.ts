@@ -21,7 +21,7 @@ export interface DaySettings {
  * it by the same rules. Its words are the scene's, and never enter the market.
  */
 export interface Staged {
-  tick: Tick; ticker: Ticker; kind: Exclude<HeadlineKind, 'rumour' | 'policy' | 'budget' | 'sales'>; source: StorySource;
+  tick: Tick; ticker: Ticker; kind: Exclude<HeadlineKind, 'rumour' | 'policy' | 'budget' | 'sales' | 'outside'>; source: StorySource;
   /** Which way the story points, also when the line denies it. A neutral line has none. */
   way: 1 | -1;
   /** Up to 2, for the largest. */
@@ -35,8 +35,8 @@ export interface Staged {
   /** Someone who trades ahead of it, how many times the usual size they trade, and when they begin to sell out. */
   early?: { from: Tick; leaves: Tick; times: number };
 }
-/** `fixtures` are what the calendar knew of: results, the central bank's rate, the budget and the month's sales of cars. */
-export type System = 'stories' | 'mill' | 'neutral' | 'leaks' | 'links' | 'fixtures';
+/** `fixtures` are what the calendar knew of: results, the central bank's rate, the budget and the month's sales of cars. `wildcards` are the rare events that some days draw. */
+export type System = 'stories' | 'mill' | 'neutral' | 'leaks' | 'links' | 'fixtures' | 'wildcards';
 
 export type OrderInput = {
   type: 'order'; ticker: Ticker; side: 'buy' | 'sell'; kind: 'market' | 'limit' | 'stop' | 'stop-limit'; qty: number; px?: Paise; stopPx?: Paise;
@@ -111,13 +111,13 @@ export interface PlacedOrder {
 export interface Fill { orderId: number; tick: Tick; ticker: Ticker; side: 'buy' | 'sell'; px: Paise; qty: number }
 
 export type StorySource = 'notices' | 'wire' | 'talk';
-export type HeadlineKind = 'report' | 'development' | 'confirm' | 'deny' | 'result' | 'rumour' | 'neutral' | 'policy' | 'budget' | 'sales';
+export type HeadlineKind = 'report' | 'development' | 'confirm' | 'deny' | 'result' | 'rumour' | 'neutral' | 'policy' | 'budget' | 'sales' | 'outside';
 /**
  * A number somebody waited for, in percent or points of one. `growth` is a quarter's profit against the same one a year before, `margin` what a
  * company keeps of its sales, `rate` the change in the central bank's rate, `spending` the growth of what the state builds, `deficit` what it
- * borrows as a share of the economy, and `sales` the growth in cars, tractors and two-wheelers sold in a month.
+ * borrows as a share of the economy, and `sales` the growth in cars, tractors and two-wheelers sold in a month. `crude`, `rupee` and `metals` are sudden moves of those.
  */
-export interface Figure { readonly what: 'growth' | 'margin' | 'rate' | 'spending' | 'deficit' | 'sales'; readonly expected: number; readonly actual: number }
+export interface Figure { readonly what: 'growth' | 'margin' | 'rate' | 'spending' | 'deficit' | 'sales' | 'crude' | 'rupee' | 'metals'; readonly expected: number; readonly actual: number }
 export interface Headline {
   id: number; tick: Tick; ticker: Ticker | '*'; kind: HeadlineKind;
   source: StorySource | 'mill' | 'visitor';

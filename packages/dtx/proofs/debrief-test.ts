@@ -62,10 +62,10 @@ async function scene(): Promise<void> {
   await page.locator('.plane').focus(); const before = await page.locator('.plane').getAttribute('aria-valuetext'); await page.keyboard.press('PageDown');
   want('the keyboard does too', await page.locator('.plane').getAttribute('aria-valuetext') !== before);
   const flows = await page.locator('.flows:not(.pulled) .num').allTextContents();
-  want('what all kinds of trader bought and sold comes to nothing', flows.length === 6 && flows.map(money).reduce((a, b) => a + b, 0) === 0, flows.join(' '));
+  want('what all kinds of trader bought and sold comes to nothing', flows.length >= 8 && flows.map(money).reduce((a, b) => a + b, 0) === 0, flows.join(' '));
   await page.locator('.truths li button').first().click();
   want('a headline turns the chart to its moment', /Made up/.test(await text(page, '.truths li')) && await page.locator('.truths [aria-current=true]').count() === 1 && await page.locator('.tip').count() === 1);
-  want('each trade says who took it', (await page.locator('.takers li').allTextContents()).every((t) => /(Bought|Sold) 100 TRENT™ (from|to) (market makers|everyday traders|early traders|value traders|trend followers)/.test(t)) && await page.locator('.takers li').count() === 2);
+  want('each trade says who took it', (await page.locator('.takers li').allTextContents()).every((t) => /(Bought|Sold) 100 TRENT™ (from|to) (market makers|everyday traders|early traders|value traders|trend followers|day traders|institutions|trading desks|pairs traders)/.test(t)) && await page.locator('.takers li').count() === 2);
 
   await page.locator('.debrief').getByRole('radio', { name: 'Scorecard' }).click(); await page.locator('.debrief .scorecard').waitFor();
   const tile = (id: string) => page.locator(`.debrief [data-tile=${id}]`).textContent().then((t) => t ?? '');
@@ -102,6 +102,8 @@ async function freely(): Promise<void> {
   await page.locator('.ending .main').click(); await page.locator('.asking ol').waitFor(); await page.locator('.asking .main').click();
   want('its X-ray opens as a scene’s does', await until(page, () => /ended ([\d.]+% (above|below)|at) its worth/.test(document.querySelector('.debrief .reading')?.textContent ?? ''), '', 40_000), await text(page, '.debrief .reading'));
   await picture(page, 'free-xray');
+  await page.locator('.debrief .hands').scrollIntoViewIfNeeded(); await picture(page, 'free-hands');
+  want('and lists the large orders in the name', await page.locator('.debrief .hands li').count() > 0 && /(Bought|Sold) [\d,]+, |Had not begun to (buy|sell)/.test(await text(page, '.debrief .hands')), (await text(page, '.debrief .hands')).slice(0, 160));
   want('it tells the weather, and what moved the share’s worth', /^The weather\. The market was in a/.test(await text(page, '.spell')) && await page.locator('.debrief .pulled li').count() > 4 && /% overnight, and/.test(await text(page, '.debrief .pulled .quiet')), await text(page, '.spell'));
   await page.keyboard.press('Escape'); await page.locator('.debrief').waitFor({ state: 'detached' });
   want('its pane has it too', await until(page, () => document.querySelectorAll('.body[data-kind=XRAY] .xray').length === 1, '', 4000));
@@ -129,6 +131,8 @@ async function phone(): Promise<void> {
   want('so does the X-ray', !(await small('.debrief button')).length && await wide() <= 0, `${(await small('.debrief button')).join()} ${await wide()}`);
   want('what the chart stands on is read out below it', /Price[\d,.]+Worth[\d,.]+/.test(await text(page, '.readout')) && await page.locator('.tip').count() === 0);
   await picture(page, 'phone-xray');
+  await page.locator('.hands').evaluate((e) => { e.scrollIntoView(); }); await beat(page, 200); await picture(page, 'phone-hands');
+  want('the large orders fit a phone too', await page.locator('.hands li').count() > 0 && await wide() <= 0);
   await page.locator('.debrief').getByRole('radio', { name: 'Scorecard' }).click(); await page.locator('.scorecard').waitFor();
   want('four numbers come first', await page.locator('.scorecard .tile').count() === 4);
   await picture(page, 'phone-score');

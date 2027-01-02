@@ -43,7 +43,7 @@ async function firstTrade(name: string, more: BrowserContextOptions, phone: bool
   await page.locator('.greeting').waitFor();
   const ready = Date.now() - since; await page.locator('.greeting .running time').waitFor();
   const line = () => text(page, '.greeting .running time'), then = await line();
-  want(`${name}: a card says what this is`, /simulated Indian market/.test(await text(page, '.greeting h3')) && /2,000 simulated traders/.test(await text(page, '.greeting p')), await text(page, '.greeting p'));
+  want(`${name}: a card says what this is`, /simulated Indian market/.test(await text(page, '.greeting h3')) && /2,\d00 simulated traders/.test(await text(page, '.greeting p')), await text(page, '.greeting p'));
   want(`${name}: it has three doors`, (await page.locator('.greeting .door').count()) === 3);
   await beat(page, READS.card);
   want(`${name}: the market runs behind it`, (await line()) > then, `${then} to ${await line()}`);

@@ -1,8 +1,9 @@
-import type { Book, Order } from '../book.ts';
+import { MAX_QTY, type Book, type Order } from '../book.ts';
 import type { Ledger } from '../ledger.ts';
 import { onTick, type Listed } from '../listing.ts';
 import { HOURS } from '../rulebook.ts';
 import type { Paise, Way } from '../units.ts';
+import { companyHours, type Hours } from '../world/hours.ts';
 import type { CrowdSettings } from './settings.ts';
 
 /**
@@ -23,14 +24,18 @@ export class Desk {
   readonly size: number;
   /** How far the hidden value usually moves from the open to the close, as a fraction. */
   readonly dayMove: number;
+  /** How lively it is in each minute. */
+  readonly hours: Hours;
   private readonly ledger: Ledger;
 
-  constructor(book: Book, ledger: Ledger, seed: string, listed: Listed, { usualShares }: CrowdSettings) {
+  /** `company` is its place among the fifty. */
+  constructor(book: Book, ledger: Ledger, seed: string, listed: Listed, { usualShares }: CrowdSettings, company: number) {
     this.book = book;
     this.ledger = ledger;
     this.seed = seed;
     this.ticker = listed.id;
     this.close = listed.close;
+    this.hours = companyHours(seed, company);
     this.dayMove = listed.dayMove;
     this.unit = 0.4 * listed.close * this.dayMove / Math.sqrt(HOURS.closes - HOURS.opens);
     this.size = listed.turnover * 100 / listed.close / usualShares;
@@ -46,9 +51,14 @@ export class Desk {
   shares(n: number): number { return Math.max(1, Math.round(n * this.size)); }
 
   /** A limit at the nearest tick that is no worse for the trader. Nothing is sent when it would fall outside the band. */
-  limit(owner: number, way: Way, qty: number, px: number, now = false): Order | undefined {
+  limit(owner: number, way: Way, qty: number, px: number, more: { now?: boolean; shows?: number; plan?: number } = {}): Order | undefined {
     const at = onTick(px, this.book.tick, way === 1 ? Math.floor : Math.ceil);
-    return at < this.book.low || at > this.book.high ? undefined : this.book.submit({ owner, way, kind: 'limit', qty, px: at, now });
+    return at < this.book.low || at > this.book.high ? undefined : this.book.submit({ owner, way, kind: 'limit', qty: Math.min(qty, MAX_QTY), px: at, ...more });
   }
-  market(owner: number, way: Way, qty: number): Order { return this.book.submit({ owner, way, kind: 'market', qty }); }
+  market(owner: number, way: Way, qty: number, plan = 0): Order { return this.book.submit({ owner, way, kind: 'market', qty: Math.min(qty, MAX_QTY), plan }); }
+  /** An order that waits out of sight until the price reaches it, and then takes what it can. */
+  stop(owner: number, way: Way, qty: number, px: number): Order | undefined {
+    const at = onTick(px, this.book.tick, way === 1 ? Math.ceil : Math.floor);
+    return at < this.book.low || at > this.book.high ? undefined : this.book.submit({ owner, way, kind: 'stop', qty: Math.min(qty, MAX_QTY), stopPx: at });
+  }
 }

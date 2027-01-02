@@ -6,6 +6,7 @@ import { stream, type Stream } from '../random.ts';
 import { COMPANIES, CUES, HOURS, tickSize, tickSizeDay, type CueId } from '../rulebook.ts';
 import type { Paise, Tick, Ticker } from '../units.ts';
 import { MARKET_LOADS } from './causes.ts';
+import { companyHours, marketHours } from './hours.ts';
 import { LOADS, moveOf } from './loads.ts';
 import { SKETCH } from './settings.ts';
 import { CAUSE_PATHS, INDUSTRY_PATHS, MARKET_PATH, minutesOf, ownPath, type Path } from './tides.ts';
@@ -90,7 +91,7 @@ const shared = new WeakMap<Session, Shared>();
 function sharedIn(world: World, session: Session): Shared {
   let found = shared.get(session);
   if (!found) {
-    const plan = { seed: `${world.seed} ${session.date}`, storm: session.storm }, all = (path: Path, move: number) => { const minutes = minutesOf(plan, path, move); return Float64Array.from({ length: MINUTES }, () => minutes.next()); };
+    const plan = { seed: `${world.seed} ${session.date}`, storm: session.storm }, all = (path: Path, move: number) => { const minutes = minutesOf(plan, path, move, marketHours(plan.seed)); return Float64Array.from({ length: MINUTES }, () => minutes.next()); };
     const causes = CAUSE_PATHS.map((path, k) => (path.goes > 0 ? all(path, session.causes[k]!) : new Float64Array(MINUTES))), market = all(MARKET_PATH, session.market);
     // What the causes do to the market goes into its path, so that a company adds only what they do to it beyond that.
     causes.forEach((c, k) => c.forEach((x, i) => { market[i]! += session.tight * MARKET_LOADS[k]! * x; }));
@@ -102,7 +103,7 @@ function sharedIn(world: World, session: Session): Shared {
 /** A session's minutes as they would look on a chart. The path is the one the live day follows, and the trading around it is sketched. */
 export function minutesIn(world: World, place: number, company: number): Bar[] {
   const session = world.session(place), { date, storm } = session, { id } = COMPANIES[company]!, load = LOADS[company]!, s = SKETCH, plan = { seed: `${world.seed} ${date}`, storm };
-  const { market, causes, industries } = sharedIn(world, session), industry = industries[load.industry]!, own = minutesOf(plan, ownPath(company), session.own[company]!), follows = load.causes.flatMap((much, k) => (much === 0 ? [] : [{ much, path: causes[k]! }]));
+  const { market, causes, industries } = sharedIn(world, session), industry = industries[load.industry]!, hours = companyHours(plan.seed, company), own = minutesOf(plan, ownPath(company), session.own[company]!, hours), follows = load.causes.flatMap((much, k) => (much === 0 ? [] : [{ much, path: causes[k]! }]));
   const crowd = new Told(world, place, company), draws = stream(plan.seed, 'sketch', id), minute = minuteIn(storm, company), tick = tickOn(world, place, company), wide = tick / crowd.opens / minute;
   const day = sharesIn(world, place, company), auction = (share: number) => day * share * exp(s.auctions.differs * draws.normal()), px = (at: number) => rounded(exp(at), tick), bars: Bar[] = [];
   const gap = minute * Math.sqrt(s.gap * s.gap + s.gapTick * s.gapTick * wide * wide), wander = (move: number, lively: number, luck: number) => past(s.heeds * move, s.wander * (1 + s.wanderTick * wide) * lively * exp(s.wanders * draws.normal()), luck);
@@ -110,14 +111,14 @@ export function minutesIn(world: World, place: number, company: number): Bar[] {
   for (let i = 0; i < MINUTES; i++) {
     const starts = HOURS.opens + i * MINUTE, ends = starts + MINUTE, moved = load.market * market[i]! + load.shared * industry[i]! + load.own * own.next() + follows.reduce((sum, { much, path }) => sum + much * path[i]!, 0);
     const now = ln(crowd.belief(moved, ends)), news = now - belief - (moved - quiet), apart = crowd.dispute(ends) / minute, disputed = Math.min(s.dispute.limit, s.dispute.adds * apart * apart), { stir, left } = crowd.stir(ends);
-    const lively = (much: number) => minute * exp(much * (before - s.usualRange)), lurch = draws.next() < s.lurch.chance ? s.lurch.times : 1;
-    stray = s.keeps * stray - s.lags * (moved - quiet) - (1 - s.catchesNews * left) * news + s.strays * lurch * lively(s.lively.strays) * draws.normal();
+    const heat = ln(hours.moves[i]!), lively = (much: number, hour: number) => minute * exp(much * (before - s.usualRange) + hour * heat), lurch = draws.next() < s.lurch.chance ? s.lurch.times : 1;
+    stray = s.keeps * stray - s.lags * (moved - quiet) - (1 - s.catchesNews * left) * news + s.strays * lurch * lively(s.lively.strays, s.hours.strays) * draws.normal();
     quiet = moved;
     belief = now;
-    const from = i === 0 ? last : last + gap * draws.normal(), to = belief + stray, wild = lively(s.lively.wanders) * (1 + s.stir.wander * stir + disputed), [up, down] = twoWays(draws);
+    const from = i === 0 ? last : last + gap * draws.normal(), to = belief + stray, wild = lively(s.lively.wanders, s.hours.wanders) * (1 + s.stir.wander * stir + disputed), [up, down] = twoWays(draws);
     const high = Math.max(from, to) + wander(to - from, wild, up), low = Math.min(from, to) - wander(to - from, wild, down);
     before = Math.min(s.volume.rangeLimit, (high - low) / minute);
-    const volume = day / MINUTES * exp(s.volume.still + s.volume.range * before + s.volume.stray * Math.min(s.volume.rangeLimit, Math.abs(stray) / minute) + s.volume.stir * stir + disputed + s.volume.differs * draws.normal());
+    const volume = day / MINUTES * exp(s.volume.still + s.hours.volume * ln(hours.trade[i]!) + s.volume.range * before + s.volume.stray * Math.min(s.volume.rangeLimit, Math.abs(stray) / minute) + s.volume.stir * stir + disputed + s.volume.differs * draws.normal());
     bars.push({ date, tick: starts, open: px(from), high: px(high), low: px(low), close: px(to), volume: Math.max(1, Math.round(volume)) });
     last = to;
   }

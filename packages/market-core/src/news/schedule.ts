@@ -2,6 +2,8 @@ import type { DaySettings, HeadlineKind, Staged, StorySource, System } from '../
 import { stream, type Stream } from '../random.ts';
 import type { Tick, Way } from '../units.ts';
 import type { Event } from '../world/fixtures.ts';
+import { DECK } from '../world/settings.ts';
+import type { Wild } from '../world/wildcards.ts';
 import { pick } from '../world/season.ts';
 import { NEWS } from './settings.ts';
 
@@ -30,6 +32,8 @@ export interface Story { id: number; ticker: number; way: Way; size: number; sou
 export interface Early { from: Tick; leaves: Tick; /** Picks one of the company's regular traders. */ who: number; times?: number }
 /** Lines of the calendar are numbered from here, and lines a scene stages from there. So are their stories. */
 export const FIXED = 300, STAGED = 500;
+/** The deck's rumour comes after everything the calendar could hold. */
+const HOAX = 99;
 
 const SOURCES: StorySource[] = ['notices', 'wire', 'talk'];
 
@@ -49,7 +53,7 @@ export function stage(lines: readonly Line[], script: readonly Staged[], indexOf
 }
 
 /** Everything the wire will print today about so many companies, settled before the day opens, around what the calendar holds. `seed` is the day's own. */
-export function schedule(day: Pick<DaySettings, 'wire' | 'off'>, seed: string, companies: number, events: readonly Event[] = []): Line[] {
+export function schedule(day: Pick<DaySettings, 'wire' | 'off'>, seed: string, companies: number, events: readonly Event[] = [], hoax?: Pick<Wild, 'company' | 'tick' | 'way'>): Line[] {
   const off = (s: System) => day.off?.includes(s) ?? false, w = NEWS.wire, density = w.density[day.wire];
   const draws = stream(seed, 'stories'), timing = stream(seed, 'wire times'), leaks = stream(seed, 'leaks'), mill = stream(seed, 'mill');
   const free = new Set(Array.from({ length: w.slots }, (_, i) => i));
@@ -60,8 +64,16 @@ export function schedule(day: Pick<DaySettings, 'wire' | 'off'>, seed: string, c
   if (!off('fixtures')) events.forEach((event, i) => {
     const { tick: at, kind, company: ticker, way, size } = event;
     for (const s of free) if (Math.abs(w.first + s * w.slot - at) < w.slot) free.delete(s);
-    lines.push({ kind, slot: -1, at, source: 'notices', ticker, way, score: 100 * way, size, event, story: { id: FIXED + i, ticker, way: way || 1, size, source: 'notices', true: true } });
+    // What nobody had on a calendar comes over the newswire.
+    const source = kind === 'outside' ? 'wire' : 'notices';
+    lines.push({ kind, slot: -1, at, source, ticker, way, score: 100 * way, size, event, story: { id: FIXED + i, ticker, way: way || 1, size, source, true: true } });
   });
+
+  // A rumour that the deck deals is denied long before others would be settled.
+  if (hoax && !off('wildcards')) for (const [kind, at, sign] of [['report', hoax.tick, 1], ['deny', hoax.tick + DECK.denied, -1]] as const) {
+    for (const s of free) if (Math.abs(w.first + s * w.slot - at) < w.slot) free.delete(s);
+    lines.push({ kind, slot: -1, at, source: 'talk', ticker: hoax.company, way: hoax.way * sign as Way, score: 100 * hoax.way * sign, size: 2, story: { id: FIXED + HOAX, ticker: hoax.company, way: hoax.way, size: 2, source: 'talk', true: false } });
+  }
 
   const reliability = Object.fromEntries(SOURCES.map((s) => { const r = NEWS.sources[s]; return [s, draws.next() < r.goodDays ? r.good : r.bad]; })) as Record<StorySource, number>;
   const stories = between(draws, density.stories);

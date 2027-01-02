@@ -1,20 +1,20 @@
 /** The X-ray of a session: what was really going on, what each share was worth, whose word was true, and who took the visitor's trades. */
 import { createMemo, createSignal, For, Show, type JSX } from 'solid-js';
 import type { Time } from '../contract/feed.ts';
-import { KINDS, type Kind, type Pull, type Settled, type Weather, type Xray } from '../contract/xray.ts';
+import { KINDS, SOMETIMES, type Kind, type Pull, type Settled, type Weather, type Xray } from '../contract/xray.ts';
 import { timeText } from '../desk/table.ts';
 import { SOURCES, Told } from '../shell/stage.tsx';
 import { useShell } from '../shell/state.ts';
-import { Change, count, Name, signed } from '../ui/figures.tsx';
+import { Change, count, Name, Price, signed } from '../ui/figures.tsx';
 import { Choice } from '../ui/pane.tsx';
 import { taken } from '../desk/taken.ts';
 import { withMark } from '../ui/mark.ts';
-import { apart, Sign } from './parts.tsx';
+import { apart, lasting, Sign } from './parts.tsx';
 import { SO, soOf, Trace } from './trace.tsx';
 
 const clockText = (t: Time) => timeText(t, 'clock').slice(0, 5), ALL = Object.keys(KINDS) as Kind[];
 /** Rows a list shows before it is asked for more. */
-const FEW = 8;
+const FEW = 8, LARGE = 4;
 
 /** What the visitor guessed, and what was so. */
 function Answers(p: { of: Xray }): JSX.Element {
@@ -33,7 +33,7 @@ const nth = (n: number): string => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : 
 /** The spell the market was in, which a trader can only guess at from the days behind them. */
 function Spell(p: { of: Weather }): JSX.Element {
   const at = useShell(), shock = () => at.about.cues.find((c) => c.id === p.of.shock), rough = () => p.of.rough;
-  return <p class="spell"><b>The weather.</b> The market was in {REGIMES[p.of.regime]}, {p.of.held ? `in its ${nth(p.of.held + 1)} session` : 'which began that morning'}.<Show when={shock()}>{(c) => <> A jump overnight set it off: {c().what.toLowerCase()}.</>}</Show> It was drawn as {DAYS[p.of.kind]}, {rough() > 1.12 ? `${rough().toFixed(1)} times as rough as usual` : rough() < 0.88 ? 'calmer than usual' : 'about as rough as usual'}.</p>;
+  return <p class="spell"><b>The weather.</b> The market was in {REGIMES[p.of.regime]}, {p.of.held ? `in its ${nth(p.of.held + 1)} session` : 'which began that morning'}.<Show when={shock()}>{(c) => <> A jump overnight set it off: {c().what.toLowerCase()}.</>}</Show> It was drawn as {DAYS[p.of.kind]}, {rough() > 1.12 ? `${rough().toFixed(1)} times as rough as usual` : rough() < 0.88 ? 'calmer than usual' : 'about as rough as usual'}.<Show when={p.of.rare}>{(r) => <> <b>Something rare{r().time > at.about.day[0]!.from ? `, ${clockText(r().time)}` : ''}.</b> <Told text={r().says} /></>}</Show></p>;
 }
 
 /** Parts of a move shown by themselves. The rest are told as one. */
@@ -56,8 +56,23 @@ function Flows(p: { id: string; of: Xray }): JSX.Element {
   const at = useShell(), told = () => at.review!.trace(p.id)(), most = () => Math.max(1, ...ALL.map((k) => Math.abs(told()?.net[k] ?? 0)));
   return (
     <section class="flows" aria-label="Who bought and who sold"><header><h4>Who bought, who sold</h4><span class="quiet">Shares bought less sold</span></header>
-      <ul><For each={ALL}>{(k) => { const net = () => told()?.net[k] ?? 0, part = () => Math.abs(net()) / most() * 50; return (
+      <ul><For each={ALL.filter((k) => !SOMETIMES.has(k) || told()?.net[k])}>{(k) => { const net = () => told()?.net[k] ?? 0, part = () => Math.abs(net()) / most() * 50; return (
         <li data-kind={k}><span><b>{KINDS[k].name}</b><small>{KINDS[k].goes}</small></span><span class="num">{signed(net(), count)}</span><i class="leaning" aria-hidden="true"><i class={net() < 0 ? 'sold' : 'bought'} style={{ left: `${net() < 0 ? 50 - part() : 50}%`, width: `${part()}%` }} /></i></li>); }}</For></ul>
+    </section>
+  );
+}
+
+/** The institutions' orders in a name, and what was shown there and never meant. */
+function Hands(p: { id: string; turn: (name: string, time: Time) => void }): JSX.Element {
+  const at = useShell(), told = () => at.review!.trace(p.id)(), all = () => told()?.large ?? [], [long, setLong] = createSignal(false), some = () => (long() ? all() : all().slice(0, LARGE)), walls = () => told()?.walls ?? [], stops = () => told()?.stops;
+  return (
+    <section class="hands" aria-label="The large orders"><header><h4>The large orders</h4><span class="quiet">Shares today, and how far along</span></header>
+      <ul><For each={some()} fallback={<li class="empty">No institution worked an order here.</li>}>{(l) => (
+        <li><span class="told-line"><small>{l.who}<b>{l.days > 1 ? `Day ${l.day} of ${l.days}` : 'One day'}</b></small><span>{l.done ? <>{l.side === 'buy' ? 'Bought' : 'Sold'} <b class="num">{count(l.done)}</b>, {l.how}</> : `Had not begun to ${l.side} that day`}</span><small class="behind-it">{l.why}.</small></span>
+          <i class={`along ${l.side === 'buy' ? 'bought' : 'sold'}`} role="img" aria-label={`${Math.round((l.before + l.done) / l.total * 100)}% of ${count(l.total)} done`} style={{ '--had': `${l.before / l.total * 100}%`, '--has': `${(l.before + l.done) / l.total * 100}%` }} /></li>)}</For></ul>
+      <Show when={all().length > some().length}><button class="tool words more-of" onClick={() => setLong(true)}>{all().length - some().length} more</button></Show>
+      <Show when={stops()?.set}><p>Day traders left <b class="num">{count(stops()!.set)}</b> stops here, and the price reached <b class="num">{count(stops()!.hit)}</b> of them.</p></Show>
+      <Show when={walls().length}><h4>Shown, and never meant</h4><ul class="walls"><For each={walls()}>{(w) => <li><button aria-current={at.review!.on().time === w.time} onClick={() => p.turn(p.id, w.time)}><i class={`arrow ${w.side === 'buy' ? 'bought' : 'sold'}`} aria-hidden="true" /><span class="told-line"><small><time class="num">{clockText(w.time)}</time>Gone after {lasting(w.until - w.time)}</small><span>Orders to {w.side} <b class="num">{count(w.qty)}</b> from <Price of={w.px} /></span></span></button></li>}</For></ul></Show>
     </section>
   );
 }
@@ -100,13 +115,13 @@ export function XrayView(p: { name?: string | undefined; pick?: (name: string) =
         <div class="xray" classList={{ 'with-reveal': reveal().length > 0 }}>
           <div class="first"><Show when={reveal().length}><section class="truth" aria-label="What was really going on"><h4>What was really going on</h4><For each={reveal()}>{(t) => <p><Told text={t} /></p>}</For></section></Show><Answers of={x()} /></div>
           <Spell of={x().weather} />
-          <section class="chart-part" ref={top} aria-label="Price and worth">
+          <div class="xray-main"><section class="chart-part" ref={top} aria-label="Price and worth">
             <header><div class="names" role="radiogroup" aria-label="Which name"><For each={chips()}>{(id) => <button role="radio" aria-checked={name() === id} onClick={() => pick(id)}><Name of={id} /></button>}</For></div><Show when={at.scene}><Choice label="How much of the day" of={['Session', 'Whole day']} at={whole()} pick={setWhole} /></Show></header>
             <p class="reading"><Show when={last()}>{(l) => <><Name of={name()} /> ended {apart(l().price, l().worth)}.</>}</Show> <span class="quiet">Nobody could see its worth while it traded.</span></p>
             <Trace id={name()} xray={x()} taken={trades()} time={review.on().time} look={review.look} whole={whole() === 'Whole day'} phone={p.phone === true} />
           </section>
-          <Pulled id={name()} /><Flows id={name()} of={x()} />
-          <Lines of={x()} name={name()} turn={turn} /><Others of={x()} name={name()} turn={turn} />
+          <Lines of={x()} name={name()} turn={turn} /><Hands id={name()} turn={turn} /></div>
+          <div class="xray-side"><Pulled id={name()} /><Flows id={name()} of={x()} /><Others of={x()} name={name()} turn={turn} /></div>
         </div>
       );
     }}</Show>

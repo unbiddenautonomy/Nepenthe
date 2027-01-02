@@ -8,6 +8,7 @@ import type { Value } from './value.ts';
 /**
  * Value traders think they know what a share is worth. Each reads the crowd's belief a little differently, trades
  * when the price has strayed from it, never pays past it, and otherwise leaves a bid and an offer either side.
+ * Some act on a small gap and others wait for a wide one, so an order has to push twice as far to meet four times as many shares.
  */
 export class Believers {
   private readonly traders: { owner: number; lean: number; phase: Tick; resting: Order[] }[];
@@ -25,15 +26,19 @@ export class Believers {
 
   /** `auction` is how many times their usual size they bring to one, or 0 in ordinary trading. */
   act(tick: Tick, auction: number): void {
-    const { desk, s } = this, slack = s.patience * desk.unit;
+    const { desk, s } = this, [quick, slow] = s.patience, last = Math.max(1, this.traders.length - 1);
     for (let i = 0; i < this.traders.length; i++) {
       const t = this.traders[i]!;
-      if ((tick + t.phase) % s.every !== 0) continue;
+      // Whoever has just heard something acts at once, and looks again every few seconds.
+      const alert = this.value.heardAgo(i, tick);
+      if (alert < s.fresh.looks ? alert % s.fresh.every !== 0 : (tick + t.phase) % s.every !== 0) continue;
       for (const o of t.resting) desk.book.cancel(o);
       t.resting.length = 0;
-      const worth = this.value.beliefOf(i, tick) + t.lean, gap = worth - desk.middle();
-      // What does not fill at once is not left behind.
-      if (!auction && Math.abs(gap) > slack) desk.limit(t.owner, gap > 0 ? 1 : -1, desk.shares(Math.min(s.sizeLimit, s.size * Math.abs(gap) / desk.unit)), worth, true);
+      const worth = this.value.beliefOf(i, tick) + t.lean, gap = worth - desk.middle(), stirred = this.value.fresh(i, tick, s.fresh.lasts) / desk.dayMove;
+      // In an auction there is one price for everybody, and no reason to wait for a better one.
+      const slack = (auction ? quick : (quick + (slow - quick) * i / last) / (1 + s.fresh.hastens * stirred)) * desk.unit, over = Math.abs(gap) - slack;
+      // What does not fill at once is not left behind. Somebody who thinks it is worth less than the day's band allows sells at the edge of the band.
+      if (!auction && over > 0) desk.limit(t.owner, gap > 0 ? 1 : -1, desk.shares(Math.min(s.sizeLimit, s.size * (1 + s.fresh.adds * stirred) * over / desk.unit)), Math.max(desk.book.low, Math.min(desk.book.high, worth)), { now: true });
       else for (const way of [1, -1] as const) {
         const order = desk.limit(t.owner, way, desk.shares(s.restingSize * (auction || 1)), worth - way * slack);
         if (order) t.resting.push(order);

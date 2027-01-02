@@ -31,12 +31,22 @@ export interface Order {
   ended: Ended;
   /** Place in time. A replaced order goes to the back unless it only got smaller. */
   seq: number;
+  /** The larger order its owner is working with it, or 0. The book makes nothing of it. */
+  readonly plan: number;
+  /** Its number in the record, or 0 when nobody writes it down. */
+  entry: number;
 }
 
-export interface OrderSpec { owner: number; way: Way; kind: Kind; qty: number; px?: Paise; stopPx?: Paise; now?: boolean; shows?: number }
+export interface OrderSpec { owner: number; way: Way; kind: Kind; qty: number; px?: Paise; stopPx?: Paise; now?: boolean; shows?: number; plan?: number }
 
 /** What a book tells of its trades. `taker` is the order that arrived and `maker` the one that was resting. In an auction, the buyer and the seller. */
-export interface Tape { traded(book: Book, px: Paise, qty: number, taker: Order, maker: Order, auction: boolean): void }
+export interface Tape {
+  traded(book: Book, px: Paise, qty: number, taker: Order, maker: Order, auction: boolean): void;
+  /** An order came in. Whoever writes it down gives the number it is known by, and hears of that one again when it is changed and when it ends. */
+  placed?(book: Book, order: Order): number;
+  changed?(book: Book, order: Order): void;
+  ended?(book: Book, order: Order): void;
+}
 
 /** Why a book will not take an order. */
 export type Refusal = 'size' | 'price' | 'tick' | 'band' | 'shown' | 'auction' | 'shut';
@@ -95,6 +105,14 @@ export class Book {
     return side.length ? side[side.length - 1]!.shown : 0;
   }
 
+  /** What a side shows in its best few levels, in shares. */
+  weight(way: Way, levels: number): number {
+    const side = way === 1 ? this.bids : this.asks;
+    let sum = 0;
+    for (let i = side.length - 1, last = Math.max(0, side.length - levels); i >= last; i--) sum += side[i]!.shown;
+    return sum;
+  }
+
   /** The levels of a side, the best first, with what each shows. */
   depth(way: Way, levels: number): { px: Paise; qty: number; orders: number }[] {
     const side = way === 1 ? this.bids : this.asks, out = [];
@@ -122,11 +140,12 @@ export class Book {
   submit(spec: OrderSpec): Order {
     const no = this.refuses(spec);
     if (no) throw new RangeError(`The book refuses ${JSON.stringify(spec)}: ${no}`);
-    const { owner, way, kind, qty, now = false, shows = 0 } = spec;
+    const { owner, way, kind, qty, now = false, shows = 0, plan = 0 } = spec;
     const order: Order = {
       owner, way, kind, qty, filled: 0, px: limited(kind) ? spec.px! : 0, stopPx: stopped(kind) ? spec.stopPx! : 0,
-      now, shows, shown: 0, state: 'waiting', ended: '', seq: this.seq++,
+      now, shows, shown: 0, state: 'waiting', ended: '', seq: this.seq++, plan, entry: 0,
     };
+    order.entry = this.tape.placed?.(this, order) ?? 0;
     this.place(order);
     return order;
   }
@@ -149,6 +168,7 @@ export class Book {
       this.levelOf(order).shown -= order.shown - shown;
       order.qty = qty;
       order.shown = shown;
+      if (order.entry) this.tape.changed?.(this, order);
       return true;
     }
     const resting = order.state === 'resting';
@@ -157,6 +177,7 @@ export class Book {
     order.px = px;
     order.stopPx = stopPx;
     order.seq = this.seq++;
+    if (order.entry) this.tape.changed?.(this, order);
     if (resting) { this.enter(order); this.settle(); } else this.place(order);
     return true;
   }
@@ -269,7 +290,7 @@ export class Book {
       order.qty -= qty;
       order.filled += qty;
       this.last = px;
-      if (order.qty === 0) order.state = 'filled';
+      if (order.qty === 0) this.done(order);
       this.tape.traded(this, px, qty, order, maker, false);
     }
     if (order.qty === 0) return;
@@ -344,14 +365,14 @@ export class Book {
   private fill(order: Order, qty: number): void {
     order.qty -= qty;
     order.filled += qty;
-    if (order.state === 'held') { if (order.qty === 0) order.state = 'filled'; return; }
+    if (order.state === 'held') { if (order.qty === 0) this.done(order); return; }
     const side = order.way === 1 ? this.bids : this.asks, level = side[side.length - 1]!;
     order.shown -= qty;
     level.shown -= qty;
     if (order.shown > 0) return;
     // Its next part joins the back of the queue.
     level.first++;
-    if (order.qty === 0) order.state = 'filled';
+    if (order.qty === 0) this.done(order);
     else {
       order.shown = Math.min(order.shows, order.qty);
       order.seq = this.seq++;
@@ -374,9 +395,15 @@ export class Book {
     }
   }
 
+  private done(order: Order): void {
+    order.state = 'filled';
+    if (order.entry) this.tape.ended?.(this, order);
+  }
+
   private end(order: Order, why: Ended): void {
     order.state = 'cancelled';
     order.ended = why;
     order.shown = 0;
+    if (order.entry) this.tape.ended?.(this, order);
   }
 }

@@ -131,7 +131,7 @@ test('the wire reaches a window line by line, and every name in it can be writte
 
 test('the wire keeps to business', () => {
   for (const text of ALL_WORDS) {
-    assert.match(text, /\{X\}|^(The central bank|The budget:|Sales of ?)/);
+    assert.match(text, /\{X\}|^(The central bank|The budget:|Sales of |Crude oil|The rupee (gains|loses)|Metal prices|Selling runs)/);
     assert.doesNotMatch(text, /₹|\brs\b|crore|lakh|fraud|scam|raid|arrest|crime|probe|bribe|death|dead|died|injur|fire|accident|safety|health|recall|\b(mr|ms|mrs)\b/i, text);
     assert.ok(text.replace(/ It (helps|costs) .*/, '').length <= 90 && /[.]$/.test(text), text);
   }

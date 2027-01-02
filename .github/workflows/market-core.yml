@@ -88,6 +88,8 @@ jobs:
       - run: npm ci
       - name: The crowd in each company against its targets, over 20 days
         run: npm run calibrate -w @nepenthe/market-core -- 20 --check
+      - name: Whether the market behaves as real ones do, over 12 days
+        run: npm run believable -w @nepenthe/market-core -- 12 --check
       - name: What news does to prices, against the ghost
         run: npm run check-news -w @nepenthe/market-core -- 200 --check
       - name: History on a chart against the same days traded in full

@@ -101,6 +101,8 @@ export type Product = keyof typeof charges.products;
 export const CHARGES = charges;
 export const MARGINS = rulebook.margins;
 export const LEVERAGE = intraday.leverage;
+/** When brokers close what was bought or sold on leverage for the day. */
+export const SQUARE_OFF: Tick = tickAt(intraday.squareOff.shares);
 
 export interface Halt { /** The index's move from yesterday's close, as a fraction. */ move: number; /** Ticks to wait, or the rest of the day. */ ticks: number | 'day'; /** Ticks of pre-open auction after it. */ auction: number }
 /** What the exchange does when the index has moved this far at this time. Nothing, when the rule asks for nothing. */

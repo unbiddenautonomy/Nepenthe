@@ -19,7 +19,7 @@ export interface Report {
 }
 /** Something the calendar knew of, printed at its hour. */
 export interface Event {
-  readonly kind: 'result' | 'policy' | 'budget' | 'sales'; readonly tick: Tick;
+  readonly kind: 'result' | 'policy' | 'budget' | 'sales' | 'outside'; readonly tick: Tick;
   /** Its place among the fifty, or -1 when it is about all of them. */
   readonly company: number;
   readonly way: Way | 0; readonly size: number;
@@ -28,6 +28,10 @@ export interface Event {
   readonly industries?: readonly { readonly name: string; readonly way: Way }[];
   /** The cause that jumps with it, in its own usual days. */
   readonly cause?: { readonly at: number; readonly by: number };
+  /** It was in no calendar. */
+  readonly wild?: true;
+  /** What it does to belief wears off, and it does nothing to worth. */
+  readonly fades?: true;
   /** What it does to each company it reaches, in usual days of the company on a day as rough as this one. */
   readonly moves: readonly { readonly company: number; readonly by: number; readonly linked: boolean }[];
 }
@@ -73,7 +77,7 @@ function resultLine(r: Report, storm: number): Event {
 
 interface Push { causes?: readonly (readonly [number, number])[]; market?: number; industries?: readonly number[]; own?: readonly number[] }
 /** What a push on all of the market does to each company, in its usual days. */
-function pushed({ causes = [], market = 0, industries, own }: Push, storm: number, tight: number): Event['moves'] {
+export function pushed({ causes = [], market = 0, industries, own }: Push, storm: number, tight: number): Event['moves'] {
   return COMPANIES.map(({ volatility }, company) => {
     const load = LOADS[company]!, sum = load.market * tight * market + load.shared * (industries?.[load.industry] ?? 0) + load.own * (own?.[company] ?? 0) + causes.reduce((a, [at, by]) => a + byCause(load, at, tight) * by, 0);
     return { company, by: sum / volatility / storm, linked: false };

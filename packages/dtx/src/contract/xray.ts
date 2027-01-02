@@ -5,8 +5,8 @@ import type { Paise, Source, Time } from './feed.ts';
  * A name in a sentence is written as on the wire, in braces.
  */
 
-/** Who trades. `early` is an everyday trader who knew of a headline before it printed. */
-export type Kind = 'you' | 'maker' | 'regular' | 'early' | 'value' | 'trend';
+/** Who trades. `early` is an everyday trader who knew of a headline before it printed, and `trouble` is whoever something rare happened to. */
+export type Kind = 'you' | 'maker' | 'regular' | 'early' | 'value' | 'trend' | 'day' | 'large' | 'desk' | 'pairs' | 'spoofer' | 'trouble';
 export type Other = Exclude<Kind, 'you'>;
 /** What they are called, and what they go by. */
 export const KINDS: Record<Kind, { name: string; goes: string }> = {
@@ -16,7 +16,15 @@ export const KINDS: Record<Kind, { name: string; goes: string }> = {
   early: { name: 'Early traders', goes: 'They knew of a headline before it printed' },
   value: { name: 'Value traders', goes: 'Each has a fair idea of what the share is worth' },
   trend: { name: 'Trend followers', goes: 'They buy what rises and sell what falls' },
+  day: { name: 'Day traders', goes: 'They trade on borrowed money, keep stops, and are out by the close' },
+  large: { name: 'Institutions', goes: 'They work large orders over days, and show as little as they can' },
+  desk: { name: 'Trading desks', goes: 'They wait for a break that fails, and trade the way back' },
+  pairs: { name: 'Pairs traders', goes: 'They hold one company of a sector against another' },
+  spoofer: { name: 'The spoofer', goes: 'Shows large orders it never means to fill' },
+  trouble: { name: 'Somebody in trouble', goes: 'A mistake or a bad bet that had to be traded out of' },
 };
+/** Those who are not in every name every day. A list leaves them out of a name that they never traded. */
+export const SOMETIMES: ReadonlySet<Kind> = new Set<Kind>(['desk', 'pairs', 'spoofer', 'trouble']);
 /** Those who know more than the tape shows. */
 export const KNEW: ReadonlySet<Kind> = new Set<Kind>(['early', 'value']);
 
@@ -90,7 +98,23 @@ export interface Weather {
   rough: number;
   /** The outside cause that set it off this morning. */
   shock?: string;
+  /** Something that happens to few sessions, told in a sentence. */
+  rare?: { time: Time; instrument?: string; says: string };
 }
+/** A large order of an institution, which can run for days. */
+export interface Large {
+  /** Whose it was. They are kinds, and no real firm is meant. */
+  who: string;
+  side: 'buy' | 'sell';
+  /** Why they wanted it, and how they worked it. */
+  why: string; how: string;
+  /** Shares it was for in all, what it had before this day, and what it traded in it. */
+  total: number; before: number; done: number;
+  /** Which of its sessions this was, from 1, and how many it was given. */
+  day: number; days: number;
+}
+/** An order that somebody showed and never meant, and took back. */
+export interface Wall { time: Time; until: Time; side: 'buy' | 'sell'; qty: number; px: Paise }
 /** What moved the worth of one share since yesterday's close, as fractions that add up to the whole move. A cause counts with what it did through the market as a whole. */
 export interface Pull { of: 'cue' | 'market' | 'industry' | 'company' | 'fixtures' | 'stories'; /** Which cause it was. */ cue?: string; night: number; day: number }
 
@@ -118,4 +142,9 @@ export interface Traced {
   ended: { price: Paise; worth: number };
   /** Shares that each kind of trader bought in the session, less those they sold. Together they come to nothing. */
   net: Record<Kind, number>;
+  /** The large orders that were worked in the name that day, the largest first. */
+  large: Large[];
+  walls: Wall[];
+  /** Stops that day traders left with the exchange, and how many of them the price reached. */
+  stops: { set: number; hit: number };
 }

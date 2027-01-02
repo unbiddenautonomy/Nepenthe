@@ -10,6 +10,7 @@
     "browsers": "node scripts/check-browsers.ts",
     "golden": "node scripts/golden.ts",
     "calibrate": "node scripts/calibrate.ts",
+    "believable": "node scripts/believable.ts",
     "check-news": "node scripts/check-news.ts",
     "check-history": "node scripts/check-history.ts",
     "speed": "node scripts/speed.ts",

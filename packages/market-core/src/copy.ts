@@ -1,4 +1,4 @@
-import { TradeTape } from './trades.ts';
+import { Packed } from './packed.ts';
 
 /**
  * A copy of a day's whole state that shares nothing which can change, so either copy can go on without the other.
@@ -11,7 +11,7 @@ export function copyState<T extends object>(root: T): T {
     if (typeof from !== 'object' || from === null || Object.isFrozen(from)) return from;
     const known = copies.get(from);
     if (known) return known;
-    if (from instanceof TradeTape || from instanceof Float64Array || from instanceof Int32Array) return keep(from, from.slice());
+    if (from instanceof Packed || from instanceof Float64Array || from instanceof Int32Array) return keep(from, from.slice());
     if (Array.isArray(from)) {
       const to = keep(from, from.slice()) as unknown[];
       for (let i = 0; i < to.length; i++) if (typeof to[i] === 'object' || typeof to[i] === 'function') to[i] = copy(to[i]);

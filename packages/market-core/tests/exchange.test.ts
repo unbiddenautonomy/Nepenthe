@@ -81,7 +81,7 @@ test('what a session will not take is refused, with the reason', () => {
 
 /** An empty market in which the test trades both sides itself. */
 function empty(companies: string[]) {
-  const state = new DayState(settings('empty'), null, companies), run = (to: number) => { while (state.tick < to) state.act(); };
+  const state = new DayState(settings('empty'), { crowd: null, companies }), run = (to: number) => { while (state.tick < to) state.act(); };
   let owner = 0;
   const trade = (i: number, px: number, way: Way = 1) => {
     const book = state.books[i]!, a = 1 + owner++ % 12, b = 13 + owner % 12;

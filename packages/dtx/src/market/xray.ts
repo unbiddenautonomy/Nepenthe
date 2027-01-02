@@ -1,12 +1,13 @@
 import { openGhost, type Market, type Tick } from '@nepenthe/market-core';
-import { xray, type Kind as Trader, type Pulls, type Told, type Xray as Known } from '@nepenthe/market-core/xray';
+import { xray, type Kind as Trader, type Plan, type Pulls, type Sent, type Told, type Weather as Drawn, type Xray as Known } from '@nepenthe/market-core/xray';
 import type { Fill, Order } from '../contract/broker.ts';
 import type { Paise } from '../contract/feed.ts';
-import type { Against, Cost, Met, Pull, Question, Settled, Traced, Xray } from '../contract/xray.ts';
+import type { Against, Cost, Large, Met, Pull, Question, Settled, Traced, Wall, Weather, Xray } from '../contract/xray.ts';
 import type { SimBroker } from './broker.ts';
 import type { SimFeed } from './feed.ts';
 import { guesses } from './guesses.ts';
 import { timeOf, type DayTime } from './time.ts';
+import { rupees } from './words.ts';
 import { sourceOf } from './wire.ts';
 
 /** Ticks between two points of the line that shows what a share was worth. */
@@ -36,6 +37,8 @@ export class Truth {
   private plan: Tick[] | undefined;
   private next = 0;
   private readonly looked = new Map<string, Look>();
+  /** What the large and the day traders sent, as it stood at a tick. */
+  private sent: { tick: Tick; all: readonly Sent[] } | undefined;
 
   constructor(market: Market, feed: SimFeed, broker: SimBroker) {
     this.market = market;
@@ -94,9 +97,9 @@ export class Truth {
       side.gap += (m.worth - f.px) * way * f.qty;
       side.value += m.worth * f.qty;
     });
-    const { regime, held, kind, storm, shock } = this.known.weather();
+    const { regime, held, kind, storm, shock, wild } = this.known.weather();
     return {
-      weather: { regime, held, kind, rough: Math.round(storm * 100) / 100, ...(shock ? { shock } : {}) },
+      weather: { regime, held, kind, rough: Math.round(storm * 100) / 100, ...(shock ? { shock } : {}), ...(wild ? { rare: this.rare(wild) } : {}) },
       from: this.at(part.from), to: this.at(part.to), names: this.names(part), met, cost: { spread: Math.round(cost.spread), pushed: Math.round(cost.pushed), drift: Math.round(cost.drift) },
       answers: this.guess(part).map(({ id, right, because }) => ({ id, right, because })), lines: this.settled(part),
       against: [...against.values()].sort((a, b) => b.qty - a.qty),
@@ -115,7 +118,23 @@ export class Truth {
       price.push(px);
       worth.push(Math.round(this.worths[i]![place]! * 10) / 10);
     }
-    return { from: this.at(0), every: EVERY, price, worth, pulls: pullsOf(this.known.pulls(id)), ended: { price: this.last(id), worth: Math.round(this.worthAt(id) * 10) / 10 }, net: this.net(id, part) };
+    return { from: this.at(0), every: EVERY, price, worth, pulls: pullsOf(this.known.pulls(id)), ended: { price: this.last(id), worth: Math.round(this.worthAt(id) * 10) / 10 }, net: this.net(id, part), ...this.behind(id) };
+  }
+
+  /** The large orders in a name, and what was shown there and never meant. */
+  private behind(id: string): Pick<Traced, 'large' | 'walls' | 'stops'> {
+    const { tick } = this.market.view;
+    if (this.sent?.tick !== tick) this.sent = { tick, all: this.known.orders() };
+    const mine = this.sent.all.filter((o) => o.ticker === id), stops = mine.filter((o) => o.by === 'day' && o.kind === 'stop'), walls: Wall[] = [];
+    // A wall is two orders or more sent at once on one side. The one order that is meant goes to the other.
+    const sides = new Map<string, Sent[]>();
+    for (const o of mine) if (o.by === 'spoofer' && o.kind === 'limit') { const key = `${o.tick} ${o.way}`, all = sides.get(key); if (all) all.push(o); else sides.set(key, [o]); }
+    for (const all of sides.values()) if (all.length > 1) walls.push({ time: this.at(all[0]!.tick), until: this.at(Math.max(...all.map((o) => o.ended ?? tick))), side: all[0]!.way === 1 ? 'buy' : 'sell', qty: all.reduce((a, o) => a + o.qty, 0), px: all[0]!.px });
+    return { large: this.known.plans().filter((p) => p.ticker === id && (p.done > 0 || p.before > 0)).map(largeOf).sort((a, b) => b.total - a.total), walls, stops: { set: stops.length, hit: stops.filter((o) => (o.filled ?? 0) > 0).length } };
+  }
+
+  private rare({ kind, tick, ticker, way }: NonNullable<Drawn['wild']>): NonNullable<Weather['rare']> {
+    return { time: this.at(tick), ...(ticker === '*' ? {} : { instrument: ticker }), says: RARE[kind](`{${ticker}}`, way === 1) };
   }
 
   private guess(part: Part) {
@@ -160,6 +179,29 @@ export class Truth {
     }
     return out;
   }
+}
+
+/** What happened on a session that drew something rare. `up` is the way it pushed. */
+const RARE: Record<NonNullable<Drawn['wild']>['kind'], (name: string, up: boolean) => string> = {
+  mistake: (name, up) => `Somebody typed a nought too many in ${name}, and ${up ? 'bought all the way up' : 'sold all the way down'}. They traded it back over the next quarter of an hour.`,
+  outside: () => 'News from outside that was on nobody’s calendar moved the whole market at once.',
+  block: (name) => `Two large holders of ${name} met in the opening auction and passed a block between them, so a great deal traded and the price hardly knew.`,
+  hoax: (name) => `A rumour about ${name} went round that had nothing behind it, and it was denied twenty minutes later.`,
+  squeeze: (name) => `People who had sold ${name} without owning it all had to buy it back before the close, and chased their own price up.`,
+  hole: (name) => `The makers of ${name} stepped back for a few minutes. The book was thin, and small orders moved the price.`,
+  policy: () => 'The central bank moved its rate on a day when nobody was waiting for it.',
+  fright: () => 'A fright ran through every company at once. Nothing was worth less for it.',
+};
+const WHO: Record<Plan['who']['kind'], string> = { 'foreign fund': 'Foreign fund', 'domestic fund': 'Domestic fund', insurer: 'Insurer', 'index fund': 'Index fund', 'quant fund': 'Quant fund', 'trading desk': 'Trading desk' };
+/** Why an institution bought, and why it sold. */
+const WHY: Record<Plan['why'], readonly [string, string]> = {
+  risk: ['The world looked safer', 'The world looked riskier'], rotation: ['Moved here from another company', 'Moved on to another company'], 'monthly money': ['Savers’ money for the month had come in', 'Savers’ money had gone out'],
+  dip: ['It had fallen, and they buy what falls', 'It had fallen'], profits: ['It had run', 'It had run, and they took some off'], cheap: ['Cheap against its own past', 'Cheap against its own past'], dear: ['Dear against its own past', 'Dear against its own past'],
+  'money in and out': ['Savers put money into the index', 'Savers took money out of the index'], rebalance: ['The index gave it more weight', 'The index gave it less weight'], momentum: ['It had been rising', 'It had been falling'], stretched: ['It had fallen too far, too fast', 'It had run too far, too fast'],
+};
+function largeOf({ who, way, why, style, total, before, done, day, sessions, limit }: Plan): Large {
+  const how = { steady: 'spread over the hours', patient: 'waited at the best price, and hurried only when it fell behind', level: `waited at ${limit === undefined ? 'one price' : rupees(limit)} with most of it hidden`, close: 'all of it in the closing auction' }[style];
+  return { who: `${WHO[who.kind]} ${who.number}`, side: way === 1 ? 'buy' : 'sell', why: WHY[why][way === 1 ? 0 : 1], how, total, before, done, day, days: sessions };
 }
 
 /** Logarithms add up and percentages do not, so each part takes its share of the whole move. */

@@ -8,7 +8,9 @@ import { COMPANIES, CUES, LEVELS_ON } from '../rulebook.ts';
 import type { Tick, Way } from '../units.ts';
 import { CAUSE_SETTINGS, causeAt, drawCauses, MARKET_OWN } from './causes.ts';
 import { eventsOf, PEERS, reportsOf, type Event, type Report } from './fixtures.ts';
+import { Institutions } from './institutions.ts';
 import { INDUSTRIES, LOADS, moveOf, type Moves } from './loads.ts';
+import { clearOf, wildEvent, wildOn, type Wild } from './wildcards.ts';
 import { pick, seasonOf, spellAt, type Spell } from './season.ts';
 import { DAYS, REGIMES, RESULTS, SHOCK, WORLD, type DayKind, type Regime } from './settings.ts';
 
@@ -37,6 +39,8 @@ export interface Session extends Moves {
   /** What the calendar prints while the exchange is open, and who tells their results after the close. */
   readonly events: readonly Event[]; readonly tonight: readonly Report[];
   readonly news: readonly Heard[];
+  /** Something rare that happens today. */
+  readonly wild?: Wild;
 }
 
 const NIGHT = Math.sqrt(WORLD.overnight), DAY = Math.sqrt(1 - WORLD.overnight), HALF_NORMAL = Math.sqrt(2 / Math.PI), FLOWS = causeAt('flows');
@@ -60,8 +64,8 @@ class Listener implements Hearer {
 }
 
 /** What the ordinary wire of a day, and the calendar's events on it, do to all fifty companies on a day of usual roughness. */
-function newsOf(seed: string, date: Day, events: readonly Event[]): Heard[] {
-  const into: Heard[] = [], news = new News({ date, wire: 'normal' }, `${seed} ${date}`, COMPANIES, COMPANIES.map((_, i) => new Listener(into, i)), events);
+function newsOf(seed: string, date: Day, events: readonly Event[], wild: Wild | undefined): Heard[] {
+  const into: Heard[] = [], news = new News({ date, wire: 'normal' }, `${seed} ${date}`, COMPANIES, COMPANIES.map((_, i) => new Listener(into, i)), events, wild);
   for (let tick = news.due(); tick < Infinity; tick = news.due()) news.act(tick);
   return into;
 }
@@ -81,6 +85,7 @@ export class World {
   private season: { quarter: Day; spells: Spell[]; begins: number; reports: Report[] } | undefined;
   private readonly from: readonly number[];
   private readonly stood: readonly number[];
+  private large: Institutions | undefined;
 
   constructor(seed: string) {
     this.seed = seed;
@@ -88,6 +93,9 @@ export class World {
     this.from = COMPANIES.map((c, i) => ln(c.level) - closes[i]!);
     this.stood = stands.closes;
   }
+
+  /** The institutions and their large orders. They are worked out when somebody first asks. */
+  get institutions(): Institutions { return this.large ??= new Institutions(this); }
 
   /** Whether the calendar goes back to a day. */
   reaches(date: Day): boolean { return date >= dates[0]!; }
@@ -162,12 +170,13 @@ export class World {
     if (shocked) { const at = shock!, by = shocked[2] * push(SHOCK.push); if (CAUSE_SETTINGS[at]!.night > 0) night.causes[at] = by; else day.causes[at] = by; night.market += SHOCK.fear; }
 
     const rough = (of: typeof day): Moves => ({ market: storm * tight * of.market, causes: of.causes.map((x) => storm * x), industries: of.industries.map((x) => storm * loose * x), own: of.own.map((x) => storm * loose * x) });
-    const byNight = rough(night), byDay = rough(day), events = eventsOf(this.seed, date, told, storm, tight), news = newsOf(this.seed, date, events);
+    const byNight = rough(night), byDay = rough(day), known = eventsOf(this.seed, date, told, storm, tight), wild = clearOf(wildOn(this.seed, date, calls), known), line = wild && wildEvent(this.seed, date, wild, storm, tight), events = [...known, ...(line ? [line] : [])].sort((a, b) => a.tick - b.tick), news = newsOf(this.seed, date, events, wild);
     // Part of what a company told comes out slowly, and it goes into the company's own moves.
     (byDay.own as number[]).forEach((x, i) => { const now = (1 - RESULTS.slowKeeps) * this.slow[i]!; this.slow[i]! -= now; (byDay.own as number[])[i] = x + now * COMPANIES[i]!.volatility / LOADS[i]!.own; });
     const evening = COMPANIES.map(() => 0);
     for (const { company, by } of before?.tonight ?? []) { evening[company]! += by * (1 - RESULTS.slow) * COMPANIES[company]!.volatility; for (const p of PEERS[company]!) evening[p]! += by * RESULTS.peers * COMPANIES[p]!.volatility; }
     for (const { company, by } of told) this.slow[company] = by * RESULTS.slow;
+    for (const { company, truth, shock: { drifts } } of news) if (drifts) this.slow[company]! += drifts * truth / COMPANIES[company]!.volatility;
 
     const opens = COMPANIES.map((_, i) => (before?.closes[i] ?? 0) + moveOf(i, byNight, tight) + evening[i]!), closes = opens.map((o, i) => o + moveOf(i, byDay, tight));
     for (const n of news) closes[n.company]! += storm * n.truth;
@@ -177,7 +186,7 @@ export class World {
     return {
       date, regime: spell.regime, held, kind, ...(shock === undefined ? {} : { shock }), storm, tight, ...byDay, night: byNight, evening,
       busy: COMPANIES.map((_, i) => storm * exp(busy * own.normal() - busy * busy / 2) * (telling.has(i) ? RESULTS.busier : 1)), opens, closes,
-      stands: { opens: stand, closes: stand.map((x, k) => x + byDay.causes[k]! + jumps[k]!) }, events, tonight, news,
+      stands: { opens: stand, closes: stand.map((x, k) => x + byDay.causes[k]! + jumps[k]!) }, events, tonight, news, ...(wild ? { wild } : {}),
     };
   }
 }

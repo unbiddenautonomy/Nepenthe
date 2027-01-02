@@ -28,7 +28,7 @@ const IDLE: readonly string[] = ['{X} will speak at an investor conference next 
 
 const went = (n: number): string => (n === 0 ? 'unchanged' : `${n > 0 ? 'up' : 'down'} ${Math.abs(n).toFixed(1)}%`);
 /** What the calendar's own lines say. Each tells a number beside the one that was expected. */
-const TOLD: Record<'result' | 'policy' | 'budget' | 'sales', (figure: (what: Figure['what']) => Figure, industries: NonNullable<Printed['industries']>) => string> = {
+const TOLD: Record<'result' | 'policy' | 'budget' | 'sales' | 'outside', (figure: (what: Figure['what']) => Figure, industries: NonNullable<Printed['industries']>) => string> = {
   result: (f) => { const g = f('growth'), m = f('margin'); return `{X} results: profit ${went(g.actual)}, ${went(g.expected)} expected. Margin ${m.actual.toFixed(1)}%, against ${m.expected.toFixed(1)}%.`; },
   policy: (f) => {
     const { expected, actual } = f('rate'), does = actual === 0 ? 'keeps its rate' : `${actual > 0 ? 'raises' : 'cuts'} its rate by ${Math.abs(actual).toFixed(2)} points`;
@@ -39,6 +39,13 @@ const TOLD: Record<'result' | 'policy' | 'budget' | 'sales', (figure: (what: Fig
     return `The budget: building ${went(s.actual)}, ${went(s.expected)} expected. Deficit ${d.actual.toFixed(1)}%, against ${d.expected.toFixed(1)}%.${good || bad ? ` It ${good ? `helps ${good}` : ''}${good && bad ? ' and ' : ''}${bad ? `costs ${bad}` : ''}.` : ''}`;
   },
   sales: (f) => { const s = f('sales'); return `Sales of cars, tractors and two-wheelers: ${went(s.actual)} last month, ${went(s.expected)} expected.`; },
+  outside: (f) => {
+    const crude = f('crude'), rupee = f('rupee'), metals = f('metals'), by = (x: Figure) => `${Math.abs(x.actual).toFixed(1)}%`;
+    if (crude) return crude.actual > 0 ? `Crude oil jumps ${by(crude)} as producers agree to pump less.` : `Crude oil drops ${by(crude)} as producers agree to pump more.`;
+    if (rupee) return rupee.actual > 0 ? `The rupee loses ${by(rupee)} to the dollar within minutes.` : `The rupee gains ${by(rupee)} on the dollar within minutes.`;
+    if (metals) return metals.actual > 0 ? `Metal prices jump ${by(metals)} on a rush of orders from abroad.` : `Metal prices drop ${by(metals)} as orders from abroad dry up.`;
+    return 'Selling runs through the whole market, and nobody can say what began it.';
+  },
 };
 
 const FROM: Record<Printed['source'], Source> = { notices: 'filing', wire: 'wire', talk: 'talk', mill: 'talk', visitor: 'talk' };
@@ -47,7 +54,7 @@ export const sourceOf = (h: Pick<Printed, 'source'>): Source => FROM[h.source];
 /** What a line says. Lines of one story speak of one matter, and `turn` is the day's own, so that two days do not begin alike. */
 export function wordsOf(h: Printed, turn: number): string {
   const from = sourceOf(h), about = (text: string) => text.replaceAll('{X}', h.ticker === '*' ? 'The market' : `{${h.ticker}}`), pick = <T>(all: readonly T[]): T => all[((h.story ?? h.id) * 5 + turn) % all.length]!;
-  if (h.figures && h.kind in TOLD) return about(TOLD[h.kind as keyof typeof TOLD]((what) => h.figures!.find((f) => f.what === what)!, h.industries ?? []));
+  if ((h.figures || h.kind === 'outside') && h.kind in TOLD) return about(TOLD[h.kind as keyof typeof TOLD]((what) => h.figures?.find((f) => f.what === what) as Figure, h.industries ?? []));
   if (h.kind === 'neutral' || h.score === 0) return about(pick(IDLE));
   // A denial of good news is bad news, and is still about the good news.
   const matter = pick(h.score > 0 === (h.kind !== 'deny') ? GOOD : BAD);
@@ -55,5 +62,5 @@ export function wordsOf(h: Printed, turn: number): string {
 }
 /** Every line the wire can print, for the tests that keep it to business. */
 export const ALL_WORDS: readonly string[] = [...IDLE, ...[[12.4, 9, 18.2, 17.5], [-4.1, 3, 11, 12.6], [0, -2, 8, 8]].map(([a, e, m, k]) => TOLD.result((what) => (what === 'growth' ? { what, expected: e!, actual: a! } : { what, expected: k!, actual: m! }), [])),
-  ...[[0, 0], [0, -0.25], [-0.25, 0], [0.25, 0.25]].map(([expected, actual]) => TOLD.policy((what) => ({ what, expected: expected!, actual: actual! }), [])), TOLD.budget((what) => ({ what, expected: 4.4, actual: 4.5 }), [{ name: 'Power', way: 1 }, { name: 'Construction', way: -1 }]), TOLD.sales((what) => ({ what, expected: 5, actual: 7.3 }), []),
+  ...[[0, 0], [0, -0.25], [-0.25, 0], [0.25, 0.25]].map(([expected, actual]) => TOLD.policy((what) => ({ what, expected: expected!, actual: actual! }), [])), TOLD.budget((what) => ({ what, expected: 4.4, actual: 4.5 }), [{ name: 'Power', way: 1 }, { name: 'Construction', way: -1 }]), TOLD.sales((what) => ({ what, expected: 5, actual: 7.3 }), []), ...(['crude', 'rupee', 'metals'] as const).flatMap((one) => [4.2, -4.2].map((actual) => TOLD.outside((what) => (what === one ? { what, expected: 0, actual } : undefined) as unknown as Figure, []))), TOLD.outside(() => undefined as unknown as Figure, []),
   ...[...GOOD, ...BAD].flatMap((m) => Object.values(m) as string[])];

@@ -1,6 +1,6 @@
 # Market core
 
-A simulated market with no screen: fifty companies, an order book each, and nearly 2,000 simulated traders, on the National Stock Exchange's own hours and rules. The same seed, date and orders give the same day, trade for trade, in every browser. The desk is its user.
+A simulated market with no screen: fifty companies, an order book each, and over 2,500 simulated traders, on the National Stock Exchange's own hours and rules. The same seed, date and orders give the same day, trade for trade, in every browser. The desk is its user.
 
 ```ts
 import { openDay, openHistory, HOURS, RULESET } from '@nepenthe/market-core';
@@ -26,6 +26,7 @@ openHistory('k3f9q1', '2026-12-24').minutes('RELIANCE', 30); // the sessions bef
 | `npm run build` | Checks the build rules, the rulebook's sources and the types | 10 seconds |
 | `npm test` | The maths, the rulebook, the book, the sessions, the news and the golden days | A minute |
 | `npm run calibrate -- 20 --check` | Measures the crowd in each company on days with no news | A minute |
+| `npm run believable -- 12 --check` | Measures whether the market behaves as real ones do: fat tails, calm and lively spells, large orders that move the price by the square root of their size, leaders that lead. `--only=tapes`, `impact` or `whole` runs one part | Two minutes |
 | `npm run check-news -- 200 --check` | Measures what news does to prices, against the ghost | Four minutes. 40 days give an answer in one |
 | `npm run check-history -- 20 --check` | Compares the history on a chart with the same days traded in full | A minute |
 | `npm run browsers` | Runs the golden days in Chromium, Firefox and WebKit | A minute for each |
@@ -40,7 +41,11 @@ openHistory('k3f9q1', '2026-12-24').minutes('RELIANCE', 30); // the sessions bef
 - A day's state holds data and no functions, so all of it can be copied. That is what checkpoints, forks and ghosts are.
 - `src/hidden.ts` holds what traders may not know. Only tests, tools, the ghost and the day writer import it.
 - Every random draw comes from a named stream, and a trader spends the same draws whether or not it trades. That keeps two copies of a day comparable.
-- The crowd's settings are in `src/crowd/settings.ts` and the news's in `src/news/settings.ts`. Change them, then run `calibrate` and `check-news`.
+- The crowd's settings are in `src/crowd/settings.ts` and the news's in `src/news/settings.ts`. Change them, then run `calibrate`, `believable` and `check-news`.
+- Twenty-four institutions hold the market. `src/world/institutions.ts` settles what each of them wants on every session, from the world's seed alone, and `src/crowd/hands.ts` works it in small parts over days. Nothing anybody trades changes what they want. They are kinds of fund, and no real firm is meant by any.
+- `src/orders.ts` writes down every order of an institution, a day trader, a pairs trader, a trading desk and the spoofer, and how it ended. `tests/players.test.ts` checks that an institution's orders add up to its plan, and that what the spoofer pulled is written down as pulled.
+- `src/world/wildcards.ts` deals about one session in four something rare. `off: ['wildcards']` leaves it out of a day.
+- Machines hear a headline in a second or two, newswire readers within half a minute and everyone else over minutes. People make too little of what an exchange publishes, so it drifts for days, and too much of talk, so it comes back.
 - A seed is one world. Its companies are worth the same on a date whichever day is opened, and each passes through its rulebook level on `levelsOn`.
 - Seven outside causes move the market, and `rulebook/cues.json` says where each starts. `src/world/settings.ts` holds what each does to which company, the five kinds of weather, the four shapes a season may take, and how results, the central bank, the budget and the month's sales of cars move prices. `tests/causes.test.ts` checks that every link shows in the prices.
 - A company tells its results once a quarter, in hours or after the close, and what it was expected to tell is known ahead. Percentages only: no line states revenue or profit in rupees.

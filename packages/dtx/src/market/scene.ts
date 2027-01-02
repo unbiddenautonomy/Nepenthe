@@ -69,9 +69,9 @@ export function readScene(file: unknown): Scene {
 export const cast = (text: string, { names }: Take): string => text.replaceAll(/\{([A-H])\}/g, (_, l: string) => `{${names[LETTERS.indexOf(l)]!}}`);
 export const nameOf = (letter: string, { names }: Take): string => names[LETTERS.indexOf(letter)]!;
 
-/** The market a scene is played on. What the calendar would bring is left out, because a scene says itself what it holds. */
+/** The market a scene is played on. What the calendar or a rare event would bring is left out, because a scene says itself what it holds. */
 export const dayFor = (take: Take): Omit<DaySettings, 'ruleset'> => ({
-  seed: take.seed, date: take.date, wire: take.wire, off: [...take.off ?? [], 'fixtures'],
+  seed: take.seed, date: take.date, wire: take.wire, off: [...take.off ?? [], 'fixtures', 'wildcards'],
   script: take.lines.map((l) => ({
     tick: tickAt(l.at), ticker: nameOf(l.on, take), kind: l.kind, source: l.source, way: l.way === 'up' ? 1 : -1, size: l.size, true: l.true, story: l.story, ...(l.text ? {} : { quiet: true }),
     ...(l.early ? { early: { from: tickAt(l.early.from), leaves: tickAt(l.early.leaves), times: l.early.times } } : {}),

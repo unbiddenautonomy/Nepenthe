@@ -23,6 +23,8 @@ export const WORLD = {
   },
   /** How much one company's trade differs from day to day beyond what the roughness of the day explains, as a logarithm. */
   busy: 0.25,
+  /** How far apart round prices are, as a share of the price. People name these, so orders gather at them. */
+  round: 0.006,
 };
 
 interface CueSettings {
@@ -145,6 +147,75 @@ export const FIXTURES = {
 };
 
 /**
+ * The shape of a day, as points to draw straight lines between: minutes from the open, and how lively the market is there. The open is wildest,
+ * the middle of the day is quiet, Europe's open gives it a nudge, and trade comes back towards the close.
+ */
+export const SHAPE = {
+  moves: [[0, 2.5], [5, 2], [15, 1.55], [30, 1.3], [60, 1.1], [105, 0.95], [165, 0.78], [225, 0.68], [250, 0.68], [256, 0.98], [275, 0.9], [315, 0.92], [345, 1], [375, 1.15]] as readonly (readonly [number, number])[],
+  trade: [[0, 3.1], [5, 2.5], [15, 1.95], [30, 1.5], [60, 1.15], [105, 0.9], [165, 0.68], [225, 0.58], [250, 0.58], [256, 0.85], [275, 0.8], [315, 0.95], [345, 1.45], [365, 2], [375, 2.5]] as readonly (readonly [number, number])[],
+  /** Busy and quiet spells of the whole market and of one company: how far they go, as a logarithm, and how many minutes they last. */
+  market: { spread: 0.4, lasts: 80 }, company: { spread: 0.4, lasts: 60 },
+  /** How much of a lively spell shows in trade. */
+  follows: 1,
+};
+
+/**
+ * The deck of rare events: the share of sessions that draw from it, how often each card comes, and the part of the session it falls in. A mistake is a share
+ * of a usual day's trade and stops so many usual days from the price, a block and a squeeze are shares of a day's trade, and a hole lasts so many ticks.
+ */
+export const DECK = {
+  share: 0.25,
+  odds: { mistake: 0.19, outside: 0.17, block: 0.17, hoax: 0.15, squeeze: 0.13, hole: 0.14, policy: 0.045, fright: 0.005 },
+  hours: { mistake: [0.08, 0.8], outside: [0.12, 0.85], block: [0, 0], hoax: [0.1, 0.75], squeeze: [0.84, 0.9], hole: [0.1, 0.85], policy: [0.15, 0.7], fright: [0.15, 0.6] } satisfies Record<string, readonly [number, number]> as Readonly<Record<'mistake' | 'outside' | 'block' | 'hoax' | 'squeeze' | 'hole' | 'policy' | 'fright', readonly [number, number]>>,
+  mistake: { share: [0.008, 0.02], stops: [0.7, 1.4], undoes: 900 }, block: [0.03, 0.08], squeeze: [0.05, 0.1], hole: { lasts: [180, 480], thin: 1.6 },
+  /** Ticks until the rumour is denied. */
+  denied: 1200,
+  /** Causes that news from outside can move, by day what one usual day of each is as a fraction, and how many of those it jumps. */
+  outside: { causes: [{ id: 'crude', share: 0.45, day: 0.02, hurts: true }, { id: 'rupee', share: 0.3, day: 0.0028, hurts: true }, { id: 'metals', share: 0.25, day: 0.013, hurts: false }], push: [1.8, 3.4] },
+  rate: { push: [1.8, 3], points: 0.25 },
+  /** How far a fright sends belief, as a logarithm. */
+  fright: [0.16, 0.19],
+} as const;
+
+export type HouseKind = 'foreign fund' | 'domestic fund' | 'insurer' | 'index fund' | 'quant fund' | 'trading desk';
+/** One institution: what it holds in all, in crore, and how far its tastes differ from the index. Trading desks hold nothing overnight. */
+interface Institution { readonly kind: HouseKind; readonly crore: number; readonly taste: number; /** Bets against what has run too far, where others of its kind go along. */ readonly fades?: boolean }
+const some = (kind: HouseKind, taste: number, ...crore: number[]): Institution[] => crore.map((c) => ({ kind, crore: c, taste }));
+/** The twenty-four large hands of the market. They are kinds, and no real firm is meant by any. */
+export const INSTITUTIONS: readonly Institution[] = [
+  ...some('foreign fund', 0.35, 210_000, 160_000, 120_000, 90_000, 60_000, 45_000), ...some('domestic fund', 0.45, 190_000, 150_000, 110_000, 80_000, 50_000, 35_000),
+  ...some('insurer', 0.5, 260_000, 120_000, 60_000), ...some('index fund', 0, 170_000, 110_000, 60_000),
+  ...some('quant fund', 0.8, 45_000, 35_000), { kind: 'quant fund', crore: 25_000, taste: 0.8, fades: true }, ...some('trading desk', 0, 0, 0, 0),
+];
+/**
+ * How institutions decide. Shares of what they hold, unless it says otherwise, and `a_day` is the most one order takes of a company's usual day.
+ * How far something ran is in its usual moves over so long.
+ */
+export const PLANS = {
+  /** The most of a usual day that any order takes when its time runs out. */
+  hurry: 0.07,
+  foreign: {
+    every: 4, looks: 5, names: 9, rotates: 4, heavy: 3, sessions: [3, 8] as const, share: 0.028, a_day: 0.045, moves: 0.55, most: 2.2, taste: 0.45,
+    /** What counts as both the world and the rupee turning, and how much surer that makes them. */
+    both: 0.35, bothTimes: 1.6,
+    /** What the others have been doing lately adds this much. */
+    follows: 0.5,
+    /** How much more of an order they do on a day when flows go its way, for each usual day's flow. On a day that goes hard against it they wait. */
+    leans: 1.1,
+  },
+  domestic: {
+    names: 10, money: 0.02, spends: 6, a_day: 0.035, looks: 12, acts: 0.4, chases: 0.5,
+    dip: { over: 3, by: 1.4, share: 0.02, sessions: [3, 6] as const }, profits: { over: 20, by: 1.6, share: 0.015, sessions: [4, 8] as const },
+  },
+  insurer: { every: 5, looks: 9, over: 60, by: 1.05, below: [0.15, 0.6], share: 0.03, a_day: 0.04, takes: 0.12, sessions: [8, 14] as const },
+  index: { money: 0.0022, grows: 0.15, most: 0.03, rebalance: { share: 0.4, by: [0.02, 0.06], most: 0.35 } },
+  quant: {
+    share: 0.12, a_day: 0.035,
+    follow: { every: 3, over: 20, by: 0.9, names: 5, sessions: [3, 6] as const }, fade: { every: 1, over: 3, by: 1.7, names: 3, sessions: [1, 2] as const },
+  },
+};
+
+/**
  * What trading leaves on a chart, for days that nobody replays order by order. These were measured on days that were, and
  * `npm run check-history` says how far the two have drifted apart. Moves are in usual minutes of the company.
  */
@@ -152,28 +223,30 @@ export const SKETCH = {
   /** Sessions whose minutes can still be seen. Older ones keep one bar each. */
   sessions: 30,
   /** How far a minute's last price strays from belief: the share of the last minute's stray that is left, the share of new moves it has not caught up with, how much of the news it catches up with in a minute, and what trading adds. */
-  keeps: 0.49, lags: 0.661, catchesNews: 0.397, strays: 0.623,
+  keeps: 0.981, lags: 0.451, catchesNews: 0.637, strays: 0.516,
   /** Now and then a minute strays further. */
-  lurch: { chance: 0.104, times: 2.32 },
+  lurch: { chance: 0.162, times: 3.61 },
   /** How much livelier a minute is for each usual minute the one before it ranged over, as a logarithm around a usual range. */
-  lively: { strays: 0.0471, wanders: 0.0926 }, usualRange: 1.45,
+  lively: { strays: 0.0493, wanders: 0.0287 }, usualRange: 1.45,
+  /** How much of a lively hour shows in how far a minute strays, how far it wanders and what it trades, as powers of how lively it is. */
+  hours: { strays: 0.793, wanders: 0.52, volume: 0.608 },
   /** From one minute's last price to the next one's first, and what each usual minute that the tick is wide adds to it. */
-  gap: 0.0959, gapTick: 0.737,
+  gap: 0.126, gapTick: 0.518,
   /** How far prices wander inside a minute, how much a wide tick adds to that, how much it differs from minute to minute, how often a minute that wandered far one way did not go the other, and how far the move from first to last holds back both. */
-  wander: 0.617, wanderTick: 0.848, wanders: 0.413, oneWay: 0.722, heeds: 0.725,
+  wander: 0.555, wanderTick: 0.433, wanders: 0.413, oneWay: 0.545, heeds: 0.383,
   /** How far the two auctions land from belief. */
-  open: 0.18, close: 0.457,
+  open: 0.18, close: 0.324,
   /** Shares of a usual day that change hands in each auction, and how much that differs, as a logarithm. */
-  auctions: { open: 0.0126, close: 0.0464, differs: 0.146 },
+  auctions: { open: 0.0119, close: 0.0643, differs: 0.201 },
   /**
    * A minute's volume against a usual one: less in a still minute, more for each usual minute its price ranges over up to a
    * limit, more for each it has strayed, more for a stir, and chance. As logarithms.
    */
-  volume: { still: -0.455, range: 0.197, rangeLimit: 4, stray: 0.098, stir: 0.619, differs: 0.19 },
+  volume: { still: -0.622, range: 0.258, rangeLimit: 4, stray: 0.0661, stir: 0.676, differs: 0.278 },
   /** News stirs this long, and prices wander this much further while it does. */
-  stir: { lasts: 100, wander: 2.13 },
+  stir: { lasts: 100, wander: 2.41 },
   /** What traders who disagree about the news add to a minute's volume and to how far prices wander, for the square of each usual minute between them, up to a limit. */
-  dispute: { adds: 0.031, limit: 0.544 },
+  dispute: { adds: 0.371, limit: 1.2 },
   /** A whole day drawn in one go: how far it wanders against the sum of its minutes, and its volume against a usual day's with how much that differs. */
-  day: { wander: 1, volume: 1.02, differs: 0.08 },
+  day: { wander: 1.15, volume: 1.1, differs: 0.11 },
 };

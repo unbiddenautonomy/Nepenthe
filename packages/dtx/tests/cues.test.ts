@@ -56,4 +56,4 @@ test('results are told beside what was expected, on the wire and in the list, an
   assert.fail('nobody told anything all month');
 });
 
-test('no line of the wire names a sum of money', () => { assert.ok(ALL_WORDS.every((w) => !/₹|rupee|crore|lakh/i.test(w))); });
+test('no line of the wire names a sum of money', () => { assert.ok(ALL_WORDS.every((w) => !/₹|\d rupee|crore|lakh/i.test(w))); });

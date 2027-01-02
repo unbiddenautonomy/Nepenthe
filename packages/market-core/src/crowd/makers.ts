@@ -1,11 +1,21 @@
+import { minuteOf } from '../bars.ts';
 import type { Order } from '../book.ts';
 import { NEWS } from '../news/settings.ts';
 import { stream } from '../random.ts';
-import type { Way } from '../units.ts';
+import type { Tick, Way } from '../units.ts';
 import type { Desk } from './desk.ts';
 import type { CrowdSettings } from './settings.ts';
 
-interface Side { /** The first price it may quote, in ticks. */ from: number; orders: Order[] }
+interface Side {
+  /** The first price it may quote, in ticks. */
+  from: number;
+  orders: Order[];
+  /** Where the quotes began, and the band they kept to, when all of them were last put right. Nothing has to be done again until one of these changes or somebody trades with them. */
+  right: number; low: number; high: number;
+  /** All of its quotes stood, at their whole size, when it was last gone through. Then only the front can need anything. */
+  whole: boolean;
+}
+const side = (): Side => ({ from: 0, orders: [], right: NaN, low: 0, high: 0, whole: false });
 
 /**
  * Market makers quote both sides all day. They cannot see what a share is worth, so they read the tape: every
@@ -15,6 +25,8 @@ export class Makers {
   /** In paise, as are `half` and the lean. */
   private middle = 0;
   private flow = 0;
+  /** What they expect the next tick to bring, from what came lately. */
+  private expected = 0;
   /** How much of a stir there is, from 0 to 1. */
   private alarm = 0;
   private readonly desk: Desk;
@@ -34,35 +46,51 @@ export class Makers {
     this.half = this.s.halfSpread * desk.unit;
     this.step = Math.max(this.s.count, Math.round(this.s.step * desk.unit / desk.book.tick));
     this.salt = stream(desk.seed, 'makers', desk.ticker).bits();
-    this.makers = owners.map((owner) => ({ owner, bids: { from: 0, orders: [] }, asks: { from: 0, orders: [] } }));
+    this.makers = owners.map((owner) => ({ owner, bids: side(), asks: side() }));
   }
 
-  /** Someone bought (1) or sold (-1) this many shares at the quotes. */
-  heard(way: Way, qty: number): void { this.flow += way * qty; }
+  /** Someone bought (1) or sold (-1) this many shares from whoever `waited` there. */
+  heard(way: Way, qty: number, waited: number): void {
+    this.flow += way * qty;
+    const maker = this.makers[waited - this.makers[0]!.owner];
+    if (maker) (way === 1 ? maker.asks : maker.bids).right = NaN;
+  }
+
+  /** Another company has moved, and they bring their prices along by so many paise. */
+  follow(by: number): void { this.middle += by; }
 
   /** Trading starts, at the auction's price. */
-  open(): void { this.middle = this.desk.book.last; this.flow = 0; }
+  open(): void { this.middle = this.desk.book.last; this.flow = 0; this.expected = 0; }
 
   /** News lands. Every quote comes down at once, and goes back wider and smaller until the makers have calmed. */
   startle(stir: number): void { this.alarm = Math.max(this.alarm, stir); this.withdraw(); }
+
+  /** Something keeps them away for now, and their quotes are as thin as after the worst of news. */
+  thin(alarm: number): void { if (this.alarm < alarm) { this.alarm = alarm; this.withdraw(); } }
 
   withdraw(): void {
     for (const m of this.makers) for (const side of [m.bids, m.asks]) {
       for (const o of side.orders) this.desk.book.cancel(o);
       side.orders.length = 0;
+      side.right = NaN;
+      side.whole = false;
     }
   }
 
-  act(): void {
+  act(tick: Tick): void {
+    const s = this.s, surprise = this.flow - s.expects * this.expected;
+    this.expected += (this.flow - this.expected) / s.recalls;
+    const most = s.expectsMost * this.desk.size;
+    this.expected = Math.max(-most, Math.min(most, this.expected));
     // A resting order that soaks up trades holds the price where it is, so the makers also drift toward the price they see.
-    this.middle += (this.desk.middle() - this.middle) * this.s.heed + this.flow / this.depth;
+    this.middle += (this.desk.middle() - this.middle) * s.heed + surprise / this.depth;
     this.flow = 0;
-    const { desk, s } = this, { tick } = desk.book, half = this.half * (1 + NEWS.makers.widen * this.alarm);
+    const { desk } = this, { tick: step } = desk.book, wary = Math.max(1, 1 + s.wary * (desk.hours.moves[minuteOf(tick)]! - 1)), half = this.half * wary * (1 + NEWS.makers.widen * this.alarm);
     // Every maker takes down old quotes before any puts up new ones, so they do not trade with each other's stale prices.
     for (const m of this.makers) {
       const centre = this.middle - Math.max(-s.leanLimit, Math.min(s.leanLimit, desk.holding(m.owner) / (s.lean * desk.size))) * desk.unit;
-      this.pull(m.bids, 1, Math.floor((centre - half) / tick));
-      this.pull(m.asks, -1, Math.ceil((centre + half) / tick));
+      this.pull(m.bids, 1, Math.floor((centre - half) / step));
+      this.pull(m.asks, -1, Math.ceil((centre + half) / step));
     }
     for (let i = 0; i < this.makers.length; i++) {
       const m = this.makers[i]!;
@@ -77,7 +105,7 @@ export class Makers {
     const { orders } = side, { book } = this.desk, worst = from * book.tick;
     let gone = 0;
     while (gone < orders.length && (orders[gone]!.state !== 'resting' || (orders[gone]!.px - worst) * way > 0)) book.cancel(orders[gone++]!);
-    if (gone) orders.splice(0, gone);
+    if (gone) { orders.splice(0, gone); side.right = NaN; }
   }
 
   /** One quote as near the middle as it may stand, then one in every `step` ticks behind it. Quotes that are still right are left alone. */
@@ -86,13 +114,21 @@ export class Makers {
     // Never trade to post a quote.
     const across = book.best(way === 1 ? -1 : 1) / tick;
     let at = !across ? side.from : way === 1 ? Math.min(side.from, across - 1) : Math.max(side.from, across + 1), kept = 0;
+    if (at === side.right && this.alarm === 0 && side.low === book.low && side.high === book.high) return;
+    const calm = this.alarm === 0, whole = calm && side.whole && side.low === book.low && side.high === book.high;
+    side.right = calm ? at : NaN;
+    side.whole = calm;
+    side.low = book.low;
+    side.high = book.high;
     for (let i = 0; i < levels; i++) {
       // Each maker has ticks of its own: one in every few at the front, and one in every `step` behind.
       const every = i === 0 ? count : step, off = ((at * way - Math.floor(index * every / count)) % every + every) % every, px = (at - off * way) * tick;
       at = px / tick - way;
-      if (px < book.low || px > book.high) break;
+      if (px < book.low || px > book.high) { side.whole = false; break; }
       while (kept < orders.length && (orders[kept]!.px - px) * way > 0) book.cancel(orders.splice(kept, 1)[0]!);
       const want = this.size(px / tick, index, every) * (1 - NEWS.makers.thin * this.alarm), order = orders[kept], same = order?.px === px ? order : undefined;
+      // Trades reach the front first, so behind a quote that is right the others are too, as long as none is missing at the end.
+      if (whole && i > 0 && same && same.qty * 2 >= want && orders.length === levels) return;
       if (!same || same.qty * 2 < want) {
         if (same) book.cancel(same);
         orders.splice(kept, same ? 1 : 0, book.submit({ owner, way, kind: 'limit', qty: Math.max(1, Math.round(want)), px }));

@@ -14,6 +14,12 @@ export interface Shock {
   stir: number;
   /** How differently value traders read it. */
   doubt: number;
+  /** How much further it goes at first than it deserves, as a share, which wears off. */
+  excites?: number;
+  /** How much of it is still to come out over the days after, as a share. */
+  drifts?: number;
+  /** How many times as long it takes to go round as a printed line does, when that is not once. */
+  pace?: number;
   /** Rumours fade. Stories stand until they are settled. */
   fades: boolean;
 }

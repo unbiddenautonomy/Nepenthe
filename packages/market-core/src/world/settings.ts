@@ -19,21 +19,21 @@ export const WORLD = {
     /** What a day of twice its usual movement adds for tomorrow, and what one that falls by its usual movement adds, as logarithms. */
     surprise: 0.05, fall: 0.035,
     /** How much one day differs from the next for no reason at all, as a logarithm. */
-    daily: 0.17,
+    daily: 0.22,
     /** No day is calmer or rougher than this, against a usual one of 1. */
     limits: [0.4, 3.5],
     /** What brings the seasons' weather back to a usual day of 1 on average, and how far the whole market usually goes on a day when neither is rough. */
-    scale: 0.86, moves: 0.95,
+    scale: 0.84, moves: 0.95,
   },
   /**
    * A company has rough days of its own. How much of the market's roughness its own moves follow, as a power, how far a mood of its own takes
    * them, as a logarithm, and the share of that mood left the next day.
    */
-  moods: { follows: 0.5, rough: 0.42, lasts: 0.7 },
+  moods: { follows: 0.5, rough: 0.5, lasts: 0.8 },
   /** How much trade differs from day to day beyond what the roughness of the day explains, as logarithms: with the company's mood, by itself, and for the whole market. */
   busy: { mood: 0.25, own: 0.25, all: 0.15 },
   /** How much livelier the market's path is inside a day than a day of usual moves would need. Days that gap or trend go further than that. */
-  path: 1.05,
+  path: 1.1,
   /** How far apart round prices are, as a share of the price. People name these, so orders gather at them. */
   round: 0.006,
 };
@@ -165,13 +165,13 @@ export const SHAPE = {
   moves: [[0, 10], [1, 5.6], [2, 3.6], [3, 2.9], [5, 2.2], [10, 1.75], [15, 1.5], [30, 1.25], [45, 1.1], [60, 1.02], [90, 0.93], [120, 0.87], [150, 0.83], [180, 0.8], [240, 0.75], [300, 0.77], [330, 0.87], [360, 0.84], [360, 1.25], [361, 0.95], [362, 0.8], [365, 0.9], [370, 0.95], [372, 1.1], [374, 1.25], [374, 2.3], [375, 2.3]] as readonly (readonly [number, number])[],
   trade: [[0, 5.6], [1, 5.6], [1, 3.8], [2, 3.2], [3, 2.6], [5, 2.15], [10, 1.6], [15, 1.35], [30, 1.02], [45, 0.88], [60, 0.8], [90, 0.77], [120, 0.74], [150, 0.72], [210, 0.71], [270, 0.74], [300, 0.92], [330, 1.2], [345, 1.5], [350, 1.8], [350, 2.8], [360, 3], [360, 4.8], [361, 4], [365, 4], [365, 4.9], [370, 5.2], [370, 6.2], [374, 6.8], [374, 5], [375, 5]] as readonly (readonly [number, number])[],
   /** Busy and quiet spells of the whole market and of one company: how far they go, as a logarithm, and how many minutes they last. */
-  market: { spread: 0.42, lasts: 110 }, company: { spread: 0.3, lasts: 5 },
+  market: { spread: 0.24, lasts: 35 }, company: { spread: 0.32, lasts: 4 },
   /** How much of a lively spell shows in trade, and how much one minute differs from the next for no reason, in moves and in trade, as logarithms. A few minutes see a rush, and how much trades in the first one differs most from day to day. */
-  follows: 1.15, flickers: { moves: 0.1, trade: 0.1, rushes: 0.5, opens: 0.7 },
+  follows: 1.15, flickers: { moves: 0.2, trade: 0.1, rushes: 0.5, opens: 0.7 },
   /** The last minutes differ less from day to day, because everybody has to be done by then: from which minute, and how much of their own ways they keep. */
   late: { from: 345, keeps: 0.65 },
   /** Trade has spells that prices take no part in. */
-  trades: { spread: 0.35, lasts: 80 },
+  trades: { spread: 0.42, lasts: 80 },
   /** It has rushes too: the chance of one in a minute, how large a usual one is, as a logarithm, and how many minutes it takes to fade. None is larger than the last number, or one minute would be most of a day. */
   rushes: { chance: 0.05, size: 1.1, lasts: 4, most: 3.4 },
   /** How much of a rush shows in how far prices move, as a power. */
@@ -246,30 +246,30 @@ export const SKETCH = {
   /** Sessions whose minutes can still be seen. Older ones keep one bar each. */
   sessions: 30,
   /** How far a minute's last price strays from belief: the share of the last minute's stray that is left, the share of new moves it has not caught up with, how much of the news it catches up with in a minute, and what trading adds. The last order of a minute pushes it a little too, and that is gone by the next. */
-  keeps: 0.965, lags: 0.517, catchesNews: 0.507, strays: 0.383, pushes: 0.215,
+  keeps: 0.969, lags: 0.517, catchesNews: 0.357, strays: 0.428, pushes: 0.227,
   /** Now and then a minute strays further. */
-  lurch: { chance: 0.144, times: 3.02 },
+  lurch: { chance: 0.151, times: 2.82 },
   /** How much livelier a minute is for each usual minute the one before it ranged over, as a logarithm around a usual range. */
-  lively: { strays: 0.0517, wanders: 0.034 }, usualRange: 1.45,
+  lively: { strays: 0.059, wanders: 0.0346 }, usualRange: 1.45,
   /** How much of a lively hour shows in how far a minute strays, how far it wanders and what it trades, as powers of how lively it is. */
-  hours: { strays: 0.995, wanders: 0.945, volume: 0.691 },
+  hours: { strays: 0.967, wanders: 0.878, volume: 0.657 },
   /** From one minute's last price to the next one's first, and what each usual minute that the tick is wide adds to it. */
-  gap: 0.129, gapTick: 0.422,
+  gap: 0.135, gapTick: 0.369,
   /** How far prices wander inside a minute, how much a wide tick adds to that, how much it differs from minute to minute, how often a minute that wandered far one way did not go the other, and how far the move from first to last holds back both. */
-  wander: 0.577, wanderTick: 0.625, wanders: 0.488, oneWay: 0.544, heeds: 0.515,
+  wander: 0.588, wanderTick: 0.642, wanders: 0.511, oneWay: 0.534, heeds: 0.492,
   /** How far the two auctions land from belief. */
   open: 0.18, close: 0.324,
   /** Shares of a usual day that change hands in each auction, and how much that differs, as a logarithm. */
-  auctions: { open: 0.00569, close: 0.0583, differs: 0.181 },
+  auctions: { open: 0.00867, close: 0.059, differs: 0.183 },
   /**
    * A minute's volume against a usual one: less in a still minute, more for each usual minute its price ranges over up to a
    * limit, more for each it has strayed, more for a stir, and chance. As logarithms.
    */
-  volume: { still: -0.75, range: 0.348, rangeLimit: 4, stray: 0.0713, stir: 0.56, differs: 0.444 },
+  volume: { still: -0.762, range: 0.355, rangeLimit: 4, stray: 0.082, stir: 0.511, differs: 0.451 },
   /** News stirs this long, and prices wander this much further while it does. */
-  stir: { lasts: 100, wander: 3.01 },
+  stir: { lasts: 100, wander: 3.73 },
   /** What traders who disagree about the news add to a minute's volume and to how far prices wander, for the square of each usual minute between them, up to a limit. */
-  dispute: { adds: 1.05, limit: 1.2 },
+  dispute: { adds: 1.09, limit: 1.2 },
   /** A whole day drawn in one go: how far it wanders against the sum of its minutes, and its volume against a usual day's with how much that differs. */
   day: { wander: 1.02, volume: 1.08, differs: 0.16 },
 };

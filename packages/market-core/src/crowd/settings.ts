@@ -8,7 +8,7 @@ const between = (least: number, most: number): readonly [number, number] => [lea
  */
 export const CROWD = {
   /** Shares a company at a `size` of 1 trades in a day. Set from what the settings below give. */
-  usualShares: 10_000_000,
+  usualShares: 10_400_000,
   makers: {
     count: 3,
     /** Shares a one-unit move absorbs. The quotes hold this much a unit, so an order pays for the move it causes. */
@@ -17,7 +17,7 @@ export const CROWD = {
     /** Units between one maker's prices. The makers sit on different prices, so together they fill the ladder. */
     step: 7,
     /** Units from the middle to the first quote. */
-    halfSpread: 0.7,
+    halfSpread: 0.66,
     /** Shares held that shift a maker's quotes by one unit against them. */
     lean: 12_000,
     leanLimit: 3,
@@ -28,7 +28,7 @@ export const CROWD = {
     /** How much of what the market and its industry do to a company they put into its price at once. They watch the index like everyone else. */
     sees: 1,
     /** Part of what a surprise moves their prices by goes away again: how much of it, and how many ticks that takes. */
-    springs: 0.55, settles: 12 as Tick,
+    springs: 0.57, settles: 12 as Tick,
     /** The most units one tick teaches them, and how far their middle may stand from what the book shows before they doubt themselves. */
     learns: 30, doubts: 12,
     /** They take an order that somebody left behind when it stands this many units on the wrong side of their middle. */
@@ -44,7 +44,7 @@ export const CROWD = {
     /** Average shares in an order. */
     size: 720,
     /** Most orders are small and a few are very large: how far their sizes spread beyond that, as a logarithm. */
-    tail: 1.1,
+    tail: 1.2,
     sizeLimit: 25_000,
     /** How long an unfilled limit order waits. */
     patience: 100 as Tick,
@@ -69,6 +69,8 @@ export const CROWD = {
     /** News they have just heard makes them act on a smaller gap and with more, and that wears off over so long. A story that moves worth by one usual day counts as 1. */
     fresh: { lasts: 200 as Tick, hastens: 4, adds: 4, every: 4 as Tick, looks: 90 as Tick },
     restingSize: 200,
+    /** In an auction they also leave orders further out for whoever has to trade: how many times as far, and how many times as much. */
+    ladder: [[1, 1], [5, 1], [20, 3]] as const,
   },
   trend: {
     count: 6,

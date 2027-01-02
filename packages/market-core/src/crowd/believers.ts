@@ -6,6 +6,8 @@ import type { Desk } from './desk.ts';
 import type { CrowdSettings } from './settings.ts';
 import type { Value } from './value.ts';
 
+const BESIDE = [[1, 1]] as const;
+
 /**
  * Value traders think they know what a share is worth. Each reads the crowd's belief a little differently, trades
  * when the price has strayed from it, never pays past it, and otherwise leaves a bid and an offer either side.
@@ -41,8 +43,8 @@ export class Believers {
       const slack = (auction ? quick : (quick + (slow - quick) * i / last) / (1 + s.fresh.hastens * stirred)) * desk.unit, over = Math.abs(gap) - slack;
       // What does not fill at once is not left behind. Somebody who thinks it is worth less than the day's band allows sells at the edge of the band.
       if (!auction && over > 0) desk.limit(t.owner, gap > 0 ? 1 : -1, desk.shares(Math.min(s.sizeLimit, s.size * busy * (1 + s.fresh.adds * stirred) * over / desk.unit)), Math.max(desk.book.low, Math.min(desk.book.high, worth)), { now: true });
-      else for (const way of [1, -1] as const) {
-        const order = desk.limit(t.owner, way, desk.shares(s.restingSize * (auction || 1)), worth - way * slack);
+      else for (const way of [1, -1] as const) for (const [further, more] of auction ? s.ladder : BESIDE) {
+        const order = desk.limit(t.owner, way, desk.shares(s.restingSize * more * (auction || 1)), Math.max(desk.book.low, Math.min(desk.book.high, worth - way * slack * further)));
         if (order) t.resting.push(order);
       }
     }

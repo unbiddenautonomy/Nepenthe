@@ -89,3 +89,31 @@ fallwarm 673782 numbers
   test {"new words, joined 5+": [8.3, 63], "new words, joined 2-4": [11.9, 54], "new words, print": [5.5, 75], "practised words, joined 5+": [7.5, 67], "practised words, joined 2-4": [9.0, 67], "practised words, print": [3.8, 81], "new words, joined 5+, mouse shake": [11.1, 58], "new words, joined 5+, drawn like a mouse": [14.2, 50], "single letters and digits": [13.3, 87], "words and numbers, messy mouse": [10.7, 53], "words and numbers, very messy": [15.2, 43], "joined-up writing, real words": [8.9, 48], "held-back fonts, drawn like a mouse": [15.9, 44], "held-back fonts, names and made-up words": [20.1, 32]}
 8100 0.423 4471
 8200 0.428 4518
+8300 0.418 4564
+8400 0.409 4606
+8500 0.409 4753
+8600 0.416 4798
+8700 0.414 4845
+8800 0.405 4893
+8900 0.416 4936
+9000 0.423 4981
+  test {"new words, joined 5+": [8.4, 66], "new words, joined 2-4": [11.5, 54], "new words, print": [5.3, 76], "practised words, joined 5+": [8.3, 64], "practised words, joined 2-4": [9.1, 66], "practised words, print": [3.7, 81], "new words, joined 5+, mouse shake": [11.0, 57], "new words, joined 5+, drawn like a mouse": [13.1, 52], "single letters and digits": [13.3, 87], "words and numbers, messy mouse": [10.4, 51], "words and numbers, very messy": [14.6, 44], "joined-up writing, real words": [8.7, 46], "held-back fonts, drawn like a mouse": [16.7, 42], "held-back fonts, names and made-up words": [20.4, 33]}
+9100 0.414 5030
+9200 0.399 5073
+9300 0.394 5119
+9400 0.402 5165
+9500 0.412 5216
+9600 0.405 5264
+9700 0.408 5409
+9800 0.428 5451
+9900 0.42 5494
+10000 0.396 5542
+  test {"new words, joined 5+": [8.6, 62], "new words, joined 2-4": [11.4, 55], "new words, print": [5.3, 76], "practised words, joined 5+": [7.6, 66], "practised words, joined 2-4": [9.3, 67], "practised words, print": [3.4, 83], "new words, joined 5+, mouse shake": [11.5, 54], "new words, joined 5+, drawn like a mouse": [13.7, 51], "single letters and digits": [14.7, 85], "words and numbers, messy mouse": [10.0, 53], "words and numbers, very messy": [14.3, 47], "joined-up writing, real words": [8.6, 52], "held-back fonts, drawn like a mouse": [16.7, 42], "held-back fonts, names and made-up words": [20.8, 32]}
+10100 0.395 5592
+10200 0.389 5644
+10300 0.397 5690
+10400 0.392 5740
+10500 0.402 5786
+10600 0.405 5836
+10700 0.403 5885
+10800 0.404 5929

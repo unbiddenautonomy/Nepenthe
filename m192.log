@@ -145,3 +145,20 @@ m192 1327526 numbers
 13100 0.418 11866
 13200 0.44 11947
 13300 0.419 12026
+13400 0.43 12248
+13500 0.414 12329
+13600 0.43 12409
+13700 0.418 12491
+13800 0.444 12565
+13900 0.426 12641
+14000 0.415 12720
+  test {"new words, joined 5+": [8.9, 58], "new words, joined 2-4": [13.3, 49], "new words, print": [4.9, 76], "practised words, joined 5+": [7.6, 66], "practised words, joined 2-4": [10.3, 62], "practised words, print": [4.7, 75], "new words, joined 5+, mouse shake": [11.2, 53], "new words, joined 5+, drawn like a mouse": [14.3, 46], "single letters and digits": [14.0, 86], "words and numbers, messy mouse": [11.1, 47], "words and numbers, very messy": [15.6, 41], "joined-up writing, real words": [8.9, 48]}
+14100 0.429 12805
+14200 0.422 12884
+14300 0.428 12957
+14400 0.42 13035
+14500 0.439 13110
+14600 0.422 13326
+14700 0.413 13406
+14800 0.418 13481
+14900 0.415 13554

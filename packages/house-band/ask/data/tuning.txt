@@ -213,3 +213,53 @@ who is singing | ?
 make it purple | ?
 tell me about house music | ?
 add a rap | ?
+# A third batch, on things no fader can do, from trying the band on 2 January 2027.
+make the bass line walk | ?
+add a clap on every beat | ?
+fade the drums out over 8 bars | ?
+darker but only in the break | ?
+slower in two bars | ?
+make it swing | ?
+more acid | ?
+change the chords | ?
+more cowbell | ?
+make the tune simpler | ?
+change the melody | ?
+a different bass line please | ?
+make the hi-hats shuffle | ?
+put the kick on the off beat | ?
+make the piano sound like an organ | ?
+give the singer some lyrics | ?
+add distortion to the bass | ?
+more notes in the melody | ?
+fewer notes in the bass line | ?
+make the drop hit at bar 32 | ?
+bring the chords in after four bars | ?
+turn the bass up when the drop comes | ?
+have the drums stop for one bar | ?
+pan the hats left | ?
+can the chords be in a different order | ?
+make the tune repeat less | ?
+let the kick skip a beat now and then | ?
+change the kick for an 808 | ?
+longer notes in the bass | ?
+add a second singer | ?
+make the ending softer | ?
+bass up and change the chords | bass+ / ?
+make the bass sound bigger | bass+
+make the drums sound further away | space+ / beat- / drums-
+bring the drums back in | beat1
+turn the hats down for now | hats-
+let the chords come through more | chords+
+sad chords | mood-
+i want more from the bass | bass+
+less of that clap | clap-
+different drums | ?
+chords like an organ | ?
+slowly get faster | ? / tempo+
+no kick for 4 bars | ?
+finish my tune | ?
+darker and make the chords jazzier | bright-
+spicy | ?
+make it crunchy | ?
+the bass should be more playful | ? / mood+

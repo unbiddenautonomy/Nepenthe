@@ -18,7 +18,7 @@ export interface Move {
   sure: number;
   /** Beats a minute, for a tempo asked for by its number. */
   to?: number;
-  /** The word it looked at most. */
+  /** The word it hangs on, once `Reader.point` has looked for it. */
   word?: string;
 }
 export interface Answer {

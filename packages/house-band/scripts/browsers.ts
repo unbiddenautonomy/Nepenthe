@@ -105,11 +105,17 @@ async function visit(name: Name, browser: Browser, url: string): Promise<void> {
   await page.fill('#words', 'book me a flight to paris'); await page.press('#words', 'Enter'); await page.waitForTimeout(300);
   const cannot = await page.textContent('#heard');
   check(name, 'says so when it cannot do something', /can’t|not sure/.test(cannot ?? '') && (await told()).bpm === '110 BPM', cannot?.slice(0, 40));
+  await page.fill('#words', 'make the bass line walk'); await page.press('#words', 'Enter'); await page.waitForTimeout(300);
+  const walk = await page.textContent('#heard');
+  check(name, 'says what it heard and cannot do, and moves nothing', /^I heard the bass\. I can’t change its notes/.test(walk ?? '') && (await told()).offs === '' && (await told()).bpm === '110 BPM', walk);
   check(name, 'the model comes only when someone types, and the words go nowhere', early === 0 && asked.length === 1 && asked[0]!.endsWith('/band-model.json'), asked.join(' '));
   await page.click('#reset');
   await page.click('#next'); await page.waitForTimeout(1500);
   const next = await state();
   check(name, 'New track gives another track', next.name !== first.name && next.state === 'playing', next.name);
+  await page.fill('#words', 'turn up the hand drums'); await page.press('#words', 'Enter'); await page.waitForTimeout(300);
+  const without = await page.textContent('#heard');
+  check(name, 'says so when a track has no such player', next.name === 'H-377S' && without === 'This track has no hand drums.', without);
   await page.fill('#number', 'nzp1'); await page.press('#number', 'Enter'); await page.waitForTimeout(1500);
   const typed = await state();
   check(name, 'a typed number gives its own track', typed.name === 'H-NZP1' && typed.state === 'playing', typed.name);

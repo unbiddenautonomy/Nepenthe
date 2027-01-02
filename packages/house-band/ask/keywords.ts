@@ -23,6 +23,13 @@ const WAYS: [Way, string[]][] = [
 const BUTTONS: Record<Action, string[]> = { break: list('break breakdown'), drop: list('drop'), new: list('next skip another different new'), undo: list('undo revert'), reset: list('reset original normal') };
 const TURNS = list('too less not'), APART = new Set(list('and but then , . + ; & plus'));
 
+/** The player a request names, if it names one. */
+export function playerIn(text: string): AskedVoice | null {
+  if (/\bmy (own )?(notes?|tune|melody|part|riff|loop|pattern)\b/i.test(text)) return 'yours';
+  const words = wordsOf(text);
+  return (Object.entries(PLAYERS) as [AskedVoice, string[]][]).find(([v, names]) => v !== 'yours' && names.some((n) => words.includes(n)))?.[0] ?? null;
+}
+
 export function readKeywords(text: string): Answer {
   const parts: string[][] = [[]], found = new Map<string, Move>(), to = tempoIn(text);
   for (const w of wordsOf(text)) if (APART.has(w)) parts.push([]); else parts.at(-1)!.push(w);

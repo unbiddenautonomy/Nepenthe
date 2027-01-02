@@ -168,7 +168,7 @@ def dial(rng, target, way):
         more = (way == 'up') == (thing in straight)
         mod = {'little': rng.choice(['a bit ', 'a little ', 'slightly ', 'a touch ', 'a tad ']), 'plain': '', 'lots': rng.choice(['a lot ', 'much ', 'way ', 'loads ', 'so much ', 'far '])}[size]
         if target == 'tempo': return rng.choice(['turn up the {t}', 'increase the {t}', '{t} up', 'raise the {t}', 'push the {t}', 'higher {t}', 'more {t}'] if more else ['turn down the {t}', 'decrease the {t}', '{t} down', 'lower the {t}', 'reduce the {t}', 'lower {t}', 'less {t}']).format(t=thing), 'plain'
-        return rng.choice(['{m}more {t}', 'add {m}more {t}', 'i want {m}more {t}', 'turn up the {t}', 'needs {m}more {t}', 'give it {m}more {t}', 'more {t}', 'not enough {t}', 'add some {t}', 'increase the {t}', 'some {t} would be nice', 'it needs {t}'] if more else ['{m}less {t}', 'with {m}less {t}', 'reduce the {t}', 'take out some {t}', 'turn down the {t}', 'less {t}', 'too much {t}', 'cut down the {t}', 'cut the {t}', 'without so much {t}', 'i want {m}less {t}', 'enough {t}']).format(m=mod, t=thing), size if rng.random() < 0 else 'plain' if '{' in thing else size
+        return rng.choice(['{m}more {t}', 'add {m}more {t}', 'lots of {t}', 'loads of {t}', 'tons of {t}', 'heaps of {t}', 'a load of {t}', 'lots and lots of {t}', 'i want {m}more {t}', 'turn up the {t}', 'needs {m}more {t}', 'give it {m}more {t}', 'more {t}', 'not enough {t}', 'add some {t}', 'increase the {t}', 'some {t} would be nice', 'it needs {t}'] if more else ['{m}less {t}', 'with {m}less {t}', 'reduce the {t}', 'take out some {t}', 'turn down the {t}', 'less {t}', 'too much {t}', 'cut down the {t}', 'cut the {t}', 'without so much {t}', 'i want {m}less {t}', 'enough {t}']).format(m=mod, t=thing), size if rng.random() < 0 else 'plain' if '{' in thing else size
     s = rng.choice(SAYINGS[target, way])
     if size != 'plain' and rng.random() < 0.6: return s + ' ' + rng.choice(AFTER_LITTLE if size == 'little' else AFTER_LOTS), size
     return s, 'plain'
@@ -242,11 +242,30 @@ def terse(rng):
     return spoil(rng, text), moves, False
 
 
+def cannot(rng):
+    """Something a band could do and this one cannot: a change to the notes, the sound or the order of things, or a change that has to wait."""
+    fill = lambda t, v: t.format(n=name(rng, v)[0], b=name(rng, v)[1], i=rng.choice(INSTRUMENTS).replace('-', ' '), s=rng.choice(MORE['sounds']), f=rng.choice(MORE['effects']))
+    r = rng.random()
+    if r < 0.5: return fill(rng.choice(MORE['cannot']), rng.choice(VOICES))
+    if r < 0.72: return rng.choice(MORE['cannot all'])
+    # A change that could be made now, but is asked for at another time.
+    if rng.random() < 0.6: text = voice(rng, [rng.choice(VOICES)], rng.choice(['up', 'down', 'off', 'on', 'only']))[0]
+    else:
+        t = rng.choice(DIALS); text = dial(rng, t, rng.choice(['up', 'down']))[0]
+    when = rng.choice(MORE['when']).format(k=rng.choice(['two', 'four', 'eight', 'sixteen', '2', '4', '8', '16', '32', 'a few', 'twelve']))
+    return f'{text} {when}' if rng.random() < 0.75 else f'{when} {text}'
+
+
 def request(rng):
     """One request: its words, its moves as {target: (way, size)}, and whether it asks for something the band cannot do."""
     if rng.random() < 0.25: return terse(rng)
     moves, outside, r = {}, False, rng.random()
     clauses = []
+    if rng.random() < 0.15:
+        text = cannot(rng)
+        if rng.random() < 0.8: return spoil(rng, rng.choice(BEFORE) + text + rng.choice(AFTER)), {}, True
+        # The rest of the request can still be done.
+        clauses.append(text); outside = True; r = 1.0 - rng.random() * 0.5
     if r < 0.17:
         outside = True
         s = rng.choice(ASKS).format(x=rng.choice(THINGS)) if rng.random() < 0.3 else rng.choice(OUTSIDE).format(i=rng.choice(INSTRUMENTS).replace('-', ' '), g=rng.choice(GENRES).replace('-', ' '), p=rng.choice(PEOPLE), k=rng.choice(KEYS).replace('-', ' '))
@@ -258,7 +277,8 @@ def request(rng):
         s = rng.choice(ENERGY[0 if up else 1])
         clauses.append(s)
         for t in ('drums', 'bright'): moves[t] = ('up' if up else 'down', 'plain')
-    count = 0 if len(clauses) and rng.random() < 0.7 else rng.choices([1, 2, 3], [5, 3.4, 1.2])[0]
+    part = len(clauses) and r > 0.5 and outside
+    count = rng.choice([1, 1, 2]) if part else 0 if len(clauses) and rng.random() < 0.7 else rng.choices([1, 2, 3], [5, 3.4, 1.2])[0]
     for _ in range(count):
         kind = rng.random()
         if kind < 0.5:
@@ -286,6 +306,7 @@ def request(rng):
         (a, b), (c, d), (text, w1, w2) = name(rng, one), name(rng, two), rng.choice(PAIRS)
         clauses.append(text.format(a=a, b=b, c=c, d=d)); moves[one], moves[two] = (w1, 'plain'), (w2, 'plain')
     if not clauses: return request(rng)
+    if part and rng.random() < 0.5: clauses.append(clauses.pop(0))
     free = [t for t in DIALS if t not in moves]
     if free and rng.random() < 0.05: clauses.append(rng.choice(MORE['stays ' + rng.choice(free)]))
     elif free and rng.random() < 0.05: clauses[0] = rng.choice(MORE['first ' + rng.choice(free)]) + ' ' + clauses[0]

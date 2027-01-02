@@ -9,6 +9,8 @@ type Numbers = Float32Array<ArrayBuffer>;
 interface Table { shape: number[]; at: Numbers }
 /** Surer than this and it is done. Less sure than that but above the other, and it is offered as a guess. */
 export const SURE = 0.5, MAYBE = 0.08;
+/** When part of a request is beyond the band, it takes this much to act on the rest. Chosen on ask/data/tuning.txt. */
+const CLEAR = 0.95;
 /** The places of these in the list of pieces: the start of a request, its end, a piece nobody knows, and any number. */
 const START = 1, END = 2, STRANGE = 3, NUMBER = 4;
 
@@ -76,32 +78,49 @@ export class Reader {
     });
   }
 
-  read(text: string): Answer {
-    const words = wordsOf(text), cut = words.flatMap((w) => this.cut(w).map((piece) => ({ piece, word: w }))).slice(0, this.longest - 2);
-    if (!cut.length) return { moves: [], guesses: [], outside: false, seen: [] };
-    let xs = [START, ...cut.map((c) => c.piece), END].map((p, i) => { const place = this.row('place', i); return this.level('n', this.row('words.weight', p).map((v, k) => v + place[k]!)); });
+  read(text: string): Answer { return this.judge(wordsOf(text), tempoIn(text)); }
+  /** Finds the word each move hangs on: the one without which the model would be least sure of it. */
+  point(text: string, { seen, moves }: Answer): void {
+    const words = wordsOf(text), all = [...new Set([...seen, ...moves])];
+    if (words.length < 2) { for (const m of all) m.word = words[0]!; return; }
+    const without = words.map((_, i) => this.chances(words.filter((__, j) => j !== i)));
+    for (const m of all) { const left = without.map((c) => c.get(m.target + m.way) ?? 0); m.word = words[left.indexOf(Math.min(...left))]!; }
+  }
+  private judge(words: string[], to: number | undefined): Answer {
+    const { all, outside } = this.think(words), said = all.flatMap((m) => (m.way !== 'to' ? [m] : to === undefined ? [] : [{ ...m, to }])).sort((a, b) => b.sure - a.sure);
+    const back = said.find((m) => m.target === 'undo' || m.target === 'reset');
+    // Taking back the last change and taking back all of them are never both meant.
+    const moves = said.filter((m) => m.sure > (outside ? CLEAR : SURE) && (m === back || (m.target !== 'undo' && m.target !== 'reset')));
+    return { moves, guesses: moves.length ? [] : said.filter((m) => m.sure > MAYBE).slice(0, 2), outside, seen: said.slice(0, 4) };
+  }
+  /** How sure the model is of every move it could make, each under its target and its way. */
+  private chances(words: string[]): Map<string, number> { return new Map(this.think(words).every); }
+
+  private think(words: string[]): { all: Move[]; every: [string, number][]; outside: boolean } {
+    const cut = words.flatMap((w) => this.cut(w)).slice(0, this.longest - 2);
+    if (!cut.length) return { all: [], every: [], outside: false };
+    let xs = [START, ...cut, END].map((p, i) => { const place = this.row('place', i); return this.level('n', this.row('words.weight', p).map((v, k) => v + place[k]!)); });
     for (let l = 0; l < this.layers; l++) xs = this.look(`layers.${l}`, xs);
     const keys = xs.map((x) => this.weigh('key', x)), values = xs.map((x) => this.weigh('value', x));
     // Each fader, voice and action asks the whole sentence its own question.
-    const answer = (q: number): { v: Numbers; word: string } => {
-      const question = this.row('questions', q), near = softmax(new Float32Array(keys.map((k) => k.reduce((s, v, i) => s + v * question[i]!, 0) / Math.sqrt(this.wide)))), out = new Float32Array(this.wide), most = near.slice(1, -1);
+    const answer = (q: number): Numbers => {
+      const question = this.row('questions', q), near = softmax(new Float32Array(keys.map((k) => k.reduce((s, v, i) => s + v * question[i]!, 0) / Math.sqrt(this.wide)))), out = new Float32Array(this.wide);
       values.forEach((v, j) => v.forEach((n, i) => { out[i]! += near[j]! * n; }));
-      return { v: out, word: cut[most.indexOf(Math.max(...most))]!.word };
+      return out;
     };
     const own = (name: string, which: number, v: Numbers): Numbers => {
       const { shape: [, ways, size], at } = this.table(name), from = which * ways! * size!;
       return softmax(new Float32Array(Array.from({ length: ways! }, (_, c) => { let s = at[from + c * size! + size! - 1]!; for (let i = 0; i < size! - 1; i++) s += at[from + c * size! + i]! * v[i]!; return s; })));
     };
-    const all: Move[] = [], add = (target: Target, chances: Numbers, ways: readonly string[], { v, word }: { v: Numbers; word: string }) => {
+    const all: Move[] = [], every: [string, number][] = [], add = (target: Target, chances: Numbers, ways: readonly string[], v: Numbers) => {
       // The first way is to leave it alone.
       const best = 1 + chances.slice(1).indexOf(Math.max(...chances.slice(1))), sizes = this.weigh('sizes', v);
-      all.push({ target, way: ways[best] as Way, size: SIZES[sizes.indexOf(Math.max(...sizes))]!, sure: chances[best]!, word });
+      all.push({ target, way: ways[best] as Way, size: SIZES[sizes.indexOf(Math.max(...sizes))]!, sure: chances[best]! });
+      ways.forEach((way, i) => { if (i) every.push([target + way, chances[i]!]); });
     };
-    DIALS.forEach((t, i) => { const a = answer(i); add(t, own('dials', i, a.v), DIAL_WAYS, a); });
-    ASKED_VOICES.forEach((t, i) => { const a = answer(DIALS.length + i); add(t, softmax(this.weigh('voices', a.v)), VOICE_WAYS, a); });
-    ACTIONS.forEach((t, i) => { const a = answer(DIALS.length + ASKED_VOICES.length + i); add(t, own('actions', i, a.v), ['none', 'do'], a); });
-    const outside = this.weigh('outside', answer(DIALS.length + ASKED_VOICES.length + ACTIONS.length).v)[0]! > 0, to = tempoIn(text);
-    const said = all.flatMap((m) => (m.way !== 'to' ? [m] : to === undefined ? [] : [{ ...m, to }])).sort((a, b) => b.sure - a.sure), moves = said.filter((m) => m.sure > SURE);
-    return { moves, guesses: moves.length ? [] : said.filter((m) => m.sure > MAYBE).slice(0, 2), outside: outside || !moves.length, seen: said.slice(0, 4) };
+    DIALS.forEach((t, i) => { const v = answer(i); add(t, own('dials', i, v), DIAL_WAYS, v); });
+    ASKED_VOICES.forEach((t, i) => { const v = answer(DIALS.length + i); add(t, softmax(this.weigh('voices', v)), VOICE_WAYS, v); });
+    ACTIONS.forEach((t, i) => { const v = answer(DIALS.length + ASKED_VOICES.length + i); add(t, own('actions', i, v), ['none', 'do'], v); });
+    return { all, every, outside: this.weigh('outside', answer(DIALS.length + ASKED_VOICES.length + ACTIONS.length))[0]! > 0 };
   }
 }

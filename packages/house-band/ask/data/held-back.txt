@@ -101,3 +101,64 @@ how do you know which chords fit | ?
 make it swing more | ?
 i love this | ?
 send it to my friend | ?
+# A second batch, written on 2 January 2027 after the band was caught bluffing, and before anything was changed. Most sound like things a band could do, and no fader here can.
+get the bass to play on the off beats | ?
+can the hats go double time | ? / drums+
+make the last chord longer | ?
+bring the volume up slowly over the next minute | ?
+in the break make the chords louder | ? / chords+ / break chords+
+have the clap come in later | ?
+let the tune and the bass answer each other | ?
+end on a big chord | ?
+make the kick sound like a real drum | ?
+use a different drum kit | ?
+can the melody go higher at the end | ?
+play the chords as an arpeggio | ?
+put a filter sweep before the drop | ?
+change the bass sound to something rubbery | ?
+leave out every second kick | ?
+give me a different melody with the same chords | ?
+the chords should change more often | ?
+have the bass follow the kick | ?
+start with just the hats then add one thing at a time | ? / hats!
+make the singer hold the note longer | ?
+give it a key change near the end | ?
+can we have a longer breakdown | ?
+i want a build up that lasts forever | ?
+mute the kick every fourth bar | ?
+speed up gradually | ? / tempo+
+double the melody an octave up | ?
+make the claps sound like finger snaps | ?
+add some vinyl crackle | ?
+put the bass through a guitar amp | ?
+make the piano play shorter notes | ?
+turn the tune into a round | ?
+have my notes play backwards | ?
+move my notes one beat later | ?
+write a bass line for my tune | ?
+add two more notes to my tune | ?
+make the groove lazier and behind the beat | ? / tempo- / drums-
+make the chords jazzier | ?
+humanise the timing | ?
+give the hats a pattern like tss ts ts tss | ?
+loop the best four bars | ?
+what would this sound like as techno | ?
+mix this with the last track | ?
+make the intro half as long | ?
+can the clap be a rimshot instead | ?
+cut the sound for one beat before the drop | ?
+try the same thing in a major scale | ? / mood+
+a softer attack on the chords | ? / chords-
+let the echo repeat in triplets | ?
+make each chord a surprise | ?
+hold everything for two bars, then go | ?
+only the hats and the clap please | hats! clap!
+can you bring the kick back now | kick1
+it's all a bit sharp for my ears | bright-
+get the vocals out of there | tune0
+somewhere around 115 would be nice | tempo=115
+too echoey, and the bass is swallowing everything | space- bass-
+quieter piano and a slower beat | chords- tempo-
+i liked that less, go back | undo
+plenty of reverb please | space+
+nobody asked for bongos | hands0

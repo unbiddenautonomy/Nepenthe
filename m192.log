@@ -1,0 +1,16 @@
+m192 1327526 numbers
+100 9.409 290
+200 4.234 370
+300 3.554 446
+400 3.361 521
+500 3.135 595
+600 2.783 673
+700 2.166 750
+800 1.68 825
+900 1.317 904
+1000 1.155 982
+  test {"new words, joined 5+": [24.4, 18], "new words, joined 2-4": [23.9, 22], "new words, print": [13.2, 44], "practised words, joined 5+": [23.2, 20], "practised words, joined 2-4": [19.3, 33], "practised words, print": [11.3, 50], "new words, joined 5+, mouse shake": [29.0, 11], "new words, joined 5+, drawn like a mouse": [30.6, 9], "single letters and digits": [32.7, 68], "words and numbers, messy mouse": [29.1, 17], "words and numbers, very messy": [32.7, 12], "joined-up writing, real words": [16.1, 27]}
+1100 1.067 1068
+1200 0.98 1146
+1300 0.918 1355
+1400 0.863 1433

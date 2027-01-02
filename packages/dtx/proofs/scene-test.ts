@@ -66,7 +66,7 @@ async function laptop(): Promise<void> {
   const left = await clock(page);
   await page.locator('[data-scene=true-or-false] .go').click(); await page.locator('.brief').waitFor();
   const story = await text(page, '.brief');
-  want('a card says what it is about, what to do and what each medal asks for', /Three stories/.test(story) && /Go with the stories/.test(story) && ['Bronze', 'Silver', 'Gold'].every((name, i) => story.includes(`${name}₹${SCENES.find((s) => s.id === 'true-or-false')!.days[0]!.medals[i]!.toLocaleString('en-IN')}`)) && /loss of ₹25,000/.test(story));
+  want('a card says what it is about, what to do and what each medal asks for', /Three stories/.test(story) && /Go with the stories/.test(story) && ['Bronze', 'Silver', 'Gold'].every((name, i) => story.includes(`${name}₹${SCENES.find((s) => s.id === 'true-or-false')!.takes[0]!.medals[i]!.toLocaleString('en-IN')}`)) && /loss of ₹25,000/.test(story));
   want('the strip says that this is a scene', await text(page, '.mode') === 'Scene');
   want('the card has the keyboard', (await focus()).startsWith('Start'), await focus());
   await picture(page, 'brief');

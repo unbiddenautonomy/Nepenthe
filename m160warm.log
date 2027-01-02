@@ -23,3 +23,30 @@ m160warm 927078 numbers
   test {"new words, joined 5+": [8.8, 61], "new words, joined 2-4": [12.0, 53], "new words, print": [5.7, 75], "practised words, joined 5+": [7.8, 66], "practised words, joined 2-4": [9.9, 64], "practised words, print": [4.0, 80], "new words, joined 5+, mouse shake": [11.5, 51], "new words, joined 5+, drawn like a mouse": [14.4, 46], "single letters and digits": [12.0, 88], "words and numbers, messy mouse": [10.5, 51], "words and numbers, very messy": [15.4, 39], "joined-up writing, real words": [8.0, 48]}
 2100 0.448 1397
 2200 0.442 1445
+2300 0.439 1501
+2400 0.444 1556
+2500 0.439 1708
+2600 0.44 1760
+2700 0.439 1812
+2800 0.447 1863
+2900 0.438 1917
+3000 0.43 1973
+  test {"new words, joined 5+": [9.4, 60], "new words, joined 2-4": [11.6, 52], "new words, print": [5.7, 74], "practised words, joined 5+": [8.2, 64], "practised words, joined 2-4": [10.0, 64], "practised words, print": [4.3, 78], "new words, joined 5+, mouse shake": [13.5, 49], "new words, joined 5+, drawn like a mouse": [15.4, 42], "single letters and digits": [16.0, 85], "words and numbers, messy mouse": [11.4, 47], "words and numbers, very messy": [14.5, 43], "joined-up writing, real words": [8.4, 46]}
+3100 0.444 2028
+3200 0.431 2082
+3300 0.437 2135
+3400 0.442 2192
+3500 0.437 2246
+3600 0.451 2301
+3700 0.454 2453
+3800 0.441 2504
+3900 0.429 2555
+4000 0.425 2606
+  test {"new words, joined 5+": [10.2, 58], "new words, joined 2-4": [11.9, 52], "new words, print": [5.7, 73], "practised words, joined 5+": [8.4, 63], "practised words, joined 2-4": [9.5, 66], "practised words, print": [4.0, 80], "new words, joined 5+, mouse shake": [12.6, 49], "new words, joined 5+, drawn like a mouse": [15.4, 44], "single letters and digits": [18.0, 83], "words and numbers, messy mouse": [11.8, 47], "words and numbers, very messy": [16.4, 42], "joined-up writing, real words": [8.4, 45]}
+4100 0.42 2664
+4200 0.426 2716
+4300 0.432 2768
+4400 0.434 2816
+4500 0.428 2869
+4600 0.434 2923
+4700 0.445 2974

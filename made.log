@@ -1,0 +1,22 @@
+made 460806 numbers
+100 12.147 277
+200 4.749 323
+300 3.748 368
+400 3.561 417
+500 3.47 465
+600 3.335 510
+700 3.032 559
+800 2.547 605
+900 1.99 655
+1000 1.546 702
+  test {"new words, joined 5+": [31.1, 10], "new words, joined 2-4": [32.2, 9], "new words, print": [20.2, 29], "practised words, joined 5+": [30.0, 10], "practised words, joined 2-4": [28.7, 13], "practised words, print": [20.7, 28], "new words, joined 5+, mouse shake": [34.9, 4], "single letters and digits": [44.0, 57], "words and numbers, messy mouse": [33.5, 14], "words and numbers, very messy": [40.1, 7], "joined-up writing, real words": [23.6, 11]}
+1100 1.306 915
+1200 1.132 1005
+1300 1.083 1052
+1400 1.008 1100
+1500 0.936 1150
+1600 0.898 1199
+1700 0.88 1247
+1800 0.842 1298
+1900 0.827 1342
+2000 0.845 1390

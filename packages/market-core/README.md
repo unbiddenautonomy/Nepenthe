@@ -42,5 +42,8 @@ openHistory('k3f9q1', '2026-12-24').minutes('RELIANCE', 30); // the sessions bef
 - Every random draw comes from a named stream, and a trader spends the same draws whether or not it trades. That keeps two copies of a day comparable.
 - The crowd's settings are in `src/crowd/settings.ts` and the news's in `src/news/settings.ts`. Change them, then run `calibrate` and `check-news`.
 - A seed is one world. Its companies are worth the same on a date whichever day is opened, and each passes through its rulebook level on `levelsOn`.
+- Seven outside causes move the market, and `rulebook/cues.json` says where each starts. `src/world/settings.ts` holds what each does to which company, the five kinds of weather, the four shapes a season may take, and how results, the central bank, the budget and the month's sales of cars move prices. `tests/causes.test.ts` checks that every link shows in the prices.
+- A company tells its results once a quarter, in hours or after the close, and what it was expected to tell is known ahead. Percentages only: no line states revenue or profit in rupees.
+- `src/xray.ts` says what moved each share's worth, as logarithms that add up, and the weather a day was drawn in. Nothing else may.
 - A day is played order by order, and always ends worth what the world says, so the next one starts from there. Earlier days are drawn from the same path with the marks that trading leaves, set in `src/world/settings.ts`. Change the crowd, then run `check-history`.
 - A small classifier still tells a drawn day from a played one about four times in five. The goal is under 60%.

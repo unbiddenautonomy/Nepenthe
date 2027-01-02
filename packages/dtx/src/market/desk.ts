@@ -62,7 +62,7 @@ class Watcher {
 /** A pane that opens on the tape is given the last few minutes of it. */
 const RECENT = 300;
 
-interface Window { post(message: FromMarket): void; watchers: Map<number, Watcher>; clock: string; account: string; standing: string; /** Lines of the wire it has been told. */ told: number; cares?: Cares }
+interface Window { post(message: FromMarket): void; watchers: Map<number, Watcher>; clock: string; account: string; standing: string; world: string; /** Lines of the wire it has been told. */ told: number; cares?: Cares }
 
 /** One running market, with its feed and its broker, and every window that looks at it. */
 export class SimDesk {
@@ -155,14 +155,14 @@ export class SimDesk {
 
   /** Opens the desk to a window. */
   serve(channel: Channel<FromMarket, ToMarket>): void {
-    const window: Window = { post: (m) => { channel.post(m); }, watchers: new Map(), clock: '', account: '', standing: '', told: 0 };
+    const window: Window = { post: (m) => { channel.post(m); }, watchers: new Map(), clock: '', account: '', standing: '', world: '', told: 0 };
     channel.listen((m) => {
       switch (m.kind) {
         case 'hello': {
-          const clock = this.clock(), account = this.broker.account(), news = this.feed.news(0);
+          const clock = this.clock(), account = this.broker.account(), news = this.feed.news(0), world = this.feed.world();
           const standing = this.standing(), scene = this.session.now(timeOf(this.market.view.date));
-          Object.assign(window, { clock: JSON.stringify(clock), account: JSON.stringify(account), standing: JSON.stringify(standing), told: news.length });
-          window.post({ kind: 'about', about: this.feed.about, clock, account, news, squareOff: this.broker.squareOff, play: { scenes: SCENES.map(briefOf), ...(scene ? { scene } : {}), standing } });
+          Object.assign(window, { clock: JSON.stringify(clock), account: JSON.stringify(account), standing: JSON.stringify(standing), world: JSON.stringify(world), told: news.length });
+          window.post({ kind: 'about', about: this.feed.about, clock, account, news, world, squareOff: this.broker.squareOff, play: { scenes: SCENES.map(briefOf), ...(scene ? { scene } : {}), standing } });
           this.windows.add(window);
           return;
         }
@@ -231,15 +231,16 @@ export class SimDesk {
   /** Sends every window what has changed since it last heard, as one message. */
   private tell(): void {
     this.unsaid = 0;
-    const clock = this.clock(), account = this.broker.account(), printed = this.market.view.headlines(0).length, standing = this.standing(), now = { clock: JSON.stringify(clock), account: JSON.stringify(account), standing: JSON.stringify(standing) };
+    const clock = this.clock(), account = this.broker.account(), printed = this.market.view.headlines(0).length, standing = this.standing(), world = this.feed.world(), now = { clock: JSON.stringify(clock), account: JSON.stringify(account), standing: JSON.stringify(standing), world: JSON.stringify(world) };
     for (const w of this.windows) {
       const frame: Frame = { kind: 'frame', updates: [] };
       if (w.clock !== now.clock) { frame.clock = clock; w.clock = now.clock; }
       if (w.account !== now.account) { frame.account = account; w.account = now.account; }
+      if (w.world !== now.world) { frame.world = world; w.world = now.world; }
       if (w.standing !== now.standing) { frame.standing = standing; w.standing = now.standing; }
       if (w.told < printed) { frame.news = this.feed.news(0).slice(w.told); w.told = printed; }
       for (const [watch, watcher] of w.watchers) { const updates = watcher.updates(this.feed, this.market.view.tick); if (updates.length) frame.updates.push({ watch, updates }); }
-      if (frame.clock || frame.account || frame.news || frame.standing || frame.updates.length) w.post(frame);
+      if (frame.clock || frame.account || frame.news || frame.world || frame.standing || frame.updates.length) w.post(frame);
     }
   }
 }

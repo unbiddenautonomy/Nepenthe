@@ -4,7 +4,11 @@ import { exp } from './maths.ts';
 import { NEWS } from './news/settings.ts';
 import type { HeadlineKind, Market, StorySource } from './public.ts';
 import type { Traded } from './trades.ts';
+import { COMPANIES, CUES, type CueId } from './rulebook.ts';
 import type { Tick, Ticker, Way } from './units.ts';
+import { byCause, LOADS, type Moves } from './world/loads.ts';
+import type { DayKind, Regime } from './world/settings.ts';
+import { worldOf } from './world/world.ts';
 
 /**
  * What was really going on in a market, for whoever may be told. This is an entry of the package by itself: nothing else here
@@ -26,7 +30,7 @@ export interface Met {
 
 /** A line of the wire, or one that only went round among traders, and what was behind it. */
 export interface Told {
-  id: number; tick: Tick; ticker: Ticker; kind: HeadlineKind; source: StorySource | 'mill';
+  id: number; tick: Tick; /** `*` when it is about every company. */ ticker: Ticker; kind: HeadlineKind; source: StorySource | 'mill';
   /** Which way it leans, and 0 for a line that leans neither way. */
   way: Way | 0;
   /** The wire never printed it. */
@@ -41,7 +45,30 @@ export interface Told {
   early?: { from: Tick; qty: number };
 }
 
+/** The weather a day was drawn in, which nobody is told while they play. */
+export interface Weather {
+  readonly regime: Regime;
+  /** How many sessions it had already held. */
+  readonly held: number;
+  readonly kind: DayKind;
+  /** How rough the day is, against a usual one of 1. */
+  readonly storm: number;
+  /** The outside cause that set a correction off this morning. */
+  readonly shock?: CueId;
+}
+/** What moved the worth of a share over some time, as logarithms that add up. A cause counts with what it did to the whole market. */
+export interface Pulls {
+  readonly causes: Readonly<Record<CueId, number>>;
+  /** The rest of the market's own move, its industry's, and what only it did. */
+  readonly market: number; readonly industry: number; readonly company: number;
+  /** Results, and what else the calendar held. Then the stories of the day that were true. */
+  readonly fixtures: number; readonly stories: number;
+}
+
 export interface Xray {
+  weather(): Weather;
+  /** What moved a share's worth from the last close to the open, and since. */
+  pulls(ticker: Ticker): { readonly night: Pulls; readonly day: Pulls };
   /** What each share is truly worth now, in paise and parts of one, in the order of the market's instruments. */
   worths(): number[];
   /** Who took the other side of each of the visitor's fills, in the order of `view.fills(0)`. */
@@ -81,7 +108,18 @@ export function xray(market: Market): Xray {
     return inside;
   };
 
+  const { seed, date } = state.settings, world = worldOf(seed), session = world.session(world.placeOf(date)), { tight } = session;
+  const pullsOf = (company: number, own: number, { market, causes, industries }: Omit<Moves, 'own'>, fixtures: number, stories: number): Pulls => {
+    const load = LOADS[company]!;
+    return { causes: Object.fromEntries(CUES.map((c, k) => [c.id, byCause(load, k, tight) * causes[k]!])) as Record<CueId, number>, market: load.market * market, industry: load.shared * industries[load.industry]!, company: load.own * own, fixtures, stories };
+  };
+
   return {
+    weather: () => ({ regime: session.regime, held: session.held, kind: session.kind, storm: session.storm, ...(session.shock === undefined ? {} : { shock: CUES[session.shock]!.id }) }),
+    pulls(ticker) {
+      const i = state.indexOf(ticker), company = COMPANIES.findIndex((c) => c.id === ticker), now = state.tides.moves();
+      return { night: pullsOf(company, session.night.own[company]!, session.night, session.evening[company]!, 0), day: pullsOf(company, now.own[i]!, now, state.news.moved.fixtures[i]!, state.news.moved.stories[i]!) };
+    },
     worths: () => state.crowds.map((c) => c.value.fair),
     met() {
       const queues = new Map<Ticker, Met[]>();
@@ -103,7 +141,7 @@ export function xray(market: Market): Xray {
       const had = new Map<number, number>();
       state.listed.forEach((_, i) => { if (insiders(i).length) for (const x of each(i, 0, state.tick, (t, who) => { if (who && t.tick < who.until) had.set(who.line, (had.get(who.line) ?? 0) + t.qty); })) had.set(x.line, had.get(x.line) ?? 0); });
       return state.news.lines.filter((l) => l.tick < state.tick).map((l): Told => ({
-        id: l.id, tick: l.tick, ticker: state.listed[l.ticker]!.id, kind: l.kind, source: l.source, way: l.way, quiet: l.quiet === true, moves: worthOf(state, l),
+        id: l.id, tick: l.tick, ticker: state.listed[l.ticker]?.id ?? '*', kind: l.kind, source: l.source, way: l.way, quiet: l.quiet === true, moves: worthOf(state, l),
         ...(l.story ? { story: l.story.id, true: l.story.true } : l.kind === 'rumour' ? { true: false } : {}), ...(l.early && had.get(l.id) ? { early: { from: l.early.from, qty: had.get(l.id)! } } : {}),
       }));
     },
@@ -118,4 +156,10 @@ export function xray(market: Market): Xray {
   };
 }
 
-const worthOf = (state: DayState, { ticker, story }: DayState['news']['lines'][number]): number => (story?.true ? exp(story.way * story.size * NEWS.move * state.listed[ticker]!.volatility) - 1 : 0);
+/** What a line does to what its company is worth, as a fraction. A line about every company says what it does to the whole index. */
+function worthOf(state: DayState, { ticker, story, event }: DayState['news']['lines'][number]): number {
+  if (!story?.true) return 0;
+  if (!event) return exp(story.way * story.size * NEWS.move * state.listed[ticker]!.volatility) - 1;
+  const whole = state.listed.reduce((a, l) => a + l.share, 0);
+  return event.moves.reduce((a, { company, by, linked }) => { const l = state.listed[company]!, worth = exp(by * l.volatility) - 1; return a + (ticker < 0 ? worth * l.share / whole : linked ? 0 : worth); }, 0);
+}

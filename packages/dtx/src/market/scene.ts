@@ -1,4 +1,4 @@
-import { COMPANIES, HOURS, tickAt, type DaySettings, type HeadlineKind, type StorySource, type System, type Tick } from '@nepenthe/market-core';
+import { COMPANIES, HOURS, tickAt, type DaySettings, type Staged as Line, type StorySource, type System, type Tick } from '@nepenthe/market-core';
 import type { SceneBrief } from '../contract/play.ts';
 import type { Staged } from './feed.ts';
 
@@ -25,7 +25,7 @@ export interface Take {
   reveal: string[];
 }
 export interface Said {
-  at: string; on: string; kind: Exclude<HeadlineKind, 'rumour'>; source: StorySource; way: 'up' | 'down'; size: number; true: boolean; story: number;
+  at: string; on: string; kind: Line['kind']; source: StorySource; way: 'up' | 'down'; size: number; true: boolean; story: number;
   /** Left out of a line that goes round by word of mouth, which the wire never prints. */
   text?: string;
   /** Someone trades ahead of it. */
@@ -69,9 +69,9 @@ export function readScene(file: unknown): Scene {
 export const cast = (text: string, { names }: Take): string => text.replaceAll(/\{([A-H])\}/g, (_, l: string) => `{${names[LETTERS.indexOf(l)]!}}`);
 export const nameOf = (letter: string, { names }: Take): string => names[LETTERS.indexOf(letter)]!;
 
-/** The market a scene is played on. */
+/** The market a scene is played on. What the calendar would bring is left out, because a scene says itself what it holds. */
 export const dayFor = (take: Take): Omit<DaySettings, 'ruleset'> => ({
-  seed: take.seed, date: take.date, wire: take.wire, ...(take.off ? { off: take.off } : {}),
+  seed: take.seed, date: take.date, wire: take.wire, off: [...take.off ?? [], 'fixtures'],
   script: take.lines.map((l) => ({
     tick: tickAt(l.at), ticker: nameOf(l.on, take), kind: l.kind, source: l.source, way: l.way === 'up' ? 1 : -1, size: l.size, true: l.true, story: l.story, ...(l.text ? {} : { quiet: true }),
     ...(l.early ? { early: { from: tickAt(l.early.from), leaves: tickAt(l.early.leaves), times: l.early.times } } : {}),

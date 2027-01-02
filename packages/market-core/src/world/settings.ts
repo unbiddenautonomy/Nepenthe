@@ -1,24 +1,147 @@
-/** What moves the companies from day to day. The slices that add the cues, the regimes and the seasons build on these. */
+import type { CueId } from '../rulebook.ts';
+
+/** What moves the companies from day to day. Every size here is the simulation's own. */
 export const WORLD = {
   /** Share of a day's variance that comes overnight. */
   overnight: 0.25,
-  /** How far the whole market usually moves in a day, as a fraction. */
-  market: 0.007,
+  /** How far the whole market moves on a day of usual roughness with nothing pushing it, as a fraction. */
+  market: 0.0058,
   /** Published betas are part noise, so each is moved this share of the way to 1. */
   betaPull: 1 / 3,
-  /** Of the movement the market does not explain, the share a company has in common with its industry. */
+  /** Of the movement that neither the market nor an outside cause explains, the share a company has in common with its industry. */
   industry: 0.35,
   /** Rough days follow rough days, and follow falls more than rises. */
   storm: {
     /** Share of today's roughness that is left tomorrow. */
     lasts: 0.96,
     /** What a day of twice its usual movement adds for tomorrow, and what one that falls by its usual movement adds, as logarithms. */
-    surprise: 0.1, fall: 0.06,
+    surprise: 0.07, fall: 0.045,
     /** No day is calmer or rougher than this, against a usual one of 1. */
     limits: [0.4, 3.5],
+    /** What brings the seasons' weather back to a usual day of 1 on average, and how far the whole market usually goes on a day when neither is rough. */
+    scale: 0.94, moves: 0.95,
   },
   /** How much one company's trade differs from day to day beyond what the roughness of the day explains, as a logarithm. */
   busy: 0.25,
+};
+
+interface CueSettings {
+  /** One usual day's move: a fraction of its level, or so much of its own unit when it is `plain`. */
+  readonly day: number; readonly plain?: boolean;
+  /** Share of its variance that comes overnight. */
+  readonly night: number;
+  /** Share of its distance from its own middle that is left the next day. A cause that starts again each morning keeps nothing. */
+  readonly keeps: number;
+  /** How far the whole market goes for one usual day of this, in the market's own usual days. */
+  readonly market: number;
+  /** How far it goes along with causes named before it, from -1 to 1. */
+  readonly with: Partial<Record<CueId, number>>;
+  /** What it does to an industry beyond that, and to single companies, which count instead of their industry's. In usual days of the company. */
+  readonly industries: Readonly<Record<string, number>>;
+  readonly companies: Readonly<Record<string, number>>;
+}
+/** The seven outside causes, in the order they are drawn. The ways they push are the links that people in the market describe. */
+export const CAUSES: Readonly<Record<CueId, CueSettings>> = {
+  us: { day: 0.009, night: 1, keeps: 0.998, market: 0.4, with: {}, industries: { 'Information Technology': 0.34 }, companies: {} },
+  flows: {
+    day: 2600, plain: true, night: 0, keeps: 0, market: 0.4, with: { us: 0.25 }, industries: {},
+    companies: { HDFCBANK: 0.24, ICICIBANK: 0.22, RELIANCE: 0.2, AXISBANK: 0.1, INFY: 0.1, BHARTIARTL: 0.1, LT: 0.08 },
+  },
+  crude: {
+    day: 0.02, night: 0.5, keeps: 0.985, market: -0.1, with: { us: 0.15 }, industries: { 'Automobile and Auto Components': -0.06 },
+    companies: { ONGC: 0.6, RELIANCE: 0.1, COALINDIA: 0.15, INDIGO: -0.45, ASIANPAINT: -0.42, ULTRACEMCO: -0.12, GRASIM: -0.1, HINDUNILVR: -0.1 },
+  },
+  rupee: {
+    day: 0.0028, night: 0.3, keeps: 0.995, market: -0.12, with: { us: -0.2, flows: -0.35, crude: 0.2 }, industries: { 'Information Technology': 0.32 },
+    companies: { SUNPHARMA: 0.33, DRREDDY: 0.33, CIPLA: 0.31, INDIGO: -0.15, ADANIPORTS: 0.05 },
+  },
+  rates: {
+    day: 0.0055, night: 0.2, keeps: 0.99, market: -0.12, with: { crude: 0.2, rupee: 0.15 }, industries: { 'Financial Services': -0.24, 'Automobile and Auto Components': -0.2, Power: -0.12 },
+    companies: { BAJFINANCE: -0.34, SHRIRAMFIN: -0.34, BAJAJFINSV: -0.26, BSE: -0.05, HDFCLIFE: -0.05, SBILIFE: -0.05, LT: -0.12, ULTRACEMCO: -0.08 },
+  },
+  metals: {
+    day: 0.013, night: 0.5, keeps: 0.985, market: 0.05, with: { us: 0.25, crude: 0.15 }, industries: {},
+    companies: { TATASTEEL: 0.58, JSWSTEEL: 0.54, HINDALCO: 0.62, ADANIENT: 0.15, COALINDIA: 0.08, MARUTI: -0.06, TMPV: -0.06 },
+  },
+  rural: {
+    day: 0.9, plain: true, night: 0.3, keeps: 0.97, market: 0.04, with: {}, industries: { 'Fast Moving Consumer Goods': 0.3 },
+    companies: { 'M&M': 0.38, 'BAJAJ-AUTO': 0.34, EICHERMOT: 0.28, MARUTI: 0.15, SHRIRAMFIN: 0.14, ASIANPAINT: 0.1 },
+  },
+};
+
+export type Regime = 'quiet rise' | 'choppy range' | 'correction' | 'panic' | 'recovery';
+export type DayKind = 'range' | 'trend' | 'gap' | 'event' | 'stress';
+interface RegimeSettings {
+  /** How rough its days are against a usual one, how much more closely shares follow the market, and how much less they go their own ways. */
+  readonly storm: number; readonly tight: number; readonly loose: number;
+  /** Which way things lean, in usual days of each. */
+  readonly leans: Partial<Record<CueId | 'market', number>>;
+  /** Chances of each kind of day, when the calendar does not settle it. */
+  readonly days: Readonly<Record<Exclude<DayKind, 'event'>, number>>;
+}
+/** The market's weather. Most of what makes a correction is foreign selling, so the cause can be seen. */
+export const REGIMES: Readonly<Record<Regime, RegimeSettings>> = {
+  'quiet rise': { storm: 0.72, tight: 0.92, loose: 1.03, leans: { market: 0.22, flows: 0.28, us: 0.12 }, days: { range: 0.55, trend: 0.33, gap: 0.12, stress: 0 } },
+  'choppy range': { storm: 0.92, tight: 0.96, loose: 1.02, leans: {}, days: { range: 0.62, trend: 0.16, gap: 0.21, stress: 0.01 } },
+  correction: { storm: 1.15, tight: 1.12, loose: 0.95, leans: { market: -0.16, flows: -0.5, us: -0.16, rupee: 0.25 }, days: { range: 0.28, trend: 0.38, gap: 0.26, stress: 0.08 } },
+  panic: { storm: 1.75, tight: 1.3, loose: 0.87, leans: { market: -0.25, flows: -0.7, us: -0.35, rupee: 0.4 }, days: { range: 0.05, trend: 0.3, gap: 0.3, stress: 0.35 } },
+  recovery: { storm: 1, tight: 1.04, loose: 0.99, leans: { market: 0.24, flows: 0.4, us: 0.2, rupee: -0.15 }, days: { range: 0.36, trend: 0.42, gap: 0.2, stress: 0.02 } },
+};
+/**
+ * What a kind of day does to the moves a session begins with and the moves it makes: a share of the usual, or a push of at least so much one
+ * way, which makes a gap or a trend. A session with this many results or more is a day of events.
+ */
+export const DAYS = {
+  range: { night: 0.75, day: 0.55 }, trend: { night: 0.85, push: [0.65, 0.5] }, gap: { push: [0.9, 0.6], day: 0.85 }, event: { night: 1, day: 1 }, stress: { night: 1.1, day: 1.1, storm: 1.25 },
+  manyResults: 3,
+};
+type Spell = readonly [Regime, number, number];
+/**
+ * A season is a quarter of the year, about sixty sessions, so that each has one round of results. Its weather is dealt from these, and the
+ * last spell runs to the end of it. `shock` is the spell that something outside sets off.
+ */
+export const SEASONS: readonly { readonly share: number; readonly spells: readonly Spell[]; readonly shock?: number; /** Chance that a panic follows the correction, and how long it lasts. */ readonly panic: number }[] = [
+  { share: 0.46, spells: [['quiet rise', 11, 18], ['choppy range', 9, 14], ['correction', 6, 10], ['recovery', 9, 14], ['quiet rise', 60, 60]], shock: 2, panic: 0.3 },
+  { share: 0.18, spells: [['quiet rise', 18, 28], ['choppy range', 12, 18], ['quiet rise', 60, 60]], panic: 0 },
+  { share: 0.16, spells: [['choppy range', 4, 9], ['correction', 5, 8], ['recovery', 10, 15], ['choppy range', 8, 14], ['quiet rise', 60, 60]], shock: 1, panic: 0.5 },
+  { share: 0.2, spells: [['choppy range', 12, 18], ['correction', 8, 14], ['choppy range', 6, 12], ['recovery', 7, 11], ['quiet rise', 60, 60]], panic: 0.15 },
+];
+export const PANIC_LASTS = [3, 5] as const;
+/** What comes from outside on the first day of a correction that something set off: how often each, the way that hurts, how far at least and how much it differs, and what fear adds to the market's open. */
+export const SHOCK = { causes: [['us', 0.35, -1], ['crude', 0.25, 1], ['flows', 0.15, -1], ['rates', 0.15, 1], ['rupee', 0.1, 1]] as readonly (readonly [CueId, number, 1 | -1])[], push: [2.4, 0.6], fear: -0.9 };
+
+/** What a company tells once a quarter, against what was expected of it. */
+export const RESULTS = {
+  /** Days after the quarter ends before the first company tells. */
+  first: 9,
+  /** Where in the weeks that are allowed an industry usually tells, from 0 to 1, and how far companies stray from that. */
+  when: { 'Information Technology': 0.1, 'Financial Services': 0.35, others: 0.62 }, strays: 0.17,
+  /** Share told while the exchange is open, the most in one session, the ticks between, and the hours they fall in, as shares of the session. */
+  inHours: 0.45, most: 2, apart: 2700, hours: [0.4, 0.88],
+  /** How far a surprise of one usual size moves a company, in its usual days, and how growth and margin count towards it. */
+  move: 2.1, growth: 0.8, margin: 0.6, limit: 6.5,
+  /** A share of what it is worth comes out slowly, over the sessions after. */
+  slow: 0.2, slowKeeps: 0.72,
+  /** What it says of the two largest others in its industry. */
+  peers: 0.15,
+  /** Points of growth in one usual surprise, and the share of its usual margin in one. */
+  points: 3.6, marginShare: 0.035,
+  /** How much busier a company is on the day it tells, or the day after when it waited for the close. */
+  busier: 1.7,
+};
+/** Growth and margin that companies of an industry usually show, in percent. They only set the numbers a line is printed with. */
+export const USUAL: Readonly<Record<string, readonly [number, number]>> = {
+  'Information Technology': [7, 22], 'Financial Services': [14, 36], Healthcare: [12, 24], 'Automobile and Auto Components': [11, 13], 'Fast Moving Consumer Goods': [7, 22], 'Metals & Mining': [9, 16],
+  'Oil Gas & Consumable Fuels': [6, 17], Power: [8, 38], 'Capital Goods': [15, 24], Construction: [13, 11], 'Construction Materials': [9, 18], 'Consumer Durables': [12, 14], 'Consumer Services': [20, 9], Services: [14, 28], Telecommunication: [13, 52],
+};
+/** Days on which everyone listens at one hour. Jumps are in usual days of whatever they move. */
+export const FIXTURES = {
+  /** The central bank holds, moves as expected, or surprises. Each has a chance, and its jump in the yield is at least the first and differs by the second. */
+  policy: { asExpected: 0.55, moves: 0.15, tone: 0.9, surprise: [2.6, 0.8], points: 0.25 },
+  /** What usual surprises in the two numbers do to the market, and how hard the budget pushes the industries it names. */
+  budget: { spending: 0.9, deficit: -0.7, industries: 4, push: [1.2, 0.5], spendingGrowth: 11, spendingPoints: 2.5, deficitAt: 4.3, deficitPoints: 0.12 },
+  /** Monthly sales of cars, tractors and two-wheelers: how far they move rural demand, the makers themselves, and the hours they are told in, which are earlier on a day that has the budget. */
+  sales: { rural: 2.2, makers: 0.5, growth: 7, points: 4, hours: [0.15, 0.3], beforeBudget: [0.15, 0.2] },
 };
 
 /**

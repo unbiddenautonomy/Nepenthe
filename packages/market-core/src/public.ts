@@ -1,7 +1,8 @@
 import type { Ended, Refusal } from './book.ts';
 import type { Day } from './calendar.ts';
 import type { Phase, Taking } from './exchange.ts';
-import type { Paise, Tick, Ticker } from './units.ts';
+import type { CueId } from './rulebook.ts';
+import type { Paise, Tick, Ticker, Way } from './units.ts';
 
 /** What anyone may see: the screens, the signals, the models and the strategies read these and nothing else. */
 export interface DaySettings {
@@ -20,7 +21,7 @@ export interface DaySettings {
  * it by the same rules. Its words are the scene's, and never enter the market.
  */
 export interface Staged {
-  tick: Tick; ticker: Ticker; kind: Exclude<HeadlineKind, 'rumour'>; source: StorySource;
+  tick: Tick; ticker: Ticker; kind: Exclude<HeadlineKind, 'rumour' | 'policy' | 'budget' | 'sales'>; source: StorySource;
   /** Which way the story points, also when the line denies it. A neutral line has none. */
   way: 1 | -1;
   /** Up to 2, for the largest. */
@@ -34,7 +35,8 @@ export interface Staged {
   /** Someone who trades ahead of it, how many times the usual size they trade, and when they begin to sell out. */
   early?: { from: Tick; leaves: Tick; times: number };
 }
-export type System = 'stories' | 'mill' | 'neutral' | 'leaks' | 'links';
+/** `fixtures` are what the calendar knew of: results, the central bank's rate, the budget and the month's sales of cars. */
+export type System = 'stories' | 'mill' | 'neutral' | 'leaks' | 'links' | 'fixtures';
 
 export type OrderInput = {
   type: 'order'; ticker: Ticker; side: 'buy' | 'sell'; kind: 'market' | 'limit' | 'stop' | 'stop-limit'; qty: number; px?: Paise; stopPx?: Paise;
@@ -109,7 +111,13 @@ export interface PlacedOrder {
 export interface Fill { orderId: number; tick: Tick; ticker: Ticker; side: 'buy' | 'sell'; px: Paise; qty: number }
 
 export type StorySource = 'notices' | 'wire' | 'talk';
-export type HeadlineKind = 'report' | 'development' | 'confirm' | 'deny' | 'result' | 'rumour' | 'neutral';
+export type HeadlineKind = 'report' | 'development' | 'confirm' | 'deny' | 'result' | 'rumour' | 'neutral' | 'policy' | 'budget' | 'sales';
+/**
+ * A number somebody waited for, in percent or points of one. `growth` is a quarter's profit against the same one a year before, `margin` what a
+ * company keeps of its sales, `rate` the change in the central bank's rate, `spending` the growth of what the state builds, `deficit` what it
+ * borrows as a share of the economy, and `sales` the growth in cars, tractors and two-wheelers sold in a month.
+ */
+export interface Figure { readonly what: 'growth' | 'margin' | 'rate' | 'spending' | 'deficit' | 'sales'; readonly expected: number; readonly actual: number }
 export interface Headline {
   id: number; tick: Tick; ticker: Ticker | '*'; kind: HeadlineKind;
   source: StorySource | 'mill' | 'visitor';
@@ -119,6 +127,26 @@ export interface Headline {
   score: number;
   /** 0.5, 1 or 2 for a small, medium or large story. */
   size: number;
+  /** The numbers it tells, against what was expected. */
+  figures?: readonly Figure[];
+  /** Industries a budget names, and which way it pushes them. */
+  industries?: readonly { readonly name: string; readonly way: Way }[];
+}
+/** One of the seven outside causes as it stands. `CUES` says what each is, and its units. */
+export interface Cue {
+  readonly id: CueId; readonly last: number;
+  /** Where it opened this morning, and where it stood at yesterday's close. Foreign flows start again from nothing each day. */
+  readonly open: number; readonly previousClose: number;
+}
+/** What a company tells around this session. The numbers it was expected to show are known ahead, and its own once it has told them. */
+export interface Result {
+  readonly ticker: Ticker;
+  /** The last day of the quarter it is about. */
+  readonly quarter: string;
+  /** After yesterday's close, while the exchange is open today, or after today's close. */
+  readonly when: 'last evening' | 'today' | 'this evening';
+  readonly expected: { readonly growth: number; readonly margin: number };
+  readonly actual?: { readonly growth: number; readonly margin: number };
 }
 /** A headline reaching a company. Linked ones land a moment later, on others in its industry. */
 export interface Flag { headline: number; tick: Tick; ticker: Ticker; score: number; linked: boolean }
@@ -142,6 +170,10 @@ export interface PublicView {
   /** Headlines from a tick onwards, the oldest first. */
   headlines(since: Tick): readonly Headline[];
   flags(since: Tick): readonly Flag[];
+  /** The seven outside causes now, in the order of `CUES`. */
+  cues(): readonly Cue[];
+  /** Companies of this market that tell their results around this session. */
+  results(): readonly Result[];
   /** How far the crowd believes a source today, from 0 to 1. */
   trust(source: StorySource): number;
   /** The visitor's own orders and fills. What they may afford is their broker's business. */

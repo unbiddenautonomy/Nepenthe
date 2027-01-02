@@ -2,6 +2,7 @@ import type { Component } from 'solid-js';
 import type { PaneUse, Shell } from '../shell/state.ts';
 import { AccountCount, ContractNote, ExitAllButton, Funds, Orders, Positions, Trades } from './blotter.tsx';
 import { Chart, ChartAbout, chartKeys, ChartTools } from './chart.tsx';
+import { Cues } from './cues.tsx';
 import { FeedStatus, Help, Keys, Layouts, Soon } from './desk.tsx';
 import { Ladder, LadderTools } from './ladder.tsx';
 import { LevelChoice, Quote } from './quote.tsx';
@@ -33,6 +34,7 @@ export const PANES: Record<string, PaneKind> = {
   TAPE: { title: 'Tape', class: 'tape', body: Tape, about: NameAbout },
   TICKET: { title: 'Order ticket', short: 'Ticket', class: 'ticket', body: Ticket, about: NameAbout },
   LAD: { title: 'Ladder', class: 'ladder', body: Ladder, about: NameAbout, tools: LadderTools },
+  GLOB: { title: 'Global cues', short: 'Cues', body: Cues },
   POS: { title: 'Positions', class: 'blotter', body: Positions, tools: ExitAllButton, count: AccountCount.positions },
   ORD: { title: 'Orders', class: 'blotter', body: Orders, count: AccountCount.orders },
   TRD: { title: 'Trades', class: 'blotter', body: Trades, count: AccountCount.trades },

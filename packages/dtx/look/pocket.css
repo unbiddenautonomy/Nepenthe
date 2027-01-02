@@ -103,7 +103,7 @@ html:has(.phone) #desk{height:100dvh}
 .phone .legend.over:not(.lower){display:grid;left:8px;right:calc(var(--scale,68px) + 4px);max-width:none;padding:6px 10px;border-radius:8px;background:var(--pan);box-shadow:0 0 0 1px var(--line)}
 .phone .legend.over .ohlc{white-space:normal;line-height:18px;display:block}.phone .legend.over .change{display:inline-flex}.phone .legend.over:not(.lower) em{display:none}
 .phone .legend.lower{max-width:calc(100% - 100px)}.phone .legend.lower em{display:inline}.phone .legend.lower .of{pointer-events:none}
-.dots{position:absolute;right:14px;z-index:4;display:flex;gap:4px;pointer-events:none}.dots i{width:4px;height:4px;border-radius:50%;background:var(--dim)}.dots .on{background:var(--acc)}
+.phone .dots{position:absolute;right:14px;z-index:4;display:flex;gap:4px;pointer-events:none}.phone .dots i{width:4px;height:4px;border-radius:50%;background:var(--dim)}.phone .dots .on{background:var(--acc)}
 .phone .tools{display:none}
 .phone .level{display:flex;align-items:center;min-height:44px;right:calc(var(--scale,68px) + 2px)}
 .phone .chip{height:26px;font-size:12px;line-height:26px;border-radius:6px}.phone .chip .change{font-size:12px}
@@ -267,3 +267,11 @@ html:has(.phone) #desk{height:100dvh}
 }
 @media (max-width:379px){.nifty>.num:not(.change){display:none}.stepper{grid-template-columns:minmax(0,1fr) 196px}.pages button{padding:0 6px}}
 @media (prefers-reduced-motion:no-preference){.rising{animation:rise .18s var(--ease)}@keyframes rise{from{transform:translateY(40%)}}.slide:not(.held) button{transition:transform .18s var(--ease)}.slide:not(.held)::before{transition:width .18s var(--ease)}}
+
+/* The causes outside the market: one line over the list of names, and a sheet with all of them. */
+.outside{min-height:56px}.outside .who{flex:1;min-width:0}.phone .outside small{margin:0}.outside .who>span{font-weight:550;color:var(--fg)}
+.phone .cue-head{min-height:60px;padding:8px var(--gap)}.phone .cue-head .who>b,.phone .cue-head .who>.name{font-size:15px}.phone .cue-head small{font-size:13px}.phone .cue-head .tally{font-size:14px}
+.phone .cues h4{margin:0;padding:20px var(--gap) 6px;font-size:14px}.phone .cues .quiet{padding:0 var(--gap);font-size:13px}
+.phone .cue-more{padding:2px var(--gap) 16px;font-size:14px;gap:12px}.phone .linked-side small{font-size:13px}.phone .linked-side div{gap:8px}.phone .linked{height:44px;padding:0 14px;border-radius:22px;font-size:13.5px}
+.phone .cues>ul>*+*{border-top:0}
+.pushes{margin:0;padding:0 var(--gap);list-style:none}.pushes li{display:grid;grid-template-columns:minmax(0,1fr) auto 64px;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);font-size:14px}.pushes small{font-size:13px;color:var(--mute);text-align:right}

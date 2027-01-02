@@ -6,10 +6,10 @@ import { checkRulebook, loadRules } from '../scripts/check-rulebook.ts';
 
 test('every part of the rulebook names its sources, and an old one is reported', () => {
   const rules = loadRules();
-  assert.deepEqual(checkRulebook(rules, new Date('2026-12-25')), { problems: [], warnings: [] });
-  assert.ok(checkRulebook(rules, new Date('2027-05-01')).warnings.length >= Object.keys(rules.sources.sources).length);
+  assert.deepEqual(checkRulebook(rules, new Date('2027-01-02')), { problems: [], warnings: [] });
+  assert.ok(checkRulebook(rules, new Date('2027-05-10')).warnings.length >= Object.keys(rules.sources.sources).length);
   const { ticks: _, ...rest } = rules.rulebook;
-  assert.equal(checkRulebook({ ...rules, rulebook: { ...rest, ticks: { shares: [] } } }, new Date('2026-12-25')).problems[0], 'rulebook: ticks names no source');
+  assert.equal(checkRulebook({ ...rules, rulebook: { ...rest, ticks: { shares: [] } } }, new Date('2027-01-02')).problems[0], 'rulebook: ticks names no source');
 });
 
 test('the calendar agrees with the one on the device, for forty years', () => {

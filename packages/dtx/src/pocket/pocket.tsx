@@ -11,7 +11,7 @@ import { Change, count, Name } from '../ui/figures.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
 import { FirstMinute } from './first.tsx';
 import { Deck, Markets, Play, Positions } from './screens.tsx';
-import { Account, Compare, Day, Holding, Lens, Lists, Note, Score, Studies, Ticket } from './sheets.tsx';
+import { Account, Compare, Cues, Day, Holding, Lens, Lists, Note, Score, Studies, Ticket } from './sheets.tsx';
 import { createPocket, PocketContext, ROUND, usePocket, type Tab } from './state.ts';
 
 const ICONS: Record<Tab, IconName> = { Markets: 'markets', Chart: 'chart', Positions: 'positions', Play: 'play' }, INDEX = 'NIFTY';
@@ -50,7 +50,7 @@ function Foot(): JSX.Element {
 }
 
 function Frame(): JSX.Element {
-  const at = useShell(), pocket = usePocket(), [met, setMet] = createSignal(false), chart = () => pocket.tab() === 'Chart', close = () => pocket.setSheet(undefined), markets = pocket.use('pocket-markets', 'WL', () => pocket.tab() === 'Markets'), graph = pocket.use('pocket-chart', 'GP', chart), SHEETS = { day: Day, account: Account, note: Note, score: Score, holding: Holding, lists: () => <Lists use={markets} />, lens: () => <Lens use={graph} />, studies: () => <Studies use={graph} />, compare: () => <Compare use={graph} /> };
+  const at = useShell(), pocket = usePocket(), [met, setMet] = createSignal(false), chart = () => pocket.tab() === 'Chart', close = () => pocket.setSheet(undefined), markets = pocket.use('pocket-markets', 'WL', () => pocket.tab() === 'Markets'), graph = pocket.use('pocket-chart', 'GP', chart), SHEETS = { day: Day, account: Account, note: Note, score: Score, holding: Holding, cues: Cues, lists: () => <Lists use={markets} />, lens: () => <Lens use={graph} />, studies: () => <Studies use={graph} />, compare: () => <Compare use={graph} /> };
   onMount(() => {
     // Some phones have keys. These few work without a field to type in.
     const does: Record<string, () => void> = { Space: at.pause, Escape: close, b: () => at.write(at.begun({ instrument: pocket.name(), side: 'buy', type: 'limit' })), s: () => at.write(at.begun({ instrument: pocket.name(), side: 'sell', type: 'limit' })), 'Mod+z': at.undo, 'Mod+Shift+z': at.redo };

@@ -2,6 +2,7 @@ import type { EarlyTrade } from '../crowd/early.ts';
 import type { DaySettings, Flag, Headline, RumourInput, StorySource } from '../public.ts';
 import { stream } from '../random.ts';
 import type { Tick, Ticker, Way } from '../units.ts';
+import type { Event } from '../world/fixtures.ts';
 import { schedule, stage, type Line } from './schedule.ts';
 import { NEWS } from './settings.ts';
 import type { Shock } from './shock.ts';
@@ -23,7 +24,7 @@ export interface Hearer {
 /** The parts of a day's settings that decide its news. */
 export type Wire = Pick<DaySettings, 'date' | 'wire' | 'off' | 'script'>;
 
-interface Landing { tick: Tick; ticker: number; shock: Shock; /** What the share is truly worth now moves by this. */ truth: number; /** None when nothing was printed. */ flag?: Omit<Flag, 'tick'> }
+interface Landing { tick: Tick; ticker: number; shock: Shock; /** What the share is truly worth now moves by this. */ truth: number; /** The calendar knew of it. */ fixed: boolean; /** None when nothing was printed. */ flag?: Omit<Flag, 'tick'> }
 
 const peers = new WeakMap<readonly Named[], number[][]>();
 /** For each company of a list, the largest others in its industry, which its news also reaches. Worked out once for a list. */
@@ -52,14 +53,17 @@ export class News {
   private readonly links: boolean;
   private readonly listed: readonly Named[];
   private readonly crowds: readonly Hearer[];
+  /** How far true news has moved each company so far, as a logarithm: what the calendar held, and the stories. */
+  readonly moved: { readonly fixtures: number[]; readonly stories: number[] };
 
-  constructor(day: Wire, seed: string, listed: readonly Named[], crowds: readonly Hearer[]) {
+  constructor(day: Wire, seed: string, listed: readonly Named[], crowds: readonly Hearer[], events: readonly Event[] = []) {
     this.seed = seed;
     this.links = !day.off?.includes('links');
     this.listed = listed;
     this.crowds = crowds;
     this.lastLanding = listed.map(() => -Infinity);
-    this.lines = stage(schedule(day, seed, listed.length), day.script ?? [], (id) => { const i = listed.findIndex((l) => l.id === id); if (i < 0) throw new RangeError(`There is no company ${id}`); return i; });
+    this.moved = { fixtures: listed.map(() => 0), stories: listed.map(() => 0) };
+    this.lines = stage(schedule(day, seed, listed.length, events), day.script ?? [], (id) => { const i = listed.findIndex((l) => l.id === id); if (i < 0) throw new RangeError(`There is no company ${id}`); return i; });
     for (const l of this.lines) if (l.early && l.way !== 0) crowds[l.ticker]?.expect({ ...l.early, line: l.id, way: l.way, until: l.tick });
   }
 
@@ -103,19 +107,22 @@ export class News {
     const due = this.landings.filter((l) => l.tick <= tick);
     if (!due.length) return;
     this.landings = this.landings.filter((l) => l.tick > tick);
-    for (const { ticker, shock, truth, flag } of due) {
+    for (const { ticker, shock, truth, flag, fixed } of due) {
       this.crowds[ticker]?.hear(shock, truth, tick);
+      this.moved[fixed ? 'fixtures' : 'stories'][ticker]! += truth;
       if (flag) this.flags.push({ ...flag, tick });
     }
   }
 
   private asHeadline(l: Line): Headline {
-    return { id: l.id, tick: l.tick, ticker: this.listed[l.ticker]!.id, kind: l.kind, source: l.source, ...(l.story ? { story: l.story.id } : {}), score: l.score, size: l.size };
+    const { figures, industries } = l.event ?? {};
+    return { id: l.id, tick: l.tick, ticker: this.listed[l.ticker]?.id ?? '*', kind: l.kind, source: l.source, ...(l.story ? { story: l.story.id } : {}), score: l.score, size: l.size, ...(figures ? { figures } : {}), ...(industries ? { industries } : {}) };
   }
 
   private print(l: Line): void {
     if (!l.quiet) this.headlines.push(this.asHeadline(l));
     const { story, way, size } = l, { doubt, settledDoubt } = NEWS.hearing;
+    if (l.event) { this.tell(l, l.event); return; }
     if (l.kind === 'neutral' || way === 0) return;
     if (!story) {
       const strength = size * NEWS.mill.credibility * Math.abs(l.score) / 100;
@@ -138,6 +145,21 @@ export class News {
     }
   }
 
+  /** What the calendar held reaches every company it moves at once, and the others of a company's industry a moment later. Everyone believes it, and nobody agrees what it is worth. */
+  private tell(l: Line, { moves }: Event): void {
+    const draws = stream(this.seed, 'links', `line ${l.id}`), [soon, late] = NEWS.linkDelay as [number, number];
+    for (const { company, by, linked } of moves) {
+      const wanted = linked ? l.tick + soon + draws.below(late - soon + 1) : l.tick, at = this.listed[company];
+      if (!at || (linked && !this.links)) continue;
+      const truth = by * at.volatility, landing = Math.max(wanted, linked ? this.lastLanding[company]! + NEWS.apart : wanted), stir = Math.min(1, Math.abs(by));
+      this.lastLanding[company] = Math.max(this.lastLanding[company]!, landing);
+      this.landings.push({
+        tick: landing, ticker: company, truth, fixed: true, shock: { key: `line ${l.id}`, topic: `story ${l.story!.id}`, belief: truth, way: Math.sign(by) as Way, stir, doubt: NEWS.hearing.doubt, fades: false },
+        ...(Math.abs(by) < NEWS.noticed ? {} : { flag: { headline: l.id, ticker: at.id, score: Math.round(100 * Math.max(-1, Math.min(1, by / 2))), linked } }),
+      });
+    }
+  }
+
   /** Queues a shock for its company, and smaller ones for the largest others in its industry. `strength` carries the direction. */
   private send(headline: number, ticker: number, shock: Omit<Shock, 'belief'>, strength: number, truth: number, score: number, tick: Tick, spreads: boolean): void {
     const { move, moveLimit, apart } = NEWS;
@@ -145,7 +167,7 @@ export class News {
       const { id, volatility } = this.listed[at]!, scale = move * volatility * share, limit = moveLimit * volatility, landing = Math.max(wanted, this.lastLanding[at]! + apart);
       this.lastLanding[at] = landing;
       this.landings.push({
-        tick: landing, ticker: at, truth: truth * scale,
+        tick: landing, ticker: at, truth: truth * scale, fixed: false,
         shock: { ...shock, belief: Math.max(-limit, Math.min(limit, strength * scale)), way: shock.way * Math.sign(share) as Way | 0, stir: shock.stir * Math.abs(share) },
         ...(this.lines.some((l) => l.id === headline && l.quiet) ? {} : { flag: { headline, ticker: id, score: Math.round(score * share), linked } }),
       });

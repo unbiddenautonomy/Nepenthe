@@ -58,7 +58,7 @@ export function happened(now: Time, { day, account: { orders, fills }, news = []
 export interface Coming { time: Time; text: string; /** In a word or two, for a mark on the timeline. */ mark: string; stage?: true; id?: string }
 const known = (d: Due, w: Pick<Words, 'named'>): Omit<Coming, 'time'> => {
   const { what, instrument } = d, id = instrument ? { id: instrument } : {};
-  return what === 'policy' ? { text: 'The central bank says its rate', mark: 'Rate decision' } : what === 'settlement' ? { text: 'The half hour that settles today’s contracts begins', mark: 'Settlement' } : { text: `${instrument ? w.named(instrument) : 'A company'} tells its results`, mark: `${instrument ? `${w.named(instrument)} results` : 'Results'}`, ...id };
+  return what === 'policy' ? { text: 'The central bank says its rate', mark: 'Rate decision' } : what === 'budget' ? { text: 'The budget is read', mark: 'Budget' } : what === 'settlement' ? { text: 'The half hour that settles today’s contracts begins', mark: 'Settlement' } : { text: `${instrument ? w.named(instrument) : 'A company'} tells its results`, mark: `${instrument ? `${w.named(instrument)} results` : 'Results'}`, ...id };
 };
 /** What the day is known to bring, the nearest first. */
 export function coming(now: Time, day: readonly Stage[], squareOff: Time, due: readonly Due[] = [], w: Pick<Words, 'named'> = { named: (id) => id }): Coming[] {

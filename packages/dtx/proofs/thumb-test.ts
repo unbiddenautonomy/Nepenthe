@@ -100,8 +100,9 @@ want('and goes where the thumb takes it', moved !== before, `${before} to ${move
 await press('the line at the foot', '.foot .squawk'); await there('.rising.day');
 await fits(); await picture('day');
 const day = (await page.locator('.rising.day').boundingBox())!, middle = { x: 260, y: Math.max(day.y + 90, H * 0.55) };
-await slide('the day, away', middle, { x: 260, y: middle.y + 130 });
-want('the day comes up, and goes with a pull on any part of it', await gone('.rising.day'));
+// Only Chromium can be sent a finger's own slide here. Elsewhere a mouse pulls the sheet by its header.
+if (touch) await slide('the day, away', middle, { x: 260, y: middle.y + 130 }); else { went.push({ for: 'the day, away', mm: far(middle) }); await page.mouse.move(200, day.y + 24); await page.mouse.down(); await page.mouse.move(200, day.y + 154); await page.mouse.up(); await beat(); }
+want(`the day comes up, and goes with a pull on ${touch ? 'any part of it' : 'its header'}`, await gone('.rising.day'));
 
 // The number, at the scene's own pace.
 want('the number stands where the thumb is', (await there('.flash', 60_000)) && far(await nearest(page.locator('.flash .tells'))) < REACH, await text('.flash .tells'));
@@ -110,8 +111,8 @@ await press('the line away', '.flash .tool');
 await beat(4000);
 await press('Positions', '.dock [data-tab=Positions]'); await there('.positions');
 await fits(); await picture('positions');
-await press('Exit', '.positions .out'); await there('.rising.ticket');
-await across();
+// On a slow machine the stop may have been there first.
+if (await there('.positions .out', 4000)) { await press('Exit', '.positions .out'); await there('.rising.ticket'); await across(); }
 want('it gets out', await until(() => /^Sold|Nothing held/.test(`${document.querySelector('.foot .squawk span')?.textContent ?? ''}${document.querySelector('.positions .empty')?.textContent ?? ''}`)), await text('.foot .squawk span'));
 await press('the line at the foot', '.foot .squawk'); await there('.rising.day');
 await press('Finish', '.day [data-end]'); await press('Finish, meant', '.day [data-end]');

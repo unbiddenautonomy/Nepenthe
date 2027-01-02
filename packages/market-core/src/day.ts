@@ -8,17 +8,17 @@ import { keep } from './internal.ts';
 import { Ledger } from './ledger.ts';
 import { firstBand, listFor, onTick, type Listed } from './listing.ts';
 import { News } from './news/news.ts';
-import type { DaySettings, Fill, Input, Market, OrderInput, PlacedOrder, PublicView, Refused, Stamped, Trade } from './public.ts';
+import type { Cue, DaySettings, Fill, Input, Market, OrderInput, PlacedOrder, PublicView, Refused, Result, Stamped, Trade } from './public.ts';
 import { stream } from './random.ts';
-import { DAY_TICKS } from './rulebook.ts';
+import { CUES, DAY_TICKS, HOURS } from './rulebook.ts';
 import { TapeHash } from './tape-hash.ts';
 import { TradeTape } from './trades.ts';
 import type { Paise, Tick, Ticker, Way } from './units.ts';
 import { Tides } from './world/tides.ts';
-import { worldOf } from './world/world.ts';
+import { resultsAround, worldOf } from './world/world.ts';
 
 /** Raised by any change to what a seed produces. A link from another ruleset is refused, never replayed as something else. */
-export const RULESET = 5;
+export const RULESET = 6;
 /** A copy of the whole day is kept this often. */
 export const CHECKPOINT_EVERY: Tick = 1800;
 const VISITOR = 0;
@@ -40,6 +40,10 @@ export class DayState implements Tape {
   readonly settings: DaySettings;
   readonly crowd: CrowdSettings | null;
   readonly listed: readonly Listed[];
+  /** Where each cause stands at the open, in its own usual days, and what that comes to. */
+  readonly causes: readonly { readonly id: Cue['id']; readonly stands: number; readonly open: number; readonly previousClose: number }[];
+  /** Who tells their results around this session, and the numbers, told or not. */
+  readonly results: readonly Result[];
   tick: Tick = 0;
   /** Every input so far, and those a replay still has to come. */
   log: Stamped<Input>[] = [];
@@ -60,16 +64,18 @@ export class DayState implements Tape {
   constructor(settings: DaySettings, crowd: CrowdSettings | null, companies?: readonly Ticker[]) {
     this.settings = freeze({ ...settings, ...(settings.off ? { off: [...settings.off] } : {}), ...(settings.script ? { script: settings.script.map((s) => ({ ...s, ...(s.early ? { early: { ...s.early } } : {}) })) } : {}) });
     this.crowd = freeze(crowd);
-    const { listed, plan } = listFor(worldOf(settings.seed), settings.date, companies);
+    const quiet = settings.off?.includes('fixtures') ?? false, world = worldOf(settings.seed), { listed, events, plan } = listFor(world, settings.date, companies), place = world.placeOf(settings.date), { stands } = world.session(place);
     this.listed = listed;
+    this.causes = CUES.map((c, k) => ({ id: c.id, stands: stands.opens[k]!, open: world.cause(k, place, 'opens'), previousClose: world.cause(k, place - 1, 'closes') }));
+    this.results = quiet ? [] : resultsAround(world, place).filter((r) => listed.some((l) => l.id === r.ticker));
     // Every stream of the day is named by the world and the date, so no two days of a world are alike.
     const { seed } = plan, size = crowd ? crowdSize(crowd) : 0;
     this.ledger = new Ledger(this.listed.length, size);
     this.books = this.listed.map((l, i) => { const [low, high] = firstBand(l); return new Book(i, onTick(l.close, l.tick), this, { tick: l.tick, low, high }); });
     this.exchange = new Exchange(this.listed, this.books, seed);
-    this.tides = new Tides(plan);
+    this.tides = new Tides(quiet ? { ...plan, jumps: [] } : plan);
     this.crowds = !crowd ? [] : this.listed.map((l, i) => new TickerCrowd(new Desk(this.books[i]!, this.ledger, seed, l, crowd), this.ledger.firstOf(i), crowd, plan.companies[i]!.opens));
-    this.news = new News(settings, seed, this.listed, this.crowds);
+    this.news = new News(settings, seed, this.listed, this.crowds, quiet ? [] : events);
     this.tapes = this.listed.map(() => new TradeTape());
   }
 
@@ -93,7 +99,8 @@ export class DayState implements Tape {
     if (exchange.act(tick)) for (const c of this.crowds) c.enter(exchange.phase);
     while (this.nextInput < this.log.length && this.log[this.nextInput]!.tick === tick) this.apply(this.log[this.nextInput++]!);
     this.news.act(tick);
-    if (this.crowds.length) { this.tides.act(tick); this.crowds.forEach((c, i) => { c.value.quiet = this.tides.worth[i]!; }); }
+    this.tides.act(tick);
+    this.crowds.forEach((c, i) => { c.value.quiet = this.tides.worth[i]!; });
     for (const c of this.crowds) c.act(tick, exchange.phase, exchange.taking);
     this.tick++;
   }
@@ -215,6 +222,14 @@ function handle(state: DayState, saved: DayState[] | undefined): Market {
     headlines: (since) => from(news.headlines, since),
     flags: (since) => from(news.flags, since),
     trust: (source) => news.trust(source),
+    cues() {
+      const world = worldOf(state.settings.seed);
+      return state.causes.map(({ id, stands, open, previousClose }, k): Cue => ({ id, open, previousClose, last: world.levelOf(k, stands + state.tides.cause(k, state.tick)) }));
+    },
+    results: () => state.results.map(({ actual, ...r }): Result => {
+      const out = r.when === 'last evening' || (r.when === 'today' ? news.headlines.some((h) => h.kind === 'result' && h.ticker === r.ticker && h.figures) : state.tick >= HOURS.closing.ends);
+      return { ...r, ...(out && actual ? { actual } : {}) };
+    }),
     orders: () => [...state.placed].map(([id, { input, order, why }]): PlacedOrder => {
       const reason = why ?? (order?.ended || undefined);
       return { id, input: { ...input }, filled: order?.filled ?? 0, left: order?.qty ?? input.qty, state: order?.state ?? 'refused', ...(reason ? { why: reason } : {}) };

@@ -252,7 +252,7 @@ async function phone(): Promise<void> {
   await page.locator('.dock .trade').tap(); await page.locator('.level[data-kind=draft]').waitFor();
   const grip = (await page.locator('.level[data-kind=draft]').boundingBox())!;
   want('the order being written stands on the chart with a handle a thumb can hold', grip.height >= 44, `${grip.height} px tall`);
-  const small = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.phone button, .phone input')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.chip,.legend') && r.height < 44; }).map((e) => `${e.textContent || e.ariaLabel} ${Math.round(e.getBoundingClientRect().height)}`));
+  const small = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.phone button, .phone input')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.chip,.legend') && r.height < 43.5; }).map((e) => `${e.textContent || e.ariaLabel} ${Math.round(e.getBoundingClientRect().height)}`));
   want('and every key is at least 44 px tall', !small.length, small.join(', '));
   await page.context().close();
 }

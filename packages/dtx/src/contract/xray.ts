@@ -68,16 +68,31 @@ export interface Settled {
   time: Time;
   /** When the last of several with one story and no headline went round, and how many there were. */
   until?: Time; many?: number;
-  instrument: string; source: Source;
+  /** Left out when it was about the whole market. */
+  instrument?: string; source: Source;
   /** Which way it leaned. */
   way: 1 | -1 | 0;
   /** Left out of one that claims nothing. */
   true?: boolean;
-  /** What it did to what the share was worth, as a fraction. */
+  /** What it did to what the share was worth, or the whole market when it was about all of it, as a fraction. */
   moves: number;
   /** Somebody traded ahead of it: from when, and how many shares. */
   early?: { from: Time; qty: number };
 }
+
+/** The weather a day was drawn in. Nobody is told of it while they trade. */
+export interface Weather {
+  regime: 'quiet rise' | 'choppy range' | 'correction' | 'panic' | 'recovery';
+  /** Sessions it had held before this one. */
+  held: number;
+  kind: 'range' | 'trend' | 'gap' | 'event' | 'stress';
+  /** How rough the day was, against a usual one of 1. */
+  rough: number;
+  /** The outside cause that set it off this morning. */
+  shock?: string;
+}
+/** What moved the worth of one share since yesterday's close, as fractions that add up to the whole move. A cause counts with what it did through the market as a whole. */
+export interface Pull { of: 'cue' | 'market' | 'industry' | 'company' | 'fixtures' | 'stories'; /** Which cause it was. */ cue?: string; night: number; day: number }
 
 export interface Xray {
   /** What the session ran from and to. */
@@ -87,6 +102,7 @@ export interface Xray {
   met: Met[];
   cost: Cost; against: Against[]; worth: Worth;
   lines: Settled[];
+  weather: Weather;
   /** The names worth looking at, the first one first. */
   names: string[];
 }
@@ -96,6 +112,8 @@ export interface Traced {
   from: Time; every: number;
   price: Paise[];
   worth: number[];
+  /** What moved its worth, the largest first. */
+  pulls: Pull[];
   /** What it stood at when the session ended, and what it was worth then. */
   ended: { price: Paise; worth: number };
   /** Shares that each kind of trader bought in the session, less those they sold. Together they come to nothing. */

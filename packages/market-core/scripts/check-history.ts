@@ -10,7 +10,7 @@ import { hidden } from '../src/hidden.ts';
 import { DAY_TICKS, RULESET } from '../src/index.ts';
 import { COMPANIES } from '../src/rulebook.ts';
 import { dayIn, minutesIn } from '../src/world/history.ts';
-import { WORLD } from '../src/world/settings.ts';
+import { LOADS } from '../src/world/loads.ts';
 import { worldOf } from '../src/world/world.ts';
 import { sessionOf } from './sessions.ts';
 import { daysAsked, mean, onEveryCore, report } from './workers.ts';
@@ -42,7 +42,7 @@ const all = (await onEveryCore(import.meta.url, days, (n) => {
   const market = makeDay({ ruleset: RULESET, seed: SEED, date, wire: 'normal' }, { checkpoints: false }); market.step(DAY_TICKS);
   const truth = hidden(market);
   return COMPANIES.map(({ id, volatility, turnover }, i) => {
-    const live = new MinuteBars(date), minute = volatility * storm * Math.sqrt((1 - WORLD.overnight) / MINUTES), usual = turnover * 100 * busy[i]! / world.worth(i, place, 'opens') / MINUTES;
+    const live = new MinuteBars(date), minute = volatility * storm * Math.sqrt(LOADS[i]!.day / MINUTES), usual = turnover * 100 * busy[i]! / world.worth(i, place, 'opens') / MINUTES;
     for (const t of market.view.trades(id, 0)) live.add(t.tick, t.px, t.qty);
     const day = dayIn(world, place, i);
     return { live: looks(live.bars, minute, usual), sketch: looks(minutesIn(world, place, i), minute, usual), range: Math.log(day.high / day.low) / minute / Math.sqrt(MINUTES), volume: Math.log(day.volume / usual / MINUTES), minutes: live.bars.length, off: Math.abs(truth.fair(id) / world.worth(i, place, 'closes') - 1) };

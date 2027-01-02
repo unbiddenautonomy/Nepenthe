@@ -1,11 +1,13 @@
 /** The four screens of the phone. Each has one job. */
-import { createEffect, createMemo, createSignal, For, onCleanup, Show, type JSX } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, Index, onCleanup, Show, type JSX } from 'solid-js';
 import type { Order, Position } from '../contract/broker.ts';
 import type { Quote } from '../contract/feed.ts';
 import { hits } from '../desk/command.ts';
+import { loudest, pushesOn } from '../desk/cues.ts';
 import { timeText } from '../desk/table.ts';
 import { brieflyOf, held, LIVE, profit, stateText, working } from '../panes/blotter.tsx';
 import { Chart, Intervals, LensChips } from '../panes/chart.tsx';
+import { CueName, Went } from '../panes/cues.tsx';
 import { SceneCards } from '../panes/scenes.tsx';
 import { Ladder } from '../panes/ladder.tsx';
 import { createList, listTitle } from '../panes/lists.tsx';
@@ -32,9 +34,14 @@ export function Markets(p: { use: PaneUse }): JSX.Element {
     <section class="screen markets" aria-label="Markets">
       <div class="top"><Show when={typed() === undefined} fallback={<div class="finder"><Icon of="search" /><input type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck={false} aria-label="Find a name" placeholder="A name or a sector" ref={(el) => { queueMicrotask(() => { el.focus(); }); }} onInput={(e) => setTyped(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Escape') setTyped(undefined); if (e.key === 'Enter') { const [first] = found(); e.currentTarget.blur(); if (first) at.open('GP', { name: first }); } }} /><button onClick={() => setTyped(undefined)}>Cancel</button></div>}><div class="lists"><Choice label="List" of={AT_HAND} at={other() ? '' : list.on().name} pick={(l) => p.use.choose(l)} /><button class="more" classList={{ on: other() }} aria-haspopup="dialog" aria-label="More lists" onClick={() => pocket.setSheet('lists')}><Icon of="markets" /></button><button class="more" aria-label="Find a name" onClick={() => setTyped('')}><Icon of="search" /></button></div></Show>
         <Show when={!other()} fallback={<p class="which-list">{listTitle(list.on())}</p>}><div class="breadth" style={{ '--share': `${ups() + downs() ? ups() / (ups() + downs()) * 100 : 50}%` }}><span>{ups()} up</span><i aria-hidden="true" /><span>{downs()} down</span></div></Show></div>
-      <div class="list"><For each={rows()} fallback={<p class="empty">{nothing()}</p>}>{(id) => <Row id={id} quote={list.quotes.get(id)!} />}</For></div>
+      <div class="list"><Show when={typed() === undefined && !other()}><Outside /></Show><For each={rows()} fallback={<p class="empty">{nothing()}</p>}>{(id) => <Row id={id} quote={list.quotes.get(id)!} />}</For></div>
     </section>
   );
+}
+/** The outside cause that has gone furthest for what is usual of it, and the way to the rest of them and to today's results. */
+function Outside(): JSX.Element {
+  const at = useShell(), pocket = usePocket(), most = createMemo(() => loudest(at.moves())), telling = () => at.world().results.filter((r) => r.when !== 'this evening').length;
+  return <Show when={most()}>{(m) => <button class="onward outside" onClick={() => pocket.setSheet('cues')}><span class="who"><CueName of={m().cue} /><small>{telling() && !at.scene ? `Six more causes, ${telling()} ${telling() === 1 ? 'result' : 'results'}` : 'And six more causes'}</small></span><Went of={m()} /><Icon of="right" /></button>}</Show>;
 }
 function Row(p: { id: string; quote: () => Quote | undefined }): JSX.Element {
   const at = useShell(), i = at.instrument(p.id), last = () => p.quote()?.last ?? i.previousClose, change = () => (last() / i.previousClose - 1) * 100;
@@ -79,13 +86,14 @@ const YEAR = 250;
 /** Who the company is, how far it has ranged, and who it is measured against. */
 function About(p: { id: string }): JSX.Element {
   return <Show when={p.id} keyed>{(id) => {
-    const at = useShell(), i = at.instrument(id), quote = at.quoteOf(id), signs = createSigns(() => id, () => true), peers = at.about.instruments.filter((x) => x.industry && x.industry === i.industry && x.id !== id), [year, setYear] = createSignal<{ low: number; high: number }>();
+    const at = useShell(), i = at.instrument(id), quote = at.quoteOf(id), signs = createSigns(() => id, () => true), pushes = () => pushesOn(id, at.moves()), peers = at.about.instruments.filter((x) => x.industry && x.industry === i.industry && x.id !== id), [year, setYear] = createSignal<{ low: number; high: number }>();
     createEffect(() => { let gone = false; onCleanup(() => { gone = true; }); void at.feed.candles(id, '1d', 0, Infinity).then((all) => { const last = all.slice(-YEAR); if (!gone && last.length) setYear({ low: Math.min(...last.map((c) => c.low)), high: Math.max(...last.map((c) => c.high)) }); }); });
     const place = () => { const y = year(), now = quote()?.last ?? i.previousClose; return y ? Math.max(0, Math.min(1, (now - y.low) / (y.high - y.low || 1))) : 0; }, fact = (name: string, value: JSX.Element) => <div><dt>{name}</dt><dd>{value}</dd></div>;
     return (
       <div class="page about-page">
         <h3><Real name={i.name} /></h3><Show when={i.industry}><p><Real name={i.industry} /></p></Show>
         <Show when={year()}>{(y) => <div class="range"><span><small>A year’s low</small><Price of={y().low / 100} /></span><i style={{ '--at': `${place() * 100}%` }} aria-hidden="true" /><span><small>A year’s high</small><Price of={y().high / 100} /></span></div>}</Show>
+        <Show when={pushes().length}><h4>What pushes it from outside</h4><ul class="pushes"><Index each={pushes()}>{(x) => <li><CueName of={x().of.cue} /><Went of={x().of} /><small>{x().way > 0 ? 'lifts it' : 'hurts it'}</small></li>}</Index></ul></Show>
         <Show when={i.kind === 'share'}><h4>Vital signs</h4><SignList of={signs()} name={id} /></Show>
         <dl class="facts-list">
           <Show when={i.weight}>{(w) => fact('Share of the index', <span class="num">{w().toFixed(2)}%</span>)}</Show>

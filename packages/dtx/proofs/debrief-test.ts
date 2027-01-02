@@ -61,7 +61,7 @@ async function scene(): Promise<void> {
   want('and its box stays on the chart', await page.locator('.tip').evaluate((e) => { const a = e.getBoundingClientRect(), b = e.closest('.plane')!.getBoundingClientRect(); return a.left >= b.left - 1 && a.right <= b.right + 1; }));
   await page.locator('.plane').focus(); const before = await page.locator('.plane').getAttribute('aria-valuetext'); await page.keyboard.press('PageDown');
   want('the keyboard does too', await page.locator('.plane').getAttribute('aria-valuetext') !== before);
-  const flows = await page.locator('.flows .num').allTextContents();
+  const flows = await page.locator('.flows:not(.pulled) .num').allTextContents();
   want('what all kinds of trader bought and sold comes to nothing', flows.length === 6 && flows.map(money).reduce((a, b) => a + b, 0) === 0, flows.join(' '));
   await page.locator('.truths li button').first().click();
   want('a headline turns the chart to its moment', /Made up/.test(await text(page, '.truths li')) && await page.locator('.truths [aria-current=true]').count() === 1 && await page.locator('.tip').count() === 1);
@@ -102,6 +102,7 @@ async function freely(): Promise<void> {
   await page.locator('.ending .main').click(); await page.locator('.asking ol').waitFor(); await page.locator('.asking .main').click();
   want('its X-ray opens as a scene’s does', await until(page, () => /ended ([\d.]+% (above|below)|at) its worth/.test(document.querySelector('.debrief .reading')?.textContent ?? ''), '', 40_000), await text(page, '.debrief .reading'));
   await picture(page, 'free-xray');
+  want('it tells the weather, and what moved the share’s worth', /^The weather\. The market was in a/.test(await text(page, '.spell')) && await page.locator('.debrief .pulled li').count() > 4 && /% overnight, and/.test(await text(page, '.debrief .pulled .quiet')), await text(page, '.spell'));
   await page.keyboard.press('Escape'); await page.locator('.debrief').waitFor({ state: 'detached' });
   want('its pane has it too', await until(page, () => document.querySelectorAll('.body[data-kind=XRAY] .xray').length === 1, '', 4000));
   await page.keyboard.press('Space');

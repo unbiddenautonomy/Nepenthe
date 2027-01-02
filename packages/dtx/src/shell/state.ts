@@ -8,6 +8,7 @@ import { lensNames, studiesOf, type Drawing, type StudyAt } from '../desk/charts
 import type { Draft } from '../desk/command.ts';
 import { functionOf } from '../desk/functions.ts';
 import { coming, happened, type Coming, type Happening } from '../desk/happened.ts';
+import { movesOf } from '../desk/cues.ts';
 import { again, back, fresh, note, type History } from '../desk/history.ts';
 import type { Keys } from '../desk/keys.ts';
 import { add, change, close, dock, grow, panesOf, show, stacksOf, stackWith, type Group, type Node, type PaneAt } from '../desk/layout.ts';
@@ -228,6 +229,9 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
   // What the day has brought, in sentences. Each new one is called out on the squawk line, one at a time.
   const words = { named, count, rupees }, squawk = new Squawk(), toldKeys = memory.told, [news, setNews] = createSignal<readonly Headline[]>(feed.news()), [causes, setCauses] = createSignal(memory.causes), [line, setLine] = createSignal<Line>();
   onCleanup(feed.onNews(setNews));
+  // What reaches the market from outside it, and how far each cause has gone today.
+  const [world, setWorld] = createSignal(feed.world()), moves = createMemo(() => movesOf(about.cues, world()));
+  onCleanup(feed.onWorld(setWorld));
   const phase = createMemo(() => clock().phase), cause = createMemo(() => clock().cause, undefined, { equals: (a, b) => a?.of === b?.of && a?.time === b?.time && a?.id === b?.id });
   createEffect(() => { const c = cause(); if (c && c !== untrack(causes).at(-1)) memory.causes = setCauses((all) => [...all, c]); });
   const orders = createMemo(() => account().orders, undefined, { equals: (a, b) => a.length === b.length && a.every((o, i) => { const x = b[i]!; return o.state === x.state && o.filled === x.filled && o.request.price === x.request.price && o.request.trigger === x.request.trigger; }) });
@@ -287,7 +291,7 @@ export function createShell({ feed, broker, controls, play }: Desk, { shelf, lin
   /** What a key or a button for an order begins with. A visitor's first one is sized from what their own rule lets it lose, with its stop already in place. */
   const begun = (order: Draft): Draft => (door && !met('sent') ? { instrument: order.instrument, side: order.side, type: 'market', risk: arranged().rules.risk } : order);
   return {
-    feed, broker, controls, play, stage, scene, standing, stood, won, calls, review, about,
+    feed, broker, controls, play, stage, scene, standing, stood, won, calls, review, about, world, moves,
     /** What to say of a session that has ended. */
     over,
     /** Whether a card stands over the desk: a scene's beginning, or its end. */

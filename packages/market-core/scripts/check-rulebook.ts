@@ -10,10 +10,10 @@ export interface Sources { sources: Record<string, { title: string; url: string;
 type Part = Record<string, unknown>;
 const load = <T>(name: string): T => JSON.parse(readFileSync(new URL(`../rulebook/${name}.json`, import.meta.url), 'utf8')) as T;
 
-export interface Rules { rulebook: Part; calendar: Part; universe: { from: Record<string, string[]>; indices: Part[]; companies: Part[] }; sources: Sources }
-export const loadRules = (): Rules => ({ rulebook: load('rulebook'), calendar: load('calendar'), universe: load('universe'), sources: load('sources') });
+export interface Rules { rulebook: Part; calendar: Part; universe: { from: Record<string, string[]>; indices: Part[]; companies: Part[] }; cues: { cues: Part[] }; sources: Sources }
+export const loadRules = (): Rules => ({ rulebook: load('rulebook'), calendar: load('calendar'), universe: load('universe'), cues: load('cues'), sources: load('sources') });
 
-export function checkRulebook({ rulebook, calendar, universe, sources: { sources } }: Rules, today: Date): { problems: string[]; warnings: string[] } {
+export function checkRulebook({ rulebook, calendar, universe, cues, sources: { sources } }: Rules, today: Date): { problems: string[]; warnings: string[] } {
   const problems: string[] = [], used = new Set<string>(), ageOf = (day: string) => (today.getTime() - Date.parse(`${day}T00:00:00Z`)) / 86_400_000;
   const cite = (what: string, from: unknown) => {
     if (!Array.isArray(from) || from.length === 0) { problems.push(`${what} names no source`); return; }
@@ -26,6 +26,7 @@ export function checkRulebook({ rulebook, calendar, universe, sources: { sources
   }
   for (const part of ['indices', 'levelsOn']) cite(`universe: ${part}`, universe.from[part]);
   for (const column of new Set(universe.companies.flatMap(Object.keys))) if (column !== 'id' && column !== 'name') cite(`universe: ${column}`, universe.from[column]);
+  for (const c of cues.cues) if (c.own !== true) cite(`cues: ${String(c.id)}`, c.from);
   for (const [name, s] of Object.entries(sources)) {
     if (!used.has(name)) problems.push(`sources.json holds ${name}, which nothing names`);
     if (!s.url.startsWith('https://') || !s.title) problems.push(`${name} needs a title and a link`);

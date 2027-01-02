@@ -1,7 +1,7 @@
 import {
-  STAGED, COMPANIES, dayNumber, fixturesOn, freezeQty, HOURS, INDICES, join, MinuteBars, minuteOf, openHistory, tradingDay, weekday, type Bar, type History, type Market,
+  STAGED, COMPANIES, CUES, dayNumber, fixturesOn, freezeQty, HOURS, INDICES, join, linksOf, MinuteBars, minuteOf, openHistory, tradingDay, usualMove, weekday, type Bar, type History, type Market,
 } from '@nepenthe/market-core';
-import { INTERVALS, type About, type Candle, type Clock, type Due, type Headline, type Instrument, type Interval, type Level, type Paise, type Print, type Quote, type Time, type TradedAt } from '../contract/feed.ts';
+import { INTERVALS, type About, type Candle, type Clock, type Due, type Headline, type Instrument, type Interval, type Level, type Paise, type Print, type Quote, type Time, type TradedAt, type World } from '../contract/feed.ts';
 import { timeOf, type DayTime } from './time.ts';
 import { sourceOf, wordsOf } from './wire.ts';
 
@@ -51,11 +51,13 @@ export class SimFeed {
     // An index needs all of its members, and a day that lists only some companies has none.
     const indices = INDICES.filter((x) => x.of.every((i) => closes.has(COMPANIES[i]!.id))).map((x): Instrument => ({ id: x.id, name: x.name, kind: 'index', industry: '', tick: INDEX_TICK, lot: 1, previousClose: levelOf(x, (id) => closes.get(id)!) }));
     const calendar = [], today = fixturesOn(date), due: Due[] = [...(staged.due?.(timeOf(date)) ?? [])];
-    if (today.includes('policy')) due.push({ time: this.at(HOURS.policy), what: 'policy' });
+    if (today.includes('policy') && !staged.due) due.push({ time: this.at(HOURS.policy), what: 'policy' });
+    if (today.includes('budget') && !staged.due) due.push({ time: this.at(HOURS.budget), what: 'budget' });
     if (today.includes('weekly expiry') || today.includes('monthly expiry')) due.push({ time: this.at(HOURS.settlement.from), what: 'settlement' });
     for (let day = date, i = 0; i < AHEAD; i++, day = tradingDay(day, 1)) for (const what of fixturesOn(day)) calendar.push({ date: day, what });
     this.about = {
-      id: 'sim', simulated: true, traders: view.traders, calendar, due, instruments: [...indices, ...shares],
+      id: 'sim', simulated: true, traders: view.traders, calendar, due: due.sort((a, b) => a.time - b.time), instruments: [...indices, ...shares],
+      cues: CUES.map(({ id, name, what, rises, unit, digits, own }) => { const { lifts, hurts } = linksOf(id), here = (ids: readonly string[]) => ids.filter((x) => closes.has(x)); return { id, name, what, rises, unit, digits, ...(own ? { own: true } : {}), usual: usualMove(id), lifts: here(lifts), hurts: here(hurts) }; }),
       day: [{ phase: 'pre-open', from: this.at(HOURS.preOpen.opens) }, { phase: 'trading', from: this.at(HOURS.opens) }, { phase: 'closing', from: this.at(HOURS.closes) }, { phase: 'after', from: this.at(HOURS.closing.matches) }],
       can: { depthLevels: Infinity, tradeSide: true, orderImpact: true, clockControl: true, chain: false, news: true, hiddenTruth: true, intervals: INTERVALS },
     };
@@ -65,6 +67,12 @@ export class SimFeed {
 
   /** What the wire has printed from a tick onwards. */
   news(since: number): Headline[] { return this.market.view.headlines(since).map((h) => ({ id: h.id, time: this.at(h.tick), ...(h.ticker === '*' ? {} : { instrument: h.ticker }), source: sourceOf(h), text: this.staged.said?.(h.id, STAGED) ?? wordsOf(h, this.turn) })); }
+
+  /** The outside causes, no finer than they are shown, so that only a change somebody can see is told. */
+  world(): World {
+    const { view } = this.market, cues = view.cues().map(({ id, last, open, previousClose }, i) => { const ten = 10 ** CUES[i]!.digits, to = (n: number) => Math.round(n * ten) / ten; return { id, last: to(last), open: to(open), previousClose: to(previousClose) }; });
+    return { cues, results: view.results().map(({ ticker, quarter, when, expected, actual }) => ({ instrument: ticker, quarter, when, expected: { ...expected }, ...(actual ? { actual: { ...actual } } : {}) })) };
+  }
 
   /** The last session before this one. An index has none until it has books of figures of its own. */
   yesterday(id: string): Bar | undefined { return this.isShare(id) ? this.kept(this.days, id, () => this.history.days(id, PAST.days)).at(-1) : undefined; }

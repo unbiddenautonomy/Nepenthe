@@ -67,6 +67,8 @@ export const nextMonth = (month: string): string => monthOf(shift(`${month}-28`,
 
 /** The time of day at which the central bank says its rate, on a day that has one. */
 export const POLICY_AT: string = calendar.policy.at;
+/** The time of day at which the budget speech begins. */
+export const BUDGET_AT: string = calendar.budget.at;
 
 export type Fixture = 'weekly expiry' | 'monthly expiry' | 'policy' | 'budget' | 'rebalance' | 'auto sales' | 'results season';
 
@@ -83,10 +85,11 @@ export function fixturesOn(day: Day): Fixture[] {
   return on;
 }
 
-function inResultsSeason(day: Day): boolean {
-  const { quartersEnd, withinDays, yearEnds, yearWithinDays } = calendar.results, n = dayNumber(day);
-  return quartersEnd.some((m) => [0, 1].some((back) => {
-    const year = Number(day.slice(0, 4)) - back, month = `${year}-${String(m).padStart(2, '0')}`, end = dayNumber(`${nextMonth(month)}-01`) - 1;
-    return n > end && n <= end + (m === yearEnds ? yearWithinDays : withinDays);
-  }));
+/** The quarter whose results are told around a day: the day it ended, and the last day a company may take to tell them. */
+export function quarterBefore(day: Day): { ended: Day; tellBy: Day } {
+  const { quartersEnd, withinDays, yearEnds, yearWithinDays } = calendar.results, n = dayNumber(day), year = Number(day.slice(0, 4));
+  const ends = [year - 1, year].flatMap((y) => quartersEnd.map((m) => ({ m, end: dayNumber(`${nextMonth(`${y}-${String(m).padStart(2, '0')}`)}-01`) - 1 })));
+  const { m, end } = ends.findLast((e) => e.end < n)!;
+  return { ended: dayOf(end), tellBy: dayOf(end + (m === yearEnds ? yearWithinDays : withinDays)) };
 }
+const inResultsSeason = (day: Day): boolean => day <= quarterBefore(day).tellBy;

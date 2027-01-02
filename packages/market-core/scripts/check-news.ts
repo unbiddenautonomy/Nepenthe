@@ -49,7 +49,7 @@ function storyDay(n: number) {
     real.step(SETTLED); ghost.step(SETTLED);
     effect = { true: l.story!.true, share: gap(), early: l.early ? early : NaN };
   }
-  return { truths: reports.map((r) => r.story!.true), count: lines.length + NEWS.wire.results, closest: Math.min(...lines.slice(1).map((x, i) => x.tick - lines[i]!.tick)), effect };
+  return { truths: reports.map((r) => r.story!.true), count: lines.length, closest: Math.min(...lines.slice(1).map((x, i) => x.tick - lines[i]!.tick)), effect };
 }
 
 /** A visitor printing as fast as the press resets, all day. Gives the share of seconds on which some book lost a side. */
@@ -92,7 +92,7 @@ want('confirmed stories stand', held[0] >= 0.8, `${percent(held)} of the full sh
 want('denied stories are given back', Math.abs(gone[0]) < 0.2, `${percent(gone)} of the full shift once they are settled`);
 console.log(`       leaks move the price ${percent(early)} of the full shift before the headline`);
 const counts = stories.map((s) => s.count), closest = Math.min(...stories.map((s) => s.closest));
-want('lines a day', Math.min(...counts) >= 16 && Math.max(...counts) <= NEWS.wire.density.normal.most, `${Math.min(...counts)} to ${Math.max(...counts)}, ${mean(counts).toFixed(1)} on average, with the two results`);
+want('lines a day', Math.min(...counts) >= 16 && Math.max(...counts) <= NEWS.wire.density.normal.most, `${Math.min(...counts)} to ${Math.max(...counts)}, ${mean(counts).toFixed(1)} on average`);
 want('lines apart', closest >= NEWS.wire.gap, `never closer than ${closest} seconds`);
 
 const quoted = 1 - mean(all.map((a) => a.pressed));

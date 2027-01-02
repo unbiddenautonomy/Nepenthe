@@ -1,6 +1,6 @@
 import type { Account, Exits, OrderChange, OrderRequest, Product } from './broker.ts';
 import type { SceneBrief, SceneNow, Standing } from './play.ts';
-import type { About, Cares, Clock, Headline, Interval, Time, Update, Watch } from './feed.ts';
+import type { About, Cares, Clock, Headline, Interval, Time, Update, Watch, World } from './feed.ts';
 
 /**
  * How the two contracts travel: from the thread that runs the market to a window, and back. A question carries a number, and
@@ -34,9 +34,9 @@ export type ToMarket =
   | { kind: 'end' };
 
 /** What has changed since the last one. Its parts belong to one moment, so a fill reaches the blotter with the trade that made it. */
-export interface Frame { kind: 'frame'; clock?: Clock; account?: Account; /** Lines the wire has printed since. */ news?: Headline[]; standing?: Standing; updates: { watch: number; updates: Update[] }[] }
+export interface Frame { kind: 'frame'; clock?: Clock; account?: Account; /** Lines the wire has printed since. */ news?: Headline[]; world?: World; standing?: Standing; updates: { watch: number; updates: Update[] }[] }
 export type FromMarket =
-  | { kind: 'about'; about: About; clock: Clock; account: Account; news: Headline[]; squareOff: Time; play?: { scenes: SceneBrief[]; scene?: SceneNow; standing: Standing } }
+  | { kind: 'about'; about: About; clock: Clock; account: Account; news: Headline[]; world: World; squareOff: Time; play?: { scenes: SceneBrief[]; scene?: SceneNow; standing: Standing } }
   | { kind: 'answer'; ask: number; value: unknown }
   | { kind: 'fault'; ask: number; says: string }
   | Frame;

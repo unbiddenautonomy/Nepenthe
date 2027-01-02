@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { again, back, fresh, note } from '../src/desk/history.ts';
 import { add, beside, change, close, fit, GAP, isSplit, move, panesOf, place, resize, show, sizeOf, stacksOf, stackWith, type Node, type PaneAt, type Zone } from '../src/desk/layout.ts';
 import { asMade, fromLink, read, renamed, toLink } from '../src/desk/saved.ts';
@@ -128,4 +130,13 @@ test('studies, lenses and drawings survive the device, and a chart takes its stu
   assert.deepEqual([arranged.studies, arranged.lenses, arranged.drawings, content['a']], [{ 'w1-chart/Trend': [{ of: 'EMA' }, { of: 'RSI' }] }, [{ name: 'My lens', studies: [] }], { ITC: [{ id: 'z', of: 'level', at: [at] }] }, { aids: ['magnet'] }]);
   // Past the most that is kept, the oldest go.
   assert.deepEqual(read(JSON.stringify({ v: 1, arranged: { drawings: { ITC: Array.from({ length: 70 }, (_, i) => ({ id: `n${i}`, of: 'level', at: [at] })) } } }), 'TCS').arranged.drawings['ITC']!.map((d) => d.id).filter((_, i, all) => !i || i === all.length - 1), ['n10', 'n69']);
+});
+
+test('no two style sheets place the same class, because the later one would move the other’s things', () => {
+  const look = resolve(import.meta.dirname, '../look'), placed = new Map<string, Set<string>>();
+  for (const file of readdirSync(look).filter((f) => f.endsWith('.css'))) {
+    const text = readFileSync(resolve(look, file), 'utf8').replaceAll(/\/\*[\s\S]*?\*\//g, '');
+    for (const [, all, body] of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) if (/(^|;)\s*(display|position)\s*:(?!\s*none)/.test(body!)) for (const name of all!.split(',').map((s) => s.trim()).filter((s) => /^\.[a-z-]+$/.test(s))) placed.set(name, (placed.get(name) ?? new Set()).add(file));
+  }
+  assert.deepEqual([...placed].filter(([, files]) => files.size > 1).map(([name, files]) => `${name} in ${[...files].join(' and ')}`), []);
 });

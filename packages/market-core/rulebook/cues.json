@@ -1,0 +1,12 @@
+{
+  "note": "The seven outside causes. A real one starts from its level on the day the companies' levels are from, and the rest are gauges of the simulation's own. US shares are at their last close before that session, and the yield is the nearest one found, from three days earlier.",
+  "cues": [
+    { "id": "us", "name": "S&P 500", "what": "US shares, overnight", "rises": "The whole market tends to open higher, and IT follows most closely.", "unit": "points", "level": 7175.83, "digits": 0, "from": ["cueUs"] },
+    { "id": "crude", "name": "Brent crude", "what": "Crude oil", "rises": "Oil producers earn more. Airlines and paint makers pay more.", "unit": "dollars", "level": 90.31, "digits": 2, "from": ["cueRupee"] },
+    { "id": "rupee", "name": "USD/INR", "what": "Rupees to the dollar", "rises": "Exporters earn more in rupees, IT and pharma above all. Foreign funds tend to sell.", "unit": "rupees", "level": 92.67, "digits": 2, "from": ["cueRupee"] },
+    { "id": "rates", "name": "10-year yield", "what": "Interest rates in India", "rises": "Banks, lenders and carmakers tend to fall. They gain when rates drop.", "unit": "percent", "level": 7.27, "digits": 2, "from": ["cueYield"] },
+    { "id": "metals", "name": "Metal prices", "what": "Steel, aluminium and copper", "rises": "Steel and aluminium makers earn more.", "unit": "gauge", "level": 100, "digits": 1, "own": true },
+    { "id": "rural", "name": "Rural demand", "what": "How freely villages spend", "rises": "Makers of daily goods, two-wheelers and tractors sell more.", "unit": "gauge", "level": 50, "digits": 1, "own": true },
+    { "id": "flows", "name": "Foreign flows", "what": "Net buying by foreign funds", "rises": "The heaviest names gain most.", "unit": "crore", "level": 0, "digits": 0, "own": true }
+  ]
+}

@@ -148,7 +148,7 @@ async function positions(): Promise<void> {
 async function typing(): Promise<void> {
   const page = await open('typing'), bad: string[] = [];
   const type = async (name: string, at: Locator, text: string, shows: string, end = 'Tab') => { await at.click(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type(text, { delay: 130 }); const during = await value(at); await page.keyboard.press(end); if (during !== text || !await comes(page, async () => await value(at) === shows, 3000)) bad.push(`${name}: ${text} was ${during}, then ${await value(at)}`); };
-  const last = number(await body(page, 'GP').locator('.price').first().textContent().catch(() => '')) || 1624, near = (by: number) => (Math.round(last * by * 2) / 2 + 0.1).toFixed(1), shown = (n: string) => Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2 });
+  const last = number(await page.locator('.frame[data-kind=GP] .about .num').first().textContent()), near = (by: number) => (Math.round(last * by * 2) / 2 + 0.1).toFixed(1), shown = (n: string) => Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2 });
   await type('shares', field(page, 'Shares'), '1250', '1,250');
   await body(page, 'TICKET').getByRole('radio', { name: 'Limit' }).click(); for (const [label, by] of [['Price', 0.99], ['Stop', 0.98], ['Target', 1.02]] as const) await type(label, field(page, label), near(by), shown(near(by)));
   want('the order is the one that was typed', (await sends(page).textContent())!.startsWith(`Buy 1,250 at ${shown(near(0.99))}`), `${await sends(page).textContent()}`);

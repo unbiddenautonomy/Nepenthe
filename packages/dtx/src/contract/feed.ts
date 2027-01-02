@@ -81,12 +81,40 @@ export type Fixture = 'weekly expiry' | 'monthly expiry' | 'policy' | 'budget' |
 export interface CalendarEvent { date: string; what: Fixture }
 
 /** Something the day is known to bring at a set time. */
-export interface Due { time: Time; what: 'results' | 'policy' | 'settlement'; instrument?: string }
+export interface Due { time: Time; what: 'results' | 'policy' | 'budget' | 'settlement'; instrument?: string }
 
 /** Where a line of the wire came from: the exchange's own notices, a newswire, or talk among traders. */
 export type Source = 'filing' | 'wire' | 'talk';
 /** One line of the wire. A company in `text` is its id in braces, and whoever shows it writes the name as the feed says names are written. */
 export interface Headline { id: number; time: Time; /** Left out when it is about the whole market. */ instrument?: string; source: Source; text: string }
+
+/** Something outside the market that moves what shares are worth, such as the price of oil. It cannot be traded here. */
+export interface CueAbout {
+  id: string; name: string;
+  /** What it is, and what people expect when it goes up, each in a plain sentence. */
+  what: string; rises: string;
+  unit: 'points' | 'dollars' | 'rupees' | 'percent' | 'gauge' | 'crore'; digits: number;
+  /** A gauge of the market's own, which has no real counterpart. */
+  own?: true;
+  /** What one usual day moves it by: a fraction of where it stands, or so much of its own unit when it is `plain`. */
+  usual: { by: number; plain: boolean };
+  /** The names it is known to lift and to hurt when it goes up, those it moves most first. */
+  lifts: string[]; hurts: string[];
+}
+/** Where one stands now, where it opened this morning, and where it stood at yesterday's close. One in crore begins each day at nothing. */
+export interface Cue { id: string; last: number; open: number; previousClose: number }
+/** What a company tells around this session: how much its profit grew on the year, and what it kept of its sales, both in percent. */
+export interface Result {
+  instrument: string;
+  /** The last day of the quarter it is about. */
+  quarter: string;
+  when: 'last evening' | 'today' | 'this evening';
+  expected: { growth: number; margin: number };
+  /** Left out until it has told them. */
+  actual?: { growth: number; margin: number };
+}
+/** What reaches the market from outside it. Both are empty when the feed has none. */
+export interface World { cues: Cue[]; results: Result[] }
 
 /** What a feed can offer. A pane that needs more than this switches that part off by name. */
 export interface Abilities {
@@ -110,7 +138,7 @@ export type Update =
   | { kind: 'bar'; id: string; interval: Interval; bar: Candle };
 
 /** What a feed says of itself, once. */
-export interface About { id: string; /** Puts the ™ mark on every name. Nothing else decides that. */ simulated: boolean; can: Abilities; instruments: Instrument[]; /** How many simulated traders make its prices. A real market cannot say. */ traders?: number; calendar: CalendarEvent[]; /** The day this feed is on, in order. */ day: Stage[]; /** What it is known to bring besides, in order. */ due: Due[] }
+export interface About { id: string; /** Puts the ™ mark on every name. Nothing else decides that. */ simulated: boolean; can: Abilities; instruments: Instrument[]; /** How many simulated traders make its prices. A real market cannot say. */ traders?: number; calendar: CalendarEvent[]; /** The day this feed is on, in order. */ day: Stage[]; /** What it is known to bring besides, in order. */ due: Due[]; cues: CueAbout[] }
 
 /** Shares traded today at each price, and the time from which trades are not in it yet. */
 export interface TradedAt { until: Time; at: [px: Paise, qty: number][] }
@@ -130,6 +158,10 @@ export interface Feed {
   news(): readonly Headline[];
   /** Hears of every change of it. Gives a way to stop. */
   onNews(on: (all: readonly Headline[]) => void): () => void;
+  /** The outside causes as they stand, and the results around this session. */
+  world(): World;
+  /** Hears of every change of it. Gives a way to stop. */
+  onWorld(on: (now: World) => void): () => void;
 }
 
 /** The clock of a market that has one to turn. */

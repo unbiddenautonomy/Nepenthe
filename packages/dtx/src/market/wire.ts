@@ -1,9 +1,10 @@
-import type { Headline as Printed } from '@nepenthe/market-core';
+import type { Figure, Headline as Printed } from '@nepenthe/market-core';
 import type { Source } from '../contract/feed.ts';
 
 /**
  * The words of the simulated wire. The market decides what is printed, about whom and whether it is true, and never reads these.
  * All of it is business news: nothing about fraud, crime, safety or health, no person, no brokerage, and no figure in rupees.
+ * A name in braces is a company's id or a sector, and whoever shows it writes it as the feed says.
  */
 interface Matter { filing: string; wire: string; talk: string; grows: string; confirms: string; denies: string }
 const GOOD: readonly Matter[] = [
@@ -25,16 +26,34 @@ const BAD: readonly Matter[] = [
 /** News that moves nothing. */
 const IDLE: readonly string[] = ['{X} will speak at an investor conference next week.', '{X} moves the date of its annual meeting.', '{X} publishes its latest shareholding pattern.', '{X} will hold its analyst day in the spring.', '{X} updates its investor handbook.', '{X} opens its books for the quarterly review of index weights.'];
 
+const went = (n: number): string => (n === 0 ? 'unchanged' : `${n > 0 ? 'up' : 'down'} ${Math.abs(n).toFixed(1)}%`);
+/** What the calendar's own lines say. Each tells a number beside the one that was expected. */
+const TOLD: Record<'result' | 'policy' | 'budget' | 'sales', (figure: (what: Figure['what']) => Figure, industries: NonNullable<Printed['industries']>) => string> = {
+  result: (f) => { const g = f('growth'), m = f('margin'); return `{X} results: profit ${went(g.actual)}, ${went(g.expected)} expected. Margin ${m.actual.toFixed(1)}%, against ${m.expected.toFixed(1)}%.`; },
+  policy: (f) => {
+    const { expected, actual } = f('rate'), does = actual === 0 ? 'keeps its rate' : `${actual > 0 ? 'raises' : 'cuts'} its rate by ${Math.abs(actual).toFixed(2)} points`;
+    return expected === actual ? `The central bank ${does}, as expected.` : `The central bank ${does}, though ${expected === 0 ? 'no change' : `a ${expected > 0 ? 'rise' : 'cut'} of ${Math.abs(expected).toFixed(2)} points`} was expected.`;
+  },
+  budget: (f, industries) => {
+    const s = f('spending'), d = f('deficit'), all = (way: 1 | -1) => industries.filter((i) => i.way === way).map((i) => `{${i.name}}`).join(' and '), good = all(1), bad = all(-1);
+    return `The budget: building ${went(s.actual)}, ${went(s.expected)} expected. Deficit ${d.actual.toFixed(1)}%, against ${d.expected.toFixed(1)}%.${good || bad ? ` It ${good ? `helps ${good}` : ''}${good && bad ? ' and ' : ''}${bad ? `costs ${bad}` : ''}.` : ''}`;
+  },
+  sales: (f) => { const s = f('sales'); return `Sales of cars, tractors and two-wheelers: ${went(s.actual)} last month, ${went(s.expected)} expected.`; },
+};
+
 const FROM: Record<Printed['source'], Source> = { notices: 'filing', wire: 'wire', talk: 'talk', mill: 'talk', visitor: 'talk' };
 export const sourceOf = (h: Pick<Printed, 'source'>): Source => FROM[h.source];
 
 /** What a line says. Lines of one story speak of one matter, and `turn` is the day's own, so that two days do not begin alike. */
 export function wordsOf(h: Printed, turn: number): string {
   const from = sourceOf(h), about = (text: string) => text.replaceAll('{X}', h.ticker === '*' ? 'The market' : `{${h.ticker}}`), pick = <T>(all: readonly T[]): T => all[((h.story ?? h.id) * 5 + turn) % all.length]!;
+  if (h.figures && h.kind in TOLD) return about(TOLD[h.kind as keyof typeof TOLD]((what) => h.figures!.find((f) => f.what === what)!, h.industries ?? []));
   if (h.kind === 'neutral' || h.score === 0) return about(pick(IDLE));
   // A denial of good news is bad news, and is still about the good news.
   const matter = pick(h.score > 0 === (h.kind !== 'deny') ? GOOD : BAD);
   return about(h.kind === 'confirm' ? matter.confirms : h.kind === 'deny' ? matter.denies : h.kind === 'development' ? matter.grows : matter[from]);
 }
 /** Every line the wire can print, for the tests that keep it to business. */
-export const ALL_WORDS: readonly string[] = [...IDLE, ...[...GOOD, ...BAD].flatMap((m) => Object.values(m) as string[])];
+export const ALL_WORDS: readonly string[] = [...IDLE, ...[[12.4, 9, 18.2, 17.5], [-4.1, 3, 11, 12.6], [0, -2, 8, 8]].map(([a, e, m, k]) => TOLD.result((what) => (what === 'growth' ? { what, expected: e!, actual: a! } : { what, expected: k!, actual: m! }), [])),
+  ...[[0, 0], [0, -0.25], [-0.25, 0], [0.25, 0.25]].map(([expected, actual]) => TOLD.policy((what) => ({ what, expected: expected!, actual: actual! }), [])), TOLD.budget((what) => ({ what, expected: 4.4, actual: 4.5 }), [{ name: 'Power', way: 1 }, { name: 'Construction', way: -1 }]), TOLD.sales((what) => ({ what, expected: 5, actual: 7.3 }), []),
+  ...[...GOOD, ...BAD].flatMap((m) => Object.values(m) as string[])];

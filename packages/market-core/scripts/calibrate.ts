@@ -5,7 +5,7 @@
 import { hidden } from '../src/hidden.ts';
 import { HOURS, openGhost, RULESET, type Market, type Ticker } from '../src/index.ts';
 import { makeDay } from '../src/day.ts';
-import { WORLD } from '../src/world/settings.ts';
+import { LOADS } from '../src/world/loads.ts';
 import { COMPANIES } from '../src/rulebook.ts';
 import { sessionOf } from './sessions.ts';
 import { about, daysAsked, mean, onEveryCore, report } from './workers.ts';
@@ -23,12 +23,12 @@ const middleOf = (m: Market, t: Ticker) => { const q = m.view.quote(t); return q
 /** Each job has a company and a session of its own. */
 function quietDay(seed: string, job: number) {
   const company = job % COMPANIES.length, { id, volatility, turnover } = COMPANIES[company]!, { date, session } = sessionOf(seed, job);
-  const market = makeDay({ ruleset: RULESET, seed, date, wire: 'normal', off: ['stories', 'mill'] }, { companies: [id] });
-  return { company, id, market, move: volatility * session.storm, turnover: turnover * session.busy[company]! };
+  const market = makeDay({ ruleset: RULESET, seed, date, wire: 'normal', off: ['stories', 'mill', 'fixtures'] }, { companies: [id] });
+  return { company, id, market, move: volatility * session.storm, turnover: turnover * session.busy[company]!, /** What its own results, told after the last close, added to the night. */ evening: session.evening[company]! };
 }
 
 function quiet(job: number): Quiet {
-  const { company, id, market: m, move, turnover } = quietDay('quiet', job), { tick, previousClose } = m.view.instruments[0]!, day = move * Math.sqrt(1 - WORLD.overnight), night = move * Math.sqrt(WORLD.overnight);
+  const { company, id, market: m, move, turnover, evening } = quietDay('quiet', job), { tick, previousClose } = m.view.instruments[0]!, { day: share } = LOADS[company]!, day = move * Math.sqrt(share), night = move * Math.sqrt(1 - share);
   m.step(HOURS.opens);
   const { open, volume: opening } = m.view.quote(id), fair = hidden(m).fair(id), path = [open], spreads: number[] = [];
   let bare = 0;
@@ -44,7 +44,7 @@ function quiet(job: number): Quiet {
   r.forEach((x, i) => { returns[0]! += x * x; returns[2]! += x ** 4; if (i) returns[1]! += x * r[i - 1]!; });
   spreads.sort((a, b) => a - b);
   return {
-    company, move: Math.log(path.at(-1)! / open) / day, gap: Math.log(open / previousClose) / night, found: Math.log(open / fair) / night, spread: spreads[spreads.length >> 1]!, bare: bare / OPEN_TICKS,
+    company, move: Math.log(path.at(-1)! / open) / day, gap: (Math.log(open / previousClose) - evening) / night, found: Math.log(open / fair) / night, spread: spreads[spreads.length >> 1]!, bare: bare / OPEN_TICKS,
     trades: m.view.trades(id, 0).length, turnover: after.value / 100 / turnover, opening: opening / after.volume, closing: (after.volume - before.volume) / after.volume, returns,
   };
 }
@@ -52,7 +52,7 @@ function quiet(job: number): Quiet {
 const LOOKS = [2, 10, 60, 300, 1200];
 /** One order ten times the best quote's size, and the same day without it. */
 function hit(job: number): Hit {
-  const { id, market: real, move } = quietDay('hit', job), way = job % (2 * COMPANIES.length) < COMPANIES.length ? 1 : -1, second = real.view.instruments[0]!.previousClose * move * Math.sqrt((1 - WORLD.overnight) / OPEN_TICKS);
+  const { company, id, market: real, move } = quietDay('hit', job), way = job % (2 * COMPANIES.length) < COMPANIES.length ? 1 : -1, second = real.view.instruments[0]!.previousClose * move * Math.sqrt(LOADS[company]!.day / OPEN_TICKS);
   real.step(HOURS.opens + 1800 + job * 97 % 12_000);
   const q = real.view.quote(id), best = way === 1 ? q.askQty : q.bidQty, before = middleOf(real, id);
   real.submit({ type: 'order', ticker: id, side: way === 1 ? 'buy' : 'sell', kind: 'market', qty: best * 10 });

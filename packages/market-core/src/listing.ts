@@ -2,7 +2,9 @@ import type { Day } from './calendar.ts';
 import { freeze } from './copy.ts';
 import { COMPANIES, MOVING_BAND } from './rulebook.ts';
 import type { Paise, Ticker } from './units.ts';
+import type { Event } from './world/fixtures.ts';
 import { closeOf, tickOn } from './world/history.ts';
+import { LOADS } from './world/loads.ts';
 import type { Plan } from './world/tides.ts';
 import type { World } from './world/world.ts';
 
@@ -15,6 +17,8 @@ export interface Listed {
   readonly share: number;
   /** How far it usually moves on a day as rough as this one, as a fraction. */
   readonly volatility: number;
+  /** How far it usually moves between the open and the close of such a day. The rest comes overnight. */
+  readonly dayMove: number;
   /** Rupees that usually change hands on a day like this one. */
   readonly turnover: number;
   /** Yesterday's close. */
@@ -27,16 +31,18 @@ export interface Listed {
 export const onTick = (px: number, tick: Paise, round: (x: number) => number = Math.round): Paise => round(px / tick) * tick;
 
 /** What trades on a day of a world, and what its prices will follow. Naming some companies lists only those, which the tests and the tuning tools do. */
-export function listFor(world: World, date: Day, only?: readonly Ticker[]): { listed: readonly Listed[]; plan: Plan } {
-  const place = world.placeOf(date), { storm, market, industries, own, busy } = world.session(place);
+export function listFor(world: World, date: Day, only?: readonly Ticker[]): { listed: readonly Listed[]; events: readonly Event[]; plan: Plan } {
+  const place = world.placeOf(date), session = world.session(place), { storm, tight, market, causes, industries, own, busy } = session;
   if (place === 0) throw new RangeError(`There is no session before ${date}`);
   const at = only ? only.map((id) => { const i = COMPANIES.findIndex((c) => c.id === id); if (i < 0) throw new RangeError(`There is no company ${id}`); return i; }) : COMPANIES.map((_, i) => i);
   return freeze({
     listed: at.map((i) => {
       const { id, name, industry, weight, level, volatility, turnover } = COMPANIES[i]!, close = closeOf(world, place - 1, i);
-      return { id, name, industry, weight, share: weight * close / level, volatility: volatility * storm, turnover: turnover * busy[i]!, close, tick: tickOn(world, place, i) };
+      return { id, name, industry, weight, share: weight * close / level, volatility: volatility * storm, dayMove: volatility * storm * Math.sqrt(LOADS[i]!.day), turnover: turnover * busy[i]!, close, tick: tickOn(world, place, i) };
     }),
-    plan: { seed: `${world.seed} ${date}`, storm, market, industries, companies: at.map((i) => ({ at: i, opens: world.worth(i, place, 'opens'), own: own[i]! })) },
+    // The calendar's events name companies by their place in this list, and those that are not on it fall away.
+    events: session.events.flatMap((e): Event[] => { const company = at.indexOf(e.company); return e.company >= 0 && company < 0 ? [] : [{ ...e, company, moves: e.moves.flatMap((m) => { const to = at.indexOf(m.company); return to < 0 ? [] : [{ ...m, company: to }]; }) }]; }),
+    plan: { seed: `${world.seed} ${date}`, storm, tight, market, causes, jumps: session.events.flatMap(({ cause, tick }) => (cause ? [{ ...cause, tick }] : [])), industries, companies: at.map((i) => ({ at: i, opens: world.worth(i, place, 'opens'), own: own[i]! })) },
   });
 }
 

@@ -36,7 +36,7 @@ test('nothing of the truth reaches the page before the session has ended', async
   while (desk.session.state === 'on') { desk.pass(200); if (desk.market.view.tick % 300 < 5) await refused(); }
   // Every part of every message until then is one that the desk is meant to have, and none is about what is hidden.
   const before = page.sent.filter((m) => !(m.kind === 'frame' && m.standing?.ended)), words = JSON.stringify(before.filter((m) => m.kind !== 'fault' && m.kind !== 'ask')), parts = new Set([...words.matchAll(/"(\w+)":/g)].map((m) => m[1]!));
-  for (const hidden of ['reveal', 'measured', 'met', 'moves', 'alone', 'drift', 'against', 'early', 'right', 'because', 'true']) assert.ok(!parts.has(hidden), hidden);
+  for (const hidden of ['reveal', 'measured', 'met', 'moves', 'alone', 'drift', 'against', 'early', 'right', 'because', 'true', 'weather', 'regime', 'pulls']) assert.ok(!parts.has(hidden), hidden);
   assert.ok(take.reveal.every((t) => !words.includes(cast(t, take))) && before.length > 100);
   const waits = play.xray(), questions = await play.questions();
   while (play.standing().measured !== 1) desk.pass(16);
@@ -92,6 +92,15 @@ test('the parts of a result add up to it', () => {
   assert.ok(lines.every((l, i) => !i || l.time >= lines[i - 1]!.time));
 });
 
+test('what moved a share’s worth adds up to all of it', () => {
+  const desk = traded(), close = desk.market.view.instruments.find((i) => i.id === 'RELIANCE')!.previousClose, { pulls, worth, ended } = desk.answer({ kind: 'traced', id: 'RELIANCE' }) as Traced, { weather } = xrayOf(desk);
+  near(sum(pulls.map((p) => p.night + p.day)), ended.worth / close - 1, 2e-4);
+  near(sum(pulls.map((p) => p.night)), worth[0]! / close - 1, 1e-3);
+  assert.ok(pulls.some((p) => p.cue === 'us' && p.night) && pulls.some((p) => p.of === 'market'));
+  assert.ok(pulls.every((p, i) => !i || Math.abs(p.night + p.day) <= Math.abs(pulls[i - 1]!.night + pulls[i - 1]!.day)));
+  assert.ok(weather.rough > 0.3 && weather.held >= 0);
+});
+
 test('a name’s worth is what the market held it to be, and its holders come to nothing', () => {
   const desk = traded(), { price, worth, every, from, net } = desk.answer({ kind: 'traced', id: 'RELIANCE' }) as Traced, { view } = desk.market, again = deskOf('xray').market;
   assert.equal(sum(Object.values(net)), 0);
@@ -126,7 +135,7 @@ test('every scene has three questions, and their answers are what its file says'
     questions.forEach((q, i) => { assert.ok(answers[i]!.right >= 0 && answers[i]!.right < q.options.length && new Set(q.options).size === q.options.length, `${where}: ${q.asks}`); });
     // Each line of the file comes with its own truth, beside what the wire printed of itself. What was never printed is told of without a number.
     const printed = t.lines.filter((l) => l.text), told = lines.filter((l) => l.id !== undefined), key = (at: string, on: string) => `${at.slice(0, 5)} ${on}`;
-    const found = new Map(told.map((l) => [key(new Date(l.time * 1000).toISOString().slice(11, 16), l.instrument), l]));
+    const found = new Map(told.map((l) => [key(new Date(l.time * 1000).toISOString().slice(11, 16), l.instrument ?? '*'), l]));
     for (const l of printed) { const seen = found.get(key(l.at, nameOf(l.on, t))); assert.deepEqual([seen?.true, !!seen?.early], [l.true, !!l.early], `${where}: ${l.at} ${l.text}`); }
     assert.equal(sum(lines.map((l) => l.many ?? (l.id === undefined ? 1 : 0))), t.lines.length - printed.length, where);
     const early = answers.find((a) => a.id === 'early'), about = questions.find((q) => q.id === 'early'), line = printed.find((l) => about?.asks.includes(l.at.slice(0, 5)) && about.asks.includes(`{${nameOf(l.on, t)}}`));

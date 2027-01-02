@@ -44,11 +44,9 @@ export const NEWS = {
     gap: 500 as Tick,
     density: {
       calm: { stories: [4, 5], mill: 1, neutral: 1, most: 14 },
-      normal: { stories: [7, 8], mill: 2, neutral: 2, most: 24 },
+      normal: { stories: [7, 8], mill: 2, neutral: 3, most: 24 },
       busy: { stories: [10, 11], mill: 3, neutral: 3, most: 30 },
     },
-    /** Slots kept for scheduled results. */
-    results: 2,
     /** A second or third rumour from the mill, on top of the usual number. */
     extraMill: 0.5,
     development: 0.3,
@@ -80,4 +78,6 @@ export const NEWS = {
   link: 0.2,
   links: 2,
   linkDelay: [60, 180],
+  /** What the calendar held marks a company's chart when it moves it by at least so many usual days. */
+  noticed: 0.25,
 };

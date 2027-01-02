@@ -33,7 +33,7 @@
 .debrief>footer .main{height:34px}.debrief>footer .plain{height:34px}
 .after .scroll{height:100%;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--dim) transparent;container-type:inline-size}
 :is(.xray,.scorecard) h4{margin:0;font-size:13px;font-weight:600;letter-spacing:-.005em;color:var(--fg)}
-.sign{flex:none;display:block}.sign circle{fill:none;stroke:var(--tick);stroke-width:1.4}.sign path{fill:none;stroke:var(--mute);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+svg.sign{flex:none;display:block}.sign circle{fill:none;stroke:var(--tick);stroke-width:1.4}.sign path{fill:none;stroke:var(--mute);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .sign[data-so=yes] circle{fill:var(--acc);stroke:var(--acc)}.sign[data-so=yes] path{stroke:var(--acc-ink)}
 .sign[data-so=no] circle{stroke:var(--soft)}.sign[data-so=no] path{stroke:var(--fg)}
 
@@ -89,6 +89,9 @@
 .flows .leaning i{position:absolute;top:0;height:100%;min-width:1px}.flows .leaning .bought{border-radius:0 3px 3px 0}.flows .leaning .sold{border-radius:3px 0 0 3px}
 .flows [data-kind=you] b::after{content:"";display:inline-block;width:6px;height:6px;margin-left:6px;vertical-align:1px;border-radius:50%;background:var(--acc)}
 
+.spell{max-width:86ch;font-size:13.5px;text-wrap:pretty}.spell b{font-weight:600;color:var(--fg)}
+.pulled>.quiet{margin-bottom:10px}.pulled ul{gap:9px}.pulled header .change{font-size:13px;font-weight:600}
+
 :is(.truths,.takers) ul{display:grid}
 :is(.truths,.takers) li+li{border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
 :is(.truths,.takers) li button{display:grid;grid-template-columns:16px minmax(0,1fr);gap:11px;align-items:start;width:100%;padding:9px 8px;text-align:left;white-space:normal;border-radius:7px}
@@ -132,7 +135,8 @@
 @container (max-width:330px){.tiles{grid-template-columns:minmax(0,1fr)}.tile.twice{grid-column:auto}.xray,.scorecard{padding-inline:12px}}
 @container (min-width:640px){.first{grid-template-columns:1fr 1fr;gap:30px}.xray:not(.with-reveal) .answers ol{grid-template-columns:repeat(3,1fr);gap:20px}.xray:not(.with-reveal) .first{grid-template-columns:1fr}}
 @container (min-width:900px){
-  .xray{grid-template-columns:minmax(0,1fr) 316px;gap:30px 34px}.first{grid-column:1/3}
+  .xray{grid-template-columns:minmax(0,1fr) 316px;gap:30px 34px}.first,.spell{grid-column:1/3}
+  .xray{grid-auto-flow:dense}.flows,.takers{grid-column:2}.truths{grid-column:1;grid-row:span 2}
   .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
   .scorecard{padding-inline:26px}
 }

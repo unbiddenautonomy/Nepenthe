@@ -10,6 +10,7 @@ import { timeText } from '../desk/table.ts';
 import { addTo, ContractNote, convert, exitAll, held, PRODUCT, protect, reverse } from '../panes/blotter.tsx';
 import { createOrder, keyOf, LASTS, MEASURES, money, PRODUCTS, TYPES, whole, type Leg } from '../panes/order.ts';
 import { legField, Thoughts } from '../panes/ticket.tsx';
+import { CuesView } from '../panes/cues.tsx';
 import { CompareMenu, LensMenu, StudiesMenu, TypeMenu } from '../panes/chart-menus.tsx';
 import { ListMenu } from '../panes/lists.tsx';
 import { LookRows } from '../shell/look.tsx';
@@ -101,6 +102,9 @@ export function Note(): JSX.Element { const pocket = usePocket(); return <Sheet 
 
 /** How the visitor trades, in the four numbers that say most and then the rest. */
 export function Score(): JSX.Element { const at = useShell(), pocket = usePocket(), score = createScored(at, () => true); return <Sheet title="Scorecard" class="tall" close={() => pocket.setSheet(undefined)}><div class="list"><Scorecard of={score()} brief /></div></Sheet>; }
+
+/** What moves the market from outside, and who tells their results. */
+export function Cues(): JSX.Element { const pocket = usePocket(); return <Sheet title="What moves the market" class="tall" close={() => pocket.setSheet(undefined)}><div class="list"><CuesView pick={(name) => pocket.shell.open('GP', { name })} /></div></Sheet>; }
 
 /** One position: where to leave it, and the ways out of it. */
 export function Holding(): JSX.Element {

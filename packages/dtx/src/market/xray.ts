@@ -1,8 +1,8 @@
 import { openGhost, type Market, type Tick } from '@nepenthe/market-core';
-import { xray, type Kind as Trader, type Told, type Xray as Known } from '@nepenthe/market-core/xray';
+import { xray, type Kind as Trader, type Pulls, type Told, type Xray as Known } from '@nepenthe/market-core/xray';
 import type { Fill, Order } from '../contract/broker.ts';
 import type { Paise } from '../contract/feed.ts';
-import type { Against, Cost, Met, Question, Settled, Traced, Xray } from '../contract/xray.ts';
+import type { Against, Cost, Met, Pull, Question, Settled, Traced, Xray } from '../contract/xray.ts';
 import type { SimBroker } from './broker.ts';
 import type { SimFeed } from './feed.ts';
 import { guesses } from './guesses.ts';
@@ -94,7 +94,9 @@ export class Truth {
       side.gap += (m.worth - f.px) * way * f.qty;
       side.value += m.worth * f.qty;
     });
+    const { regime, held, kind, storm, shock } = this.known.weather();
     return {
+      weather: { regime, held, kind, rough: Math.round(storm * 100) / 100, ...(shock ? { shock } : {}) },
       from: this.at(part.from), to: this.at(part.to), names: this.names(part), met, cost: { spread: Math.round(cost.spread), pushed: Math.round(cost.pushed), drift: Math.round(cost.drift) },
       answers: this.guess(part).map(({ id, right, because }) => ({ id, right, because })), lines: this.settled(part),
       against: [...against.values()].sort((a, b) => b.qty - a.qty),
@@ -113,7 +115,7 @@ export class Truth {
       price.push(px);
       worth.push(Math.round(this.worths[i]![place]! * 10) / 10);
     }
-    return { from: this.at(0), every: EVERY, price, worth, ended: { price: this.last(id), worth: Math.round(this.worthAt(id) * 10) / 10 }, net: this.net(id, part) };
+    return { from: this.at(0), every: EVERY, price, worth, pulls: pullsOf(this.known.pulls(id)), ended: { price: this.last(id), worth: Math.round(this.worthAt(id) * 10) / 10 }, net: this.net(id, part) };
   }
 
   private guess(part: Part) {
@@ -143,7 +145,7 @@ export class Truth {
     for (const f of this.broker.account().fills) value.set(f.instrument, (value.get(f.instrument) ?? 0) + f.px * f.qty);
     return [...new Set([...[...value].sort(([, a], [, b]) => b - a).map(([id]) => id), ...names])].filter((id) => this.place.has(id)).slice(0, NAMES);
   }
-  private told(part: Part): Told[] { const names = this.names(part); return this.known.lines().filter((l) => l.tick >= part.from && l.tick < part.to && (!part.only || names.includes(l.ticker))); }
+  private told(part: Part): Told[] { const names = this.names(part); return this.known.lines().filter((l) => l.tick >= part.from && l.tick < part.to && (!part.only || l.ticker === '*' || names.includes(l.ticker))); }
 
   /** What was said in the session. Lines of word of mouth that say one thing of one name are told as one. */
   private settled(part: Part): Settled[] {
@@ -152,10 +154,17 @@ export class Truth {
       const time = this.at(l.tick), moves = l.story !== undefined && stories.has(l.story) ? 0 : l.moves, key = `${l.ticker} ${l.true}`, same = l.quiet ? quiet.get(key) : undefined;
       if (l.story !== undefined) stories.add(l.story);
       if (same) { same.until = time; same.many = (same.many ?? 1) + 1; same.moves = (1 + same.moves) * (1 + moves) - 1; continue; }
-      const line: Settled = { ...(l.quiet ? {} : { id: l.id }), time, instrument: l.ticker, source: sourceOf(l), way: l.way, moves, ...(l.true === undefined ? {} : { true: l.true }), ...(l.early ? { early: { from: this.at(l.early.from), qty: l.early.qty } } : {}) };
+      const line: Settled = { ...(l.quiet ? {} : { id: l.id }), time, ...(l.ticker === '*' ? {} : { instrument: l.ticker }), source: sourceOf(l), way: l.way, moves, ...(l.true === undefined ? {} : { true: l.true }), ...(l.early ? { early: { from: this.at(l.early.from), qty: l.early.qty } } : {}) };
       if (l.quiet) quiet.set(key, line);
       out.push(line);
     }
     return out;
   }
+}
+
+/** Logarithms add up and percentages do not, so each part takes its share of the whole move. */
+function pullsOf({ night, day }: { night: Pulls; day: Pulls }): Pull[] {
+  const parts = (p: Pulls): Omit<Pull, 'night' | 'day'>[] => [...Object.keys(p.causes).map((cue) => ({ of: 'cue' as const, cue })), ...(['market', 'industry', 'company', 'fixtures', 'stories'] as const).map((of) => ({ of }))];
+  const at = (p: Pulls, { of, cue }: Omit<Pull, 'night' | 'day'>): number => (of === 'cue' ? p.causes[cue as keyof Pulls['causes']] : p[of]), all = parts(night), whole = all.reduce((a, x) => a + at(night, x) + at(day, x), 0), by = Math.abs(whole) < 1e-9 ? 1 : Math.expm1(whole) / whole;
+  return all.map((x) => ({ ...x, night: at(night, x) * by, day: at(day, x) * by })).filter((x) => x.night || x.day).sort((a, b) => Math.abs(b.night + b.day) - Math.abs(a.night + a.day));
 }

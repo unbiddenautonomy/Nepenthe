@@ -1,5 +1,5 @@
 import type { Account, Ack, Broker, Done, MarginQuote, Note } from './broker.ts';
-import type { Candle, Clock, Controls, Feed, Headline, Print, TradedAt, Update } from './feed.ts';
+import type { Candle, Clock, Controls, Feed, Headline, Print, TradedAt, Update, World } from './feed.ts';
 import type { Play, Standing } from './play.ts';
 import type { Channel, FromMarket, Question, ToMarket } from './messages.ts';
 import type { Question as Guess, Traced, Xray } from './xray.ts';
@@ -9,9 +9,9 @@ export interface Desk { feed: Feed; broker: Broker; /** Only a market with a clo
 /** A window's end of the two contracts. It resolves once the market has said what it is. */
 export function connect(channel: Channel<ToMarket, FromMarket>): Promise<Desk> {
   return new Promise((ready) => {
-    let clock: Clock, account: Account, news: readonly Headline[] = [], standing: Standing | undefined, numbers = 0;
+    let clock: Clock, account: Account, news: readonly Headline[] = [], world: World, standing: Standing | undefined, numbers = 0;
     const asked = new Map<number, { answer: (value: never) => void; fail: (why: Error) => void }>(), watching = new Map<number, (updates: Update[]) => void>();
-    const clocks = new Set<(c: Clock) => void>(), accounts = new Set<(a: Account) => void>(), wires = new Set<(all: readonly Headline[]) => void>(), standings = new Set<(now: Standing) => void>();
+    const clocks = new Set<(c: Clock) => void>(), accounts = new Set<(a: Account) => void>(), wires = new Set<(all: readonly Headline[]) => void>(), worlds = new Set<(now: World) => void>(), standings = new Set<(now: Standing) => void>();
     const ask = <T>(question: Question): Promise<T> => new Promise((answer, fail) => { const n = ++numbers; asked.set(n, { answer, fail }); channel.post({ kind: 'ask', ask: n, question }); });
     const hear = <T>(all: Set<T>, on: T) => { all.add(on); return () => { all.delete(on); }; };
 
@@ -21,10 +21,12 @@ export function connect(channel: Channel<ToMarket, FromMarket>): Promise<Desk> {
         if (m.clock) clock = m.clock;
         if (m.account) account = m.account;
         if (m.news) news = [...news, ...m.news];
+        if (m.world) world = m.world;
         if (m.standing) standing = m.standing;
         for (const u of m.updates) watching.get(u.watch)?.(u.updates);
         if (m.account) for (const on of accounts) on(account);
         if (m.news) for (const on of wires) on(news);
+        if (m.world) for (const on of worlds) on(m.world);
         if (m.clock) for (const on of clocks) on(clock);
         if (m.standing) for (const on of standings) on(m.standing);
       } else if (m.kind === 'about') {
@@ -32,6 +34,7 @@ export function connect(channel: Channel<ToMarket, FromMarket>): Promise<Desk> {
         clock = m.clock;
         account = m.account;
         news = m.news;
+        world = m.world;
         standing = m.play?.standing;
         ready({
           feed: {
@@ -49,6 +52,8 @@ export function connect(channel: Channel<ToMarket, FromMarket>): Promise<Desk> {
             prints: (id, from, to) => ask<Print[]>({ kind: 'prints', id, from, to }),
             news: () => news,
             onNews: (on) => hear(wires, on),
+            world: () => world,
+            onWorld: (on) => hear(worlds, on),
           },
           broker: {
             paper: true, squareOff: m.squareOff,

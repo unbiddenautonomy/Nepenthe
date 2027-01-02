@@ -1,6 +1,7 @@
+import causes from '../rulebook/cues.json' with { type: 'json' };
 import rulebook from '../rulebook/rulebook.json' with { type: 'json' };
 import universe from '../rulebook/universe.json' with { type: 'json' };
-import { POLICY_AT, tradingDay, type Day } from './calendar.ts';
+import { BUDGET_AT, POLICY_AT, tradingDay, type Day } from './calendar.ts';
 import type { Paise, Tick } from './units.ts';
 
 /**
@@ -29,6 +30,8 @@ export const HOURS = {
   derivativesClose: tickAt(sessions.derivatives.closes), expiringIndexCloses: tickAt(sessions.derivatives.expiringIndexCloses),
   /** When the central bank says its rate, on a day that has one. */
   policy: tickAt(POLICY_AT),
+  /** When the budget speech begins. */
+  budget: tickAt(BUDGET_AT),
   squareOff: { shares: tickAt(intraday.squareOff.shares), derivatives: tickAt(intraday.squareOff.derivatives) },
 } as const;
 export const DAY_TICKS: Tick = tickAt(sessions.closing.ends);
@@ -61,6 +64,21 @@ export interface Company {
 /** The session at whose close every company stood at its `level`. */
 export const LEVELS_ON: Day = universe.levelsOn;
 export const COMPANIES: readonly Company[] = universe.companies.map((c) => ({ ...c, level: paise(c.level), turnover: c.turnover * 1e7 }));
+
+export type CueId = 'us' | 'crude' | 'rupee' | 'rates' | 'metals' | 'rural' | 'flows';
+/** Something outside the market that moves it. */
+export interface CueListed {
+  readonly id: CueId; readonly name: string;
+  /** In plain words, and what people in the market expect when it goes up. */
+  readonly what: string; readonly rises: string;
+  readonly unit: 'points' | 'dollars' | 'rupees' | 'percent' | 'gauge' | 'crore';
+  readonly digits: number;
+  /** Where it stood on the day the companies' levels are from. */
+  readonly level: number;
+  /** A gauge of the simulation's own, and nothing anyone could look up elsewhere. */
+  readonly own: boolean;
+}
+export const CUES: readonly CueListed[] = causes.cues.map(({ id, name, what, rises, unit, digits, level, own }) => ({ id: id as CueId, name, what, rises, unit: unit as CueListed['unit'], digits, level, own: own === true }));
 
 export interface Index { readonly id: string; readonly name: string; readonly level: Paise; /** Members, by place in `COMPANIES`. */ readonly of: readonly number[] }
 export const INDICES: readonly Index[] = universe.indices.map(({ id, name, level, of }) => ({

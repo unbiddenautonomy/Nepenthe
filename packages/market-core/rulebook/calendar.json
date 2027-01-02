@@ -13,7 +13,7 @@
     "days": ["2025-10-21", "2026-11-08", "2027-10-29"]
   },
   "policy": { "from": ["policy", "policyTime"], "at": "10:00", "days": ["2026-04-08", "2026-06-05", "2026-08-05", "2026-10-07", "2026-12-04", "2027-02-05"] },
-  "budget": { "from": ["budgetSunday", "budget"], "missing": "The hour of the speech was not found in a source.", "days": ["2026-02-01", "2027-02-01"], "expected": ["2027-02-01"] },
+  "budget": { "from": ["budgetSunday", "budget", "budgetTime"], "at": "11:00", "days": ["2026-02-01", "2027-02-01"], "expected": ["2027-02-01"] },
   "rebalance": { "from": ["rebalance"], "lastTradingDayOf": [3, 9] },
   "results": { "from": ["results"], "quartersEnd": [3, 6, 9, 12], "withinDays": 45, "yearEnds": 3, "yearWithinDays": 60 },
   "autoSales": { "from": ["autoSales"], "firstDayOfMonth": true }

@@ -79,3 +79,30 @@ long160 927078 numbers
 7100 0.523 4394
 7200 0.537 4443
 7300 0.523 4495
+7400 0.534 4547
+7500 0.537 4596
+7600 0.53 4648
+7700 0.524 4702
+7800 0.53 4856
+7900 0.53 4908
+8000 0.521 4958
+  test {"new words, joined 5+": [11.0, 54], "new words, joined 2-4": [13.1, 50], "new words, print": [5.8, 74], "practised words, joined 5+": [9.8, 58], "practised words, joined 2-4": [10.5, 61], "practised words, print": [5.2, 76], "new words, joined 5+, mouse shake": [13.8, 46], "single letters and digits": [16.7, 84], "words and numbers, messy mouse": [11.9, 45], "words and numbers, very messy": [16.6, 35], "joined-up writing, real words": [8.2, 48]}
+8100 0.523 5013
+8200 0.54 5062
+8300 0.518 5114
+8400 0.498 5165
+8500 0.488 5220
+8600 0.511 5272
+8700 0.504 5323
+8800 0.502 5373
+8900 0.497 5527
+9000 0.497 5579
+  test {"new words, joined 5+": [9.6, 58], "new words, joined 2-4": [12.9, 50], "new words, print": [6.0, 71], "practised words, joined 5+": [9.3, 59], "practised words, joined 2-4": [10.7, 61], "practised words, print": [5.3, 75], "new words, joined 5+, mouse shake": [13.2, 49], "single letters and digits": [12.7, 87], "words and numbers, messy mouse": [11.4, 45], "words and numbers, very messy": [16.2, 37], "joined-up writing, real words": [9.8, 44]}
+9100 0.498 5635
+9200 0.53 5683
+9300 0.501 5735
+9400 0.485 5785
+9500 0.492 5838
+9600 0.488 5889
+9700 0.511 5939
+9800 0.501 5990

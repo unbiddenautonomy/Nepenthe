@@ -299,3 +299,33 @@ mades136 673782 numbers
 27100 0.397 11918
 27200 0.395 11958
 27300 0.39 12001
+27400 0.391 12104
+27500 0.384 12145
+27600 0.383 12185
+27700 0.379 12225
+27800 0.377 12262
+27900 0.381 12302
+28000 0.389 12339
+  test {"new words, joined 5+": [8.8, 61], "new words, joined 2-4": [11.8, 54], "new words, print": [4.8, 76], "practised words, joined 5+": [8.4, 64], "practised words, joined 2-4": [9.4, 64], "practised words, print": [5.3, 74], "new words, joined 5+, mouse shake": [11.5, 55], "single letters and digits": [14.0, 86], "words and numbers, messy mouse": [11.0, 49], "words and numbers, very messy": [14.0, 46], "joined-up writing, real words": [9.4, 48]}
+28100 0.407 12380
+28200 0.401 12419
+28300 0.396 12457
+28400 0.399 12497
+28500 0.402 12597
+28600 0.415 12630
+28700 0.385 12668
+28800 0.382 12707
+28900 0.391 12746
+29000 0.394 12787
+  test {"new words, joined 5+": [9.0, 59], "new words, joined 2-4": [11.6, 54], "new words, print": [4.7, 77], "practised words, joined 5+": [8.4, 63], "practised words, joined 2-4": [9.5, 64], "practised words, print": [5.4, 73], "new words, joined 5+, mouse shake": [11.5, 54], "single letters and digits": [14.7, 85], "words and numbers, messy mouse": [10.8, 49], "words and numbers, very messy": [13.8, 48], "joined-up writing, real words": [9.1, 48]}
+29100 0.4 12828
+29200 0.398 12867
+29300 0.407 12905
+29400 0.394 12940
+29500 0.397 12980
+29600 0.392 13081
+29700 0.39 13117
+29800 0.385 13156
+29900 0.393 13197
+30000 0.41 13230
+  test {"new words, joined 5+": [8.9, 60], "new words, joined 2-4": [11.6, 54], "new words, print": [4.7, 77], "practised words, joined 5+": [8.5, 63], "practised words, joined 2-4": [9.5, 64], "practised words, print": [5.3, 74], "new words, joined 5+, mouse shake": [11.6, 53], "single letters and digits": [15.3, 85], "words and numbers, messy mouse": [10.8, 49], "words and numbers, very messy": [13.8, 48], "joined-up writing, real words": [9.1, 48]}

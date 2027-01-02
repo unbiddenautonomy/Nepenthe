@@ -23,3 +23,30 @@ long136 673782 numbers
   test {"new words, joined 5+": [16.7, 39], "new words, joined 2-4": [17.1, 40], "new words, print": [7.7, 65], "practised words, joined 5+": [15.6, 41], "practised words, joined 2-4": [13.9, 49], "practised words, print": [7.3, 65], "new words, joined 5+, mouse shake": [19.3, 30], "single letters and digits": [20.7, 80], "words and numbers, messy mouse": [15.8, 35], "words and numbers, very messy": [20.1, 30], "joined-up writing, real words": [13.0, 34]}
 2100 0.731 1357
 2200 0.781 1400
+2300 0.74 1566
+2400 0.71 1617
+2500 0.723 1663
+2600 0.725 1709
+2700 0.679 1757
+2800 0.662 1806
+2900 0.661 1852
+3000 0.668 1897
+  test {"new words, joined 5+": [13.1, 49], "new words, joined 2-4": [14.8, 46], "new words, print": [5.7, 73], "practised words, joined 5+": [12.1, 49], "practised words, joined 2-4": [11.3, 56], "practised words, print": [5.4, 72], "new words, joined 5+, mouse shake": [16.3, 42], "single letters and digits": [16.7, 83], "words and numbers, messy mouse": [13.7, 43], "words and numbers, very messy": [16.8, 38], "joined-up writing, real words": [10.3, 42]}
+3100 0.658 1949
+3200 0.664 1998
+3300 0.647 2049
+3400 0.595 2216
+3500 0.669 2259
+3600 0.645 2306
+3700 0.608 2355
+3800 0.62 2405
+3900 0.596 2457
+4000 0.6 2507
+  test {"new words, joined 5+": [10.9, 53], "new words, joined 2-4": [13.6, 51], "new words, print": [5.8, 72], "practised words, joined 5+": [9.7, 60], "practised words, joined 2-4": [11.0, 58], "practised words, print": [5.4, 74], "new words, joined 5+, mouse shake": [14.1, 43], "single letters and digits": [18.0, 82], "words and numbers, messy mouse": [12.2, 45], "words and numbers, very messy": [15.1, 42], "joined-up writing, real words": [9.6, 42]}
+4100 0.62 2562
+4200 0.62 2609
+4300 0.585 2659
+4400 0.571 2709
+4500 0.577 2874
+4600 0.569 2924
+4700 0.604 2969

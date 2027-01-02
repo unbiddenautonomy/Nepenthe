@@ -302,3 +302,30 @@ long136 673782 numbers
 27400 0.343 16374
 27500 0.344 16423
 27600 0.347 16475
+27700 0.345 16637
+27800 0.358 16685
+27900 0.348 16735
+28000 0.34 16781
+  test {"new words, joined 5+": [7.8, 67], "new words, joined 2-4": [11.4, 56], "new words, print": [5.0, 75], "practised words, joined 5+": [6.8, 70], "practised words, joined 2-4": [8.3, 68], "practised words, print": [3.8, 82], "new words, joined 5+, mouse shake": [11.2, 59], "single letters and digits": [11.3, 89], "words and numbers, messy mouse": [10.1, 51], "words and numbers, very messy": [13.9, 48], "joined-up writing, real words": [8.2, 51]}
+28100 0.352 16836
+28200 0.338 16886
+28300 0.341 16932
+28400 0.35 16980
+28500 0.34 17030
+28600 0.348 17081
+28700 0.36 17129
+28800 0.335 17294
+28900 0.342 17339
+29000 0.348 17386
+  test {"new words, joined 5+": [7.6, 68], "new words, joined 2-4": [11.4, 56], "new words, print": [5.0, 76], "practised words, joined 5+": [6.9, 70], "practised words, joined 2-4": [8.4, 68], "practised words, print": [3.7, 83], "new words, joined 5+, mouse shake": [11.2, 58], "single letters and digits": [10.7, 89], "words and numbers, messy mouse": [10.0, 52], "words and numbers, very messy": [14.2, 48], "joined-up writing, real words": [8.4, 48]}
+29100 0.36 17438
+29200 0.363 17482
+29300 0.342 17534
+29400 0.35 17583
+29500 0.343 17632
+29600 0.346 17681
+29700 0.334 17733
+29800 0.338 17785
+29900 0.331 17955
+30000 0.338 18004
+  test {"new words, joined 5+": [7.6, 68], "new words, joined 2-4": [11.6, 56], "new words, print": [5.0, 76], "practised words, joined 5+": [6.9, 70], "practised words, joined 2-4": [8.5, 68], "practised words, print": [3.7, 83], "new words, joined 5+, mouse shake": [11.2, 58], "single letters and digits": [10.7, 89], "words and numbers, messy mouse": [10.0, 52], "words and numbers, very messy": [13.9, 48], "joined-up writing, real words": [8.5, 48]}

@@ -148,3 +148,24 @@ long192 1327526 numbers
 13400 0.374 10386
 13500 0.377 10453
 13600 0.39 10515
+13700 0.39 10584
+13800 0.392 10650
+13900 0.377 10714
+14000 0.382 10777
+  test {"new words, joined 5+": [9.1, 58], "new words, joined 2-4": [11.6, 56], "new words, print": [4.6, 77], "practised words, joined 5+": [7.8, 66], "practised words, joined 2-4": [9.0, 65], "practised words, print": [4.5, 78], "new words, joined 5+, mouse shake": [11.8, 52], "single letters and digits": [10.7, 89], "words and numbers, messy mouse": [10.6, 53], "words and numbers, very messy": [14.2, 48], "joined-up writing, real words": [7.9, 53]}
+14100 0.393 10850
+14200 0.372 10918
+14300 0.393 10987
+14400 0.367 11147
+14500 0.369 11213
+14600 0.382 11275
+14700 0.371 11346
+14800 0.382 11416
+14900 0.375 11486
+15000 0.372 11551
+  test {"new words, joined 5+": [9.3, 59], "new words, joined 2-4": [11.5, 55], "new words, print": [4.7, 76], "practised words, joined 5+": [7.4, 67], "practised words, joined 2-4": [9.5, 63], "practised words, print": [4.3, 78], "new words, joined 5+, mouse shake": [12.1, 52], "single letters and digits": [10.7, 89], "words and numbers, messy mouse": [10.3, 54], "words and numbers, very messy": [13.9, 47], "joined-up writing, real words": [8.0, 51]}
+15100 0.376 11628
+15200 0.378 11697
+15300 0.362 11762
+15400 0.37 11828
+15500 0.37 11985
